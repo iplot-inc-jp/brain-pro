@@ -14,7 +14,7 @@ describe('PageScreenshotController.list', () => {
       githubConnection: { findFirst: jest.fn().mockResolvedValue({ repoFullName: 'o/r', branch: 'main' }) },
       screen: rows([
         { id: 'sc1', code: 'S-01', name: '注文一覧', path: 'orders', images: [{ id: 'i1', blobUrl: '/uploads/i1.png', caption: null, filename: 'i1.png' }] },
-        { id: 'sc2', code: 'S-02', name: '注文の登録', path: '/orders/new', images: [] },
+        { id: 'sc2', code: 'S-02', name: '注文の登録', path: '/orders/new と /orders/copy', images: [] },
         { id: 'sc3', code: 'S-03', name: 'まだ URL がない', path: ' ', images: [] },
       ]),
       flowNodeScreen: rows([
@@ -27,6 +27,7 @@ describe('PageScreenshotController.list', () => {
     expect(list.screens).toEqual([
       { id: 'sc1', code: 'S-01', name: '注文一覧', slug: '/orders', images: [{ id: 'i1', url: null, title: 'S-01 注文一覧' }] },
       { id: 'sc2', code: 'S-02', name: '注文の登録', slug: '/orders/new', images: [] },
+      { id: 'sc2', code: 'S-02', name: '注文の登録', slug: '/orders/copy', images: [] },
     ]);
     expect(list.usedIn).toEqual([{ slug: '/orders', nodeId: 'n1', nodeLabel: '注文を見る', flowId: 'f1', flowName: '受注' }]);
     expect(prisma.flowNodeScreen.findMany.mock.calls[0][0].where).toEqual({ node: { flow: { projectId: 'p1' } } });

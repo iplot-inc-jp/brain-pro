@@ -18,7 +18,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Prisma } from '@prisma/client';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { IsString, IsOptional, IsIn, IsNumber } from 'class-validator';
-import { normalizeScreenSlug, screenPageImage } from '../../application';
+import { normalizeScreenSlug, screenPageImage, screenSlugs } from '../../application';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
 import { ScreenshotImportService } from '../../infrastructure/services/screenshot-import.service';
@@ -157,15 +157,15 @@ export class PageScreenshotController {
       repoFullName: connection?.repoFullName ?? null,
       branch: connection?.branch ?? null,
       items: items.map((i) => toResponse(i as Row)),
-      screens: screens
-        .filter((s) => s.path?.trim())
-        .map((s) => ({
+      screens: screens.flatMap((s) =>
+        screenSlugs(s.path).map((slug) => ({
           id: s.id,
           code: s.code,
           name: s.name,
-          slug: normalizeScreenSlug(s.path),
+          slug,
           images: s.images.map((image) => screenPageImage(s, image)),
         })),
+      ),
       usedIn: links.map(({ slug, node }) => ({
         slug,
         nodeId: node.id,

@@ -10,6 +10,15 @@ export function normalizeScreenSlug(raw: string | null | undefined): string {
   return s;
 }
 
+/**
+ * 画面一覧の URL 欄を、URL ごとに分ける。同じ画面を2つの URL で使うとき、
+ * 「/orders と /orders/[id]」のように続けて書けるようにする。
+ */
+export function screenSlugs(path: string | null | undefined): string[] {
+  const parts = (path ?? '').trim().split(/(?:\s*[、,，・]\s*|\s+と\s+|\s+)(?=\/)/);
+  return Array.from(new Set(parts.filter(Boolean).map(normalizeScreenSlug)));
+}
+
 /** 紐づけ入力を正規化し、同じ画面の重複を落とす（先に書かれた方を残す）。 */
 export function normalizeNodeScreens(
   screens: Array<{ slug: string; label?: string | null }>,

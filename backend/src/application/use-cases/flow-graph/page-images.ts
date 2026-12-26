@@ -1,5 +1,5 @@
 import type { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
-import { normalizeScreenSlug } from './screen-slug';
+import { screenSlugs } from './screen-slug';
 
 /**
  * URL（ページ）ごとの画面の画像。
@@ -94,7 +94,7 @@ export async function loadPageImages(
       const named: PageImage[] = [];
       const others: PageImage[] = [];
       for (const screen of screens) {
-        if (!screen.path?.trim() || normalizeScreenSlug(screen.path) !== slug) continue;
+        if (!screenSlugs(screen.path).includes(slug)) continue;
         const list = startsWithCode(text, screen.code) ? named : others;
         for (const image of screen.images) list.push({ ...screenPageImage(screen, image), source: 'SCREEN' });
       }

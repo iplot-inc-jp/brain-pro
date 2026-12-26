@@ -1,4 +1,5 @@
 import { loadPageImages } from './page-images';
+import { screenSlugs } from './screen-slug';
 
 const shot = (id: string, slug: string, patch = {}) => ({
   id, slug, caption: id, source: 'UPLOAD', blobUrl: `https://blob/${id}.png`, linkUrl: null, ...patch,
@@ -79,9 +80,30 @@ describe('loadPageImages（URL ごとの画面の画像）', () => {
     expect(pages.imagesOf('/x')).toEqual([{ id: 'i1', url: null, title: 'S-1 一覧', source: 'SCREEN' }]);
   });
 
+  it('1つの画面に URL を2つ書いてあれば、どちらの URL でも画像が出る', async () => {
+    const pages = await loadPageImages(
+      prismaWith([], [{ code: 'S-50', name: '現場', path: '/floor と /floor/[id]', images: [image('i1')] }]),
+      'p1',
+      ['/floor/[id]'],
+    );
+    for (const slug of ['/floor', '/floor/[id]']) expect(pages.imagesOf(slug).map((i) => i.id)).toEqual(['i1']);
+  });
+
   it('つながった画面が無ければ読みに行かない', async () => {
     const prisma = prismaWith([], []);
     await loadPageImages(prisma, 'p1', []);
     expect((prisma as unknown as { screen: { findMany: jest.Mock } }).screen.findMany).not.toHaveBeenCalled();
   });
+});
+
+describe('screenSlugs（画面一覧の URL 欄を、URL ごとに分ける）', () => {
+  it.each([
+    ['/floor と /floor/[id]', ['/floor', '/floor/[id]']],
+    ['/a、/b/\n/c, /a', ['/a', '/b', '/c']],
+    ['orders/', ['/orders']],
+    ['/商品と在庫/一覧', ['/商品と在庫/一覧']],
+    ['/a/b?x=1,2', ['/a/b?x=1,2']],
+    [' ', []],
+    [null, []],
+  ])('%j', (path, slugs) => expect(screenSlugs(path)).toEqual(slugs));
 });
