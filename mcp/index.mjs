@@ -48,6 +48,7 @@ import * as aiSettings from './tools/ai_settings.mjs';
 import * as inquiries from './tools/inquiries.mjs';
 import * as chatHistory from './tools/chat_history.mjs';
 import * as connections from './tools/connections.mjs';
+import * as crmInbox from './tools/crm_inbox.mjs';
 import * as files from './tools/files.mjs';
 
 const API_URL = (process.env.AIDATAFLOW_API_URL || 'http://localhost:5021').replace(/\/$/, '');
@@ -93,6 +94,7 @@ const modules = [
   inquiries,
   chatHistory,
   connections,
+  crmInbox,
   files,
 ];
 

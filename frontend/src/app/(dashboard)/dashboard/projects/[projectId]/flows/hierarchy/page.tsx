@@ -4,8 +4,8 @@
  * フロー階層マップ — 業務フローの親子（ドリルダウン）関係を一望できるマップ。
  *
  * 各フローを1枚のカード（カスタムノード）として描き、親フロー → 子フローを
- * 曲線エッジで結ぶ。エッジには「どのノードから派生したか（originNodeLabel）」を
- * ラベル表示する。レイアウトは dagre 等の外部依存に頼らず、純粋な再帰ツリー
+ * 曲線エッジで結ぶ。「どのノードから派生したか（originNodeLabel）」は子のカードに
+ * 書く。レイアウトは dagre 等の外部依存に頼らず、純粋な再帰ツリー
  * レイアウト関数で決定的に算出する（x = depth 列、y = 兄弟を縦に詰める）。
  */
 
@@ -15,7 +15,6 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
-  Controls,
   MiniMap,
   Handle,
   Position,
@@ -23,16 +22,17 @@ import {
   type Node,
   type Edge,
   type NodeProps,
-  Panel,
   useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Loader2, GitFork, Layers, CornerDownRight, AlertCircle } from 'lucide-react';
-import { PageHeader } from '@/components/ui/page-header';
+import { Loader2, GitFork, Layers, CornerDownRight } from 'lucide-react';
+import { CanvasPage, CanvasToolbar, ToolButton } from '@/components/ui/canvas-page';
+import { FLOW_FIT, FlowZoomBar } from '@/components/diagram/ZoomBar';
+import { MAX_ZOOM, MIN_ZOOM } from '@/components/diagram/view-zoom';
 import { HowToPanel } from '@/components/ui/how-to-panel';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { FULL_SCREEN_CLASS, FullScreenButton, useFullScreen } from '@/components/ui/full-screen';
+import { FULL_SCREEN_CLASS, useFullScreen } from '@/components/ui/full-screen';
+import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
@@ -227,8 +227,10 @@ function FlowHierarchyMap() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
+  useKeyboardShortcuts([{ combo: 'shift+/', handler: () => setHowToOpen(true) }]);
   const { fitView } = useReactFlow();
-  const fullScreen = useFullScreen(() => void fitView({ padding: 0.2, duration: 200 }));
+  const fullScreen = useFullScreen(() => void fitView({ ...FLOW_FIT, duration: 200 }));
 
   const getHeaders = useCallback(() => {
     const token = localStorage.getItem('accessToken');
@@ -334,11 +336,6 @@ function FlowHierarchyMap() {
           target: it.id,
           type: 'default', // ベジェ曲線
           animated: active,
-          label: it.originNodeLabel ? `${it.originNodeLabel} から派生` : 'このノードから派生',
-          labelBgPadding: [6, 3] as [number, number],
-          labelBgBorderRadius: 4,
-          labelBgStyle: { fill: '#ffffff', fillOpacity: 0.9, stroke: '#e2e8f0' },
-          labelStyle: { fill: '#6366f1', fontSize: 10, fontWeight: 600 },
           markerEnd: {
             type: MarkerType.ArrowClosed,
             color: active ? '#2563eb' : '#cbd5e1',
@@ -356,114 +353,76 @@ function FlowHierarchyMap() {
     return { rfNodes: nodes, rfEdges: edges };
   }, [items, hoveredId, relatedIds, openFlow]);
 
-  // 「マップらしい中身」がない（フローが無い or ルートのみで親子なし）かの判定
-  const hasHierarchy = useMemo(
-    () => items.some((it) => it.parentId && items.some((p) => p.id === it.parentId)),
-    [items],
-  );
-
-  const howTo = (
-    <HowToPanel
-      title="フロー階層マップの使い方"
-      steps={[
-        'カードはひとつの業務フローです。左から右へ depth（階層）が深くなり、親フロー → 子（詳細）フローを矢印で結びます。',
-        'フローのスイムレーン図でノードを右クリックし「詳細フロー作成」を選ぶと、そのノードの詳細フロー（子）が作られ、ここに親子としてぶら下がります。',
-        'カードにマウスを乗せると、その親子系統がハイライトされます。矢印ラベルは「どのノードから派生したか」を表します。',
-        'カードをクリックすると、そのフローのスイムレーン図（編集画面）を開きます。',
-        '右下のミニマップ・左下のコントロールで全体把握・ズーム・フィットができます。右上の「全画面」で画面いっぱいに広げられます（Esc で解除）。',
-      ]}
-      shortcuts={[{ keys: 'Shift+/（?）', desc: 'この操作方法を開く' }]}
-    />
-  );
-
-  if (loading) {
-    return (
-      <div className="flex h-[400px] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
-
   return (
-    <div className="flex h-[calc(100vh-120px)] min-h-[520px] flex-col gap-3">
-      <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            <GitFork className="h-5 w-5 text-blue-600" />
-            フロー階層マップ
-          </span>
-        }
-        description="業務フローの親子（ドリルダウン）関係を一望できます"
-        help="フローのノードの右クリックメニューで作る「詳細フロー（子フロー）」が、親フローからぶら下がる親子ツリーとして可視化されます。ASIS（現状）／TOBE（あるべき姿）の系統を俯瞰し、目的のフローへすぐ移動できます。"
-        backHref={`/dashboard/projects/${projectId}/flows`}
-        backLabel="業務フロー一覧に戻る"
-        actions={howTo}
-      />
-
-      {error && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-700">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
-        </div>
-      )}
-
-      <Card className={fullScreen.on ? `${FULL_SCREEN_CLASS} rounded-none border-0` : 'flex-1 overflow-hidden border-gray-200 bg-white'}>
-        <CardContent className="h-full p-0">
-          {items.length > 0 ? (
-            <ReactFlow
-              nodes={rfNodes}
-              edges={rfEdges}
-              nodeTypes={nodeTypes}
-              fitView
-              fitViewOptions={{ padding: 0.2 }}
-              minZoom={0.2}
-              maxZoom={1.5}
-              proOptions={{ hideAttribution: true }}
-              nodesDraggable={false}
-              nodesConnectable={false}
-              elementsSelectable={false}
-              onPaneClick={() => setHoveredId(null)}
-              className="bg-gray-50"
-            >
-              <Background color="#e2e8f0" gap={22} />
-              <Panel position="top-right">
-                <FullScreenButton {...fullScreen} className="bg-white" />
-              </Panel>
-              <Controls
-                showInteractive={false}
-                className="rounded-lg border border-gray-200 bg-white shadow-sm"
-              />
-              <MiniMap
-                className="rounded-lg border border-gray-200 bg-white shadow-sm"
-                nodeColor={(n) => {
-                  const d = n.data as unknown as FlowCardData | undefined;
-                  return (d?.item?.kind ?? 'ASIS') === 'TOBE' ? '#34d399' : '#fbbf24';
-                }}
-                maskColor="rgba(0,0,0,0.04)"
-              />
-            </ReactFlow>
-          ) : (
-            // フローが1つも無い場合の空状態
-            <EmptyState projectId={projectId} router={router} />
-          )}
-        </CardContent>
-      </Card>
-
-      {/* フローはあるが親子（ドリルダウン）関係がまだ無い場合の説明バナー */}
-      {items.length > 0 && !hasHierarchy && (
-        <div className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/60 p-3 text-sm text-gray-600">
-          <Layers className="mt-0.5 h-4 w-4 shrink-0 text-blue-500" />
-          <p className="leading-relaxed">
-            まだ親子（ドリルダウン）関係がありません。フローのスイムレーン図で
-            <span className="font-medium text-gray-800">
-              ノードを右クリック
-            </span>
-            し「詳細フロー作成」を選ぶと、そのノードの<span className="font-medium text-gray-800">詳細フロー（子フロー）</span>
-            が作成され、ここに親子としてつながって表示されます。
+    <CanvasPage
+      title="フロー階層マップ"
+      help="業務フローの親子関係を1枚で見渡す図です。左の親フローから、右の詳細フロー（子）へ矢印でつながります。カードを押すと、その業務フローを開きます。"
+      backHref={`/dashboard/projects/${projectId}/flows`}
+      backLabel="業務フロー一覧に戻る"
+      actions={
+        <>
+          <HowToPanel
+            title="フロー階層マップの使い方"
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
+            steps={[
+              'カード1枚が1つの業務フローです。右へ行くほど、くわしいフローになります。',
+              '子フローは、業務フローの図でノードを右クリックし「詳細フロー作成」を選ぶと作られ、ここで親とつながります。',
+              'カードの「◯◯ から」は、親フローのどのノードをくわしくしたものかを表します。',
+              'カードにマウスを乗せると、その親と子が目立ちます。',
+              'カードを押すと、その業務フローを開きます。',
+            ]}
+            shortcuts={[{ keys: 'Shift+/（?）', desc: 'この操作方法を開く' }]}
+          />
+        </>
+      }
+      notice={
+        error ? (
+          <p role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
+            {error}
           </p>
+        ) : null
+      }
+    >
+      {loading ? (
+        <div className="flex h-full items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
         </div>
+      ) : items.length > 0 ? (
+        <div className={`flex flex-col ${fullScreen.on ? FULL_SCREEN_CLASS : 'h-full'}`}>
+          <ReactFlow
+            nodes={rfNodes}
+            edges={rfEdges}
+            nodeTypes={nodeTypes}
+            fitView
+            fitViewOptions={FLOW_FIT}
+            minZoom={MIN_ZOOM}
+            maxZoom={MAX_ZOOM}
+            panOnScroll
+            zoomOnScroll={false}
+            proOptions={{ hideAttribution: true }}
+            nodesDraggable={false}
+            nodesConnectable={false}
+            elementsSelectable={false}
+            onPaneClick={() => setHoveredId(null)}
+            className="min-h-0 flex-1"
+          >
+            <Background color="#e2e8f0" gap={22} />
+            <FlowZoomBar fullScreen={fullScreen} />
+            <MiniMap
+              className="!mb-16 hidden rounded-lg border border-gray-200 bg-white shadow-sm lg:block"
+              nodeColor={(n) => {
+                const d = n.data as unknown as FlowCardData | undefined;
+                return (d?.item?.kind ?? 'ASIS') === 'TOBE' ? '#34d399' : '#fbbf24';
+              }}
+              maskColor="rgba(0,0,0,0.04)"
+            />
+          </ReactFlow>
+        </div>
+      ) : (
+        !error && <EmptyState projectId={projectId} router={router} />
       )}
-    </div>
+    </CanvasPage>
   );
 }
 
@@ -488,7 +447,7 @@ function EmptyState({
         まずは業務フローを作成しましょう。フローのスイムレーン図で
         <span className="font-medium text-gray-700">ノードを右クリック</span>
         し「詳細フロー作成」を選ぶと、そのノードを掘り下げる<span className="font-medium text-gray-700">詳細フロー（子フロー）</span>
-        が作られ、ここに親子のドリルダウン関係として表示されます。
+        が作られ、ここに親子のつながりが表示されます。
       </p>
       <Button
         className="mt-1 bg-blue-600 hover:bg-blue-700"

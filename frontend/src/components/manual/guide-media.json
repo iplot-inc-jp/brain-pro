@@ -334,7 +334,7 @@
       "id": "integrations",
       "no": 31,
       "group": "現状システム把握",
-      "title": "コード連携",
+      "title": "外部連携",
       "purpose": "ソースコードや、Backlog・Jiraの課題を、このアプリに取り込みます。",
       "seconds": 25,
       "video": "https://0i2cgfmbkvs2djg2.public.blob.vercel-storage.com/guide/videos/31-integrations-02d4c09cea.mp4",

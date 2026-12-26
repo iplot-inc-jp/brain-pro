@@ -321,6 +321,164 @@ describe('ProjectBundleService.import（merge）', () => {
   });
 });
 
+describe('DFD の出し入れ', () => {
+  const LEGACY_INDEX =
+    'CREATE UNIQUE INDEX IF NOT EXISTS "dfd_diagrams_project_l1_unique" ON "dfd_diagrams" ("project_id") WHERE "flow_id" IS NULL';
+
+  function seedDfds(db: FakePrisma) {
+    db.seed('businessFlow', { id: uid(20), projectId: PJ, name: '受注' });
+    db.seed(
+      'dfdDiagram',
+      { id: uid(100), projectId: PJ, title: '全体' },
+      { id: uid(101), projectId: PJ, title: '受注まわり', isExtra: true, order: 0 },
+      { id: uid(102), projectId: PJ, title: '出荷まわり', isExtra: true, order: 1 },
+      { id: uid(103), projectId: PJ, flowId: uid(20), title: '受注' },
+    );
+    for (const [i, diagramId] of [uid(100), uid(101), uid(102), uid(103)].entries()) {
+      db.seed(
+        'dfdNode',
+        { id: uid(110 + i), diagramId, kind: 'FUNCTION', label: `a${i}` },
+        { id: uid(120 + i), diagramId, kind: 'EXTERNAL_ENTITY', label: `b${i}` },
+      );
+      db.seed('dfdFlow', { id: uid(130 + i), diagramId, sourceNodeId: uid(110 + i), targetNodeId: uid(120 + i), dataItem: `f${i}` });
+      db.seed('dfdAnnotation', { id: uid(140 + i), diagramId, text: `t${i}` });
+      db.seed('diagramElement', { id: uid(150 + i), projectId: PJ, diagramKind: 'DFD', diagramId, text: `e${i}` });
+    }
+  }
+  /** 図ごとの [題名, 追加か, ノード, 矢印, 付箋, 画像] */
+  const shape = (db: FakePrisma, projectId: string) =>
+    db.rows('dfdDiagram').filter((d) => d.projectId === projectId).map((d) => {
+      const of = (model: string, field: string) =>
+        db.rows(model).filter((r) => r.diagramId === d.id).map((r) => r[field]).join();
+      return [d.title, d.isExtra, of('dfdNode', 'label'), of('dfdFlow', 'dataItem'), of('dfdAnnotation', 'text'), of('diagramElement', 'text')];
+    });
+  const FULL = [
+    ['全体', false, 'a0,b0', 'f0', 't0', 'e0'],
+    ['受注まわり', true, 'a1,b1', 'f1', 't1', 'e1'],
+    ['出荷まわり', true, 'a2,b2', 'f2', 't2', 'e2'],
+    ['受注', false, 'a3,b3', 'f3', 't3', 'e3'],
+  ];
+
+  it('別のプロジェクトへ入れると、追加の図も1枚ずつ入る（前の版の索引が残っていても）', async () => {
+    const { db, svc } = setup();
+    seedDfds(db);
+    const bundle = await svc.export(PJ);
+    await db.dfdDiagram.deleteMany({ where: { projectId: PJ } });
+    await db.$executeRawUnsafe(LEGACY_INDEX);
+    const res = await importAll(svc, OTHER, bundle, 'merge');
+    expect(res.warnings).toEqual([]);
+    expect(shape(db, OTHER)).toEqual(FULL);
+  });
+
+  it('同じプロジェクトへ「追加」しても、全体の図と追加の図は増えず、中身も二重にならない', async () => {
+    const { db, svc } = setup();
+    seedDfds(db);
+    const res = await importAll(svc, PJ, await svc.export(PJ), 'merge');
+    expect(res.warnings).toEqual([]);
+    // 業務フローは「追加」で写しができるので、その図だけが増える
+    expect(shape(db, PJ)).toEqual([...FULL, FULL[3]]);
+    expect(res.counts).toMatchObject({ dfdDiagram: 1, dfdNode: 2 });
+  });
+
+  it('「置換」は、変えた追加の図を戻し、消した図を作り直し、増えた図を消す', async () => {
+    const { db, svc } = setup();
+    seedDfds(db);
+    const bundle = viaJson(await svc.export(PJ));
+    await db.dfdDiagram.update({ where: { id: uid(101) }, data: { title: '改名後' } });
+    await db.dfdDiagram.delete({ where: { id: uid(102) } });
+    db.seed('dfdDiagram', { id: uid(109), projectId: PJ, title: 'あとから追加', isExtra: true });
+    await importAll(svc, PJ, bundle, 'replace');
+    expect([...shape(db, PJ)].sort()).toEqual([...FULL].sort());
+    expect(db.row('dfdDiagram', uid(102))).toMatchObject({ isExtra: true, order: 1 });
+  });
+
+  it('追加の図を知らない古いファイルも読め、全体の図にまとまる', async () => {
+    const { db, svc } = setup();
+    seedDfds(db);
+    const bundle = viaJson(await svc.export(PJ)) as any;
+    bundle.entities.dfd = bundle.entities.dfd
+      .filter((r: any) => ![uid(101), uid(102)].includes(r.__model === 'dfdDiagram' ? r.id : r.diagramId))
+      .map(({ isExtra: _x, order: _o, ...r }: any) => r);
+    db.seed('dfdDiagram', { id: uid(105), projectId: OTHER, title: '前からある図' }, { id: uid(106), projectId: OTHER, title: '前からある追加', isExtra: true });
+    await importAll(svc, OTHER, bundle, 'merge');
+    expect(shape(db, OTHER).map((r) => r.slice(0, 3))).toEqual([
+      ['前からある図', false, 'a0,b0'], ['前からある追加', true, ''], ['受注', false, 'a3,b3'],
+    ]);
+  });
+
+  it('業務フローが見つからない図は飛ばす（全体の図の2枚目にしない）', async () => {
+    const { db, svc } = setup();
+    seedDfds(db);
+    const bundle = viaJson(await svc.export(PJ)) as any;
+    bundle.entities.flows = [];
+    const res = await importAll(svc, OTHER, bundle, 'merge');
+    expect(shape(db, OTHER)).toEqual(FULL.slice(0, 3));
+    expect(res.warnings.join()).toMatch(/dfdDiagram\.flowId/);
+  });
+});
+
+describe('会議の資料の出し入れ', () => {
+  function seedDocs(db: FakePrisma) {
+    db.seed('meeting', { id: uid(200), projectId: PJ, name: '定例' });
+    db.seed('meetingOccurrence', { id: uid(201), projectId: PJ, meetingId: uid(200), title: '第1回' });
+    db.seed('attachment',
+      { id: uid(210), projectId: PJ, filename: 'a.pdf', mimeType: 'application/pdf', url: `/api/attachments/${uid(210)}/file`, blobUrl: 'https://blob/a' },
+      { id: uid(211), projectId: PJ, filename: 'リンク', mimeType: 'text/uri-list', url: 'https://example.com/x' });
+    const base = { projectId: PJ, meetingId: uid(200), occurrenceId: uid(201) };
+    db.seed('meetingDocument',
+      { ...base, id: uid(220), kind: 'INTERNAL', title: 'メモ' },
+      { ...base, id: uid(221), kind: 'FILE', title: '提案書', attachmentId: uid(210) },
+      { ...base, id: uid(222), kind: 'FILE', title: 'リンク', attachmentId: uid(211) });
+  }
+  const docs = (db: FakePrisma, projectId: string) =>
+    db.rows('meetingDocument').filter((d) => d.projectId === projectId);
+
+  it('別のプロジェクトへ入れると開催回との紐づけは残り、本体の無いファイルの資料は飛ばして知らせる', async () => {
+    const { db, svc } = setup();
+    seedDocs(db);
+    const res = await importAll(svc, OTHER, await svc.export(PJ), 'replace');
+    const occurrence = db.rows('meetingOccurrence').find((o) => o.projectId === OTHER)!;
+    expect(docs(db, OTHER).map((d) => [d.title, d.occurrenceId])).toEqual([['メモ', occurrence.id], ['リンク', occurrence.id]]);
+    expect(res.warnings).toContain(
+      '会議の記録・資料: ファイルの本体は取り込めないため、ファイルの資料 1 件を飛ばしました。取り込んだ先でアップロードし直してください',
+    );
+  });
+
+  it('同じプロジェクトへ戻すと、ファイルの資料もそのまま残る', async () => {
+    const { db, svc } = setup();
+    seedDocs(db);
+    const before = viaJson(docs(db, PJ));
+    const bundle = await svc.export(PJ);
+    expect((await importAll(svc, PJ, bundle, 'replace')).warnings).toEqual([]);
+    expect(viaJson(docs(db, PJ))).toEqual(before);
+
+    await db.meetingDocument.delete({ where: { id: uid(221) } });
+    await importAll(svc, PJ, bundle, 'replace');
+    expect(docs(db, PJ).find((d) => d.id === uid(221))).toMatchObject({ attachmentId: uid(210), occurrenceId: uid(201) });
+  });
+
+  it('会議の機能だけのファイルでも、別のプロジェクトのファイルは指さない', async () => {
+    const { db, svc } = setup();
+    seedDocs(db);
+    const bundle = viaJson(await svc.export(PJ)) as any;
+    delete bundle.entities.attachments;
+    const res = await importAll(svc, OTHER, bundle, 'merge');
+    expect(docs(db, OTHER).map((d) => d.title)).toEqual(['メモ']);
+    expect(res.warnings.join()).toMatch(/ファイルの資料 2 件を飛ばしました/);
+  });
+
+  it('資料の種類・ファイル・開催回を知らない古いファイルも読める', async () => {
+    const { db, svc } = setup();
+    seedDocs(db);
+    const bundle = viaJson(await svc.export(PJ)) as any;
+    bundle.entities.meetingRecords = bundle.entities.meetingRecords
+      .filter((r: any) => r.kind !== 'FILE')
+      .map(({ occurrenceId: _o, attachmentId: _a, ...r }: any) => r);
+    expect((await importAll(svc, OTHER, bundle, 'merge')).warnings.join()).not.toMatch(/資料/);
+    expect(docs(db, OTHER)).toMatchObject([{ title: 'メモ', occurrenceId: null, attachmentId: null }]);
+  });
+});
+
 describe('ProjectBundleService.importSection', () => {
   it('1 機能の置換で、ほかの機能からの紐づけを切らない', async () => {
     const { db, svc } = setup();

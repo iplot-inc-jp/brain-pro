@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PickField } from '@/components/ui/pick-field';
 import {
   Select,
   SelectContent,
@@ -222,7 +223,7 @@ export function LedgerTab({
     };
   }, [projectId]);
 
-  // セレクト選択肢: 未割当(NONE) + フェーズ行(order昇順、value は legacyKey ?? name)
+  // 選択肢: 未割当(NONE) + フェーズ行(order昇順、value は legacyKey ?? name)
   const phaseOptions = useMemo(
     () => [
       { value: 'NONE', label: '未割当' },
@@ -675,26 +676,16 @@ export function LedgerTab({
                             </td>
                             <td className="px-2 py-2">
                               <div className="flex items-center gap-1.5">
-                                <Select
+                                <PickField
+                                  label="フェーズ"
+                                  options={phaseOptions}
                                   value={phaseValueOf(r.meta.phase)}
-                                  disabled={!canEdit}
-                                  onValueChange={(v) =>
+                                  onChange={(v) =>
                                     setMetaField(r.item.id, { phase: v })
                                   }
-                                >
-                                  <SelectTrigger
-                                    className={`h-8 border text-xs ${phaseBadge[phaseValueOf(r.meta.phase)] ?? customPhaseBadge}`}
-                                  >
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent className="bg-white">
-                                    {phaseOptions.map((p) => (
-                                      <SelectItem key={p.value} value={p.value}>
-                                        {p.label}
-                                      </SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
+                                  disabled={!canEdit}
+                                  className={`text-xs ${phaseBadge[phaseValueOf(r.meta.phase)] ?? customPhaseBadge}`}
+                                />
                               </div>
                             </td>
                           </tr>

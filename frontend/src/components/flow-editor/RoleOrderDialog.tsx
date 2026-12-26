@@ -85,7 +85,7 @@ export function RoleOrderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-white border-gray-200 max-w-md">
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle className="text-gray-900">レーン（ロール）の順番</DialogTitle>
           <DialogDescription className="text-gray-500">

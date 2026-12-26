@@ -2,9 +2,10 @@
 
 import { useParams } from 'next/navigation'
 import { useEffect, useMemo, useState } from 'react'
-import { DatabaseZap, Loader2, RotateCcw, Search } from 'lucide-react'
+import { Loader2, RotateCcw, Search } from 'lucide-react'
 import { KnowledgeSearchResults, type KnowledgeSourceFilter } from '@/components/rag/knowledge-search-results'
 import { Button } from '@/components/ui/button'
+import { PageHeader } from '@/components/ui/page-header'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -114,33 +115,18 @@ export default function RagIndexPage() {
     setFeatureType('ALL')
     setScopeLevel('ALL')
   }
-  const nonRagCount = Math.max(0, result.totals.all - result.totals.RAG)
 
   return (
-    <main className="min-h-full bg-slate-50/70">
-      <header className="border-b border-slate-200 bg-white px-6 py-7 lg:px-10">
-        <div className="mx-auto max-w-6xl">
-          <div className="mb-3 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
-            <DatabaseZap className="h-4 w-4 text-cyan-600" />
-            Project knowledge index
-          </div>
-          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight text-slate-950">ナレッジ横断検索</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-                RAG索引、ナレッジ、チャット、受信リソースをひとつの索引から検索します。
-              </p>
-            </div>
-            <div className="flex items-center gap-5 border-l border-slate-200 pl-5 text-sm">
-              <div><span className="block text-[10px] uppercase tracking-wider text-slate-400">Results</span><strong className="text-xl text-slate-900">{result.totals.all}</strong></div>
-              <div><span className="block text-[10px] uppercase tracking-wider text-slate-400">RAG</span><strong className="text-xl text-slate-900">{result.totals.RAG}</strong></div>
-              <div><span className="block text-[10px] uppercase tracking-wider text-slate-400">Sources</span><strong className="text-xl text-slate-900">{nonRagCount}</strong></div>
-            </div>
-          </div>
-        </div>
-      </header>
+    <div className="space-y-6">
+      <PageHeader
+        title="ナレッジ横断検索"
+        description="文書・チャット・受信した資料・各ページの概要を、まとめて検索します。"
+        help="各ページの概要は、そのページの右上にある「RAG用の概要を作る」で作ると、検索に出るようになります。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+      />
 
-      <div className="mx-auto grid max-w-6xl gap-7 px-6 py-7 lg:grid-cols-[14rem_minmax(0,1fr)] lg:px-10">
+      <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
         <aside className="space-y-5 lg:sticky lg:top-6 lg:self-start">
           <div className={!ragFiltersEnabled ? 'opacity-45' : undefined}>
             <label className="mb-2 block text-xs font-semibold text-slate-700">機能</label>
@@ -173,9 +159,6 @@ export default function RagIndexPage() {
               <RotateCcw className="mr-2 h-3.5 w-3.5" />条件をリセット
             </Button>
           ) : null}
-          <div className="border-t border-slate-200 pt-4 text-xs leading-5 text-slate-500">
-            RAG索引がない機能は、元ページ右下の「RAG用の概要を作る」から生成できます。
-          </div>
         </aside>
 
         <section>
@@ -202,6 +185,6 @@ export default function RagIndexPage() {
           />
         </section>
       </div>
-    </main>
+    </div>
   )
 }

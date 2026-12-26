@@ -194,6 +194,38 @@ export class EntityJsonController {
     return withWarnings(bundle, warnings);
   }
 
+  @Get('dfd-diagrams/:id/json')
+  @ApiOperation({ summary: 'DFD1枚を図の id で DfdBundle として取得（追加の図はこちら）' })
+  @ApiParam({ name: 'id', description: 'DFDの図ID' })
+  async getDfdDiagramJson(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id') id: string,
+  ): Promise<DfdBundle> {
+    const result = await this.entityJson.getDfdBundleById(id);
+    if (!result) throw new EntityNotFoundError('DfdDiagram', id);
+    await this.assertProjectAccess(result.projectId, user, 'view');
+    return result.bundle;
+  }
+
+  @Put('dfd-diagrams/:id/json')
+  @ApiOperation({ summary: 'DFD1枚を図の id で DfdBundle に丸ごと置換（追加の図はこちら）' })
+  @ApiParam({ name: 'id', description: 'DFDの図ID' })
+  async putDfdDiagramJson(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id') id: string,
+    @Body() body: BundleBody,
+  ): Promise<DfdBundle> {
+    const diagram = await this.prisma.dfdDiagram.findUnique({
+      where: { id },
+      select: { projectId: true },
+    });
+    if (!diagram) throw new EntityNotFoundError('DfdDiagram', id);
+    await this.assertProjectAccess(diagram.projectId, user, 'edit');
+    const { warnings } = await this.entityJson.replaceDfdById(id, body as unknown as DfdBundle);
+    const result = await this.entityJson.getDfdBundleById(id);
+    return withWarnings(result!.bundle, warnings);
+  }
+
   // ========================================================================
   // イシューツリー
   // ========================================================================

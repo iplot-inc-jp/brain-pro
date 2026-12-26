@@ -16,8 +16,7 @@ import {
   Plus,
   UserPlus,
   Pencil,
-  X,
-  Save,
+    Save,
   UserCog,
   Users,
   Crown,
@@ -56,12 +55,15 @@ import {
   setDomainAssignments,
 } from '@/lib/stakeholders';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
+import { PickField } from '@/components/ui/pick-field';
+import { textOptions } from '@/lib/pick-options';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 import { listRisks, type Risk } from '@/lib/risks';
 import { useTableSort } from '@/lib/use-table-sort';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { RaciMatrix } from './raci-matrix';
 import { StakeholderDetailPanel } from './stakeholder-detail-panel';
+import { RecordModal, primaryButton, subtleButton, useGuardedClose } from '@/components/records/record-modal';
 
 // 編集モーダルに出す全フィールド（表示順とラベル・複数行可否）。
 const STAKEHOLDER_FIELDS: {
@@ -334,6 +336,7 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
     setModalOpen(false);
     setEditId(null);
   };
+  const tryClose = useGuardedClose(modalOpen, [draft, assignDraft], closeModal);
 
   const setDraftField = (key: string, value: string) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -1111,241 +1114,200 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
 
       {/* 編集／追加モーダル（全項目） */}
       {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={closeModal}
-        >
-          <div
-            className="max-h-[85vh] w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
-              <h3 className="text-sm font-semibold text-[#050f3e]">
-                {editId
+        <RecordModal
+          wide
+          title={editId
                   ? `${draft.name || '（無名）'} を編集`
                   : 'ステークホルダーを追加'}
-              </h3>
-              <button
-                type="button"
-                onClick={closeModal}
-                className="rounded p-1 text-gray-500 hover:bg-gray-100"
-                aria-label="閉じる"
-              >
-                <X className="h-4 w-4" />
+          onClose={tryClose}
+          footer={
+            <>
+              {actionError && <p role="alert" className="mr-auto text-sm text-rose-600">{actionError}</p>}
+              <button type="button" onClick={tryClose} className={subtleButton}>キャンセル</button>
+              <button type="button" onClick={handleSaveModal} disabled={saving} className={primaryButton}>
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                保存
               </button>
-            </div>
-
-            <div className="max-h-[60vh] space-y-3 overflow-auto px-5 py-4">
-              <datalist id="sm-role-options">
-                {roleNames.map((name) => (
-                  <option key={name} value={name} />
-                ))}
-              </datalist>
-              {STAKEHOLDER_FIELDS.map((f) => {
-                const value = draft[f.key as string] ?? '';
-                if (f.kind === 'influence' || f.kind === 'support') {
-                  const levels =
-                    f.kind === 'influence' ? INFLUENCE_LEVELS : SUPPORT_LEVELS;
-                  return (
-                    <div key={f.key as string} className="space-y-1">
-                      <label className="block text-[11px] font-medium text-gray-500">
-                        {f.label}
-                      </label>
-                      <select
-                        value={pickLevel(value, levels)}
-                        onChange={(e) =>
-                          setDraftField(f.key as string, e.target.value)
-                        }
-                        className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      >
-                        <option value="">（未設定）</option>
-                        {levels.map((lv) => (
-                          <option key={lv} value={lv}>
-                            {lv}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  );
-                }
-                if (f.kind === 'side') {
-                  const current = normalizeSide(value || null);
-                  return (
-                    <div key={f.key as string} className="space-y-1">
-                      <label className="block text-[11px] font-medium text-gray-500">
-                        {f.label}
-                      </label>
-                      <div className="flex gap-1.5">
-                        {(['INTERNAL', 'EXTERNAL'] as Side[]).map((sd) => (
-                          <button
-                            key={sd}
-                            type="button"
-                            onClick={() => setDraftField(f.key as string, sd)}
-                            className={`flex-1 rounded-md border px-2.5 py-1.5 text-sm font-medium transition-colors ${
-                              current === sd
-                                ? sd === 'INTERNAL'
-                                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                                  : 'border-blue-300 bg-blue-50 text-blue-800'
-                                : 'border-gray-200 bg-white text-gray-400 hover:bg-gray-50'
-                            }`}
-                          >
-                            {sideMeta[sd].label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                }
-                if (f.kind === 'role') {
-                  return (
-                    <div key={f.key as string} className="space-y-1">
-                      <label className="block text-[11px] font-medium text-gray-500">
-                        {f.label}
-                      </label>
-                      <input
-                        type="text"
-                        list="sm-role-options"
-                        value={value}
-                        onChange={(e) =>
-                          setDraftField(f.key as string, e.target.value)
-                        }
-                        placeholder={f.label}
-                        className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                      {roleNames.length > 0 && (
-                        <p className="text-[10px] text-gray-400">
-                          ロール名を選ぶと「役割と責任」のそのロールにまとめられます。
-                        </p>
-                      )}
-                    </div>
-                  );
-                }
+            </>
+          }
+        >
+            <div className="grid gap-3 sm:grid-cols-2">
+            {STAKEHOLDER_FIELDS.map((f) => {
+              const value = draft[f.key as string] ?? '';
+              if (f.kind === 'influence' || f.kind === 'support') {
+                const levels =
+                  f.kind === 'influence' ? INFLUENCE_LEVELS : SUPPORT_LEVELS;
                 return (
                   <div key={f.key as string} className="space-y-1">
                     <label className="block text-[11px] font-medium text-gray-500">
                       {f.label}
-                      {f.key === 'name' && (
-                        <span className="ml-1 text-rose-500">*</span>
-                      )}
                     </label>
-                    {f.multiline ? (
-                      <textarea
-                        value={value}
-                        onChange={(e) =>
-                          setDraftField(f.key as string, e.target.value)
-                        }
-                        rows={2}
-                        placeholder={f.label}
-                        className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    ) : (
-                      <input
-                        type="text"
-                        value={value}
-                        onChange={(e) =>
-                          setDraftField(f.key as string, e.target.value)
-                        }
-                        placeholder={f.label}
-                        className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
+                    <select
+                      value={pickLevel(value, levels)}
+                      onChange={(e) =>
+                        setDraftField(f.key as string, e.target.value)
+                      }
+                      className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    >
+                      <option value="">（未設定）</option>
+                      {levels.map((lv) => (
+                        <option key={lv} value={lv}>
+                          {lv}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              }
+              if (f.kind === 'side') {
+                const current = normalizeSide(value || null);
+                return (
+                  <div key={f.key as string} className="space-y-1">
+                    <label className="block text-[11px] font-medium text-gray-500">
+                      {f.label}
+                    </label>
+                    <div className="flex gap-1.5">
+                      {(['INTERNAL', 'EXTERNAL'] as Side[]).map((sd) => (
+                        <button
+                          key={sd}
+                          type="button"
+                          onClick={() => setDraftField(f.key as string, sd)}
+                          className={`flex-1 rounded-md border px-2.5 py-1.5 text-sm font-medium transition-colors ${
+                            current === sd
+                              ? sd === 'INTERNAL'
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                                : 'border-blue-300 bg-blue-50 text-blue-800'
+                              : 'border-gray-200 bg-white text-gray-400 hover:bg-gray-50'
+                          }`}
+                        >
+                          {sideMeta[sd].label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+              if (f.kind === 'role') {
+                return (
+                  <div key={f.key as string} className="space-y-1">
+                    <label className="block text-[11px] font-medium text-gray-500">
+                      {f.label}
+                    </label>
+                    <PickField
+                      label={f.label}
+                      options={textOptions(roleNames)}
+                      value={value}
+                      onChange={(v) => setDraftField(f.key as string, v)}
+                      emptyLabel="（未設定）"
+                      allowNew
+                    />
+                    {roleNames.length > 0 && (
+                      <p className="text-[10px] text-gray-400">
+                        ロール名を選ぶと「役割と責任」のそのロールにまとめられます。
+                      </p>
                     )}
                   </div>
                 );
-              })}
-              {/* 担当領域（RACI）。保存時に setDomainAssignments で replace-all */}
-              {assignmentsReady && domains.length > 0 && (
-                <div className="space-y-1.5 border-t border-gray-100 pt-3">
+              }
+              return (
+                <div key={f.key as string} className="space-y-1">
                   <label className="block text-[11px] font-medium text-gray-500">
-                    担当領域（RACI）
+                    {f.label}
+                    {f.key === 'name' && (
+                      <span className="ml-1 text-rose-500">*</span>
+                    )}
                   </label>
-                  <p className="text-[10px] text-gray-400">
-                    領域ごとに R(実行) / A(説明責任) / C(相談) / I(報告)
-                    を選びます（PMBOK: A は各領域に1人）。保存ボタンでまとめて反映されます。
-                  </p>
-                  <div className="space-y-1">
-                    {domainTreeRows.map(({ row: d, depth }) => {
-                      const cur = assignDraft[d.id] ?? '';
-                      return (
-                        <div
-                          key={d.id}
-                          className="flex items-center justify-between gap-2"
-                          style={{ paddingLeft: `${depth * 16}px` }}
-                        >
-                          <span
-                            className={`min-w-0 truncate text-xs ${
-                              depth > 0
-                                ? 'text-gray-600'
-                                : 'font-medium text-gray-800'
-                            }`}
-                            title={d.name}
-                          >
-                            {d.name}
-                          </span>
-                          <div className="flex shrink-0 gap-1">
-                            {(['', 'R', 'A', 'C', 'I'] as (Raci | '')[]).map(
-                              (r) => (
-                                <button
-                                  key={r || 'none'}
-                                  type="button"
-                                  onClick={() =>
-                                    setAssignDraft((prev) => ({
-                                      ...prev,
-                                      [d.id]: r,
-                                    }))
-                                  }
-                                  className={`h-6 min-w-[30px] rounded border px-1 text-[10px] font-bold transition-colors ${
-                                    cur === r
-                                      ? r === ''
-                                        ? 'border-gray-400 bg-gray-100 text-gray-600'
-                                        : raciMeta[r].chip
-                                      : 'border-gray-200 bg-white text-gray-400 hover:bg-gray-50'
-                                  }`}
-                                  title={
-                                    r === ''
-                                      ? '割当なし'
-                                      : `${r}（${raciMeta[r].label}）`
-                                  }
-                                >
-                                  {r === '' ? 'なし' : r === 'A' ? '★A' : r}
-                                </button>
-                              ),
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                  {f.multiline ? (
+                    <textarea
+                      value={value}
+                      onChange={(e) =>
+                        setDraftField(f.key as string, e.target.value)
+                      }
+                      rows={2}
+                      placeholder={f.label}
+                      className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={value}
+                      onChange={(e) =>
+                        setDraftField(f.key as string, e.target.value)
+                      }
+                      placeholder={f.label}
+                      className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  )}
                 </div>
-              )}
-              {actionError && (
-                <p className="text-xs text-rose-600">{actionError}</p>
-              )}
+              );
+            })}
             </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-gray-200 px-5 py-3">
-              <button
-                type="button"
-                onClick={closeModal}
-                className="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveModal}
-                disabled={saving}
-                className="flex items-center gap-1.5 rounded-md bg-[#050f3e] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                保存
-              </button>
-            </div>
-          </div>
-        </div>
+            {/* 担当領域（RACI）。保存時に setDomainAssignments で replace-all */}
+            {assignmentsReady && domains.length > 0 && (
+              <div className="space-y-1.5 border-t border-gray-100 pt-3">
+                <label className="block text-[11px] font-medium text-gray-500">
+                  担当領域（RACI）
+                </label>
+                <p className="text-[10px] text-gray-400">
+                  領域ごとに R(実行) / A(説明責任) / C(相談) / I(報告)
+                  を選びます（PMBOK: A は各領域に1人）。保存ボタンでまとめて反映されます。
+                </p>
+                <div className="space-y-1">
+                  {domainTreeRows.map(({ row: d, depth }) => {
+                    const cur = assignDraft[d.id] ?? '';
+                    return (
+                      <div
+                        key={d.id}
+                        className="flex items-center justify-between gap-2"
+                        style={{ paddingLeft: `${depth * 16}px` }}
+                      >
+                        <span
+                          className={`min-w-0 truncate text-xs ${
+                            depth > 0
+                              ? 'text-gray-600'
+                              : 'font-medium text-gray-800'
+                          }`}
+                          title={d.name}
+                        >
+                          {d.name}
+                        </span>
+                        <div className="flex shrink-0 gap-1">
+                          {(['', 'R', 'A', 'C', 'I'] as (Raci | '')[]).map(
+                            (r) => (
+                              <button
+                                key={r || 'none'}
+                                type="button"
+                                onClick={() =>
+                                  setAssignDraft((prev) => ({
+                                    ...prev,
+                                    [d.id]: r,
+                                  }))
+                                }
+                                className={`h-6 min-w-[30px] rounded border px-1 text-[10px] font-bold transition-colors ${
+                                  cur === r
+                                    ? r === ''
+                                      ? 'border-gray-400 bg-gray-100 text-gray-600'
+                                      : raciMeta[r].chip
+                                    : 'border-gray-200 bg-white text-gray-400 hover:bg-gray-50'
+                                }`}
+                                title={
+                                  r === ''
+                                    ? '割当なし'
+                                    : `${r}（${raciMeta[r].label}）`
+                                }
+                              >
+                                {r === '' ? 'なし' : r === 'A' ? '★A' : r}
+                              </button>
+                            ),
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+        </RecordModal>
       )}
 
       {/* 人単位ビュー（詳細サイドパネル） */}

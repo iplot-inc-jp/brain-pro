@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { HelpCircle, Keyboard } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useHeaderMenuItem } from '@/components/ui/header-menu'
 import {
   Dialog,
   DialogContent,
@@ -24,15 +25,25 @@ export function HowToPanel({
   open?: boolean
   onOpenChange?: (open: boolean) => void
 }) {
+  const [ownOpen, setOwnOpen] = React.useState(false)
+  const setOpen = onOpenChange ?? setOwnOpen
+  const inMenu = useHeaderMenuItem({
+    menu: 'help',
+    label: '操作方法',
+    icon: HelpCircle,
+    onSelect: () => setOpen(true),
+  })
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5">
-          <HelpCircle className="w-4 h-4" aria-hidden="true" />
-          操作方法
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="bg-white text-gray-900 max-w-md">
+    <Dialog open={open ?? ownOpen} onOpenChange={setOpen}>
+      {!inMenu && (
+        <DialogTrigger asChild>
+          <Button variant="outline" size="sm" className="gap-1.5">
+            <HelpCircle className="w-4 h-4" aria-hidden="true" />
+            操作方法
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

@@ -38,7 +38,7 @@ import {
 export { ragActionPresentation } from './rag-action-state'
 
 const toneClass: Record<RagActionTone, string> = {
-  neutral: 'border-slate-700 bg-slate-950 text-slate-100 hover:bg-slate-900',
+  neutral: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50',
   running: 'border-sky-300 bg-sky-50 text-sky-800',
   fresh: 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
   stale: 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100',
@@ -110,8 +110,9 @@ export function RagSummaryAction({
     setJobId(null)
   }, [jobId, job.polling, job.error])
 
-  if (!route) return null
-  const presentation = ragActionPresentation({ supported: route.supported, state, canEdit })
+  // 概要を作れないページでは、押せる操作が無いので何も出さない
+  if (!route?.supported) return null
+  const presentation = ragActionPresentation({ supported: true, state, canEdit })
   const Icon = state === 'RUNNING' || state === 'LOADING'
     ? Loader2
     : state === 'FRESH'
@@ -123,7 +124,7 @@ export function RagSummaryAction({
           : Sparkles
 
   const start = async () => {
-    if (!route.supported || !route.featureType || presentation.disabled) return
+    if (!route.featureType || presentation.disabled) return
     setError(null)
     setState('RUNNING')
     try {
@@ -135,27 +136,22 @@ export function RagSummaryAction({
     }
   }
 
-  if (!route.supported) {
-    return (
-      <div className={`fixed bottom-5 right-5 z-40 inline-flex h-9 items-center gap-2 rounded-full border px-3 text-xs font-medium ${toneClass.unsupported}`}>
-        <DatabaseZap className="h-3.5 w-3.5" />
-        {presentation.label}
-      </div>
-    )
-  }
-
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <button
           type="button"
-          className={`fixed bottom-5 right-5 z-40 inline-flex h-10 items-center gap-2 rounded-full border px-4 text-xs font-semibold shadow-[0_8px_30px_rgba(15,23,42,0.12)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:ring-offset-2 ${toneClass[presentation.tone]}`}
+          aria-label={presentation.label}
+          title={presentation.label}
+          className={`inline-flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-full border px-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${toneClass[presentation.tone]}`}
         >
-          <Icon className={`h-4 w-4 ${state === 'RUNNING' || state === 'LOADING' ? 'animate-spin' : ''}`} />
-          {presentation.label}
+          <Icon className={`h-3.5 w-3.5 ${state === 'RUNNING' || state === 'LOADING' ? 'animate-spin' : ''}`} />
+          <span data-rag-label className="hidden pr-1 lg:inline">
+            {presentation.label}
+          </span>
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-xl overflow-hidden border-slate-200 p-0">
+      <DialogContent className="max-w-xl border-slate-200" bodyClassName="gap-0 p-0 sm:p-0">
         <div className="border-b border-slate-200 bg-slate-950 px-6 py-5 text-slate-50">
           <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
             <DatabaseZap className="h-3.5 w-3.5 text-cyan-300" />
@@ -205,7 +201,7 @@ export function RagSummaryAction({
           ) : null}
         </div>
 
-        <DialogFooter className="border-t border-slate-100 bg-slate-50 px-6 py-4">
+        <DialogFooter className="bottom-0 mx-0 mb-0 bg-slate-50 px-6 py-4 sm:bottom-0 sm:mx-0 sm:mb-0">
           {!canEdit ? <span className="mr-auto self-center text-xs text-slate-500">閲覧権限では再生成できません</span> : null}
           <Button variant="outline" onClick={() => setOpen(false)}>閉じる</Button>
           <Button onClick={() => void start()} disabled={presentation.disabled}>

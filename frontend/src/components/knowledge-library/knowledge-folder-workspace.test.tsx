@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { pick } from '@/components/ui/pick-field.fixture'
 import { KnowledgeFolderWorkspace } from './knowledge-folder-workspace'
 import { knowledgeLibraryApi } from '@/lib/knowledge-library'
 
@@ -60,7 +61,7 @@ describe('KnowledgeFolderWorkspace', () => {
     await screen.findByText('文書A')
 
     fireEvent.change(screen.getByLabelText('新しいフォルダ名'), { target: { value: 'レビュー' } })
-    fireEvent.change(screen.getByLabelText('作成先'), { target: { value: 'f1' } })
+    await pick('作成先', '設計')
     fireEvent.click(screen.getByRole('button', { name: 'フォルダを作成' }))
     await waitFor(() => expect(knowledgeLibraryApi.createFolder).toHaveBeenCalledWith('p1', { name: 'レビュー', parentId: 'f1' }))
 
@@ -69,7 +70,7 @@ describe('KnowledgeFolderWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: '名前を保存' }))
     await waitFor(() => expect(knowledgeLibraryApi.updateFolder).toHaveBeenCalledWith('p1', 'f2', { name: '基本設計' }))
 
-    fireEvent.change(screen.getByLabelText('移動先'), { target: { value: 'ROOT' } })
+    await pick('移動先', 'ルート')
     fireEvent.click(screen.getByRole('button', { name: 'フォルダを移動' }))
     await waitFor(() => expect(knowledgeLibraryApi.updateFolder).toHaveBeenCalledWith('p1', 'f2', { parentId: null }))
 

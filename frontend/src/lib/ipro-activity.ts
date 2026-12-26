@@ -35,6 +35,8 @@ export interface ActivityHistoryItem {
   eventId: string
   metadata: unknown
   messageId: string | null
+  /** 'crm' = 会社の CRM受信箱から割り当てられたもの */
+  origin?: string | null
 }
 
 export interface ActivityHistoryPage {
@@ -92,6 +94,7 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const PLATFORM_LABELS: Record<string, string> = {
   slack: 'Slack',
+  chatwork: 'Chatwork',
   line: 'LINE',
   lineworks: 'LINE WORKS',
   linear: 'Linear',

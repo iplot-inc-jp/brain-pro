@@ -6,7 +6,7 @@ import { Prisma } from '@prisma/client';
  *
  * schema.prisma（DMMF）どおりに @@unique・外部キー・onDelete を効かせ、Postgres の
  * 「1 文でも失敗したらトランザクション全体が中断し、以後の文は失敗、COMMIT しても保存されない」
- * 挙動と SAVEPOINT を再現する。取り込み系の「成功と返したのに保存されていない」類の
+ * 挙動と SAVEPOINT、実行時に作る部分索引（CREATE UNIQUE INDEX … WHERE …）を再現する。取り込み系の「成功と返したのに保存されていない」類の
  * 不具合を DB 無しで確かめるためのもの。
  */
 
@@ -41,6 +41,7 @@ export class FakePrisma {
   private aborted = false;
   private inTx = false;
   private savepoints: Array<{ name: string; data: Map<string, Map<string, Row>> }> = [];
+  private partialIndexes = new Map<string, { model: string; fields: string[]; covers: (r: Row) => boolean }>();
   /** 発行した文の数（SAVEPOINT を含む） */
   statements = 0;
 
@@ -68,8 +69,40 @@ export class FakePrisma {
     return this.tableOf(model).get(id);
   }
 
+  /** 今ある部分索引の名前 */
+  indexNames(): string[] {
+    return [...this.partialIndexes.keys()];
+  }
+
+  /** 部分索引を作る・消す文。該当しなければ false */
+  private runIndexSql(sql: string): boolean {
+    const drop = sql.match(/^DROP INDEX IF EXISTS "(\w+)"$/);
+    if (drop) {
+      this.partialIndexes.delete(drop[1]);
+      return true;
+    }
+    const create = sql.match(/^CREATE UNIQUE INDEX IF NOT EXISTS "(\w+)" ON "(\w+)" \("(\w+)"\) WHERE (.+)$/);
+    if (!create) return false;
+    const [, name, table, column, where] = create;
+    if (this.partialIndexes.has(name)) return true;
+    const [model, m] = [...MODELS].find(([, x]) => x.dbName === table)!;
+    const field = (dbName: string) => m.fields.find((f) => (f.dbName ?? f.name) === dbName)!.name;
+    const tests = where.split(' AND ').map((part) => {
+      const [, col, rule] = part.match(/^"(\w+)" (IS NULL|= false)$/)!;
+      return (r: Row) => r[field(col)] === (rule === 'IS NULL' ? null : false);
+    });
+    const index = { model, fields: [field(column)], covers: (r: Row) => tests.every((t) => t(r)) };
+    const keys = this.rows(model).filter(index.covers).map((r) => r[index.fields[0]]);
+    if (new Set(keys).size !== keys.length) {
+      throw dbError('P2010', `could not create unique index "${name}" (23505)`);
+    }
+    this.partialIndexes.set(name, index);
+    return true;
+  }
+
   async $executeRawUnsafe(sql: string): Promise<number> {
     this.statements++;
+    if (this.runIndexSql(sql)) return 0;
     const m = sql.match(/^(SAVEPOINT|ROLLBACK TO SAVEPOINT|RELEASE SAVEPOINT) (\w+)$/);
     if (!m) throw new Error(`unsupported sql: ${sql}`);
     if (!this.inTx) throw dbError('P2010', 'SAVEPOINT can only be used in transaction blocks');
@@ -210,6 +243,13 @@ export class FakePrisma {
       ...m.fields.filter((f) => f.isUnique).map((f) => [f.name]),
     ];
     for (const r of rows) {
+      for (const index of this.partialIndexes.values()) {
+        if (index.model !== model || !index.covers(r)) continue;
+        const same = this.rows(model).some(
+          (o) => o.id !== r.id && index.covers(o) && index.fields.every((k) => o[k] === r[k]),
+        );
+        if (same) throw dbError('P2002', 'Unique constraint failed', { target: index.fields });
+      }
       for (const u of uniques) {
         if (u.some((k) => r[k] === null)) continue;
         for (const other of this.tableOf(model).values()) {
@@ -248,6 +288,10 @@ export class FakePrisma {
       if (f.kind === 'object') {
         const target = this.related(model, row, f);
         const list = Array.isArray(target) ? target : target ? [target] : [];
+        if (f.isList && cond.none) {
+          if (list.some((t) => this.matches(lower(f.type), t, cond.none))) return false;
+          continue;
+        }
         const inner = f.isList ? cond.some : cond;
         if (!list.some((t) => this.matches(lower(f.type), t, inner))) return false;
         continue;
@@ -288,6 +332,15 @@ export class FakePrisma {
     const base: Row = args?.select ? {} : { ...row };
     for (const [k, v] of Object.entries(pick ?? {}) as Array<[string, any]>) {
       if (!v) continue;
+      if (k === '_count') {
+        base._count = Object.fromEntries(
+          Object.keys(v.select).map((name) => {
+            const rel = this.fields(model).find((x) => x.name === name)!;
+            return [name, (this.related(model, row, rel) as Row[]).length];
+          }),
+        );
+        continue;
+      }
       const f = this.fields(model).find((x) => x.name === k);
       if (!f) throw validationError(`Unknown field \`${k}\`.`);
       if (f.kind !== 'object') {
@@ -401,7 +454,20 @@ export class FakePrisma {
       create: (args: any) =>
         this.run(() => this.shape(model, this.insert(model, [args.data])[0], args)),
       createMany: (args: any) =>
-        this.run(() => ({ count: this.insert(model, [args.data].flat()).length })),
+        this.run(() => {
+          const inputs = [args.data].flat();
+          if (!args.skipDuplicates) return { count: this.insert(model, inputs).length };
+          // ON CONFLICT DO NOTHING: 重なる行だけを飛ばす
+          const added = inputs.filter((input: Row) => {
+            try {
+              return this.insert(model, [input]);
+            } catch (e) {
+              if ((e as { code?: string }).code === 'P2002') return false;
+              throw e;
+            }
+          });
+          return { count: added.length };
+        }),
       update: (args: any) =>
         this.run(() => {
           const r = one(args.where);

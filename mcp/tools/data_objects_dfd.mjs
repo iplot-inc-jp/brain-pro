@@ -8,7 +8,7 @@ import { wrap } from '../lib/api.mjs';
 export function registerTools(server, call) {
   server.tool(
     'dfd_level1_get',
-    'プロジェクトの第1レベルDFDを取得する（get-or-create。無ければ空の図を作って返す）。',
+    'プロジェクトの第1レベルDFD（全体の図）を取得する（get-or-create。無ければ空の図を作って返す）。追加した図は dfd_diagram_list から選ぶ。',
     {
       projectId: z.string().describe('プロジェクトID'),
     },
@@ -43,10 +43,61 @@ export function registerTools(server, call) {
   );
 
   server.tool(
+    'dfd_diagram_list',
+    'プロジェクトの DFD をすべて一覧する。kind は MAIN=プロジェクト全体の図（1枚。dfd_level1_sync で同期）/ ' +
+      'EXTRA=追加した手描きの図（何枚でも）/ FLOW=業務フローごとの図（dfd_level2_sync で同期）。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+    },
+    wrap(({ projectId }) => call('GET', `/projects/${projectId}/dfd-diagrams`)),
+  );
+
+  server.tool(
+    'dfd_diagram_create',
+    'DFD を1枚追加する（kind=EXTRA）。空の図ができるので、dfd_node_add と dfd_dataflow_add で描く。業務フローとは同期しない。' +
+      'copyFromId を渡すと、その図のノード・矢印・付箋・画像を写した図になる。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+      title: z.string().describe('図の題名（1〜200文字。例: 出荷まわり）'),
+      copyFromId: z.string().optional().describe('写す元の図ID（同じプロジェクトの図。dfd_diagram_list で取得）'),
+    },
+    wrap(({ projectId, ...body }) => call('POST', `/projects/${projectId}/dfd-diagrams`, { body })),
+  );
+
+  server.tool(
+    'dfd_diagram_get',
+    'DFD を1枚、図IDで取得する（ノードと矢印を含む）。',
+    {
+      diagramId: z.string().describe('DFD図ID（dfd_diagram_list で取得）'),
+    },
+    wrap(({ diagramId }) => call('GET', `/dfd-diagrams/${diagramId}`)),
+  );
+
+  server.tool(
+    'dfd_diagram_update',
+    'DFD の題名と並び順を変える。渡した項目だけが変わる。',
+    {
+      diagramId: z.string().describe('DFD図ID'),
+      title: z.string().optional().describe('図の題名（1〜200文字）'),
+      order: z.number().int().min(0).optional().describe('追加した図の並び順（0以上）'),
+    },
+    wrap(({ diagramId, ...body }) => call('PATCH', `/dfd-diagrams/${diagramId}`, { body })),
+  );
+
+  server.tool(
+    'dfd_diagram_delete',
+    '追加した DFD（kind=EXTRA）を中身ごと削除する。元に戻せない。全体の図と業務フローの図は削除できない。',
+    {
+      diagramId: z.string().describe('DFD図ID'),
+    },
+    wrap(({ diagramId }) => call('DELETE', `/dfd-diagrams/${diagramId}`)),
+  );
+
+  server.tool(
     'dfd_node_add',
     'DFDノード（プロセス/データストア/外部実体）を手動追加する。更新・削除は record_update / record_delete（type=dfd_node）。',
     {
-      diagramId: z.string().describe('DFD図ID（dfd_level1_get / dfd_level2_get で取得）'),
+      diagramId: z.string().describe('DFD図ID（dfd_diagram_list / dfd_level1_get / dfd_level2_get で取得。追加した図も可）'),
       label: z.string().describe('ノードのラベル'),
       kind: z
         .enum(['FUNCTION', 'EXTERNAL_ENTITY', 'DATA_STORE'])
@@ -64,7 +115,7 @@ export function registerTools(server, call) {
     'DFDのデータフロー（矢印）を追加する。dataItem が矢印のラベル（流れるデータ名）。' +
       '更新・削除は record_update / record_delete（type=dfd_dataflow）。',
     {
-      diagramId: z.string().describe('DFD図ID'),
+      diagramId: z.string().describe('DFD図ID（追加した図も可）'),
       sourceNodeId: z.string().describe('接続元DFDノードID'),
       targetNodeId: z.string().describe('接続先DFDノードID'),
       dataItem: z.string().optional().describe('流れるデータ名（矢印のラベル）'),
@@ -139,7 +190,7 @@ export function registerTools(server, call) {
 
   server.tool(
     'data_object_import_from_dfd',
-    '第1レベルDFDのデータストアからデータオブジェクトを冪等に取り込む（DFD→オブジェクトの橋渡し）。',
+    '全体のDFDと追加したDFDのデータストアから、データオブジェクトを冪等に取り込む（DFD→オブジェクトの橋渡し）。業務フローごとのDFDは対象外。',
     {
       projectId: z.string().describe('プロジェクトID'),
     },

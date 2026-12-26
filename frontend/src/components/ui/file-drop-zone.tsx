@@ -34,6 +34,8 @@ export interface FileDropZoneProps {
   /** アップロード中表示（Loader2）。操作も無効化。 */
   busy?: boolean;
   className?: string;
+  /** ファイル選択欄の読み上げ名。 */
+  inputLabel?: string;
   /** 通常時のカスタム文言・内容（未指定なら既定文言）。 */
   children?: ReactNode;
 }
@@ -63,6 +65,7 @@ export function FileDropZone({
   disabled = false,
   busy = false,
   className,
+  inputLabel,
   children,
 }: FileDropZoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -164,6 +167,7 @@ export function FileDropZone({
       <input
         ref={inputRef}
         type="file"
+        aria-label={inputLabel}
         accept={accept}
         multiple={multiple}
         disabled={!interactive}

@@ -20,7 +20,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PickField } from '@/components/ui/pick-field';
 import { Textarea } from '@/components/ui/textarea';
+import { flowOptions, roleOptions, systemOptions } from '@/lib/pick-options';
 import type { InformationType } from '@/lib/dfd';
 import type { SystemMaster } from '@/lib/masters';
 import {
@@ -230,7 +232,7 @@ export function KpiEditModal({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>{isCreate ? 'KPIを新規作成' : 'KPIを編集'}</DialogTitle>
         </DialogHeader>
@@ -266,33 +268,23 @@ export function KpiEditModal({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">ASIS業務フロー</Label>
-              <select
+              <PickField
+                label="ASIS業務フロー"
+                options={flowOptions(asisFlows)}
                 value={asisFlowId}
-                onChange={(e) => setAsisFlowId(e.target.value)}
-                className={selectClass}
-              >
-                <option value="">指定なし</option>
-                {asisFlows.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setAsisFlowId}
+                emptyLabel="指定なし"
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">TOBE業務フロー</Label>
-              <select
+              <PickField
+                label="TOBE業務フロー"
+                options={flowOptions(tobeFlows)}
                 value={tobeFlowId}
-                onChange={(e) => setTobeFlowId(e.target.value)}
-                className={selectClass}
-              >
-                <option value="">指定なし</option>
-                {tobeFlows.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setTobeFlowId}
+                emptyLabel="指定なし"
+              />
             </div>
           </div>
 
@@ -300,33 +292,23 @@ export function KpiEditModal({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs">対象システム</Label>
-              <select
+              <PickField
+                label="対象システム"
+                options={systemOptions(systems)}
                 value={systemId}
-                onChange={(e) => setSystemId(e.target.value)}
-                className={selectClass}
-              >
-                <option value="">なし</option>
-                {systems.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setSystemId}
+                emptyLabel="なし"
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-xs">責任者ロール</Label>
-              <select
+              <PickField
+                label="責任者ロール"
+                options={roleOptions(roles)}
                 value={ownerRoleId}
-                onChange={(e) => setOwnerRoleId(e.target.value)}
-                className={selectClass}
-              >
-                <option value="">なし</option>
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setOwnerRoleId}
+                emptyLabel="なし"
+              />
             </div>
           </div>
 

@@ -74,16 +74,5 @@ export default function OverviewMatrixEditorPage() {
     );
   }
 
-  return (
-    <div className="space-y-4">
-      <Link
-        href={listHref}
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ChevronLeft className="h-4 w-4" />
-        俯瞰思考一覧へ
-      </Link>
-      <OverviewMatrixEditor matrixId={matrixId} snapshot={snapshot} />
-    </div>
-  );
+  return <OverviewMatrixEditor matrixId={matrixId} snapshot={snapshot} backHref={listHref} />;
 }

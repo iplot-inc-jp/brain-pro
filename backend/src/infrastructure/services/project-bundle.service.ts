@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../persistence/prisma/prisma.service';
+import { dropLegacyDfdIndex } from '../persistence/dfd-diagram-index';
 import {
   BundleImporter,
   BundleRow,
@@ -470,11 +471,13 @@ export const SECTIONS: SectionSpec[] = [
       {
         model: 'dfdDiagram',
         includeProjectId: true,
-        fks: [{ field: 'flowId', required: false }],
-        // [projectId, flowId] と flowId @unique。flowId が null の図（第1レベル）は DB 上は
-        // 何枚でも作れるが、画面は 1 プロジェクト 1 枚しか開けないため同じ図とみなす。
+        // 業務フローの図は、フローが無ければ取り込まない（全体の図の2枚目になってしまう）
+        fks: [{ field: 'flowId', required: true }],
+        // 全体の図（flowId=null）は 1 プロジェクト 1 枚なので、null 同士を同じ図とみなす。
+        // 追加の図（isExtra）は何枚でもあるので、id が同じときだけ同じ図とみなす。
         uniqueBy: ['flowId'],
         uniqueNullMatches: true,
+        idOnlyIf: 'isExtra',
       },
       {
         model: 'dfdNode',
@@ -484,6 +487,7 @@ export const SECTIONS: SectionSpec[] = [
           { field: 'refNodeId', required: false },
           { field: 'dataObjectId', required: false },
         ],
+        matchByIdWithin: 'diagramId',
       },
       {
         model: 'dfdFlow',
@@ -493,10 +497,12 @@ export const SECTIONS: SectionSpec[] = [
           { field: 'targetNodeId', required: true },
           { field: 'informationTypeId', required: false },
         ],
+        matchByIdWithin: 'diagramId',
       },
       {
         model: 'dfdAnnotation',
         fks: [{ field: 'diagramId', required: true }],
+        matchByIdWithin: 'diagramId',
       },
     ],
   },
@@ -896,7 +902,16 @@ export const SECTIONS: SectionSpec[] = [
       {
         model: 'meetingDocument',
         includeProjectId: true,
-        fks: [{ field: 'meetingId', required: true }],
+        fks: [
+          { field: 'meetingId', required: true },
+          { field: 'occurrenceId', required: false },
+          {
+            field: 'attachmentId',
+            required: true,
+            needsBody:
+              'ファイルの本体は取り込めないため、ファイルの資料 {n} 件を飛ばしました。取り込んだ先でアップロードし直してください',
+          },
+        ],
       },
     ],
   },
@@ -966,6 +981,7 @@ export const SECTIONS: SectionSpec[] = [
           },
           { field: 'attachmentId', required: false },
         ],
+        matchByIdWithin: 'diagramId',
       },
       {
         model: 'nodeAttachment',
@@ -1016,6 +1032,8 @@ export const EXCLUDED_PROJECT_MODELS: Record<string, string> = {
   iproActivityRoom: '外部チャットの取り込みデータ',
   iproActivityMessage: '外部チャットの取り込みデータ',
   iproActivityDocument: '外部チャットの取り込みデータ',
+  crmCompany: '会社の CRM受信箱（プロジェクトの中身ではない）',
+  crmInboxThread: '会社の CRM受信箱（プロジェクトの中身ではない）',
   externalMaterialImport: '取り込みログ',
   ingestionBatch: '取り込みログ',
   ingestionFile: '取り込みログ',
@@ -1124,6 +1142,7 @@ const FK_TARGET_MODEL: Record<string, string> = {
   meetingId: 'meeting',
   reviewMeetingId: 'meeting',
   meetingOccurrenceId: 'meetingOccurrence',
+  occurrenceId: 'meetingOccurrence',
   inquiryId: 'inquiry',
   supersedesId: '__self__',
   categoryId: 'riskCategory',
@@ -1193,7 +1212,7 @@ const GRAPH_ENTITY_SECTIONS: Record<string, string> = {
   flowLinks:
     '業務フローのノード/エッジに紐づく構造。FlowBundle（EntityJsonService）に含まれる。',
   dfd:
-    'DFD のノード/エッジは EntityJsonService の DfdBundle を使う（GET/PUT /business-flows/:flowId/dfd/json, /projects/:projectId/dfd/json）。',
+    'DFD のノード/エッジは EntityJsonService の DfdBundle を使う（GET/PUT /business-flows/:flowId/dfd/json, /projects/:projectId/dfd/json, /dfd-diagrams/:id/json）。',
   cruoa:
     'フローに紐づく CRUOA マトリクス。フロー構造は FlowBundle（EntityJsonService）側で扱う。',
   issues:
@@ -1578,6 +1597,9 @@ export class ProjectBundleService {
     warnings: ImportWarnings,
   ): Promise<{ counts: Record<string, number>; updated?: Record<string, number> }> {
     const inFile = new Set(inputs.map((i) => i.spec.model));
+    if (inputs.some((i) => i.spec.model === 'dfdDiagram' && i.rows.length > 0)) {
+      await dropLegacyDfdIndex(this.prisma);
+    }
     return this.prisma.$transaction(
       async (tx) => {
         const importer = new BundleImporter(

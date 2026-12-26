@@ -60,4 +60,37 @@ describe('classifyDriveFetchError', () => {
     const r = classifyDriveFetchError('Docs documents.get に失敗しました（403）', ['reader@example.com']);
     expect(r.userMessage).toContain('reader@example.com');
   });
+
+  it('Google Cloud 側で API が使えないときは、共有ではなく有効化を案内する', () => {
+    const r = classifyDriveFetchError(
+      'Drive files.get(meta) に失敗しました（403）: Google Drive API has not been used in project 1 before or it is disabled.',
+      ['reader@example.com'],
+    );
+    expect(r.kind).toBe('api_disabled');
+    expect(r.userMessage).toContain('Google Drive API');
+    expect(r.userMessage).toContain('有効');
+  });
+
+  it('登録した鍵を Google が受け付けないときは、鍵の登録し直しを案内する', () => {
+    const r = classifyDriveFetchError('サービスアカウントの認証に失敗しました（400）: invalid_grant');
+    expect(r.kind).toBe('bad_service_account');
+    expect(r.userMessage).toContain('登録し直');
+  });
+
+  it('アクセス回数の上限は、共有漏れと区別する', () => {
+    const r = classifyDriveFetchError('Drive files.get(meta) に失敗しました（403）: userRateLimitExceeded', ['reader@example.com']);
+    expect(r.kind).toBe('unknown');
+    expect(r.userMessage).toContain('少し待って');
+  });
+
+  it('読むアカウントが無いときは、サービスアカウントの登録も案内する（環境変数の名前は出さない）', () => {
+    for (const raw of [
+      'このプロジェクトには Google Drive 接続がありません',
+      'Google Drive 連携が未構成です（GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET を設定してください）',
+    ]) {
+      const { userMessage } = classifyDriveFetchError(raw);
+      expect(userMessage).toContain('サービスアカウント');
+      expect(userMessage).not.toContain('GOOGLE_');
+    }
+  });
 });

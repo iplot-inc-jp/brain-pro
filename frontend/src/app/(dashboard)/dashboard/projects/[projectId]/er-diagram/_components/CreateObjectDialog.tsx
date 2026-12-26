@@ -73,7 +73,7 @@ export function CreateObjectDialog({ open, onOpenChange, onSubmit }: CreateObjec
         if (!submitting) onOpenChange(value);
       }}
     >
-      <DialogContent className="bg-white border-gray-200 sm:max-w-[480px]">
+      <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
           <DialogTitle className="text-gray-900 flex items-center gap-2">
             <Boxes className="h-5 w-5 text-blue-600" />

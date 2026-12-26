@@ -56,8 +56,8 @@ export interface ErTableRow {
   columns: ErColumnRow[];
 }
 
-/** import-from-dfd 素材：第1レベルDFDの DATA_STORE ノード */
-export interface L1DataStoreNode {
+/** import-from-dfd 素材：プロジェクト全体の図と追加の図の DATA_STORE ノード */
+export interface ProjectDataStoreNode {
   id: string;
   label: string;
   dataObjectId: string | null;
@@ -116,8 +116,11 @@ export interface IDataObjectRepository {
     positions: { id: string; positionX: number; positionY: number }[],
   ): Promise<void>;
 
-  /** import-from-dfd 素材：第1レベルDFD（flowId=null）の DATA_STORE ノード */
-  findL1DataStoreNodes(projectId: string): Promise<L1DataStoreNode[]>;
+  /**
+   * import-from-dfd 素材の DATA_STORE ノード。全体の図と追加の図が対象で、業務フローの図は含まない。
+   * 追加の図でも「未連携のデータストア」の件数が出るので、同じ操作で連携できるようにする。
+   */
+  findProjectDataStoreNodes(projectId: string): Promise<ProjectDataStoreNode[]>;
   /** DFDノードをオブジェクトに紐づける */
   setDfdNodeObject(nodeId: string, dataObjectId: string): Promise<void>;
 

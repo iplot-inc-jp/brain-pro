@@ -33,7 +33,8 @@ describe('GoogleShareGuide', () => {
   it('招待できるアカウントが無いときは、使えるようにする方法を出す', async () => {
     serve([]);
     render(<GoogleShareGuide projectId="p1" />);
-    expect(await screen.findByText(/招待するアカウントがまだありません/)).toBeTruthy();
+    const link = await screen.findByRole('link', { name: 'Google連携を設定する' });
+    expect(link.getAttribute('href')).toBe('/dashboard/projects/p1/integrations#google');
     expect(screen.queryByRole('button', { name: /コピー/ })).toBeNull();
   });
 

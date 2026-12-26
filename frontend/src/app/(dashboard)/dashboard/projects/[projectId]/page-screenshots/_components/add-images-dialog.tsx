@@ -7,8 +7,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FileDropZone } from '@/components/ui/file-drop-zone';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PickField } from '@/components/ui/pick-field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { pageScreenshotApi } from '@/lib/page-screenshots';
+import { textOptions } from '@/lib/pick-options';
 import { sortByFilename } from '@/lib/screen-images';
 
 type AddSource = 'UPLOAD' | 'IMAGE_URL' | 'FIGMA';
@@ -88,7 +90,7 @@ export function AddImagesDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-w-lg bg-white text-gray-900">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>画面の画像を登録</DialogTitle>
           <DialogDescription>1つの URL に、何枚でも登録できます。</DialogDescription>
@@ -98,19 +100,16 @@ export function AddImagesDialog({
             <Label htmlFor="page-url">
               画面の URL <span className="text-red-500">*</span>
             </Label>
-            <Input
+            <PickField
               id="page-url"
-              list="known-page-urls"
-              placeholder="/orders/list"
+              label="画面の URL"
+              options={textOptions(knownUrls)}
               value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              className="bg-white font-mono"
+              onChange={setSlug}
+              placeholder="/orders/list"
+              allowNew
+              className="font-mono"
             />
-            <datalist id="known-page-urls">
-              {knownUrls.map((url) => (
-                <option key={url} value={url} />
-              ))}
-            </datalist>
             <p className="text-xs text-gray-500">https:// とドメインの後ろの部分です。番号などが変わる所は [id] と書きます（例: /orders/[id]）。</p>
           </div>
           <div className="space-y-2">

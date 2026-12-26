@@ -60,6 +60,7 @@ import {
   type TobeVision,
 } from '@/lib/asis-tobe';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
+import { PickField } from '@/components/ui/pick-field';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -1474,26 +1475,25 @@ export default function RoadmapPage() {
 
       {/* ＋打ち手を追加（未分類列に TobeRoadmap を作成。任意で TobeVision を紐づけ） */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="bg-white">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>打ち手を追加</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="add-vision">あるべき姿・打ち手（TOBE管理）から選ぶ（任意）</Label>
-              <select
+              <PickField
                 id="add-vision"
+                label="あるべき姿・打ち手"
+                options={tobeVisions.map((v) => ({
+                  value: v.id,
+                  label: v.countermeasure?.trim() || v.vision?.trim() || '（無題）',
+                  sub: v.countermeasure?.trim() ? v.vision?.trim() : null,
+                }))}
                 value={addVisionId}
-                onChange={(e) => setAddVisionId(e.target.value)}
-                className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-emerald-400"
-              >
-                <option value="">（選択しない）</option>
-                {tobeVisions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.countermeasure?.trim() || v.vision?.trim() || '（無題）'}
-                  </option>
-                ))}
-              </select>
+                onChange={setAddVisionId}
+                emptyLabel="（選択しない）"
+              />
               <p className="text-xs text-gray-500">
                 打ち手が見つからない場合は{' '}
                 <Link

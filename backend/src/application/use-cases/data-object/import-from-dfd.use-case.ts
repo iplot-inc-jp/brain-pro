@@ -18,7 +18,7 @@ export interface ImportFromDfdOutput {
 }
 
 /**
- * 第1レベルDFDの DATA_STORE ノード（dataObjectId=null）を走査し、
+ * 全体のDFDと追加のDFDの DATA_STORE ノード（dataObjectId=null）を走査し、
  * 同名 DataObject を get-or-create してノードに紐づける（冪等）。
  */
 @Injectable()
@@ -33,7 +33,7 @@ export class ImportFromDfdUseCase {
   async execute(input: ImportFromDfdInput): Promise<ImportFromDfdOutput> {
     await authorizeProject(this.projectRepo, this.orgRepo, input.projectId, input.principal, this.projectAccess, 'edit');
 
-    const nodes = await this.repo.findL1DataStoreNodes(input.projectId);
+    const nodes = await this.repo.findProjectDataStoreNodes(input.projectId);
     const unlinked = nodes.filter((n) => n.dataObjectId === null);
 
     let created = 0;

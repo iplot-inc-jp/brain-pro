@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { EditGate } from '@/components/edit-gate';
@@ -27,6 +28,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { PickField } from '@/components/ui/pick-field';
+import { flowOptions, roleOptions } from '@/lib/pick-options';
 import {
   Table as TableIcon,
   ArrowLeft,
@@ -94,7 +97,8 @@ type Role = {
 type Flow = {
   id: string;
   name: string;
-  depth: number;
+  parentId?: string | null;
+  kind?: string | null;
 };
 
 export default function ProjectTableDetailPage() {
@@ -122,7 +126,7 @@ export default function ProjectTableDetailPage() {
     description: '',
   });
 
-  const howToRef = useRef<HTMLSpanElement>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
 
   const getHeaders = useCallback(() => {
     const token = localStorage.getItem('accessToken');
@@ -216,7 +220,7 @@ export default function ProjectTableDetailPage() {
     { combo: 'escape', handler: () => setIsAddMappingOpen(false) },
     {
       combo: 'shift+/',
-      handler: () => howToRef.current?.querySelector('button')?.click(),
+      handler: () => setHowToOpen(true),
     },
   ]);
 
@@ -302,25 +306,16 @@ export default function ProjectTableDetailPage() {
 
   return (
     <div className="space-y-6">
-      {/* ヘッダー */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}/catalog`}>
-            <Button variant="ghost" className="text-gray-600">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              カタログ
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
-              <TableIcon className="w-6 h-6 text-blue-600" />
-              {tableData.displayName || tableData.name}
-            </h1>
-            <code className="text-sm text-gray-500">{tableData.name}</code>
-          </div>
-        </div>
-        <span ref={howToRef} className="inline-flex">
+      <PageHeader
+        title={tableData.displayName || tableData.name}
+        description={tableData.name}
+        backHref={`/dashboard/projects/${projectId}/catalog`}
+        backLabel="データカタログへ戻る"
+        actions={
+          <>
           <HowToPanel
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
             steps={[
               'このテーブルが持つカラム（項目）の一覧です。鍵アイコン＝主キー(PK)、リンクアイコン＝外部キー(FK)を表します。',
               '「編集」で、カラムの表示名・説明・データ型・キー（主キー／外部キーの参照先）を変更できます。外部キーはER図の線になります。',
@@ -335,8 +330,9 @@ export default function ProjectTableDetailPage() {
               { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
             ]}
           />
-        </span>
-      </div>
+          </>
+        }
+      />
 
       <EditGate dim={false}>
       {tableData.description && (
@@ -418,7 +414,7 @@ export default function ProjectTableDetailPage() {
                           CRUD追加
                         </Button>
                       </DialogTrigger>
-                      <DialogContent className="bg-white border-gray-200">
+                      <DialogContent>
                         <DialogHeader>
                           <DialogTitle className="text-gray-900">CRUD操作を追加</DialogTitle>
                           <DialogDescription className="text-gray-500">
@@ -450,48 +446,26 @@ export default function ProjectTableDetailPage() {
                           </div>
                           <div className="space-y-2">
                             <Label className="text-gray-700">ロール</Label>
-                            <Select
+                            <PickField
+                              label="ロール"
+                              options={roleOptions(roles)}
                               value={newMapping.roleId}
-                              onValueChange={(v) => setNewMapping({ ...newMapping, roleId: v })}
-                            >
-                              <SelectTrigger className="bg-white border-gray-300">
-                                <SelectValue placeholder="ロールを選択" />
-                              </SelectTrigger>
-                              <SelectContent className="bg-white">
-                                {roles.map((role) => (
-                                  <SelectItem key={role.id} value={role.id}>
-                                    <span className="flex items-center gap-2">
-                                      <span
-                                        className="w-3 h-3 rounded-full"
-                                        style={{ backgroundColor: role.color }}
-                                      />
-                                      {role.name}
-                                    </span>
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(v) => setNewMapping({ ...newMapping, roleId: v })}
+                              placeholder="ロールを選択"
+                              className="min-h-10"
+                            />
                           </div>
                           <div className="space-y-2">
                             <Label className="text-gray-700">業務フロー（任意）</Label>
-                            <Select
+                            <PickField
+                              label="業務フロー"
+                              options={flowOptions(flows)}
                               value={newMapping.flowId}
-                              onValueChange={(v) =>
-                                setNewMapping({ ...newMapping, flowId: v === '__none__' ? '' : v })
-                              }
-                            >
-                              <SelectTrigger className="bg-white border-gray-300">
-                                <SelectValue placeholder="フローを選択（任意）" />
-                              </SelectTrigger>
-                              <SelectContent className="bg-white">
-                                <SelectItem value="__none__">なし</SelectItem>
-                                {flows.map((flow) => (
-                                  <SelectItem key={flow.id} value={flow.id}>
-                                    {'　'.repeat(flow.depth)}{flow.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
+                              onChange={(v) => setNewMapping({ ...newMapping, flowId: v })}
+                              emptyLabel="なし"
+                              placeholder="フローを選択（任意）"
+                              className="min-h-10"
+                            />
                           </div>
                           <div className="space-y-2">
                             <Label className="text-gray-700 flex items-center gap-1.5">

@@ -1,4 +1,3 @@
-import { createHash, randomBytes } from 'node:crypto';
 import {
   Body,
   Controller,
@@ -18,6 +17,11 @@ import { ForbiddenError } from '../../domain';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { CryptoService } from '../../infrastructure/services/crypto.service';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
+import {
+  hashWebhookToken,
+  issueWebhookCredentials,
+  webhookReceiverUrl,
+} from '../../infrastructure/services/webhook-credentials';
 import { CurrentUser, CurrentUserPayload } from '../decorators';
 import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorator';
 import { ProjectAccessGuard } from '../guards/project-access.guard';
@@ -97,7 +101,7 @@ export class IproWebhookSourceController {
       data: {
         projectId,
         name: dto.name.trim(),
-        tokenHash: this.hashToken(issued.sourceToken),
+        tokenHash: hashWebhookToken(issued.sourceToken),
         secretEnc: this.crypto.encrypt(issued.secret),
       },
     });
@@ -150,7 +154,7 @@ export class IproWebhookSourceController {
     const row = await this.prisma.iproWebhookSource.update({
       where: { id: sourceId },
       data: {
-        tokenHash: this.hashToken(issued.sourceToken),
+        tokenHash: hashWebhookToken(issued.sourceToken),
         secretEnc: this.crypto.encrypt(issued.secret),
         lastError: null,
       },
@@ -184,19 +188,8 @@ export class IproWebhookSourceController {
   }
 
   private issueCredentials(): { sourceToken: string; secret: string } {
-    return {
-      sourceToken: randomBytes(32).toString('base64url'),
-      secret: randomBytes(32).toString('base64url'),
-    };
-  }
-
-  private hashToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
-  }
-
-  private buildReceiverUrl(sourceToken: string): string {
-    const baseUrl = (process.env.PUBLIC_BASE_URL ?? '').replace(/\/+$/, '');
-    return `${baseUrl}/api/webhooks/ipro-db/${sourceToken}`;
+    const { token, secret } = issueWebhookCredentials();
+    return { sourceToken: token, secret };
   }
 
   private toIssued(
@@ -206,7 +199,7 @@ export class IproWebhookSourceController {
     return {
       ...this.toView(row),
       ...issued,
-      receiverUrl: this.buildReceiverUrl(issued.sourceToken),
+      receiverUrl: webhookReceiverUrl('ipro-db', issued.sourceToken),
     };
   }
 

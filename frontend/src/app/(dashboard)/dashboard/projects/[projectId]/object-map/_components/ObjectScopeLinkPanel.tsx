@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * ObjectScopeLinkPanel — オブジェクト関係性マップ下の「領域紐付け」一覧パネル。
+ * ObjectScopeLinkPanel — オブジェクトと領域の紐づけ（「領域」タブ）。
  *
  * オブジェクトを領域（SubProject）別にグルーピング表示し、各行の領域ピッカーで
  * オブジェクト⇄領域の紐づけを即時保存（linkObjectToSubProject）できる。
@@ -10,7 +10,6 @@
  */
 
 import { Boxes, Layers } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { SubProjectPicker, subProjectPath } from '@/components/ui/sub-project-picker';
 import type { SubProjectMaster } from '@/lib/masters';
 import type { DataObjectDto } from '@/lib/data-objects';
@@ -81,17 +80,13 @@ export function ObjectScopeLinkPanel({
   };
 
   return (
-    <Card className="bg-white border-gray-200">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-1.5 text-base text-gray-900">
-          <Layers className="h-4 w-4 text-gray-400" />
-          領域紐付け（オブジェクト × 領域）
-        </CardTitle>
-        <p className="text-xs text-gray-500">
-          オブジェクトを領域（SubProject）別に整理します。各行の領域ピッカーを変更すると即時保存されます。キャンバスの「スコープ」囲みで内側のオブジェクトをまとめて紐付けることもできます。
+    <section aria-label="領域ごとのオブジェクト" className="space-y-4 p-4">
+      {subProjects.length === 0 && (
+        <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          領域がまだありません。プロジェクト設定で領域を作ると、ここで紐づけできます。
         </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
+      )}
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         {groups.map((group) => (
           <div key={group.key} className="overflow-hidden rounded-lg border border-gray-200">
             <div className="flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2">
@@ -109,17 +104,12 @@ export function ObjectScopeLinkPanel({
               <div className="divide-y divide-gray-100">{group.members.map(renderRow)}</div>
             ) : (
               <p className="px-3 py-3 text-xs text-gray-400">
-                この領域に紐づくオブジェクトはまだありません。他グループの領域ピッカーから割り当てられます。
+                まだありません。ほかの領域のオブジェクトの右の欄で、この領域を選ぶと移せます。
               </p>
             )}
           </div>
         ))}
-        {subProjects.length === 0 && (
-          <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
-            領域（SubProject）がまだ定義されていません。プロジェクト設定で領域を作成すると、ここで紐付けできます。
-          </p>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

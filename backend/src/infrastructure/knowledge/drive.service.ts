@@ -3,11 +3,9 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import { PrismaService } from '../persistence/prisma/prisma.service';
 import { CryptoService } from '../services/crypto.service';
 import { assertSafeOutboundUrl } from '../services/url-safety';
-import {
-  GoogleServiceAccount,
-  loadServiceAccount,
-  signServiceAccountAssertion,
-} from './lib/google-service-account';
+import { GoogleServiceAccountService, ServiceAccountInfo } from './google-service-account.service';
+import { NO_GOOGLE_ACCOUNT_MESSAGE, classifyDriveFetchError } from './lib/drive-error';
+import { GoogleFileKind, googleFileKind, parseGoogleFileUrl } from './lib/google-file-url';
 
 /**
  * Google Drive ソースアダプタ（バッチ取り込みの DRIVE ソース）。
@@ -24,10 +22,10 @@ import {
  *   refresh_token は CryptoService(AES-256-GCM, TOKEN_ENC_KEY) で暗号化し DriveConnection.refreshTokenEnc に保存。
  *   復号は accessTokenFor の瞬間だけ。レスポンスでは決して返さない。
  *
- * サービスアカウント（任意。GOOGLE_SA_KEY_B64）:
- *   会議の資料のように URL で指定された1ファイルを読むときだけ使う（allowServiceAccount）。
- *   全プロジェクト共通のアカウントなので、共有されたファイルの一覧（files.list）には使わない
- *   （別の会社が共有したファイル名まで見えてしまうため）。
+ * サービスアカウント（GoogleServiceAccountService）:
+ *   会社が登録したもの（ORGANIZATION）は、フォルダの一覧とナレッジ取り込みにも使う。
+ *   環境変数の全社共通のもの（SYSTEM）は、URL で指定された1ファイルを読むときだけ使う
+ *   （一覧に使うと、別の会社が共有したファイルまで見えてしまうため）。
  *
  * SSRF 対策:
  *   files.get?alt=media のダウンロード URL（および token/api エンドポイント）は assertSafeOutboundUrl を通す。
@@ -55,16 +53,39 @@ export interface VerifiedOAuthState {
 
 /** ファイルを共有（招待）する相手。 */
 export interface GoogleShareAccount {
-  /** SERVICE_ACCOUNT = 全プロジェクト共通のシステム用 / CONNECTED_ACCOUNT = このプロジェクトに接続した人 */
-  kind: 'SERVICE_ACCOUNT' | 'CONNECTED_ACCOUNT';
+  kind: DriveAccountKind;
   email: string;
 }
+
+/** SERVICE_ACCOUNT = 会社が登録した（無ければ全社共通の）サービスアカウント / CONNECTED_ACCOUNT = このプロジェクトに接続した人 */
+export type DriveAccountKind = 'SERVICE_ACCOUNT' | 'CONNECTED_ACCOUNT';
+
+/** ANY = 全社共通のものも使ってよい（URL で指定された1ファイルだけ） / ORGANIZATION = 会社が登録したものだけ */
+export type ServiceAccountScope = 'ANY' | 'ORGANIZATION';
 
 /** 1ファイルを読むときの指定。 */
 export interface DriveReadOptions {
   /** 接続したアカウントで読めないとき、招待されたサービスアカウントでも試す。 */
-  allowServiceAccount?: boolean;
+  serviceAccount?: ServiceAccountScope;
 }
+
+/** フォルダの一覧と、それを読んだアカウント。 */
+export interface DriveListing {
+  files: DriveFileRef[];
+  via: DriveAccountKind;
+}
+
+/** URL を読めるか確かめた結果（フロント契約と一致）。 */
+export type GoogleCheckResult =
+  | { ok: true; name: string; mimeType: string; kind: GoogleFileKind; via: DriveAccountKind }
+  | {
+      ok: false;
+      reason: 'BAD_URL' | 'NO_ACCOUNT' | 'NOT_SHARED' | 'API_DISABLED' | 'ERROR';
+      message: string;
+    };
+
+/** フォルダとして開こうとしたものが、フォルダではなかった。 */
+export class NotAFolderError extends Error {}
 
 /** Drive ファイル一覧の1件（フロント契約と一致）。 */
 export interface DriveFileRef {
@@ -156,21 +177,16 @@ export class DriveService {
   private readonly clientId?: string;
   private readonly clientSecret?: string;
   private readonly redirectUri?: string;
-  private readonly serviceAccount: GoogleServiceAccount | null;
-  private serviceAccountToken: { value: string; expiresAt: number } | null = null;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly crypto: CryptoService,
+    private readonly serviceAccounts: GoogleServiceAccountService,
   ) {
     this.clientId = process.env.GOOGLE_CLIENT_ID?.trim() || undefined;
     this.clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || undefined;
     this.redirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI?.trim() || undefined;
     this.driveEnabled = !!(this.clientId && this.clientSecret && this.redirectUri);
-    this.serviceAccount = loadServiceAccount(process.env.GOOGLE_SA_KEY_B64);
-    if (process.env.GOOGLE_SA_KEY_B64?.trim() && !this.serviceAccount) {
-      this.logger.warn('GOOGLE_SA_KEY_B64 を読み取れません（鍵 JSON を base64 にした値を設定してください）');
-    }
     if (!this.driveEnabled) {
       this.logger.log(
         'Drive 連携は未構成です（GOOGLE_CLIENT_ID/SECRET/OAUTH_REDIRECT_URI のいずれか欠落）。DRIVE ソースは無効。',
@@ -383,83 +399,140 @@ export class DriveService {
   }
 
   /**
-   * 1ファイルの読み取りを、使えるアカウントで順に試す。
+   * 読み取りを、使えるアカウントで順に試す。
    * 接続したアカウント（その人の持ち物も読める）→ 招待されたサービスアカウント、の順。
    */
-  private async readFile<T>(
+  private async readAs<T>(
     projectId: string,
-    options: DriveReadOptions | undefined,
+    scope: ServiceAccountScope | undefined,
     read: (accessToken: string) => Promise<T>,
-  ): Promise<T> {
-    if (!options?.allowServiceAccount || !this.serviceAccount) {
-      return read(await this.accessTokenFor(projectId));
-    }
-    if (this.driveEnabled && (await this.getConnection(projectId)).connected) {
+  ): Promise<{ value: T; via: DriveAccountKind; account: ServiceAccountInfo | null }> {
+    const account = scope ? await this.serviceAccountFor(projectId, scope) : null;
+    if (!account || (await this.isConnected(projectId))) {
       try {
-        return await read(await this.accessTokenFor(projectId));
+        const value = await read(await this.accessTokenFor(projectId));
+        return { value, via: 'CONNECTED_ACCOUNT', account: null };
       } catch (error) {
+        if (!account) throw error;
         this.logger.debug(
           `接続したアカウントでは読めないため、サービスアカウントで試します: ${(error as Error).message}`,
         );
       }
     }
-    return read(await this.serviceAccountAccessToken(this.serviceAccount));
+    return {
+      value: await read(await this.serviceAccounts.accessToken(account)),
+      via: 'SERVICE_ACCOUNT',
+      account,
+    };
   }
 
-  private async serviceAccountAccessToken(account: GoogleServiceAccount): Promise<string> {
-    if (this.serviceAccountToken && this.serviceAccountToken.expiresAt > Date.now()) {
-      return this.serviceAccountToken.value;
-    }
-    const res = await safeFetch(GOOGLE_TOKEN_ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
-        assertion: signServiceAccountAssertion(account),
-      }).toString(),
-    });
-    const json = (await res.json().catch(() => ({}))) as {
-      access_token?: string;
-      expires_in?: number;
-      error?: string;
-    };
-    if (!res.ok || !json.access_token) {
-      throw new Error(
-        `サービスアカウントの認証に失敗しました（${res.status}）: ${json.error ?? ''}`,
-      );
-    }
-    this.serviceAccountToken = {
-      value: json.access_token,
-      expiresAt: Date.now() + ((json.expires_in ?? 3600) - 60) * 1000,
-    };
-    return json.access_token;
+  private async readFile<T>(
+    projectId: string,
+    options: DriveReadOptions | undefined,
+    read: (accessToken: string) => Promise<T>,
+  ): Promise<T> {
+    return (await this.readAs(projectId, options?.serviceAccount, read)).value;
+  }
+
+  private async serviceAccountFor(
+    projectId: string,
+    scope: ServiceAccountScope,
+  ): Promise<ServiceAccountInfo | null> {
+    const account = await this.serviceAccounts.forProject(projectId);
+    return scope === 'ORGANIZATION' && account?.source !== 'ORGANIZATION' ? null : account;
+  }
+
+  private async isConnected(projectId: string): Promise<boolean> {
+    return this.driveEnabled && (await this.getConnection(projectId)).connected;
   }
 
   /**
    * Google 側の「共有」で閲覧者に追加してもらうアカウント。
-   * 1つ招待すれば読めるようになる。プロジェクトを問わず使えるサービスアカウントを先に出す。
+   * 1つ招待すれば読めるようになる。会社のどのプロジェクトでも使えるサービスアカウントを先に出す。
    */
-  async shareAccounts(projectId: string): Promise<GoogleShareAccount[]> {
+  async shareAccounts(
+    projectId: string,
+    scope: ServiceAccountScope = 'ANY',
+  ): Promise<GoogleShareAccount[]> {
     const accounts: GoogleShareAccount[] = [];
-    if (this.serviceAccount) {
-      accounts.push({ kind: 'SERVICE_ACCOUNT', email: this.serviceAccount.email });
-    }
+    const serviceAccount = await this.serviceAccountFor(projectId, scope);
+    if (serviceAccount) accounts.push({ kind: 'SERVICE_ACCOUNT', email: serviceAccount.email });
     const connection = this.driveEnabled ? await this.getConnection(projectId) : null;
     if (connection?.email) accounts.push({ kind: 'CONNECTED_ACCOUNT', email: connection.email });
     return accounts;
   }
 
+  /** フォルダの一覧に使える、会社が登録したサービスアカウントのアドレス。 */
+  async folderServiceAccountEmail(projectId: string): Promise<string | null> {
+    return (await this.serviceAccountFor(projectId, 'ORGANIZATION'))?.email ?? null;
+  }
+
+  /** URL のファイル・フォルダを読めるか確かめる（中身は取らない）。 */
+  async checkUrl(projectId: string, url: string): Promise<GoogleCheckResult> {
+    const target = parseGoogleFileUrl(url);
+    if (!target) {
+      return {
+        ok: false,
+        reason: 'BAD_URL',
+        message:
+          'Google のファイルかフォルダの URL ではありません。Google の画面で「リンクをコピー」した URL を貼ってください（「ウェブに公開」の URL は使えません）。',
+      };
+    }
+    const scope = target.type === 'folder' ? 'ORGANIZATION' : 'ANY';
+    if (!(await this.serviceAccountFor(projectId, scope)) && !(await this.isConnected(projectId))) {
+      return { ok: false, reason: 'NO_ACCOUNT', message: NO_GOOGLE_ACCOUNT_MESSAGE };
+    }
+    try {
+      const { value, via, account } = await this.readAs(projectId, scope, (token) =>
+        this.fileMeta(target.id, token),
+      );
+      const kind = googleFileKind(value.mimeType);
+      if (kind === 'folder' && account?.source === 'SYSTEM') {
+        return { ok: false, reason: 'NO_ACCOUNT', message: NO_GOOGLE_ACCOUNT_MESSAGE };
+      }
+      return { ok: true, name: value.name, mimeType: value.mimeType, kind, via };
+    } catch (error) {
+      const accounts = await this.shareAccounts(projectId, scope);
+      const info = classifyDriveFetchError(
+        (error as Error).message,
+        accounts.map((account) => account.email),
+      );
+      this.logger.warn(`Google の URL を読めませんでした: ${(error as Error).message}`);
+      if (info.kind === 'forbidden') return { ok: false, reason: 'NOT_SHARED', message: info.userMessage };
+      if (info.kind === 'api_disabled') {
+        return { ok: false, reason: 'API_DISABLED', message: info.userMessage };
+      }
+      return { ok: false, reason: 'ERROR', message: info.userMessage };
+    }
+  }
+
   /**
-   * ファイル/フォルダ一覧。folderId 指定でそのフォルダ直下、未指定はルート相当（My Drive）。
+   * ファイル/フォルダ一覧。folderId 指定でそのフォルダ直下、未指定は接続したアカウントのルート相当（My Drive）。
    * 任意の q（Drive クエリ）も受ける。ゴミ箱は除外。
+   * サービスアカウントは、フォルダが指定されたときだけ使う（自分の Drive は空なので）。
    */
   async listFiles(
     projectId: string,
     opts?: { folderId?: string; q?: string; pageSize?: number },
-  ): Promise<DriveFileRef[]> {
-    this.ensureEnabled();
-    const accessToken = await this.accessTokenFor(projectId);
+  ): Promise<DriveListing> {
+    const folderId = opts?.folderId;
+    const scope = folderId && folderId !== 'root' ? 'ORGANIZATION' : undefined;
+    const { value, via } = await this.readAs(projectId, scope, async (token) => {
+      const files = await this.list(token, opts);
+      // 見えないフォルダも、ファイルの ID も、エラーではなく空の一覧になることがある。
+      if (files.length === 0 && folderId) {
+        const meta = await this.fileMeta(folderId, token);
+        if (googleFileKind(meta.mimeType) !== 'folder') throw new NotAFolderError();
+      }
+      return files;
+    });
+    return { files: value, via };
+  }
 
+  private async list(
+    accessToken: string,
+    opts?: { folderId?: string; q?: string; pageSize?: number },
+  ): Promise<DriveFileRef[]> {
     const clauses: string[] = ['trashed = false'];
     if (opts?.folderId) {
       clauses.push(`'${this.escapeQ(opts.folderId)}' in parents`);
@@ -518,8 +591,10 @@ export class DriveService {
     return this.readFile(projectId, options, (token) => this.download(fileId, token));
   }
 
-  private async download(fileId: string, accessToken: string): Promise<DriveDownload> {
-    // メタ情報（name / mimeType）を先に取得。
+  private async fileMeta(
+    fileId: string,
+    accessToken: string,
+  ): Promise<{ name: string; mimeType: string }> {
     const metaParams = new URLSearchParams({
       fields: 'id,name,mimeType,size',
       supportsAllDrives: 'true',
@@ -532,7 +607,12 @@ export class DriveService {
       const text = await metaRes.text().catch(() => '');
       throw new Error(`Drive files.get(meta) に失敗しました（${metaRes.status}）: ${text.slice(0, 300)}`);
     }
-    const meta = (await metaRes.json()) as { name: string; mimeType: string };
+    return (await metaRes.json()) as { name: string; mimeType: string };
+  }
+
+  private async download(fileId: string, accessToken: string): Promise<DriveDownload> {
+    // メタ情報（name / mimeType）を先に取得。
+    const meta = await this.fileMeta(fileId, accessToken);
 
     const exportMime = this.exportMimeFor(meta.mimeType);
     let downloadUrl: string;

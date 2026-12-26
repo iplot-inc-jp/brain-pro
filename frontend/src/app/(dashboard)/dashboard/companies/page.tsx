@@ -25,6 +25,7 @@ import {
   PowerOff,
   Settings as SettingsIcon,
 } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { responseMessage } from '@/lib/response-message';
@@ -171,16 +172,12 @@ export default function CompaniesPage() {
 
   return (
     <div className="space-y-6" style={{ fontFamily: '"Yu Gothic", "游ゴシック", sans-serif' }}>
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-            会社管理
-            <HelpTooltip text="会社（組織）の一覧です。すべての管理者は会社の作成・停止・再開ができます。各会社の設定からAPIキーやメンバーを管理できます。" />
-          </h1>
-          <p className="text-gray-500 mt-1">会社（組織）の作成・管理を行います</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="会社管理"
+        description="会社を作り、止めたり再開したりします。"
+        help="会社（組織）の一覧です。すべての管理者は会社の作成・停止・再開ができます。各会社の設定からAPIキーやメンバーを管理できます。"
+        actions={
+          <>
           <HowToPanel
             open={howToOpen}
             onOpenChange={setHowToOpen}
@@ -199,7 +196,7 @@ export default function CompaniesPage() {
                 会社を作成
               </Button>
             </DialogTrigger>
-            <DialogContent className="bg-white border-gray-200">
+            <DialogContent>
               <DialogHeader>
                 <DialogTitle className="text-gray-900">会社を作成</DialogTitle>
                 <DialogDescription className="text-gray-500">
@@ -255,8 +252,9 @@ export default function CompaniesPage() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {error && !isCreateDialogOpen && (
         <div className="p-4 rounded-lg bg-red-50 border border-red-200 text-red-800">{error}</div>

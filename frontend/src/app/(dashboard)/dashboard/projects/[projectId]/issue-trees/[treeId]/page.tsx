@@ -8,6 +8,7 @@ import {
   useRef,
   memo,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams } from 'next/navigation';
@@ -16,9 +17,8 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
-  Controls,
-  Panel,
   Handle,
+  NodeToolbar,
   Position,
   BaseEdge,
   EdgeLabelRenderer,
@@ -37,7 +37,10 @@ import {
 import { computeTreeLayout } from '@/lib/issue-tree-layout';
 import '@xyflow/react/dist/style.css';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { PanelResizer } from '@/components/ui/panel-resizer';
+import { CanvasPage, CanvasToolbar, SEGMENTED, ToolButton, ToolSeparator, segmentClass } from '@/components/ui/canvas-page';
+import { FLOW_FIT, FlowZoomBar } from '@/components/diagram/ZoomBar';
+import { MAX_ZOOM, MIN_ZOOM } from '@/components/diagram/view-zoom';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -49,7 +52,6 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import {
-  ChevronLeft,
   Loader2,
   Pencil,
   AlertCircle,
@@ -76,8 +78,8 @@ import {
   MoreHorizontal,
   Wand2,
   ListPlus,
-  Minimize2,
-  Maximize2,
+  FoldHorizontal,
+  UnfoldHorizontal,
 } from 'lucide-react';
 import {
   parseIssueMarkdown,
@@ -85,6 +87,8 @@ import {
   type Verification,
   type Recommendation,
 } from '@/lib/issue-markdown';
+import { FULL_SCREEN_CLASS, useFullScreen } from '@/components/ui/full-screen';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { ShareLinkDialog } from '@/components/share/ShareLinkDialog';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -99,6 +103,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { AiSuggestDialog } from '@/components/issue-trees/ai-suggest-dialog';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
+import { EditGate } from '@/components/edit-gate';
 import { useReadOnly } from '@/components/read-only-context';
 import { createKeyedQueue } from '@/lib/keyed-queue';
 import { ExportImportButton } from '@/components/io/ExportImportButton';
@@ -165,6 +170,7 @@ type IssueTree = {
 
 // React Flow ノードに載せるデータ
 type MindNodeData = {
+  canEdit: boolean;
   node: BackendNode | null; // null = ルートの問い（仮想ノード）
   isRoot: boolean;
   rootQuestion: string;
@@ -181,6 +187,7 @@ type MindNodeData = {
   /** verification 集約バッジ（POINT/ISSUE 等の収束表示用。無ければ null） */
   rollup: Rollup | null;
   onSelect: (id: string | null) => void;
+  onSelectRoot: () => void;
   onAddChild: (parentId: string | null, kind: IssueNodeKind, label: string) => void;
   onIdeate: (id: string | null) => void;
   /** AIで候補生成（生成AIアシスト） */
@@ -336,7 +343,7 @@ function NodeAddControls({
   const hasOverflow = overflowConfigured.length > 0 || extraKinds.length > 0;
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1">
+    <div className="flex flex-wrap items-center gap-1">
       {primary.map((b) => (
         <button
           key={b.childKind + b.label}
@@ -464,6 +471,21 @@ function NodeAddControls({
   );
 }
 
+/** 選んだカードの下に出すボタン。図を縮めても、ボタンの大きさは変わらない。 */
+function CardTools({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <NodeToolbar isVisible position={Position.Bottom} offset={8}>
+      <div
+        role="toolbar"
+        aria-label={`「${label || '空のカード'}」の操作`}
+        className="nodrag nopan flex max-w-[min(32rem,calc(100vw-2rem))] flex-wrap items-center gap-1 rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg [&_button]:min-h-7 [&_button]:text-xs"
+      >
+        {children}
+      </div>
+    </NodeToolbar>
+  );
+}
+
 const MindNode = memo(function MindNode({ data }: NodeProps) {
   const d = data as unknown as MindNodeData;
   const { node, isRoot, pattern, selected } = d;
@@ -476,7 +498,7 @@ const MindNode = memo(function MindNode({ data }: NodeProps) {
       <div
         onClick={(e) => {
           e.stopPropagation();
-          d.onSelect(null);
+          d.onSelectRoot();
         }}
         className={`relative w-[220px] cursor-pointer rounded-lg border-2 bg-white px-3 py-2.5 shadow-sm transition ${
           selected ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-indigo-300'
@@ -500,15 +522,19 @@ const MindNode = memo(function MindNode({ data }: NodeProps) {
         <div className="text-sm font-bold leading-snug text-gray-900 break-words">
           {d.rootQuestion || '（問い未設定）'}
         </div>
-        <NodeAddControls
-          nodeId={null}
-          pattern={pattern}
-          buttons={buttons}
-          onAddChild={d.onAddChild}
-          onAiSuggest={d.onAiSuggest}
-          onInsertExample={d.onInsertExample}
-          onIdeate={d.onIdeate}
-        />
+        {d.canEdit && selected && (
+          <CardTools label={d.rootQuestion}>
+            <NodeAddControls
+              nodeId={null}
+              pattern={pattern}
+              buttons={buttons}
+              onAddChild={d.onAddChild}
+              onAiSuggest={d.onAiSuggest}
+              onInsertExample={d.onInsertExample}
+              onIdeate={d.onIdeate}
+            />
+          </CardTools>
+        )}
       </div>
     );
   }
@@ -601,28 +627,30 @@ const MindNode = memo(function MindNode({ data }: NodeProps) {
             {flavor.titlePrefix}タスク {d.taskCount}
           </div>
         )}
-        <div className="flex flex-wrap items-end gap-1">
-          <NodeAddControls
-            nodeId={node.id}
-            pattern={pattern}
-            buttons={buttons}
-            onAddChild={d.onAddChild}
-            onAiSuggest={d.onAiSuggest}
-            onInsertExample={d.onInsertExample}
-            onIdeate={d.onIdeate}
-          />
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              d.onDelete(node.id);
-            }}
-            className="mt-2 inline-flex items-center gap-0.5 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] text-red-600 hover:bg-red-100"
-            title="このノードを削除"
-          >
-            <Trash2 className="h-3 w-3" />
-          </button>
-        </div>
+        {d.canEdit && selected && (
+          <CardTools label={node.label}>
+            <NodeAddControls
+              nodeId={node.id}
+              pattern={pattern}
+              buttons={buttons}
+              onAddChild={d.onAddChild}
+              onAiSuggest={d.onAiSuggest}
+              onInsertExample={d.onInsertExample}
+              onIdeate={d.onIdeate}
+            />
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                d.onDelete(node.id);
+              }}
+              className="ml-auto inline-flex items-center gap-0.5 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] text-red-600 hover:bg-red-100"
+              title="このノードを削除"
+            >
+              <Trash2 className="h-3 w-3" />
+            </button>
+          </CardTools>
+        )}
       </div>
     </div>
   );
@@ -837,12 +865,10 @@ function IssueTreeMindMap() {
   const [editingName, setEditingName] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // 枝が何本もあるときの「ルートの問い」（保存されたノードではない）を選んでいるか
+  const [rootSelected, setRootSelected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-
-  // 全画面トグル: ON のときキャンバスのラッパを fixed inset-0 z-50 に拡大して
-  // React Flow を画面いっぱいにする。Esc / ボタン再押下で解除。
-  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // 選択中のエッジ（親→子リンク）。Delete でデタッチ、選択中は外すボタンを出す。
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
@@ -850,8 +876,13 @@ function IssueTreeMindMap() {
   // 残っていると、選んだノードではなく前に選んだ矢印の方が切り離されてしまう）
   const selectNode = useCallback((id: string | null) => {
     setSelectedId(id);
+    setRootSelected(false);
     setSelectedEdgeId(null);
   }, []);
+  const selectRoot = useCallback(() => {
+    selectNode(null);
+    setRootSelected(true);
+  }, [selectNode]);
   // 線の形（角ばり / 曲線）。ツリーごとに localStorage 永続化（flow の向き永続化と同様）。
   const [edgeShape, setEdgeShape] = useState<IssueEdgeShape>('smoothstep');
   useEffect(() => {
@@ -888,7 +919,7 @@ function IssueTreeMindMap() {
   const [aiSuggestOpen, setAiSuggestOpen] = useState(false);
   const [aiSuggestParentId, setAiSuggestParentId] = useState<string | null>(null);
 
-  // このツリーに紐づくGAP（あれば上部に文脈表示）
+  // このツリーに紐づくGAP（あれば帯の「起点の課題」で見せる）
   const [linkedGap, setLinkedGap] = useState<{
     businessArea: string;
     gapDescription: string | null;
@@ -898,36 +929,11 @@ function IssueTreeMindMap() {
   const [tasksByNode, setTasksByNode] = useState<Record<string, Task[]>>({});
   const [creatingTaskNodeId, setCreatingTaskNodeId] = useState<string | null>(null);
 
-  const howToRef = useRef<HTMLDivElement>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
 
-  // 全画面トグル時に React Flow を再フィットさせる（拡大/縮小でビューポートが変わるため）。
+  // 全画面。大きさが変わったら、全体が入るように合わせ直す。
   const { fitView } = useReactFlow();
-  const toggleFullscreen = useCallback(() => {
-    setIsFullscreen((prev) => {
-      const next = !prev;
-      // ラッパのサイズ確定後に fitView。RAF 2 段でレイアウト反映を待つ。
-      requestAnimationFrame(() =>
-        requestAnimationFrame(() => fitView({ padding: 0.2 })),
-      );
-      return next;
-    });
-  }, [fitView]);
-
-  // Esc で全画面を解除。
-  useEffect(() => {
-    if (!isFullscreen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setIsFullscreen(false);
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => fitView({ padding: 0.2 })),
-        );
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isFullscreen, fitView]);
+  const fullScreen = useFullScreen(() => void fitView(FLOW_FIT));
 
   const getHeaders = useCallback(() => {
     const token = localStorage.getItem('accessToken');
@@ -955,7 +961,7 @@ function IssueTreeMindMap() {
     if (treeId) fetchTree();
   }, [treeId, fetchTree]);
 
-  // このツリーに紐づくGAP（課題）を取得（あれば上部に文脈表示）。
+  // このツリーに紐づくGAP（課題）を取得する。
   // プロジェクトの gap-items から issueTreeId 一致を探す（専用APIが無いため）。
   const fetchLinkedGap = useCallback(async () => {
     if (!projectId || !treeId) return;
@@ -1561,9 +1567,11 @@ function IssueTreeMindMap() {
     const dimmedIds = computeDimmedNodeIds(backendNodes);
 
     const baseData = {
+      canEdit,
       pattern,
       rootQuestion,
       onSelect: selectNode,
+      onSelectRoot: selectRoot,
       onAddChild: addChild,
       onIdeate: openIdeate,
       onAiSuggest: openAiSuggest,
@@ -1583,7 +1591,7 @@ function IssueTreeMindMap() {
           ...baseData,
           node: null,
           isRoot: true,
-          selected: selectedId === null && false, // ルートは明示選択しないと反転させない
+          selected: rootSelected,
           taskCount: 0,
           dimmed: false, // ルート（仮想）は採用連動の対象外
           rollup: rollupByNode.get(ROOT_ID) ?? null,
@@ -1627,7 +1635,7 @@ function IssueTreeMindMap() {
       const edgeId = `e-${n.parentId ?? ROOT_ID}-${n.id}`;
       // ルート直下のノードは「仮想ルート」にぶら下がるだけで実際の親リンクは無い。
       // よってデタッチ（親外し）はできない（既に親なし）。実ノード→実ノードのみ外せる。
-      const detachable = n.parentId != null;
+      const detachable = canEdit && n.parentId != null;
       return {
         id: edgeId,
         source: n.parentId ?? ROOT_ID,
@@ -1650,11 +1658,15 @@ function IssueTreeMindMap() {
     pattern,
     realRootId,
     selectedId,
+    rootSelected,
+    selectNode,
+    selectRoot,
     selectedEdgeId,
     edgeShape,
     spacing,
     cardHeights,
     tasksByNode,
+    canEdit,
     addChild,
     openIdeate,
     openAiSuggest,
@@ -1691,7 +1703,7 @@ function IssueTreeMindMap() {
     if (fittedToCards.current || rfNodes.length === 0 || cardHeights.size < rfNodes.length) return;
     const timer = setTimeout(() => {
       fittedToCards.current = true;
-      fitView({ padding: 0.1 });
+      fitView(FLOW_FIT);
     }, 80);
     return () => clearTimeout(timer);
   }, [cardHeights, rfNodes, fitView]);
@@ -1816,7 +1828,7 @@ function IssueTreeMindMap() {
   useKeyboardShortcuts([
     {
       combo: 'shift+/',
-      handler: () => howToRef.current?.querySelector('button')?.click(),
+      handler: () => setHowToOpen(true),
     },
     {
       combo: 'n',
@@ -1845,112 +1857,107 @@ function IssueTreeMindMap() {
   // 描画
   // ===========================================
 
-  if (loading) {
-    return (
-      <div className="flex h-[400px] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
+  const listHref = `/dashboard/projects/${projectId}/issue-trees`;
 
-  if (error || !tree) {
+  if (loading || error || !tree) {
     return (
-      <div className="space-y-4">
-        <Link href={`/dashboard/projects/${projectId}/issue-trees`}>
-          <Button variant="ghost" className="text-gray-600">
-            <ChevronLeft className="mr-1 h-4 w-4" />
-            イシューツリー一覧に戻る
-          </Button>
-        </Link>
-        <Card className="border-red-200 bg-white">
-          <CardContent className="py-8 text-center">
+      <CanvasPage title="課題ツリー" backHref={listHref} backLabel="課題ツリーの一覧へ戻る">
+        <div className="flex h-full items-center justify-center p-6 text-center">
+          {loading ? (
+            <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+          ) : (
             <p className="text-red-600">{error || 'イシューツリーが見つかりません'}</p>
-          </CardContent>
-        </Card>
-      </div>
+          )}
+        </div>
+      </CanvasPage>
     );
   }
 
   const patternMeta = PATTERN_META[pattern];
 
   return (
-    <div className="flex h-[calc(100vh-120px)] min-h-[520px] flex-col gap-3">
-      {/* ヘッダー */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <Link href={`/dashboard/projects/${projectId}/issue-trees`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              一覧
-            </Button>
-          </Link>
-          <div className="min-w-0">
-            {editingName ? (
-              <Input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                onBlur={saveName}
-                onKeyDown={(e) => {
-                  // 日本語入力の変換確定の Enter では保存しない
-                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveName();
-                }}
-                autoFocus
-                className="h-9 w-72 border-gray-300 bg-white text-lg font-bold"
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={() => setEditingName(true)}
-                className="group flex items-center gap-2 text-left"
-                title="クリックして編集"
-              >
-                <h1 className="truncate text-2xl font-bold text-gray-900">{name || '（無題）'}</h1>
-                <Pencil className="h-4 w-4 text-gray-300 group-hover:text-gray-500" />
-              </button>
-            )}
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <span className={`rounded border px-2 py-0.5 text-xs font-medium ${patternMeta.badge}`}>
-                {patternMeta.label}
-              </span>
-              <span className="rounded border border-gray-200 bg-gray-50 px-2 py-0.5 text-xs text-gray-500">
-                {patternMeta.sublabel}
-              </span>
-              <HelpTooltip
-                text={`${patternMeta.description} パターンは開始テンプレで、ノード種別は混在可・配置は強制されません（後から変更可）。`}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {busy && <Loader2 className="h-4 w-4 animate-spin text-gray-400" />}
-          <div ref={howToRef}>
-            <HowToPanel
-              title={`課題ツリーの使い方（${patternMeta.label}）`}
-              steps={[
-                `このツリーは「${patternMeta.label}」パターンです。${patternMeta.guide}`,
-                `開始例：「${patternMeta.example.rootLabel}」→ ${patternMeta.example.children.join(' / ')}（ノードの「例を挿入」で取り込めます）。`,
-                'ノード上の「＋原因」でその下に原因を、「＋打ち手」で打ち手を追加します。ルートの問いからも追加できます。先頭3件以外の種別は「他」メニューから追加できます。',
-                'ノードを選んで「AIで候補生成」を押すと、文脈に沿った子ノード候補を生成AIが提案します。チェックして採用すると子ノードになります（AI鍵の設定が必要）。',
-                'ノードをクリックすると右パネルが開き、種別・ラベル・根拠を編集できます。',
-                'ノードの「発想法で分解」から IPLoT 発想法（SDF/RTOCS/横展開ほか）のレンズを選び、子ノード候補を一括で生成できます。',
-                '原因ノードは検証マーク（○確定／×否定／△未確認／?要ヒアリング）で確からしさを記録します。',
-                '打ち手ノードは推奨（採用／保留／不採用）を設定して取捨選択します。',
-                '原因（なぜ）ノードからは「調査タスク」、打ち手ノードからは「実行タスク」を作成し、ノードに紐づけてタスク管理できます。紐づくタスクは右パネルに一覧表示されます。',
-                '親→子をつなぐ線（矢印）はどこをクリックしても選択できます。選択中の線の中点に出る「鎖を外す」ボタン（または Delete）で、その子ノードを親から切り離してルート直下へ移動できます（ノード自体は削除されません）。',
-                '右上の「角ばり / 曲線」で線の見た目を切り替えられます（ツリーごとに保存されます）。',
-                'ヘッダーの「整形」で手動配置をリセットして自動レイアウトに戻せます。「狭める / 広げる」でノード間の距離（間隔）を一括で詰めたり空けたりできます（手動配置はリセットされます）。',
-                '何もない所を左ドラッグすると矩形で複数ノードをまとめて選択できます。画面の移動（パン）は中ボタン / 右ボタンのドラッグで行います。',
-                '「テキストから取り込み」でインデント箇条書きを一括投入できます（作成時向け）。',
-              ]}
-              shortcuts={[
-                { keys: 'N', desc: 'ルート直下に論点を追加' },
-                { keys: 'Delete / Backspace', desc: '選択中のノードを削除 / 線を選択中なら親リンクを外す' },
-                { keys: '⌘/Ctrl+S', desc: '保存は自動（ブラウザ保存を抑止）' },
-                { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
-              ]}
+    <CanvasPage
+      backHref={listHref}
+      backLabel="課題ツリーの一覧へ戻る"
+      title={
+        <>
+          <span
+            title={patternMeta.sublabel}
+            className={`hidden shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-medium sm:inline ${patternMeta.badge}`}
+          >
+            {patternMeta.label}
+          </span>
+          {editingName ? (
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={saveName}
+              onKeyDown={(e) => {
+                // 日本語入力の変換確定の Enter では保存しない
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveName();
+              }}
+              autoFocus
+              aria-label="ツリーの名前"
+              className="h-8 w-52 border-gray-300 bg-white text-sm font-bold sm:w-72"
             />
-          </div>
+          ) : canEdit ? (
+            <button
+              type="button"
+              onClick={() => setEditingName(true)}
+              className="group flex min-w-0 max-w-40 items-center gap-1.5 text-left sm:max-w-md"
+              title={`${name || '（無題）'}（押すと名前を変えられます）`}
+            >
+              <span className="truncate">{name || '（無題）'}</span>
+              <Pencil className="h-3.5 w-3.5 shrink-0 text-gray-400 group-hover:text-gray-700" aria-hidden="true" />
+            </button>
+          ) : (
+            <span className="max-w-40 truncate sm:max-w-md" title={name}>{name || '（無題）'}</span>
+          )}
+        </>
+      }
+      help={`${patternMeta.description} 種別はあとから変えられ、混ぜて使えます。`}
+      actions={
+        <>
+          {busy && <Loader2 className="h-4 w-4 animate-spin text-gray-400" aria-label="保存中" />}
+          {canEdit && (
+            <Button size="sm" onClick={addRootChild} title="いちばん上の問いの下に追加（N）" className="h-8 bg-blue-600 px-2.5 text-xs hover:bg-blue-700">
+              <Plus className="mr-1 h-4 w-4" />
+              {addButtonsFor(rootKindForPattern(pattern), pattern)[0]?.label ?? '追加'}
+            </Button>
+          )}
+          <HeaderMenuAction label="再読み込み" icon={RefreshCw} onSelect={() => void fetchTree()} />
+          {canEdit && (
+            <HeaderMenuAction
+              label="テキストから取り込み"
+              icon={FileText}
+              order={15}
+              onSelect={() => {
+                setImportError(null);
+                setImportOpen(true);
+              }}
+            />
+          )}
+          <HowToPanel
+            title={`課題ツリーの使い方（${patternMeta.label}）`}
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
+            steps={[
+              `このツリーは「${patternMeta.label}」です。${patternMeta.guide}`,
+              'カードの「＋」で、その下に続きを足します。ボタンに無い種別は「他」から選べます。',
+              'カードの「AI候補」「発想法」では、続きの候補から選んで足せます。「例を挿入」は、この型の例をまとめて入れます（AI候補には AI の設定が要ります）。',
+              'カードを押すと右に編集欄が開き、種別・文章・根拠のほか、確からしさ（○×△?）や採用・不採用を決められます。',
+              '原因からは調査タスク、打ち手からは実行タスクを作れます。作ったタスクは右の欄に並びます。',
+              '線を押すと出る鎖のボタンで、カードを親から切り離せます（カードは消えません）。',
+              'カードはドラッグで動かせます。何もない所をドラッグすると、まとめて選べます。画面を動かすときは、2本指でなぞるか、右ボタンでドラッグします。',
+              '「整形」で自動の並びに戻ります。その右で、カードの間隔と線の形を変えられます（間隔を変えると、動かした位置は自動の並びに戻ります）。',
+              '「…」の「テキストから取り込み」で、箇条書きをまとめて入れられます。',
+            ]}
+            shortcuts={[
+              { keys: 'N', desc: 'いちばん上の問いの下に追加' },
+              { keys: 'Delete / Backspace', desc: '選んだカードを削除 / 選んだ線を切り離す' },
+              { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
+            ]}
+          />
           <ManualButton feature="issue-trees" />
           <ShareLinkDialog
             projectId={projectId}
@@ -1973,120 +1980,82 @@ function IssueTreeMindMap() {
             }
             onDone={() => void fetchTree()}
           />
-          <Button variant="outline" size="sm" onClick={fetchTree} className="text-gray-600">
-            <RefreshCw className="mr-1 h-4 w-4" />
-            再読込
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={tidyLayout}
-            disabled={busy}
-            className="text-gray-600"
-            title="ノードの手動配置をリセットして自動レイアウトに戻す"
-          >
-            <LayoutGrid className="mr-1 h-4 w-4" />
-            整形
-          </Button>
-          {/* 距離を空ける / 狭める: 間隔係数 spacing を増減して自動レイアウトを再適用 */}
-          <div className="flex shrink-0 items-center whitespace-nowrap rounded-md border border-gray-200">
-            <button
-              type="button"
-              onClick={narrowLayout}
-              disabled={busy || spacing <= SPACING_MIN}
-              title="ノード間の距離を狭める"
-              className="flex items-center gap-1 rounded-l-md px-2 py-1.5 text-xs text-gray-600 transition hover:bg-gray-50 disabled:opacity-40"
-            >
-              <Minimize2 className="h-3.5 w-3.5" />
-              狭める
-            </button>
-            <span className="border-x border-gray-200 px-2 py-1.5 text-[11px] tabular-nums text-gray-500">
-              {Math.round(spacing * 100)}%
-            </span>
-            <button
-              type="button"
-              onClick={widenLayout}
-              disabled={busy || spacing >= SPACING_MAX}
-              title="ノード間の距離を広げる"
-              className="flex items-center gap-1 rounded-r-md px-2 py-1.5 text-xs text-gray-600 transition hover:bg-gray-50 disabled:opacity-40"
-            >
-              <Maximize2 className="h-3.5 w-3.5" />
-              広げる
-            </button>
+        </>
+      }
+      notice={
+        actionError ? (
+          <p role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
+            {actionError}
+          </p>
+        ) : null
+      }
+    >
+      <div className={`flex flex-col ${fullScreen.on ? FULL_SCREEN_CLASS : 'h-full'}`}>
+        <CanvasToolbar inline={fullScreen.on}>
+          {canEdit && (
+            <ToolButton
+              icon={LayoutGrid}
+              label="整形"
+              showLabel="always"
+              onClick={tidyLayout}
+              disabled={busy}
+              title="動かした位置を消して、自動の並びに戻します"
+            />
+          )}
+          <ToolButton
+            icon={FoldHorizontal}
+            label="狭める"
+            showLabel="never"
+            onClick={narrowLayout}
+            disabled={busy || spacing <= SPACING_MIN}
+            title="カードの間隔を狭める"
+          />
+          <span className="text-[11px] tabular-nums text-gray-600" title="カードの間隔">
+            {Math.round(spacing * 100)}%
+          </span>
+          <ToolButton
+            icon={UnfoldHorizontal}
+            label="広げる"
+            showLabel="never"
+            onClick={widenLayout}
+            disabled={busy || spacing >= SPACING_MAX}
+            title="カードの間隔を広げる"
+          />
+          <ToolSeparator />
+          <div role="group" aria-label="線の形" className={SEGMENTED}>
+            {([
+              { shape: 'smoothstep', label: '角ばった線', Icon: Waypoints },
+              { shape: 'bezier', label: '曲線', Icon: Spline },
+            ] as const).map(({ shape, label, Icon }) => (
+              <button
+                key={shape}
+                type="button"
+                aria-label={label}
+                aria-pressed={edgeShape === shape}
+                title={label}
+                onClick={() => changeEdgeShape(shape)}
+                className={segmentClass(edgeShape === shape)}
+              >
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ))}
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={toggleFullscreen}
-            className="text-gray-600"
-            title={isFullscreen ? '全画面を解除（Esc）' : 'キャンバスを全画面表示'}
-          >
-            {isFullscreen ? (
-              <>
-                <Minimize2 className="mr-1 h-4 w-4" />
-                全画面解除
-              </>
-            ) : (
-              <>
-                <Maximize2 className="mr-1 h-4 w-4" />
-                全画面
-              </>
-            )}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              setImportError(null);
-              setImportOpen(true);
-            }}
-            className="text-gray-600"
-          >
-            <FileText className="mr-1 h-4 w-4" />
-            テキストから取り込み
-          </Button>
-          <Button size="sm" onClick={addRootChild} className="bg-blue-600 hover:bg-blue-700">
-            <Plus className="mr-1 h-4 w-4" />
-            {addButtonsFor(rootKindForPattern(pattern), pattern)[0]?.label ?? '追加'}
-          </Button>
-        </div>
-      </div>
+          {linkedGap && (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <ToolButton icon={Target} label="起点の課題" title="このツリーのもとになった課題（GAP）を見る" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-80 max-w-[calc(100vw-1rem)] bg-white p-3 text-sm">
+                <p className="font-semibold text-gray-900">{linkedGap.businessArea}</p>
+                {linkedGap.gapDescription && <p className="mt-1 text-gray-700">{linkedGap.gapDescription}</p>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </CanvasToolbar>
 
-      {actionError && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-sm text-red-700">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {actionError}
-        </div>
-      )}
-
-      {/* GAP（課題）紐づけ: このツリーが GAP 起点なら文脈を上部に表示（spec E） */}
-      {linkedGap && (
-        <div className="flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50/60 p-2.5 text-sm">
-          <Target className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-indigo-700">起点のGAP（課題）</span>
-              <span className="rounded border border-indigo-200 bg-white px-1.5 py-0.5 text-[10px] text-indigo-600">
-                {linkedGap.businessArea}
-              </span>
-            </div>
-            {linkedGap.gapDescription && (
-              <p className="mt-0.5 text-[13px] text-gray-700">{linkedGap.gapDescription}</p>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* キャンバス + サイドパネル */}
-      <div className="relative flex flex-1 gap-3 overflow-hidden">
-        <Card
-          className={
-            isFullscreen
-              ? 'fixed inset-0 z-50 m-0 overflow-hidden rounded-none border-0 bg-white'
-              : 'flex-1 overflow-hidden border-gray-200 bg-white'
-          }
-        >
-          <CardContent className="h-full p-0">
+        {/* 図 + 右の編集パネル */}
+        <div className="relative flex min-h-0 flex-1">
+          <div className="min-w-0 flex-1">
             <ReactFlow
               nodes={dragNodes}
               edges={rfEdges}
@@ -2100,9 +2069,9 @@ function IssueTreeMindMap() {
               onSelectionStart={() => setSelectedEdgeId(null)}
               onEdgeClick={(_, edge) => setSelectedEdgeId(edge.id)}
               fitView
-              fitViewOptions={{ padding: 0.2 }}
-              minZoom={0.2}
-              maxZoom={1.5}
+              fitViewOptions={FLOW_FIT}
+              minZoom={MIN_ZOOM}
+              maxZoom={MAX_ZOOM}
               proOptions={{ hideAttribution: true }}
               nodesDraggable={canEdit}
               nodesConnectable={false}
@@ -2122,74 +2091,44 @@ function IssueTreeMindMap() {
               deleteKeyCode={null}
             >
               <Background color="#e2e8f0" gap={20} />
-              <Controls showInteractive={false} />
-              <Panel position="top-right" className="rounded-lg border border-gray-200 bg-white p-1 shadow-sm">
-                <div className="flex items-center gap-0.5">
-                  <button
-                    type="button"
-                    onClick={() => changeEdgeShape('smoothstep')}
-                    title="線を角ばりにする（保存されます）"
-                    className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
-                      edgeShape === 'smoothstep'
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'text-gray-500 hover:bg-gray-50'
-                    }`}
-                  >
-                    <Waypoints className="h-3.5 w-3.5" />
-                    角ばり
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => changeEdgeShape('bezier')}
-                    title="線を曲線にする（保存されます）"
-                    className={`flex items-center gap-1 rounded px-2 py-1 text-[11px] font-medium transition ${
-                      edgeShape === 'bezier'
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'text-gray-500 hover:bg-gray-50'
-                    }`}
-                  >
-                    <Spline className="h-3.5 w-3.5" />
-                    曲線
-                  </button>
-                </div>
-              </Panel>
+              <FlowZoomBar fullScreen={fullScreen} />
             </ReactFlow>
-          </CardContent>
-        </Card>
+          </div>
 
-        {/* 右: 選択ノードの編集パネル */}
-        {selectedNode && (
-          <NodeEditPanel
-            key={selectedNode.id}
-            node={selectedNode}
-            busy={busy}
-            linkedTasks={tasksByNode[selectedNode.id] ?? []}
-            creatingTask={creatingTaskNodeId === selectedNode.id}
-            onLoadTasks={refreshNodeTasks}
-            onCreateTask={createTaskForNode}
-            onClose={() => setSelectedId(null)}
-            projectId={projectId}
-            onPatch={patchNode}
-            onSetVerification={setVerification}
-            onIdeate={openIdeate}
-            onAiSuggest={openAiSuggest}
-            onInsertExample={insertExample}
-            patternLabel={patternMeta.label}
-            exampleCount={patternMeta.example.children.length}
-            pattern={pattern}
-            parentKind={
-              selectedNode.parentId
-                ? (tree?.nodes ?? []).find((n) => n.id === selectedNode.parentId)?.kind ?? null
-                : null
-            }
-            onDelete={deleteNode}
-          />
-        )}
+          {/* 右: 選択ノードの編集パネル */}
+          {selectedNode && (
+            <NodeEditPanel
+              key={selectedNode.id}
+              node={selectedNode}
+              busy={busy}
+              linkedTasks={tasksByNode[selectedNode.id] ?? []}
+              creatingTask={creatingTaskNodeId === selectedNode.id}
+              onLoadTasks={refreshNodeTasks}
+              onCreateTask={createTaskForNode}
+              onClose={() => setSelectedId(null)}
+              projectId={projectId}
+              onPatch={patchNode}
+              onSetVerification={setVerification}
+              onIdeate={openIdeate}
+              onAiSuggest={openAiSuggest}
+              onInsertExample={insertExample}
+              patternLabel={patternMeta.label}
+              exampleCount={patternMeta.example.children.length}
+              pattern={pattern}
+              parentKind={
+                selectedNode.parentId
+                  ? (tree?.nodes ?? []).find((n) => n.id === selectedNode.parentId)?.kind ?? null
+                  : null
+              }
+              onDelete={deleteNode}
+            />
+          )}
+        </div>
       </div>
 
       {/* 取り込みダイアログ */}
       <Dialog open={importOpen} onOpenChange={(o) => !importing && setImportOpen(o)}>
-        <DialogContent className="bg-white sm:max-w-[640px]">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle>テキストから取り込み</DialogTitle>
             <DialogDescription>
@@ -2202,7 +2141,7 @@ function IssueTreeMindMap() {
             onChange={(e) => setImportText(e.target.value)}
             spellCheck={false}
             placeholder={`# なぜ解約率が高いのか？\n- [△] オンボーディングが分かりにくい\n  - [○] 初回設定が複雑\n  - [?] サポート導線が不明\n- [採用] チュートリアル改善`}
-            className="h-64 resize-none font-mono text-sm"
+            className="min-h-64 font-mono text-sm"
           />
           {importError && (
             <div className="flex items-center gap-2 rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">
@@ -2264,7 +2203,7 @@ function IssueTreeMindMap() {
         onFetch={fetchAiSuggestions}
         onAdopt={adoptAiSuggestions}
       />
-    </div>
+    </CanvasPage>
   );
 }
 
@@ -2313,6 +2252,7 @@ function NodeEditPanel({
   parentKind: IssueNodeKind | null;
   onDelete: (nodeId: string) => void;
 }) {
+  const { canEdit } = useReadOnly();
   const [label, setLabel] = useState(node.label);
   const [evidence, setEvidence] = useState(node.evidence ?? '');
   const kind: IssueNodeKind = node.kind ?? 'ISSUE';
@@ -2347,18 +2287,26 @@ function NodeEditPanel({
   const showMetric = cfg.affordance === 'metric';
 
   return (
-    <Card className="absolute inset-y-0 right-0 z-30 w-full overflow-y-auto border-gray-200 bg-white shadow-xl sm:static sm:z-auto sm:w-80 sm:shrink-0 sm:shadow-none">
-      <CardContent className="space-y-4 p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold text-gray-900">ノードを編集</h3>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <aside
+      aria-label={canEdit ? 'ノードを編集' : 'ノードの内容'}
+      className="absolute inset-y-0 right-0 z-30 flex w-full flex-col border-l border-gray-200 bg-white sm:relative sm:z-auto sm:w-[var(--panel-w,20rem)] sm:shrink-0"
+    >
+      <PanelResizer />
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-bold text-gray-900">{canEdit ? 'ノードを編集' : 'ノードの内容'}</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="閉じる"
+          title="閉じる"
+          className="rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+      {/* 閲覧だけの人には、中身を読めるまま入力を止める */}
+      <EditGate dim={false} className="space-y-4">
 
         {/* 種別（親種別で許可された子種別＋自種別に絞る。トグルで全 kind=取り違え救済） */}
         <div>
@@ -2400,15 +2348,17 @@ function NodeEditPanel({
             })}
           </div>
           {/* 取り違え救済: 全種別を表示トグル（既定OFF=親種別で制限） */}
-          <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-gray-500">
-            <input
-              type="checkbox"
-              checked={showAllKinds}
-              onChange={(e) => setShowAllKinds(e.target.checked)}
-              className="h-3 w-3"
-            />
-            全種別を表示（取り違えの修正用）
-          </label>
+          {canEdit && (
+            <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 text-[11px] text-gray-500">
+              <input
+                type="checkbox"
+                checked={showAllKinds}
+                onChange={(e) => setShowAllKinds(e.target.checked)}
+                className="h-3 w-3"
+              />
+              全種別を表示（取り違えの修正用）
+            </label>
+          )}
         </div>
 
         {/* ラベル */}
@@ -2548,7 +2498,7 @@ function NodeEditPanel({
 
             {linkedTasks.length === 0 ? (
               <p className="mb-2 text-[11px] text-gray-400">
-                まだタスクはありません。下のボタンで{flavor.titlePrefix}タスクを作成できます。
+                まだタスクはありません。{canEdit && `下のボタンで${flavor.titlePrefix}タスクを作成できます。`}
               </p>
             ) : (
               <ul className="mb-2 space-y-1.5">
@@ -2577,25 +2527,27 @@ function NodeEditPanel({
               </ul>
             )}
 
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy || creatingTask}
-              onClick={() => onCreateTask(node)}
-              className={`w-full ${flavor.chip}`}
-            >
-              {creatingTask ? (
-                <>
-                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-                  作成中...
-                </>
-              ) : (
-                <>
-                  <Plus className="mr-1 h-4 w-4" />
-                  {flavor.verb}
-                </>
-              )}
-            </Button>
+            {canEdit && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy || creatingTask}
+                onClick={() => onCreateTask(node)}
+                className={`w-full ${flavor.chip}`}
+              >
+                {creatingTask ? (
+                  <>
+                    <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                    作成中...
+                  </>
+                ) : (
+                  <>
+                    <Plus className="mr-1 h-4 w-4" />
+                    {flavor.verb}
+                  </>
+                )}
+              </Button>
+            )}
             {linkedTasks.length > 0 && (
               <Link
                 href={`/dashboard/projects/${projectId}/tasks?issueNodeId=${node.id}`}
@@ -2607,56 +2559,61 @@ function NodeEditPanel({
           </div>
         )}
 
-        {/* 子ノードを増やす導線（AI候補生成 / 例の挿入 / 発想法） */}
-        <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-semibold text-gray-700">子ノードを増やす</span>
-            <HelpTooltip text="このノードの下に子ノードを足す3つの方法です。AIで候補生成＝文脈に沿った候補を生成AIが提案／例を挿入＝このパターンの開始例を取り込む／発想法で分解＝IPLoT発想法のレンズで分解。" />
-          </div>
-          <Button
-            size="sm"
-            disabled={busy}
-            onClick={() => onAiSuggest(node.id)}
-            className="w-full bg-violet-600 text-white hover:bg-violet-700"
-          >
-            <Wand2 className="mr-1 h-4 w-4" />
-            AIで候補生成
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => onInsertExample(node.id)}
-            className="w-full border-amber-200 text-amber-700 hover:bg-amber-50"
-            title={`「${patternLabel}」の開始例を子ノードに追加（${exampleCount}件）`}
-          >
-            <ListPlus className="mr-1 h-4 w-4" />
-            例を挿入（{exampleCount}件）
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => onIdeate(node.id)}
-            className="w-full border-blue-200 text-blue-700 hover:bg-blue-50"
-          >
-            <Sparkles className="mr-1 h-4 w-4" />
-            発想法で分解
-          </Button>
-        </div>
+        {/* 子ノードを増やす（AI候補生成 / 例の挿入 / 発想法）と削除 */}
+        {canEdit && (
+          <>
+            <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-gray-700">子ノードを増やす</span>
+                <HelpTooltip text="このノードの下に子ノードを足す3つの方法です。AIで候補生成＝文脈に沿った候補を生成AIが提案／例を挿入＝このパターンの開始例を取り込む／発想法で分解＝IPLoT発想法のレンズで分解。" />
+              </div>
+              <Button
+                size="sm"
+                disabled={busy}
+                onClick={() => onAiSuggest(node.id)}
+                className="w-full bg-violet-600 text-white hover:bg-violet-700"
+              >
+                <Wand2 className="mr-1 h-4 w-4" />
+                AIで候補生成
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => onInsertExample(node.id)}
+                className="w-full border-amber-200 text-amber-700 hover:bg-amber-50"
+                title={`「${patternLabel}」の開始例を子ノードに追加（${exampleCount}件）`}
+              >
+                <ListPlus className="mr-1 h-4 w-4" />
+                例を挿入（{exampleCount}件）
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => onIdeate(node.id)}
+                className="w-full border-blue-200 text-blue-700 hover:bg-blue-50"
+              >
+                <Sparkles className="mr-1 h-4 w-4" />
+                発想法で分解
+              </Button>
+            </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={busy}
-          onClick={() => onDelete(node.id)}
-          className="w-full border-red-200 text-red-600 hover:bg-red-50"
-        >
-          <Trash2 className="mr-1 h-4 w-4" />
-          このノードを削除
-        </Button>
-      </CardContent>
-    </Card>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() => onDelete(node.id)}
+              className="w-full border-red-200 text-red-600 hover:bg-red-50"
+            >
+              <Trash2 className="mr-1 h-4 w-4" />
+              このノードを削除
+            </Button>
+          </>
+        )}
+      </EditGate>
+      </div>
+    </aside>
   );
 }
 

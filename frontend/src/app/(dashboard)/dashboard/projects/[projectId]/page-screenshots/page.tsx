@@ -404,7 +404,7 @@ function GithubGuide({
           <ol className="list-decimal space-y-2 border-t border-gray-200 py-3 pl-9 pr-4">
             <li>
               <Link href={`/dashboard/projects/${projectId}/integrations`} className="text-blue-700 underline">
-                コード連携
+                外部連携
               </Link>
               でリポジトリをつなぎます。最初の1回だけです。
             </li>

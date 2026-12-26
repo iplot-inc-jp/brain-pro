@@ -277,4 +277,29 @@ export class ProjectAccessService {
     }
     return this.isProjectAdmin(projectId, principal.id);
   }
+  /**
+   * 会社そのもの（どのプロジェクトのものでもない）を扱う操作の管理者ゲート。
+   * キーやトークンでは、範囲がその会社に合っていて、かつ発行した人が今も管理者のときだけ true。
+   */
+  async isPrincipalOrganizationAdmin(
+    principal: AccessPrincipal,
+    organizationId: string,
+  ): Promise<boolean> {
+    if (principal.scopeOrgId && principal.scopeOrgId !== organizationId) return false;
+    if (
+      principal.apiKeyRole &&
+      principal.organizationId &&
+      (principal.apiKeyRole !== ApiKeyRole.COMPANY_ADMIN || principal.organizationId !== organizationId)
+    ) {
+      return false;
+    }
+    const [user, member] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: principal.id }, select: { isSuperAdmin: true } }),
+      this.prisma.organizationMember.findUnique({
+        where: { organizationId_userId: { organizationId, userId: principal.id } },
+        select: { role: true },
+      }),
+    ]);
+    return !!user?.isSuperAdmin || member?.role === 'OWNER' || member?.role === 'ADMIN';
+  }
 }

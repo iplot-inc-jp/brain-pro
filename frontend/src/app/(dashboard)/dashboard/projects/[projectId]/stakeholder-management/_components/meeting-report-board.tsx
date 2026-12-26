@@ -7,7 +7,6 @@ import {
   Loader2,
   Trash2,
   Plus,
-  Users,
   Megaphone,
   CalendarClock,
   ExternalLink,
@@ -29,7 +28,9 @@ import {
 import { confirmDeleteMeeting } from '@/lib/meeting-documents';
 import { createSaveQueue } from '@/lib/save-queue';
 import { useTableSort } from '@/lib/use-table-sort';
+import { PickField } from '@/components/ui/pick-field';
 import { SortableTh } from '@/components/ui/sortable-th';
+import { namedOptions, stakeholderOptions } from '@/lib/pick-options';
 
 // 会議体の編集列（テーブル直接編集 + blur で PATCH）。
 const MEETING_FIELDS: {
@@ -93,7 +94,6 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
   const [reports, setReports] = useState<ReportCalendar[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [openPicker, setOpenPicker] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     setError(null);
@@ -472,64 +472,23 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                             );
                           })}
                         </div>
-                        <div className="relative mt-1">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setOpenPicker(openPicker === m.id ? null : m.id)
-                            }
-                            disabled={!hasStakeholders}
-                            className="flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-1 text-[11px] text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Users className="h-3 w-3" />
-                            選択
-                          </button>
-                          {openPicker === m.id && hasStakeholders && (
-                            <>
-                              <button
-                                type="button"
-                                aria-label="閉じる"
-                                onClick={() => setOpenPicker(null)}
-                                className="fixed inset-0 z-10 cursor-default"
-                              />
-                              <div className="absolute z-20 mt-1 max-h-56 w-60 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-lg">
-                                {stakeholders.map((s) => {
-                                  const checked = m.stakeholderIds.includes(
-                                    s.id,
-                                  );
-                                  return (
-                                    <label
-                                      key={s.id}
-                                      className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-gray-50"
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={() =>
-                                          toggleStakeholder(m.id, s.id)
-                                        }
-                                        className="h-3.5 w-3.5"
-                                      />
-                                      <span
-                                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${supportDot(
-                                          s.support,
-                                        )}`}
-                                      />
-                                      <span className="flex-1 text-gray-800">
-                                        {s.name}
-                                      </span>
-                                      {s.influence && (
-                                        <span className="rounded bg-gray-100 px-1 text-[10px] text-gray-500">
-                                          影響{s.influence}
-                                        </span>
-                                      )}
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            </>
-                          )}
-                        </div>
+                        {/* 足すのはここから。外すのは札の × から */}
+                        <PickField
+                          label="足す対象ステークホルダー"
+                          options={stakeholders
+                            .filter((s) => !m.stakeholderIds.includes(s.id))
+                            .map((s) => ({
+                              value: s.id,
+                              label: s.name,
+                              sub: [s.affiliation, s.influence && `影響${s.influence}`].filter(Boolean).join(' / '),
+                              icon: <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${supportDot(s.support)}`} />,
+                            }))}
+                          value=""
+                          onChange={(id) => toggleStakeholder(m.id, id)}
+                          placeholder="＋ 足す"
+                          disabled={!hasStakeholders}
+                          className="mt-1 w-28 border-blue-200 text-xs text-blue-700"
+                        />
                       </td>
 
                       <td className="px-2 py-1.5 text-center align-middle">
@@ -645,28 +604,18 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
 
                       {/* 報告対象（Stakeholder SELECT + フリーテキスト fallback） */}
                       <td className="bg-blue-50/40 px-2 py-1.5 align-top">
-                        <select
+                        <PickField
+                          label="報告対象"
+                          options={stakeholderOptions(stakeholders)}
                           value={r.stakeholderId ?? ''}
-                          onChange={(e) =>
-                            commitReportSelect(
-                              r,
-                              'stakeholderId',
-                              e.target.value,
-                            )
-                          }
-                          className="w-full min-w-[150px] rounded-md border border-blue-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                        >
-                          <option value="">
-                            {hasStakeholders
+                          onChange={(id) => commitReportSelect(r, 'stakeholderId', id)}
+                          emptyLabel={
+                            hasStakeholders
                               ? 'ステークホルダーを選択'
-                              : '（ステークホルダー未登録）'}
-                          </option>
-                          {stakeholders.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.name}
-                            </option>
-                          ))}
-                        </select>
+                              : '（ステークホルダー未登録）'
+                          }
+                          className="min-w-[150px] border-blue-200"
+                        />
                         {!r.stakeholderId && (
                           <input
                             type="text"
@@ -685,24 +634,18 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
 
                       {/* 関連会議（Meeting SELECT） */}
                       <td className="bg-blue-50/40 px-2 py-1.5 align-top">
-                        <select
+                        <PickField
+                          label="関連会議"
+                          options={namedOptions(meetings, (m) => m.purpose)}
                           value={r.meetingId ?? ''}
-                          onChange={(e) =>
-                            commitReportSelect(r, 'meetingId', e.target.value)
-                          }
-                          className="w-full min-w-[140px] rounded-md border border-blue-200 bg-white px-2 py-1.5 text-sm text-gray-900 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                        >
-                          <option value="">
-                            {meetings.length > 0
+                          onChange={(id) => commitReportSelect(r, 'meetingId', id)}
+                          emptyLabel={
+                            meetings.length > 0
                               ? '会議体を選択（任意）'
-                              : '（会議体なし）'}
-                          </option>
-                          {meetings.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name}
-                            </option>
-                          ))}
-                        </select>
+                              : '（会議体なし）'
+                          }
+                          className="min-w-[140px] border-blue-200"
+                        />
                       </td>
 
                       {REPORT_FIELDS.map((f) => (

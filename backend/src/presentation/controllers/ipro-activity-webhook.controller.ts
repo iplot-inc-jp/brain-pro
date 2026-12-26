@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import {
   Body,
   Controller,
@@ -20,6 +19,7 @@ import {
 } from '../../infrastructure/services/ipro-activity-ingest.service';
 import { CryptoService } from '../../infrastructure/services/crypto.service';
 import { verifyIproWebhookSignature } from '../../infrastructure/services/ipro-webhook-signature';
+import { hashWebhookToken } from '../../infrastructure/services/webhook-credentials';
 import { Public } from '../decorators/public.decorator';
 
 const MAX_RAW_BODY_BYTES = 1024 * 1024;
@@ -56,9 +56,8 @@ export class IproActivityWebhookController {
       throw new HttpException('payload too large', HttpStatus.PAYLOAD_TOO_LARGE);
     }
 
-    const tokenHash = createHash('sha256').update(sourceToken).digest('hex');
     const source = await this.prisma.iproWebhookSource.findUnique({
-      where: { tokenHash },
+      where: { tokenHash: hashWebhookToken(sourceToken) },
     });
     if (!source?.active) {
       throw new HttpException('invalid webhook credentials', HttpStatus.UNAUTHORIZED);

@@ -7,12 +7,14 @@ import {
   ErrorNote, Field, RecordModal, SharedFields, inputClass, primaryButton, subtleButton, type SharedDraft,
 } from '@/components/records/record-modal';
 import { useReadOnly } from '@/components/read-only-context';
+import { PickField } from '@/components/ui/pick-field';
 import {
   DECISION_STATUSES, DECISION_STATUS_META, decisionApi, decisionChain,
   type Decision, type DecisionInput, type DecisionStatus,
 } from '@/lib/decisions';
 import { localDateString } from '@/lib/local-date';
 import type { MeetingOccurrence } from '@/lib/meeting-occurrences';
+import { occurrenceOptions } from '@/lib/pick-options';
 import { CONFIDENCE_LABELS, parseCodes, shortDate, sourceText } from '@/lib/record-fields';
 import { cn } from '@/lib/utils';
 
@@ -279,18 +281,18 @@ export function DecisionForm({
         </Field>
       </div>
       <Field label="会議">
-        <select value={draft.meetingOccurrenceId} onChange={(e) => set('meetingOccurrenceId', e.target.value)} className={inputClass}>
-          <option value="">（結ばない）</option>
-          {meetings.map((m) => <option key={m.id} value={m.id}>{[shortDate(m.heldAt), m.title].filter(Boolean).join(' ')}</option>)}
-        </select>
+        <PickField label="会議" options={occurrenceOptions(meetings)} value={draft.meetingOccurrenceId} onChange={(v) => set('meetingOccurrenceId', v)} emptyLabel="（結ばない）" />
       </Field>
       <Field label="前の決定" hint="選ぶと、前の決定は「置き換え済み」になる">
-        <select value={draft.supersedesId} onChange={(e) => set('supersedesId', e.target.value)} className={inputClass}>
-          <option value="">（なし）</option>
-          {decisions.filter((d) => !laterIds.has(d.id)).map((d) => <option key={d.id} value={d.id}>{[shortDate(d.decidedAt), d.title].filter(Boolean).join(' ')}</option>)}
-        </select>
+        <PickField
+          label="前の決定"
+          options={decisions.filter((d) => !laterIds.has(d.id)).map((d) => ({ value: d.id, label: d.title, sub: [shortDate(d.decidedAt), d.decidedBy].filter(Boolean).join('　') || null }))}
+          value={draft.supersedesId}
+          onChange={(v) => set('supersedesId', v)}
+          emptyLabel="（なし）"
+        />
       </Field>
-      <SharedFields draft={draft} set={(key, value) => set(key, value as Draft[typeof key])} />
+      <SharedFields projectId={projectId} draft={draft} set={(key, value) => set(key, value as Draft[typeof key])} />
     </RecordModal>
   );
 }

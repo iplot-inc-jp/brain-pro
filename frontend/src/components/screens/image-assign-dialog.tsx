@@ -12,7 +12,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { FileDropZone } from '@/components/ui/file-drop-zone'
-import { Pill, selectClass } from '@/components/provenance/provenance'
+import { PickField } from '@/components/ui/pick-field'
+import { Pill } from '@/components/provenance/provenance'
 import { matchScreenByFilename, sortByFilename } from '@/lib/screen-images'
 import { screenApi, type ScreenSpec } from '@/lib/screens'
 import { cn } from '@/lib/utils'
@@ -105,7 +106,7 @@ export function ImageAssignDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
-      <DialogContent className="max-w-3xl bg-white text-gray-900">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>画像をまとめて登録</DialogTitle>
           <DialogDescription>
@@ -158,20 +159,15 @@ export function ImageAssignDialog({
                     ) : (
                       <>
                         {row.auto && <Pill className="bg-blue-100 text-blue-700">自動</Pill>}
-                        <select
+                        <PickField
+                          label={`${row.file.name} の画面`}
+                          options={screens.map((s) => ({ value: s.id, label: `${s.code} ${s.name}`, sub: s.path }))}
                           value={row.screenId}
-                          onChange={(e) => patchRow(row.key, { screenId: e.target.value, auto: false })}
+                          onChange={(screenId) => patchRow(row.key, { screenId, auto: false })}
+                          emptyLabel="画面を選んでください"
                           disabled={sending}
-                          aria-label={`${row.file.name} の画面`}
-                          className={cn(selectClass, 'w-full sm:w-56')}
-                        >
-                          <option value="">画面を選んでください</option>
-                          {screens.map((s) => (
-                            <option key={s.id} value={s.id}>
-                              {s.code} {s.name}
-                            </option>
-                          ))}
-                        </select>
+                          className="sm:w-56"
+                        />
                         {row.state === 'sending' ? (
                           <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-primary" />
                         ) : (

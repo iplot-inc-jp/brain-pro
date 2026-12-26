@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,11 +30,12 @@ import {
   Eye,
   EyeOff,
   ShieldAlert,
-  ArrowLeft,
   UserPlus,
   Trash2,
   KeyRound,
+  Inbox,
 } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { InviteLinksPanel } from '@/components/company/InviteLinksPanel';
@@ -501,26 +503,21 @@ export default function CompanySettingsPage() {
 
   return (
     <div className="space-y-6" style={{ fontFamily: '"Yu Gothic", "游ゴシック", sans-serif' }}>
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <button
-            onClick={() => router.push('/dashboard/companies')}
-            className="flex items-center gap-1 text-sm text-gray-500 hover:text-blue-600 transition-colors mb-2"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            会社一覧へ
-          </button>
-          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-            <Building2 className="h-7 w-7 text-blue-600" />
-            {org?.name || '会社設定'}
-            <HelpTooltip text="この会社のAnthropic APIキー・稼働ステータス・メンバーを管理します。APIキーは会社単位で利用され、設定の有無のみ表示されます。" />
-          </h1>
-          <p className="text-gray-500 mt-1">
-            <code className="text-xs">{org?.slug}</code>
-          </p>
-        </div>
-        <HowToPanel
+      <PageHeader
+        title={org?.name || '会社設定'}
+        description={org?.slug}
+        help="この会社のAnthropic APIキー・稼働ステータス・メンバーを管理します。APIキーは会社単位で利用され、設定の有無のみ表示されます。"
+        backHref="/dashboard/companies"
+        backLabel="会社一覧へ"
+        actions={
+          <>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/dashboard/companies/${orgId}/crm-inbox`}>
+              <Inbox className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              CRM受信箱
+            </Link>
+          </Button>
+          <HowToPanel
           open={howToOpen}
           onOpenChange={setHowToOpen}
           steps={[
@@ -531,7 +528,9 @@ export default function CompanySettingsPage() {
           ]}
           shortcuts={[{ keys: '?', desc: 'この操作方法を開く' }]}
         />
-      </div>
+          </>
+        }
+      />
 
       {message && (
         <div

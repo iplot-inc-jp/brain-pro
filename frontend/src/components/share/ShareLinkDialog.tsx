@@ -24,6 +24,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useHeaderMenuItem } from '@/components/ui/header-menu';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
@@ -181,21 +182,31 @@ export function ShareLinkDialog({
     }
   }, [shareUrl]);
 
+  const inMenu = useHeaderMenuItem({
+    menu: 'more',
+    label: '共有',
+    icon: Share2,
+    onSelect: () => void openDialog(),
+    order: 10,
+  });
+
   return (
     <>
-      <Button
-        variant="outline"
-        size={buttonSize}
-        onClick={() => void openDialog()}
-        className={buttonClassName ?? 'text-gray-600'}
-        title="閲覧用の共有リンクを発行/管理（画像出力と違い拡大しても劣化しません）"
-      >
-        <Share2 className="w-4 h-4 mr-2" />
-        共有
-      </Button>
+      {!inMenu && (
+        <Button
+          variant="outline"
+          size={buttonSize}
+          onClick={() => void openDialog()}
+          className={buttonClassName ?? 'text-gray-600'}
+          title="閲覧用の共有リンクを発行/管理（画像出力と違い拡大しても劣化しません）"
+        >
+          <Share2 className="w-4 h-4 mr-2" />
+          共有
+        </Button>
+      )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="bg-white max-w-lg">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Share2 className="h-5 w-5 text-indigo-600" />

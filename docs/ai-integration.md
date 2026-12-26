@@ -210,6 +210,7 @@ AI を呼ぶ操作（同期・ジョブとも）には Anthropic APIキーの設
 | マスタ（masters） | `sub_project_create`（領域） / `information_type_create` / `system_create` / `constraint_create` / `role_create` / `data_source_location_create` / `glossary_term_create` |
 | 会議・資料（meeting_documents） | `meeting_create` / `meeting_occurrence_create`（議事録） / `meeting_document_create` / `meeting_document_fetch` / `google_share_accounts_get` |
 | 確認事項・決定の記録（inquiries） | `inquiry_list` / `decision_list` / `decision_create_from_inquiry` / `decision_create_bulk` |
+| CRM受信箱（crm_inbox） | `crm_inbox_list` / `crm_inbox_preview` / `crm_inbox_assign` / `crm_company_default_set` / `crm_inbox_ignore` / `crm_connection`（会社の管理者だけ。10章） |
 | 日次ダイジェスト（daily_digest） | `daily_digest_list` / `daily_digest_create` |
 | DFD・データオブジェクト（data_objects_dfd） | `dfd_level1_sync` / `dfd_level2_sync` / `data_object_list` / `data_object_relation_create` / `data_object_import_from_dfd` / `data_object_import_mermaid` / `data_object_apply_scope_links` |
 | データカタログ（catalog） | `table_list` / `table_create` / `table_import` / `column_create` / `crud_mapping_create` / `role_permission_set` |
@@ -229,7 +230,7 @@ AI を呼ぶ操作（同期・ジョブとも）には Anthropic APIキーの設
 
 Google のドキュメント・スプレッドシート・スライドは、次のどちらかで読みます。
 
-- **サービスアカウント** — サーバーの環境変数 `GOOGLE_SA_KEY_B64` に鍵（JSON を base64 にしたもの）を設定し、そのアカウントをファイルの**閲覧者**に招待する。全プロジェクト共通。
+- **招待用アカウント（サービスアカウント）** — 会社の管理者が「外部連携」で鍵（JSON）を登録し、表示されたアドレスをファイルやフォルダの**閲覧者**に招待する。会社の全プロジェクトで使う。サーバーの環境変数 `GOOGLE_SA_KEY_B64` に鍵（JSON を base64 にしたもの）を置くと、鍵を登録していない会社の分として使う。
 - **プロジェクトに接続した Google アカウント** — 画面で接続する。そのアカウントがファイルを開ければ読める。
 
 招待する相手のメールアドレスは `google_share_accounts_get`（`GET /projects/:projectId/google-share-accounts`）で調べます。どれか1つを招待すれば読めます。
@@ -366,6 +367,40 @@ claude mcp add brain-pro \
 - **逆方向の連携（ipro-bot側の機能）**: 定期「外部に保存」（ipro-bot の知識を Brain Pro 等へ構造化保存）と
   `read_workspace`（Brain Pro の構造化データを毎回取得）は ipro-bot リポジトリの
   `docs/external-save.md` / `docs/architecture-ai.md` を参照。
+
+---
+
+## 10. CRM受信箱（CRM → Brain Pro）
+
+会社に1つの受け口（Webhook）で CRM のチャットと議事録を受け取り、会社の管理者がプロジェクトへ割り当てる。
+画面は `/dashboard/companies/[orgId]/crm-inbox`。
+
+### 受け取り
+
+`POST /api/webhooks/crm/:token`。URL と署名の鍵は、画面で受け口を作ったときに一度だけ表示する。
+
+- ヘッダ: `x-ipro-event-id`・`x-ipro-event-type`・`x-ipro-timestamp`（UNIX 秒。前後5分まで）・
+  `x-ipro-signature: v1=<HMAC-SHA256(鍵, "<timestamp>.<本文>") の16進>`
+- 本文（1 MB まで）: `{ specVersion:"1.0", eventId, eventType, companyId, companyName, projectIds, deals:[{id,name}], occurredAt, data }`
+
+| eventType | data | 届いたとき |
+|---|---|---|
+| `ping` | 何でもよい | 最後に届いた時刻だけを残す |
+| `chat.message.created` | *platform, *roomId, *messageId, roomName, roomType, userId, userName, text | 同じ部屋の同じ発言は上書き |
+| `meeting.minutes.upserted` | *meetingId, title, startedAt, endedAt, attendees[], minutes, decisions, nextActions, url, seriesName | 同じ会議は上書き |
+
+応答: 200 `{ok:true, duplicate}` / 401 URL・鍵・時刻が違うか停止中 / 400 形が違う / 413 大きすぎる / 503 一時的に保存できない（送り直してよい）。
+
+### 割り当ての決まり
+
+- 届け先は「部屋・会議ごとに人が選んだもの → お客様の既定 → なし」の順。なしの間は、どのプロジェクトにも現れない。
+- 割り当てると、それまでに届いた分も入る。チャットは「チャット履歴」と文書の検索、議事録は「実会議」（`source: "CRM"`）。
+- 議事録が送り直されたら、Brain Pro で人が直していない欄だけを新しくする。
+- 割り当て先を変えると中身も移る。資料・決定・確認事項・会議体が付いた会議と、人が直した会議は元のプロジェクトにも残り、`kept` で返る。
+- CRM で部屋のお客様が付け替えられたら、受信箱でも新しいお客様へ移る（`customerChanged`）。前のお客様の発言が混ざるので、
+  人が割り当てを選び直すまで、新しいお客様の既定では入らない。人が選んであった割り当て先は変わらない。
+- プロジェクトを消すと、割り当てていたものは未割り当てに戻る。
+- 中身が多いと1回では写し終わらない。応答の `unfinished` が 0 になるまで `POST …/crm-inbox/resume` を呼ぶ（MCP のツールは自動で続ける）。
 
 ---
 

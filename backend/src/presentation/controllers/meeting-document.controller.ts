@@ -27,6 +27,7 @@ import { IsString, IsOptional, IsNumber, IsIn } from 'class-validator';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
+import { deleteAttachmentIfUnused, removeAttachmentFromDisk } from '../../infrastructure/services/attachment-cleanup';
 import { DriveService } from '../../infrastructure/knowledge/drive.service';
 import { FileExtractionService } from '../../infrastructure/knowledge/file-extraction.service';
 import { classifyDriveFetchError } from '../../infrastructure/knowledge/lib/drive-error';
@@ -37,7 +38,7 @@ import {
 import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorator';
 import { ProjectAccessGuard } from '../guards/project-access.guard';
 
-const DOC_KINDS = ['INTERNAL', 'GOOGLE_DOC'] as const;
+const DOC_KINDS = ['INTERNAL', 'GOOGLE_DOC', 'FILE'] as const;
 type DocKind = (typeof DOC_KINDS)[number];
 
 // ========== DTOs ==========
@@ -61,6 +62,16 @@ class CreateMeetingDocumentDto {
   @IsOptional()
   @IsString()
   googleDocUrl?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'FILE のファイル（先にアップロードした添付のID）' })
+  @IsOptional()
+  @IsString()
+  attachmentId?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'どの開催回の資料か（同じ会議の実会議ID）' })
+  @IsOptional()
+  @IsString()
+  occurrenceId?: string | null;
 }
 
 class PatchMeetingDocumentDto {
@@ -79,6 +90,11 @@ class PatchMeetingDocumentDto {
   @IsString()
   meetingId?: string;
 
+  @ApiPropertyOptional({ nullable: true, description: 'どの開催回の資料か（同じ会議の実会議ID。null で外す）' })
+  @IsOptional()
+  @IsString()
+  occurrenceId?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
@@ -92,10 +108,17 @@ type GoogleTabs = {
   tabs: { id: string; title: string; index: number; level: number }[];
 };
 
+// ファイル本体（data）は読まない。
+const DOC_INCLUDE = {
+  attachment: { select: { id: true, filename: true, mimeType: true, size: true, url: true } },
+} satisfies Prisma.MeetingDocumentInclude;
+
 type DocRow = {
   id: string;
   projectId: string;
   meetingId: string;
+  occurrenceId?: string | null;
+  attachment?: { id: string; filename: string; mimeType: string; size: number | null; url: string } | null;
   kind: string;
   title: string;
   googleDocUrl: string | null;
@@ -117,9 +140,19 @@ function docToResponse(d: DocRow, includeContent = false) {
     id: d.id,
     projectId: d.projectId,
     meetingId: d.meetingId,
+    occurrenceId: d.occurrenceId ?? null,
     kind: d.kind,
     title: d.title,
     googleDocUrl: d.googleDocUrl,
+    file: d.attachment
+      ? {
+          attachmentId: d.attachment.id,
+          filename: d.attachment.filename,
+          mimeType: d.attachment.mimeType,
+          size: d.attachment.size,
+          url: d.attachment.url,
+        }
+      : null,
     order: d.order,
     // Liveblocks のルームID（INTERNAL の本文はこのルームの Yjs が真実源）。
     roomId: `meetingdoc:${d.id}`,
@@ -153,6 +186,20 @@ function googleDocTypeOf(url: string): GoogleTabs['kind'] {
   return 'other';
 }
 
+/** 開催回が、資料と同じプロジェクト・同じ会議のものか確かめる。 */
+async function assertOccurrenceInMeeting(
+  prisma: PrismaService,
+  projectId: string,
+  meetingId: string,
+  occurrenceId: string,
+): Promise<void> {
+  const row = await prisma.meetingOccurrence.findFirst({
+    where: { id: occurrenceId, projectId, meetingId },
+    select: { id: true },
+  });
+  if (!row) throw new BadRequestException('開催回が見つからないか、この会議の開催回ではありません');
+}
+
 // ========================================================================
 // プロジェクト配下ルート（一覧 / 新規作成）
 // ========================================================================
@@ -177,6 +224,7 @@ export class MeetingDocumentController {
     const docs = await this.prisma.meetingDocument.findMany({
       where,
       orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+      include: DOC_INCLUDE,
     });
     return docs.map((d) => docToResponse(d as DocRow));
   }
@@ -190,16 +238,46 @@ export class MeetingDocumentController {
   ) {
     // 会議が同一プロジェクトに属することを検証（クロステナント/誤紐付け防止）。
     await this.assertMeetingInProject(dto.meetingId, projectId);
+    const occurrenceId = dto.occurrenceId || null;
+    if (occurrenceId) {
+      await assertOccurrenceInMeeting(this.prisma, projectId, dto.meetingId, occurrenceId);
+    }
+    const kind = dto.kind ?? 'INTERNAL';
+    if (kind !== 'FILE' && dto.attachmentId) {
+      throw new BadRequestException('ファイル（attachmentId）は、種類が FILE の資料でだけ指定できます');
+    }
+    const file = kind === 'FILE' ? await this.loadFile(projectId, dto.attachmentId) : null;
     const doc = await this.prisma.meetingDocument.create({
       data: {
         projectId,
         meetingId: dto.meetingId,
-        kind: dto.kind ?? 'INTERNAL',
-        title: dto.title ?? '',
-        googleDocUrl: dto.googleDocUrl ?? null,
+        occurrenceId,
+        kind,
+        title: file ? dto.title?.trim() || file.displayName || file.filename : (dto.title ?? ''),
+        googleDocUrl: file ? null : (dto.googleDocUrl ?? null),
+        attachmentId: file?.id ?? null,
       },
+      include: DOC_INCLUDE,
     });
-    return docToResponse(doc as DocRow);
+    return docToResponse(doc);
+  }
+
+  private async loadFile(projectId: string, attachmentId: string | null | undefined) {
+    if (!attachmentId) {
+      throw new BadRequestException('資料にするファイルを指定してください（attachmentId）');
+    }
+    const file = await this.prisma.attachment.findFirst({
+      where: { id: attachmentId, projectId },
+      select: { id: true, filename: true, displayName: true, folder: true, url: true, blobUrl: true },
+    });
+    if (!file) throw new BadRequestException('ファイルが見つからないか、別プロジェクトのファイルです');
+    // チャットから取り込んだ原本は配信しない（attachment.controller の serveFile）ので、資料にしても開けない
+    if (file.folder === 'LINE・Slack' || [file.url, file.blobUrl].some((u) => u?.startsWith('private-blob:'))) {
+      throw new BadRequestException(
+        'チャットから取り込んだファイルは、そのままでは会議の資料にできません。一度保存してから、アップロードし直してください',
+      );
+    }
+    return file;
   }
 
   private async assertMeetingInProject(meetingId: string, projectId: string) {
@@ -233,9 +311,9 @@ export class MeetingDocumentByIdController {
     @Param('id') id: string,
   ) {
     await this.assertDocAccess(id, user, 'view');
-    const doc = await this.prisma.meetingDocument.findUnique({ where: { id } });
+    const doc = await this.prisma.meetingDocument.findUnique({ where: { id }, include: DOC_INCLUDE });
     if (!doc) throw new NotFoundException('ドキュメントが見つかりません');
-    return docToResponse(doc as DocRow, true);
+    return docToResponse(doc, true);
   }
 
   @Post(':id/fetch')
@@ -261,7 +339,7 @@ export class MeetingDocumentByIdController {
     let download;
     try {
       // Google ネイティブ形式は DriveService が Office 形式（docx/xlsx/pptx）へ変換して返す。
-      download = await this.drive.downloadFile(projectId, fileId, { allowServiceAccount: true });
+      download = await this.drive.downloadFile(projectId, fileId, { serviceAccount: 'ANY' });
     } catch (e) {
       // 生エラーを握りつぶさず、原因（未連携 / 未構成 / 共有漏れ）を具体化して返す。
       throw await this.driveFailure(projectId, e);
@@ -288,6 +366,7 @@ export class MeetingDocumentByIdController {
         fetchedMime: download.mimeType,
         fetchedAt: new Date(),
       },
+      include: DOC_INCLUDE,
     });
     return docToResponse(updated as DocRow, true);
   }
@@ -320,8 +399,8 @@ export class MeetingDocumentByIdController {
       try {
         tabs =
           type === 'document'
-            ? await this.drive.listDocumentTabs(projectId, fileId, { allowServiceAccount: true })
-            : await this.drive.listSpreadsheetSheets(projectId, fileId, { allowServiceAccount: true });
+            ? await this.drive.listDocumentTabs(projectId, fileId, { serviceAccount: 'ANY' })
+            : await this.drive.listSpreadsheetSheets(projectId, fileId, { serviceAccount: 'ANY' });
       } catch (e) {
         throw await this.driveFailure(projectId, e);
       }
@@ -334,12 +413,13 @@ export class MeetingDocumentByIdController {
         googleTabsJson: googleTabs as unknown as Prisma.InputJsonValue,
         googleTabsAt: new Date(),
       },
+      include: DOC_INCLUDE,
     });
     return docToResponse(updated as DocRow);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'ドキュメント更新（title/googleDocUrl/meetingId/order）' })
+  @ApiOperation({ summary: 'ドキュメント更新（title/googleDocUrl/meetingId/occurrenceId/order）' })
   @ApiParam({ name: 'id', description: 'ドキュメントID' })
   async patch(
     @CurrentUser() user: CurrentUserPayload,
@@ -347,7 +427,7 @@ export class MeetingDocumentByIdController {
     @Body() dto: PatchMeetingDocumentDto,
   ) {
     const doc = await this.assertDocAccess(id, user, 'edit');
-    const data: Prisma.MeetingDocumentUpdateInput = {};
+    const data: Prisma.MeetingDocumentUncheckedUpdateInput = {};
     if (dto.title !== undefined) data.title = dto.title;
     if (dto.googleDocUrl !== undefined) {
       data.googleDocUrl = dto.googleDocUrl;
@@ -370,25 +450,37 @@ export class MeetingDocumentByIdController {
         select: { id: true },
       });
       if (!m) throw new BadRequestException('会議が見つからないか、別プロジェクトです');
-      data.meeting = { connect: { id: dto.meetingId } };
+      data.meetingId = dto.meetingId;
+    }
+    if (dto.occurrenceId) {
+      await assertOccurrenceInMeeting(this.prisma, doc.projectId, dto.meetingId ?? doc.meetingId, dto.occurrenceId);
+      data.occurrenceId = dto.occurrenceId;
+    } else if (dto.occurrenceId !== undefined || (dto.meetingId && dto.meetingId !== doc.meetingId)) {
+      // 会議を移すと、前の会議の開催回とは合わなくなる
+      data.occurrenceId = null;
     }
     const updated = await this.prisma.meetingDocument.update({
       where: { id },
       data,
+      include: DOC_INCLUDE,
     });
-    return docToResponse(updated as DocRow);
+    return docToResponse(updated);
   }
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'ドキュメント削除' })
+  @ApiOperation({ summary: 'ドキュメント削除（ファイルの資料は、ほかで使っていなければファイルも消す）' })
   @ApiParam({ name: 'id', description: 'ドキュメントID' })
   async remove(
     @CurrentUser() user: CurrentUserPayload,
     @Param('id') id: string,
   ) {
-    await this.assertDocAccess(id, user, 'edit');
-    await this.prisma.meetingDocument.delete({ where: { id } });
+    const { attachmentId } = await this.assertDocAccess(id, user, 'edit');
+    const removed = await this.prisma.$transaction(async (tx) => {
+      await tx.meetingDocument.delete({ where: { id } });
+      return attachmentId ? deleteAttachmentIfUnused(tx, attachmentId) : null;
+    });
+    if (removed) removeAttachmentFromDisk(removed);
   }
 
   /** doc をロードして projectId を求め、明示的に認可する。 */
@@ -399,7 +491,7 @@ export class MeetingDocumentByIdController {
       error instanceof Error ? error.message : String(error),
       accounts.map((account) => account.email),
     );
-    return info.kind === 'unconfigured'
+    return info.kind === 'unconfigured' || info.kind === 'api_disabled'
       ? new ServiceUnavailableException(info.userMessage)
       : new BadRequestException(info.userMessage);
   }
@@ -408,10 +500,10 @@ export class MeetingDocumentByIdController {
     id: string,
     principal: CurrentUserPayload,
     required: 'view' | 'edit',
-  ): Promise<{ projectId: string; googleDocUrl: string | null }> {
+  ): Promise<{ projectId: string; meetingId: string; googleDocUrl: string | null; attachmentId: string | null }> {
     const doc = await this.prisma.meetingDocument.findUnique({
       where: { id },
-      select: { projectId: true, googleDocUrl: true },
+      select: { projectId: true, meetingId: true, googleDocUrl: true, attachmentId: true },
     });
     if (!doc) throw new NotFoundException('ドキュメントが見つかりません');
     await this.projectAccess.assertPrincipalAccess(principal, doc.projectId, required);

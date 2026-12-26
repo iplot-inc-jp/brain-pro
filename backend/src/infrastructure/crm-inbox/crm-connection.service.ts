@@ -1,0 +1,124 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { CrmConnection } from '@prisma/client';
+import { PrismaService } from '../persistence/prisma/prisma.service';
+import { CryptoService } from '../services/crypto.service';
+import { hashWebhookToken, issueWebhookCredentials, webhookReceiverUrl } from '../services/webhook-credentials';
+
+export interface CrmConnectionStatus {
+  connected: boolean;
+  active: boolean;
+  lastReceivedAt: Date | null;
+  lastError: string | null;
+  createdAt: Date | null;
+}
+
+/** 発行したときにだけ返す。 */
+export interface IssuedCrmConnection extends CrmConnectionStatus {
+  receiverUrl: string;
+  secret: string;
+}
+
+const NOT_CONNECTED: CrmConnectionStatus = {
+  connected: false, active: false, lastReceivedAt: null, lastError: null, createdAt: null,
+};
+/** 続けて届くたびに同じ行を書き換えない。 */
+const TOUCH_EVERY_MS = 5_000;
+
+/** 会社に1つの、CRM からの受け口。 */
+@Injectable()
+export class CrmConnectionService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly crypto: CryptoService,
+  ) {}
+
+  async status(organizationId: string): Promise<CrmConnectionStatus> {
+    const row = await this.prisma.crmConnection.findUnique({ where: { organizationId } });
+    return row ? toStatus(row) : NOT_CONNECTED;
+  }
+
+  async create(organizationId: string, userId: string): Promise<IssuedCrmConnection> {
+    if (await this.prisma.crmConnection.findUnique({ where: { organizationId }, select: { id: true } })) {
+      throw new ConflictException('受け口はもう作ってあります。URL と鍵が分からないときは「作り直す」を使ってください');
+    }
+    const issued = this.issue();
+    const row = await this.prisma.crmConnection.create({
+      data: { organizationId, createdById: userId, ...issued.stored },
+    });
+    return { ...toStatus(row), ...issued.shown };
+  }
+
+  /** 受信箱の中身と割り当てはそのままで、URL と鍵だけを替える。 */
+  async rotate(organizationId: string): Promise<IssuedCrmConnection> {
+    await this.require(organizationId);
+    const issued = this.issue();
+    const row = await this.prisma.crmConnection.update({
+      where: { organizationId },
+      data: { ...issued.stored, lastError: null },
+    });
+    return { ...toStatus(row), ...issued.shown };
+  }
+
+  async setActive(organizationId: string, active: boolean): Promise<CrmConnectionStatus> {
+    await this.require(organizationId);
+    return toStatus(await this.prisma.crmConnection.update({ where: { organizationId }, data: { active } }));
+  }
+
+  /** 受信箱ごと消す。プロジェクトへ写したチャットと会議は残る。 */
+  async remove(organizationId: string): Promise<void> {
+    await this.require(organizationId);
+    await this.prisma.crmConnection.delete({ where: { organizationId } });
+  }
+
+  // ---- 受信 ----
+
+  /** URL の token から受け口を引く。止めてあるときと、鍵を読めないときは null。 */
+  async findByToken(token: string): Promise<{ id: string; secret: string } | null> {
+    const row = await this.prisma.crmConnection.findUnique({ where: { tokenHash: hashWebhookToken(token) } });
+    if (!row?.active) return null;
+    try {
+      return { id: row.id, secret: this.crypto.decrypt(row.secretEnc) };
+    } catch {
+      return null;
+    }
+  }
+
+  async recordReceived(id: string): Promise<void> {
+    await this.prisma.crmConnection.updateMany({
+      where: {
+        id,
+        OR: [
+          { lastReceivedAt: null },
+          { lastReceivedAt: { lt: new Date(Date.now() - TOUCH_EVERY_MS) } },
+          { lastError: { not: null } },
+        ],
+      },
+      data: { lastReceivedAt: new Date(), lastError: null },
+    });
+  }
+
+  async recordError(id: string, reason: string): Promise<void> {
+    await this.prisma.crmConnection.updateMany({
+      where: { id, OR: [{ lastError: null }, { lastError: { not: reason } }] },
+      data: { lastError: reason },
+    });
+  }
+
+  private async require(organizationId: string): Promise<void> {
+    const row = await this.prisma.crmConnection.findUnique({ where: { organizationId }, select: { id: true } });
+    if (!row) throw new NotFoundException('CRM の受け口がまだありません');
+  }
+
+  private issue() {
+    const { token, secret } = issueWebhookCredentials();
+    return {
+      stored: { tokenHash: hashWebhookToken(token), secretEnc: this.crypto.encrypt(secret) },
+      shown: { receiverUrl: webhookReceiverUrl('crm', token), secret },
+    };
+  }
+}
+
+function toStatus(row: CrmConnection): CrmConnectionStatus {
+  const { active, lastReceivedAt, lastError, createdAt } = row;
+  return { connected: true, active, lastReceivedAt, lastError, createdAt };
+}

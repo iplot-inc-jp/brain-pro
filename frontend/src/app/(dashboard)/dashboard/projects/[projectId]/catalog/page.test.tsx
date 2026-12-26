@@ -1,6 +1,8 @@
+import userEvent from '@testing-library/user-event';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
+import { pick, pickField } from '@/components/ui/pick-field.fixture';
 import CatalogPage from './page';
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -22,6 +24,7 @@ describe('データカタログ', () => {
     replies = {
       'GET /api/tables/project/p1?include=columns': json([table]),
       'GET /api/projects/p1/data-objects': json({ objects: [], relations: [], tables: [] }),
+      'GET /api/projects/p1/information-types': json([{ id: 'i1', name: '注文データ', category: 'INFORMATION' }]),
     };
     vi.stubGlobal('fetch', fetchMock);
     render(
@@ -40,6 +43,13 @@ describe('データカタログ', () => {
     expect(screen.getByText('3 カラム')).toBeTruthy();
   });
 
+  it('カードの中で INPUT/OUTPUT を選ぶと、テーブルに保存する', async () => {
+    replies['PUT /api/tables/t1'] = json(table);
+    await pick('INPUT/OUTPUT', /注文データ/);
+    await waitFor(() => expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1]?.body).toBe('{"informationTypeId":"i1"}'));
+    await waitFor(() => expect(pickField('INPUT/OUTPUT')).toHaveTextContent('注文データ'));
+  });
+
   it('テーブルを作成できなければ理由を知らせ、入力を残す', async () => {
     replies['POST /api/tables'] = json({ message: '同じ名前のテーブルがあります' }, false);
     fireEvent.click(screen.getByRole('button', { name: 'テーブル追加' }));
@@ -53,7 +63,8 @@ describe('データカタログ', () => {
 
   it('Shift_JIS の CSV を文字化けせずに読み、失敗の理由を表示する', async () => {
     replies['POST /api/tables/import/csv'] = json({ message: '見出し行がありません' }, false);
-    fireEvent.click(screen.getByRole('button', { name: /CSV/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: /CSV/ }));
     const input = await waitFor(() => {
       const el = document.querySelector('input[type=file][accept=".csv"]');
       expect(el).toBeTruthy();

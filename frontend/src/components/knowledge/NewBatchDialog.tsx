@@ -1,7 +1,7 @@
 'use client'
 
 // 新規取り込みバッチ ダイアログ。
-//   ① ソース選択（アップロード（ZIP可・複数） / 既存添付から選択 / Google Drive）
+//   ① ソース選択（アップロード（ZIP可・複数） / 既存添付から選択 / Google Drive（接続 or 共有フォルダの URL））
 //   ② ファイル一覧プレビュー
 //   ③ 抽出オプション（プロジェクト設定を初期値に AI抽出/OCR ON/OFF・モデルをバッチ上書き）
 //   ④ 開始（POST ingestion-batches）
@@ -11,6 +11,7 @@
 // 「未設定」表示にして、他タブ（アップロード/既存添付）は使えるままにする。
 
 import { useState, useEffect, useCallback } from 'react'
+import Link from 'next/link'
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ShareAddress } from '@/components/google/GoogleShareGuide'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { FileDropZone } from '@/components/ui/file-drop-zone'
 import { HelpTooltip } from '@/components/ui/help-tooltip'
@@ -65,10 +67,11 @@ function isDriveFolder(f: DriveFile): boolean {
   return f.isFolder === true || f.mimeType === DRIVE_FOLDER_MIME
 }
 
-/** パンくず 1 要素（root は id=null）。 */
+/** パンくず 1 要素（root は id=null。URL から開いたフォルダは url を持つ）。 */
 interface DriveCrumb {
   id: string | null
   name: string
+  url?: string
 }
 
 /** アップロード済みで取り込み対象に確定したファイル。 */
@@ -117,6 +120,10 @@ export function NewBatchDialog({
   const [driveEnabled, setDriveEnabled] = useState(true) // 401/未設定なら false
   const [driveConnected, setDriveConnected] = useState(false)
   const [driveEmail, setDriveEmail] = useState<string | null>(null)
+  // 会社の招待用アカウント。フォルダを共有してもらうと、URL から開ける
+  const [inviteEmail, setInviteEmail] = useState<string | null>(null)
+  const [folderUrl, setFolderUrl] = useState('')
+  const [browsing, setBrowsing] = useState(false)
   const [driveFiles, setDriveFiles] = useState<DriveFile[]>([])
   const [driveLoading, setDriveLoading] = useState(false)
   const [driveAuthing, setDriveAuthing] = useState(false)
@@ -173,24 +180,29 @@ export function NewBatchDialog({
 
   // Drive: 指定フォルダ（既定 root）の一覧を取得。401/未設定なら driveEnabled=false。
   const loadDriveFiles = useCallback(
-    async (folderId: string | null) => {
+    async (folder: { id?: string | null; url?: string }) => {
       setDriveLoading(true)
       setError(null)
       try {
-        const res = await driveApi.listFiles(projectId, folderId ?? undefined)
+        const res = await driveApi.listFiles(projectId, folder)
         setDriveEnabled(true)
         setDriveConnected(res.connected)
         setDriveEmail(res.email ?? null)
-        setDriveFiles(res.connected ? res.files : [])
+        setInviteEmail(res.serviceAccountEmail ?? null)
+        setBrowsing(res.connected || !!res.via)
+        setDriveFiles(res.files)
+        return true
       } catch (e) {
         if (e instanceof DriveNotConfiguredError) {
           // 機能未設定: タブは「未設定」表示。他タブは使えるまま。
           setDriveEnabled(false)
           setDriveConnected(false)
+          setBrowsing(false)
           setDriveFiles([])
         } else {
           setError(e instanceof Error ? e.message : 'Drive の取得に失敗しました')
         }
+        return false
       } finally {
         setDriveLoading(false)
       }
@@ -198,9 +210,16 @@ export function NewBatchDialog({
     [projectId],
   )
 
+  // 共有されたフォルダを URL から開く
+  const openFolderUrl = async () => {
+    const url = folderUrl.trim()
+    if (!url || driveLoading) return
+    if (await loadDriveFiles({ url })) setDriveCrumbs([{ id: null, name: '共有フォルダ', url }])
+  }
+
   // 開いた時に Drive 接続状態を一度だけ確認（root を引いて connected を判定）。
   useEffect(() => {
-    if (open) loadDriveFiles(null)
+    if (open) void loadDriveFiles({})
   }, [open, loadDriveFiles])
 
   // 未接続→認証 URL を新規ウィンドウで開く。閉じたら一覧を再取得して接続反映。
@@ -228,15 +247,17 @@ export function NewBatchDialog({
           setDriveAuthing(false)
           // root から取り直して接続を反映
           setDriveCrumbs([{ id: null, name: 'マイドライブ' }])
-          loadDriveFiles(null)
+          void loadDriveFiles({})
         }
       }, 800)
     } catch (e) {
-      if (e instanceof DriveNotConfiguredError) {
-        setDriveEnabled(false)
-      } else {
-        setError(e instanceof Error ? e.message : 'Drive 認証に失敗しました')
-      }
+      setError(
+        e instanceof DriveNotConfiguredError
+          ? '自分のアカウントの接続は、まだ使えません。フォルダを共有して、URL から開いてください。'
+          : e instanceof Error
+            ? e.message
+            : 'Drive 認証に失敗しました',
+      )
       setDriveAuthing(false)
     }
   }, [projectId, loadDriveFiles])
@@ -245,7 +266,7 @@ export function NewBatchDialog({
   const openDriveFolder = useCallback(
     (folder: DriveFile) => {
       setDriveCrumbs((prev) => [...prev, { id: folder.id, name: folder.name }])
-      loadDriveFiles(folder.id)
+      void loadDriveFiles({ id: folder.id })
     },
     [loadDriveFiles],
   )
@@ -256,7 +277,7 @@ export function NewBatchDialog({
       setDriveCrumbs((prev) => {
         const next = prev.slice(0, index + 1)
         const target = next[next.length - 1]
-        loadDriveFiles(target.id)
+        void loadDriveFiles(target)
         return next
       })
     },
@@ -283,6 +304,7 @@ export function NewBatchDialog({
       }
     } finally {
       setDriveConnected(false)
+      setBrowsing(false)
       setDriveEmail(null)
       setDriveFiles([])
       setDriveCrumbs([{ id: null, name: 'マイドライブ' }])
@@ -393,7 +415,7 @@ export function NewBatchDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="w-[80vw] max-w-[80vw] sm:max-w-[80vw] max-h-[90vh] overflow-y-auto">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>新規取り込みバッチ</DialogTitle>
           <DialogDescription>
@@ -496,32 +518,49 @@ export function NewBatchDialog({
             {/* Google Drive */}
             <TabsContent value="drive" className="space-y-2 pt-2">
               {!driveEnabled ? (
-                <div className="text-sm text-muted-foreground py-6 text-center space-y-1">
-                  <HardDrive className="h-6 w-6 mx-auto opacity-50" />
-                  <div>Google Drive 連携は未設定です。</div>
-                  <div className="text-xs">
-                    アップロード／既存添付タブはそのまま利用できます。
-                  </div>
+                <div className="space-y-2 py-6 text-center text-sm text-muted-foreground">
+                  <HardDrive className="mx-auto h-6 w-6 opacity-50" />
+                  <p>Google のファイルを読むアカウントが、まだありません。</p>
+                  <Link href={`/dashboard/projects/${projectId}/integrations#google`} className="text-blue-700 hover:underline">
+                    Google連携を設定する
+                  </Link>
                 </div>
-              ) : driveLoading && !driveConnected ? (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground py-6 justify-center">
+              ) : driveLoading && !browsing ? (
+                <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
                   読み込み中…
                 </div>
-              ) : !driveConnected ? (
-                <div className="text-sm text-muted-foreground py-6 text-center space-y-3">
-                  <div>Google Drive と接続するとファイルを取り込めます。</div>
-                  <Button
-                    type="button"
-                    onClick={connectDrive}
-                    disabled={driveAuthing}
-                  >
-                    {driveAuthing ? (
-                      <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
-                    ) : (
-                      <HardDrive className="h-4 w-4 mr-1.5" />
-                    )}
-                    Google Drive に接続
+              ) : !browsing ? (
+                <div className="space-y-3 py-2 text-sm text-gray-700">
+                  {inviteEmail && (
+                    <>
+                      <p>取り込みたいフォルダの「共有」で、次のアドレスを閲覧者に追加し、フォルダのURLを開きます。</p>
+                      <ShareAddress email={inviteEmail} />
+                      <form
+                        className="space-y-1"
+                        onSubmit={(e) => {
+                          e.preventDefault()
+                          void openFolderUrl()
+                        }}
+                      >
+                        <Label htmlFor="drive-folder-url">フォルダのURL</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            id="drive-folder-url"
+                            value={folderUrl}
+                            onChange={(e) => setFolderUrl(e.target.value)}
+                            placeholder="https://drive.google.com/drive/folders/…"
+                          />
+                          <Button type="submit" disabled={!folderUrl.trim()}>
+                            開く
+                          </Button>
+                        </div>
+                      </form>
+                    </>
+                  )}
+                  <Button type="button" variant="outline" size="sm" onClick={connectDrive} disabled={driveAuthing}>
+                    {driveAuthing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <HardDrive className="mr-1.5 h-4 w-4" />}
+                    自分のGoogleアカウントをつなぐ
                   </Button>
                 </div>
               ) : (
@@ -529,14 +568,12 @@ export function NewBatchDialog({
                   {/* 接続情報＋操作 */}
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="truncate flex-1">
-                      接続中{driveEmail ? `: ${driveEmail}` : ''}
+                      {driveConnected ? `接続中${driveEmail ? `: ${driveEmail}` : ''}` : '共有されたフォルダ'}
                     </span>
                     <button
                       type="button"
                       onClick={() =>
-                        loadDriveFiles(
-                          driveCrumbs[driveCrumbs.length - 1]?.id ?? null,
-                        )
+                        void loadDriveFiles(driveCrumbs[driveCrumbs.length - 1] ?? {})
                       }
                       className="inline-flex items-center gap-1 hover:text-foreground"
                     >
@@ -545,13 +582,15 @@ export function NewBatchDialog({
                       />
                       再読込
                     </button>
-                    <button
-                      type="button"
-                      onClick={disconnectDrive}
-                      className="hover:text-destructive"
-                    >
-                      接続解除
-                    </button>
+                    {driveConnected ? (
+                      <button type="button" onClick={disconnectDrive} className="hover:text-destructive">
+                        接続解除
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => setBrowsing(false)} className="hover:text-foreground">
+                        別のフォルダ
+                      </button>
+                    )}
                   </div>
 
                   {/* パンくず */}

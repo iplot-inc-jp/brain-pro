@@ -10,7 +10,7 @@ type Tx = Pick<
  *
  * DfdNode.refFlowId / refNodeId は onDelete: SetNull なので、元だけを消すと参照の無い機能ノードが
  * 残る。生成処理は参照で突き合わせるため、残ったノードは手描きと区別できず、二度と自動では
- * 消えない。参照の無い（手描きの）ノードには触れない。
+ * 消えない。参照の無い（手描きの）ノードと、追加の図（同期しない手描きの図）のノードには触れない。
  *
  * @param source.flowIds 消す業務フロー（子フローも DB の Cascade で消えるため含めて扱う）
  * @param source.nodeIds 消す業務フローのノード
@@ -39,7 +39,7 @@ export async function deleteGeneratedDfdNodes(
   if (or.length === 0) return;
 
   const targets = await tx.dfdNode.findMany({
-    where: { kind: 'FUNCTION', OR: or },
+    where: { kind: 'FUNCTION', diagram: { isExtra: false }, OR: or },
     select: { id: true },
   });
   if (targets.length === 0) return;

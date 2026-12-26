@@ -22,7 +22,20 @@ export interface DfdFlow {
   /** 情報チップのパス上位置（0〜1）。未保存なら null（既定は 0.5）。 */
   infoT?: number | null;
 }
+/** MAIN=プロジェクト全体（1枚） / EXTRA=追加した図（何枚でも） / FLOW=業務フローごとの図 */
+export type DfdKind = 'MAIN' | 'EXTRA' | 'FLOW';
+
+export interface DfdSummary {
+  id: string;
+  kind: DfdKind;
+  title: string;
+  flowId: string | null;
+  flowName: string | null;
+  nodeCount: number;
+}
+
 export interface DfdDiagram {
+  kind?: DfdKind;
   id: string; projectId: string; flowId: string | null;
   title: string | null; docId: string | null; authorName: string | null; approverName: string | null;
   updatedAt: string; nodes: DfdNode[]; flows: DfdFlow[];
@@ -110,6 +123,30 @@ function authHeader(): Record<string, string> {
   return h;
 }
 export const dfdApi = {
+  /** このプロジェクトのDFDすべて（全体・追加した図・業務フローごとの図）。 */
+  async list(projectId: string): Promise<DfdSummary[]> {
+    const res = await fetch(`${API_URL}/api/projects/${projectId}/dfd-diagrams`, { headers: headers() });
+    if (!res.ok) throw new Error(await responseMessage(res, 'DFDの一覧を取得できませんでした'));
+    return res.json();
+  },
+  async getById(id: string): Promise<DfdDiagram> {
+    const res = await fetch(`${API_URL}/api/dfd-diagrams/${id}`, { headers: headers() });
+    if (!res.ok) throw new Error(await responseMessage(res, 'DFD取得に失敗しました'));
+    return res.json();
+  },
+  async create(projectId: string, body: { title: string; copyFromId?: string }): Promise<DfdDiagram> {
+    const res = await fetch(`${API_URL}/api/projects/${projectId}/dfd-diagrams`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
+    if (!res.ok) throw new Error(await responseMessage(res, 'DFDを作れませんでした'));
+    return res.json();
+  },
+  async rename(id: string, title: string): Promise<void> {
+    const res = await fetch(`${API_URL}/api/dfd-diagrams/${id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ title }) });
+    if (!res.ok) throw new Error(await responseMessage(res, '名前を変えられませんでした'));
+  },
+  async remove(id: string): Promise<void> {
+    const res = await fetch(`${API_URL}/api/dfd-diagrams/${id}`, { method: 'DELETE', headers: headers() });
+    if (!res.ok) throw new Error(await responseMessage(res, 'DFDを削除できませんでした'));
+  },
   async getByFlow(flowId: string): Promise<DfdDiagram> {
     const res = await fetch(`${API_URL}/api/business-flows/${flowId}/dfd`, { headers: headers() });
     if (!res.ok) throw new Error('DFD取得に失敗しました');

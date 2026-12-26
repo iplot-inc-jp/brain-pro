@@ -37,6 +37,12 @@ const bundleSchema = z
       '通常は *_get_json の戻りを編集したものをそのまま渡す。',
   );
 
+function assertOneDfd(...ids) {
+  if (ids.filter(Boolean).length !== 1) {
+    throw new Error('diagramId（追加した図など）・flowId（第2レベル）・projectId（第1レベル）のどれか1つを渡してください。');
+  }
+}
+
 export function registerTools(server, call) {
   // =========================================================================
   // スキーマ（最初に呼ぶ）
@@ -107,9 +113,10 @@ export function registerTools(server, call) {
   server.tool(
     'dfd_get_json',
     'DFD を自己完結 Bundle JSON（DfdBundle）で取得する（get-or-create。無ければ空の図を作って返す）。' +
-      'level=2（業務フロー単位の第2レベル）は flowId を、level=1（プロジェクト全体の第1レベル）は projectId を指定する。' +
-      'flowId と projectId はどちらか一方を必ず渡すこと。',
+      'level=2（業務フロー単位の第2レベル）は flowId を、level=1（プロジェクト全体の第1レベル）は projectId を、' +
+      '追加した図は diagramId を指定する。どれか1つだけを渡すこと。',
     {
+      diagramId: z.string().optional().describe('図ID（dfd_diagram_list で取得）。追加した図はこれで選ぶ。'),
       flowId: z
         .string()
         .optional()
@@ -123,20 +130,22 @@ export function registerTools(server, call) {
         .optional()
         .describe('参考用（1=第1レベル/projectId, 2=第2レベル/flowId）。実際の分岐は flowId/projectId の有無で決まる。'),
     },
-    wrap(({ flowId, projectId }) => {
+    wrap(({ diagramId, flowId, projectId }) => {
+      assertOneDfd(diagramId, flowId, projectId);
+      if (diagramId) return call('GET', `/dfd-diagrams/${diagramId}/json`);
       if (flowId) return call('GET', `/business-flows/${flowId}/dfd/json`);
-      if (projectId) return call('GET', `/projects/${projectId}/dfd/json`);
-      throw new Error('flowId（第2レベル）または projectId（第1レベル）のいずれかが必要です。');
+      return call('GET', `/projects/${projectId}/dfd/json`);
     }),
   );
 
   server.tool(
     'dfd_replace_json',
     'DFD を DfdBundle で丸ごと置換する（図配下の nodes/flows を全置換）。' +
-      'level=2 は flowId、level=1 は projectId を指定（どちらか一方）。bundle は dfd_get_json の戻りを編集したものを渡す。' +
+      'level=2 は flowId、level=1 は projectId、追加した図は diagramId を指定（どれか1つ）。bundle は dfd_get_json の戻りを編集したものを渡す。' +
       '注意: 手動・自動生成を区別しないため、この置換は図全体を「Bundle が唯一の正」として上書きする。' +
       '返り値は保存後に再取得した最新 Bundle。',
     {
+      diagramId: z.string().optional().describe('図ID（dfd_diagram_list で取得）。追加した図はこれで選ぶ。'),
       flowId: z.string().optional().describe('第2レベル DFD の対象フローID。第1レベルなら省略。'),
       projectId: z
         .string()
@@ -148,10 +157,11 @@ export function registerTools(server, call) {
         .describe('参考用。実際の分岐は flowId/projectId の有無で決まる。'),
       bundle: bundleSchema,
     },
-    wrap(({ flowId, projectId, bundle }) => {
+    wrap(({ diagramId, flowId, projectId, bundle }) => {
+      assertOneDfd(diagramId, flowId, projectId);
+      if (diagramId) return call('PUT', `/dfd-diagrams/${diagramId}/json`, { body: bundle });
       if (flowId) return call('PUT', `/business-flows/${flowId}/dfd/json`, { body: bundle });
-      if (projectId) return call('PUT', `/projects/${projectId}/dfd/json`, { body: bundle });
-      throw new Error('flowId（第2レベル）または projectId（第1レベル）のいずれかが必要です。');
+      return call('PUT', `/projects/${projectId}/dfd/json`, { body: bundle });
     }),
   );
 

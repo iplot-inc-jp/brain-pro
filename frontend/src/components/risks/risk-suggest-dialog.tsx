@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PickField } from '@/components/ui/pick-field';
 import { listMeetingOccurrences, type MeetingOccurrence } from '@/lib/meeting-occurrences';
+import { occurrenceOptions } from '@/lib/pick-options';
 import { createRisk, suggestRisks, type RiskSuggestion, type RiskSuggestResult } from '@/lib/risks';
 import { suggestionToInput } from '@/lib/risk-view';
 import { RiskCandidate, planText } from './risk-candidate';
@@ -108,7 +110,7 @@ export function RiskSuggestDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-w-3xl gap-4">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="text-base">
             {meeting ? '会議の記録からリスクを拾う' : 'AIでリスクを洗い出す'}
@@ -199,14 +201,14 @@ export function RiskSuggestDialog({
                   ) : (
                     <label className="block text-xs font-medium text-gray-600">
                       会議
-                      <select value={meetingId} onChange={(e) => setMeetingId(e.target.value)} className={INPUT}>
-                        <option value="">{meetings ? '選んでください' : '読み込んでいます'}</option>
-                        {meetings?.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            {meetingName(m)}
-                          </option>
-                        ))}
-                      </select>
+                      <PickField
+                        label="会議"
+                        options={occurrenceOptions(meetings ?? [])}
+                        value={meetingId}
+                        onChange={setMeetingId}
+                        emptyLabel={meetings ? '選んでください' : '読み込んでいます'}
+                        className="mt-1 font-normal"
+                      />
                     </label>
                   ))}
                 {source === 'text' && (

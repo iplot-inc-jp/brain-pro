@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * TableListPanel — ER図キャンバス下の一覧パネル。
+ * TableListPanel — ER図の「テーブル一覧」タブ。
  *
  * テーブル一覧をオブジェクトごとにグルーピング表示し、各行の「所属オブジェクト」select で
  * テーブル⇄オブジェクトの紐づけを即時保存（LinkTableToObject）できる。
@@ -10,20 +10,12 @@
 
 import Link from 'next/link';
 import { ExternalLink, KeyRound, Loader2, Table2 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectSeparator,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { PickField, type PickOption } from '@/components/ui/pick-field';
 import type { DataObjectDto, ErTableDto } from '@/lib/data-objects';
+import { objectOptions } from '@/lib/pick-options';
 import { objectColor } from './er-layout';
 
-const NONE_VALUE = '__none__';
-/** select 内の「＋ 新規オブジェクトを作成…」用センチネル（値としては保存しない） */
+/** 選ぶ画面の中の「＋ 新規オブジェクトを作成…」用センチネル（値としては保存しない） */
 const CREATE_VALUE = '__create__';
 
 interface TableListPanelProps {
@@ -49,6 +41,13 @@ export function TableListPanel({
     (a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ja'),
   );
   const objectIds = new Set(sortedObjects.map((o) => o.id));
+  const options: PickOption[] = [
+    ...objectOptions(sortedObjects).map((o, index) => ({
+      ...o,
+      icon: <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: objectColor(sortedObjects[index], index) }} />,
+    })),
+    { value: CREATE_VALUE, label: '＋ 新規オブジェクトを作成…' },
+  ];
 
   const groups: Array<{
     key: string;
@@ -79,13 +78,13 @@ export function TableListPanel({
           <Table2 className="h-4 w-4 shrink-0 text-gray-400" />
           <Link
             href={`/dashboard/projects/${projectId}/catalog/${table.id}`}
-            className="group inline-flex min-w-0 items-center gap-1 text-sm font-medium text-gray-900 hover:text-blue-700 hover:underline"
+            className="group inline-flex max-w-[80%] shrink-0 items-center gap-1 text-sm font-medium text-gray-900 hover:text-blue-700 hover:underline"
             title="データカタログ詳細を開く"
           >
             <span className="truncate">{table.displayName || table.name}</span>
             <ExternalLink className="h-3 w-3 shrink-0 text-gray-300 group-hover:text-blue-500" />
           </Link>
-          <code className="hidden truncate text-xs text-gray-400 sm:inline">{table.name}</code>
+          <code title={table.name} className="hidden min-w-0 truncate text-xs text-gray-500 sm:inline">{table.name}</code>
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <span className="inline-flex items-center gap-1 text-xs text-gray-400">
@@ -93,50 +92,22 @@ export function TableListPanel({
             {table.columns.length} カラム
             {fkCount > 0 && <span className="text-indigo-500">/ FK {fkCount}</span>}
           </span>
-          <div className="w-48">
-            <Select
-              value={table.dataObjectId && objectIds.has(table.dataObjectId) ? table.dataObjectId : NONE_VALUE}
-              onValueChange={(value) => {
+          <div className="flex w-48 items-center gap-1">
+            {saving && <Loader2 aria-label="保存中" className="h-3 w-3 shrink-0 animate-spin text-gray-400" />}
+            <PickField
+              label="所属オブジェクト"
+              options={options}
+              value={table.dataObjectId && objectIds.has(table.dataObjectId) ? table.dataObjectId : ''}
+              onChange={(value) => {
                 // 「＋ 新規作成」は紐づけ変更ではなく作成ダイアログを開く。
                 // controlled（value=現在の所属）なので表示値は変わらない。
-                if (value === CREATE_VALUE) {
-                  onCreateForTable(table.id);
-                  return;
-                }
-                onLinkChange(table.id, value === NONE_VALUE ? null : value);
+                if (value === CREATE_VALUE) onCreateForTable(table.id);
+                else onLinkChange(table.id, value || null);
               }}
+              emptyLabel="未分類"
               disabled={saving}
-            >
-              <SelectTrigger className="h-8 bg-white border-gray-300 text-xs text-gray-700">
-                {saving ? (
-                  <span className="inline-flex items-center gap-1 text-gray-400">
-                    <Loader2 className="h-3 w-3 animate-spin" />
-                    保存中...
-                  </span>
-                ) : (
-                  <SelectValue placeholder="所属オブジェクト" />
-                )}
-              </SelectTrigger>
-              <SelectContent className="bg-white">
-                <SelectItem value={NONE_VALUE}>未分類</SelectItem>
-                {sortedObjects.map((obj, index) => (
-                  <SelectItem key={obj.id} value={obj.id}>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span
-                        className="inline-block h-2 w-2 rounded-full"
-                        style={{ backgroundColor: objectColor(obj, index) }}
-                      />
-                      {obj.name}
-                    </span>
-                  </SelectItem>
-                ))}
-                {/* 区切りの下に新規作成導線（選んでも値は変わらず、ダイアログが開く） */}
-                <SelectSeparator />
-                <SelectItem value={CREATE_VALUE} className="text-blue-600">
-                  ＋ 新規オブジェクトを作成…
-                </SelectItem>
-              </SelectContent>
-            </Select>
+              className="text-xs"
+            />
           </div>
         </div>
       </div>
@@ -144,14 +115,7 @@ export function TableListPanel({
   };
 
   return (
-    <Card className="bg-white border-gray-200">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base text-gray-900">テーブル一覧（オブジェクト別）</CardTitle>
-        <p className="text-xs text-gray-500">
-          「所属オブジェクト」を変更すると即時保存され、ER図の点線囲みにも反映されます。テーブル名からデータカタログ詳細を開けます。
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <section aria-label="オブジェクトごとのテーブル" className="grid items-start gap-4 xl:grid-cols-2">
         {groups.map((group) => (
           <div key={group.key} className="overflow-hidden rounded-lg border border-gray-200">
             <div className="flex items-center gap-2 border-b border-gray-200 bg-gray-50 px-3 py-2">
@@ -165,12 +129,11 @@ export function TableListPanel({
               <div className="divide-y divide-gray-100">{group.members.map(renderRow)}</div>
             ) : (
               <p className="px-3 py-3 text-xs text-gray-400">
-                このオブジェクトに紐づくテーブルはまだありません。下の他グループの select から割り当てられます。
+                まだありません。ほかのテーブルの右の欄で、このオブジェクトを選ぶと移せます。
               </p>
             )}
           </div>
         ))}
-      </CardContent>
-    </Card>
+    </section>
   );
 }

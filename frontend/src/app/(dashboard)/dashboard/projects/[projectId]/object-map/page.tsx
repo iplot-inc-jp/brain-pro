@@ -6,19 +6,19 @@
  * データオブジェクト（DFDのデータストア / ER図の点線囲みと同一マスタ）を
  * 角丸カードとして自由配置し、オブジェクト間のリレーション
  * （カーディナリティ 1:1 / 1:多 / 多:多）を編集するページ。
- *  - 上: 軽量SVGキャンバス（ドラッグ移動・ズーム/パン・ノブドラッグ接続/2クリック接続・エッジ編集ポップ）
- *  - 右: 選択オブジェクトの詳細パネル（所属テーブルの付け外し＋ER図リンク）
- *  - 下: オブジェクト一覧／リレーション一覧のテーブルビュー
+ *  - 図: 軽量SVGキャンバス（ドラッグ移動・ズーム/パン・ノブドラッグ接続/2クリック接続・エッジ編集ポップ）
+ *  - 横: 領域ごとのオブジェクト一覧と、選択オブジェクトの詳細（所属テーブルの付け外し＋ER図リンク）
+ *  - オブジェクト・関係線・領域の一覧は、上のタブで切り替える
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Loader2, Boxes, Import, Plus, Spline, Database } from 'lucide-react';
+import { AlertCircle, Loader2, Boxes, Import, Plus, X } from 'lucide-react';
 import { diagramElementApi, type DiagramElementDto } from '@/lib/diagram-elements';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { CanvasPage, CanvasToolbar, SEGMENTED, ToolButton, segmentClass } from '@/components/ui/canvas-page';
 import { FULL_SCREEN_CLASS, useFullScreen } from '@/components/ui/full-screen';
-import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
 import { ShareLinkDialog } from '@/components/share/ShareLinkDialog';
@@ -50,11 +50,7 @@ import {
 import { useReadOnly } from '@/components/read-only-context';
 import { EditGate } from '@/components/edit-gate';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
-import {
-  BackgroundJobsPanel,
-  type BackgroundJobsPanelHandle,
-} from '@/components/background-jobs-panel';
-import { enqueueAiJob } from '@/lib/jobs';
+import { enqueueAiJob, isTerminalStatus, listJobs } from '@/lib/jobs';
 import { useBackgroundJob } from '@/hooks/use-background-job';
 import { useBatchedSave } from '@/hooks/use-batched-save';
 import type { ObjectGraphDto as JobObjectGraph } from '@/lib/data-objects';
@@ -62,12 +58,23 @@ import type { ObjectGraphDto as JobObjectGraph } from '@/lib/data-objects';
 /** スコープ囲みの既定色（インディゴ。キャンバスの DEFAULT_SCOPE_COLOR と揃える） */
 const DEFAULT_SCOPE_COLOR = '#6366f1';
 
+const TABS = [
+  { key: 'diagram', label: '図' },
+  { key: 'objects', label: 'オブジェクト' },
+  { key: 'relations', label: '関係線' },
+  { key: 'areas', label: '領域' },
+] as const;
+
+/** これより前の生成は、止まっていても失敗していても知らせない（処理状況のページには残る） */
+const JOB_NOTICE_MS = 24 * 60 * 60 * 1000;
+
 export default function ObjectMapPage() {
   const params = useParams();
   const projectId = params.projectId as string;
   const { toast } = useToast();
   const { canEdit } = useReadOnly();
 
+  const [view, setView] = useState<(typeof TABS)[number]['key']>('diagram');
   const [graph, setGraph] = useState<ObjectGraphDto | null>(null);
   const fullScreen = useFullScreen();
   const [tables, setTables] = useState<Table[]>([]);
@@ -83,8 +90,6 @@ export default function ObjectMapPage() {
   const [focusNonce, setFocusNonce] = useState(0);
   // 領域紐付けパネルで保存中のオブジェクトID（ピッカーを一時無効化）
   const [savingScopeObjectId, setSavingScopeObjectId] = useState<string | null>(null);
-  // バックグラウンド処理一覧（ジョブ起票後に refresh する）
-  const jobsPanelRef = useRef<BackgroundJobsPanelHandle | null>(null);
 
   // ===== Mermaid生成ジョブの監視（useBackgroundJob で 1.5 秒ポーリング） =====
   // 進行中のジョブIDを state で持ち、フックに監視させる。
@@ -93,6 +98,8 @@ export default function ObjectMapPage() {
   const [mermaidJobId, setMermaidJobId] = useState<string | null>(null);
   const { job: mermaidJob, polling: mermaidPolling, error: mermaidJobError } = useBackgroundJob(mermaidJobId);
   // ダイアログに返した Promise の resolve/reject をフック側の終端で呼ぶための保管。
+  // ダイアログの外で分かった失敗（開き直した画面で、前に頼んだ生成が失敗していたときなど）
+  const [jobError, setJobError] = useState<string | null>(null);
   const mermaidSettlers = useRef<{ resolve: () => void; reject: (e: Error) => void } | null>(null);
 
   const showError = useCallback(
@@ -569,7 +576,7 @@ export default function ObjectMapPage() {
         mermaidSettlers.current = { resolve, reject };
         enqueueAiJob(projectId, 'AI_MERMAID_OBJECTMAP', input)
           .then(({ jobId }) => {
-            jobsPanelRef.current?.refresh();
+            setJobError(null);
             setMermaidJobId(jobId);
           })
           .catch((err) => {
@@ -581,6 +588,26 @@ export default function ObjectMapPage() {
     [projectId],
   );
 
+  // 開いたとき、前に頼んだ生成がまだ動いていれば続きを見張り、失敗していれば知らせる
+  useEffect(() => {
+    let cancelled = false;
+    listJobs(projectId, 20)
+      .then((jobs) => {
+        const latest = jobs
+          .filter((j) => j.type === 'AI_MERMAID_OBJECTMAP')
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
+        if (cancelled || !latest || Date.now() - Date.parse(latest.createdAt) > JOB_NOTICE_MS) return;
+        if (!isTerminalStatus(latest.status)) setMermaidJobId((current) => current ?? latest.id);
+        else if (latest.status === 'FAILED') setJobError(latest.error ?? 'AIでの生成に失敗しました');
+      })
+      .catch(() => {
+        /* 取れなくてもマップは使える */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
   // Mermaid生成ジョブが終端に達したら Promise を settle し、後始末する。
   useEffect(() => {
     if (!mermaidJob) return;
@@ -588,10 +615,11 @@ export default function ObjectMapPage() {
     const settlers = mermaidSettlers.current;
     mermaidSettlers.current = null;
     setMermaidJobId(null); // 監視停止
-    jobsPanelRef.current?.refresh();
 
     if (mermaidJob.status === 'FAILED') {
-      settlers?.reject(new Error(mermaidJob.error ?? 'Mermaidからの生成に失敗しました'));
+      const message = mermaidJob.error ?? 'AIでの生成に失敗しました';
+      if (settlers) settlers.reject(new Error(message));
+      else setJobError(message);
       return;
     }
     // SUCCEEDED: result = { kind: 'OBJECT_GRAPH', graph }
@@ -735,111 +763,126 @@ export default function ObjectMapPage() {
   }
 
   const isEmpty = objects.length === 0;
+  const generating = !!mermaidJob && !isTerminalStatus(mermaidJob.status);
+  const jobsLink = (
+    <Link href={`/dashboard/projects/${projectId}/jobs`} className="shrink-0 underline">
+      処理状況を見る
+    </Link>
+  );
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title="オブジェクト関係性マップ"
-        description="業務データの「オブジェクト」（DFDのデータストアと同一マスタ）を並べ、オブジェクト間の関係とカーディナリティ（1:1 / 1:多 / 多:多）を整理します。"
-        help="オブジェクトは、DFDのデータストア・データカタログのテーブル・ER図の点線囲みを貫く同一マスタです。「DFDのデータストアから取り込み」で第1レベルDFDのデータストアをオブジェクト化し、カード間の関係線でデータ構造の骨格（カーディナリティ）を設計します。各オブジェクトにはカタログのテーブルを紐づけられ、ER図ページで実テーブルの構造に展開されます。"
-        backHref={`/dashboard/projects/${projectId}`}
-        backLabel="プロジェクトへ戻る"
-        actions={
-          <>
-            <HowToPanel
-              title="オブジェクト関係性マップの使い方"
-              steps={[
-                '「DFDのデータストアから取り込み」で、第1レベルDFDのデータストアをオブジェクトとして取り込みます（同名は再利用・冪等）。',
-                'カードをドラッグして配置を整えます（位置は自動保存）。ホイールでズーム、背景ドラッグでパンできます。',
-                'カードにマウスを乗せると4辺に丸ノブが出ます。ノブをドラッグして別のカード（またはそのノブ）の上で離すと関係線が引けます（空白で離す/ESCで中断）。「関係線を追加」ボタンの2クリック接続（接続元 → 接続先）も使えます。',
-                '関係線をクリックすると、カーディナリティ（1:1 / 1:多 / 多:多）・ラベルの編集と削除ができます。線の両端の 1/N 表記と線色で種類を確認できます。',
-                'カードをクリックすると右パネルが開き、詳細編集と「所属テーブル」の付け外し、ER図ページへの移動ができます。',
-                'キャンバス下の一覧ビューでも、オブジェクトとリレーションを表形式で編集できます。',
-                'キャンバスの「全画面」で画面いっぱいに広げられます（Esc で解除）。',
-              ]}
-            />
-            <ManualButton feature="object-map" />
-            <ShareLinkDialog
-              projectId={projectId}
-              kind="OBJECT_MAP"
-              targetId={projectId}
-              viewerPath="/share/object-map"
-              canEdit={canEdit}
-              buttonSize="sm"
-            />
-            <FeatureSectionIo
-              projectId={projectId}
-              sectionKey="dataObjects"
-              label="データオブジェクト"
-              canEdit={canEdit}
-              onDone={() => void load(true)}
-            />
-          </>
-        }
-      />
-
-      <div className="flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-        <Boxes className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
-        <p className="text-sm text-indigo-800">
-          DFDのデータストアをオブジェクトとして取り込み、オブジェクト間のカーディナリティを設計します。
-          ここで決めた骨格が、データカタログのテーブル・ER図の点線囲みにつながります。
-        </p>
-      </div>
-
-      {/* Mermaid生成ジョブの進捗（useBackgroundJob 監視中のみ表示） */}
-      {mermaidJob && (mermaidJob.status === 'QUEUED' || mermaidJob.status === 'RUNNING') && (
-        <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-          <span>
-            Mermaidからオブジェクト関係性マップを生成中…（{mermaidJob.status} {mermaidJob.progress}%）
-          </span>
+    <CanvasPage
+      title="オブジェクト関係性マップ"
+      help="業務で扱うデータのまとまり（オブジェクト）と、そのつながりを描く図です。オブジェクトは、DFDのデータストア・ER図の囲みと同じものを指します。"
+      backHref={`/dashboard/projects/${projectId}`}
+      backLabel="プロジェクトへ戻る"
+      tabs={
+        <div role="group" aria-label="表示の切り替え" className={SEGMENTED}>
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={view === tab.key}
+              onClick={() => setView(tab.key)}
+              className={segmentClass(view === tab.key)}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
-      )}
-
+      }
+      actions={
+        <>
+          <HowToPanel
+            title="オブジェクト関係性マップの使い方"
+            steps={[
+              '「オブジェクト追加」で足すか、「…」の「DFDのデータストアから取り込む」「AIで生成」でまとめて作ります。',
+              'カードをドラッグして並べます（位置は自動で保存）。2本指のスクロールか背景のドラッグで動かし、右下のバーか、⌘（Ctrl）を押しながらのスクロールで拡大・縮小します。',
+              'カードに触れると出る4辺の丸を、相手のカードまでドラッグすると関係線が引けます。「関係線を追加」を押して、2つを順に選んでも引けます。',
+              '関係線を押すと、件数の対応（1:1 / 1:多 / 多:多）・線の形・ラベルを変えたり、削除したりできます。',
+              'カードを押すと詳細が開き、名前・説明・色と、所属テーブルを変えられます。',
+              '「囲みを追加」で領域を囲みます。囲みに領域を選ぶと、中のオブジェクトがその領域に入ります。',
+              '画像は、図の上へドラッグして置けます。',
+              '「オブジェクト」「関係線」「領域」のタブでは、一覧でまとめて直せます。',
+            ]}
+          />
+          <ManualButton feature="object-map" />
+          <ShareLinkDialog
+            projectId={projectId}
+            kind="OBJECT_MAP"
+            targetId={projectId}
+            viewerPath="/share/object-map"
+            canEdit={canEdit}
+            buttonSize="sm"
+          />
+          <FeatureSectionIo
+            projectId={projectId}
+            sectionKey="dataObjects"
+            label="データオブジェクト"
+            canEdit={canEdit}
+            onDone={() => void load(true)}
+          />
+        </>
+      }
+      notice={
+        generating ? (
+          <p role="status" className="flex shrink-0 items-center gap-2 border-b border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
+            <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
+            <span className="min-w-0 truncate">AIがマップを作っています（{mermaidJob.progress}%）</span>
+            {jobsLink}
+          </p>
+        ) : jobError ? (
+          <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 truncate" title={jobError}>AIでの生成に失敗しました: {jobError}</span>
+            {jobsLink}
+            <button type="button" aria-label="お知らせを閉じる" title="閉じる" onClick={() => setJobError(null)} className="ml-auto shrink-0 rounded p-0.5 hover:bg-red-100">
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null
+      }
+    >
       {loading ? (
-        <div className="flex items-center justify-center py-16">
+        <div className="flex h-full items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
         </div>
       ) : error ? (
-        <Card className="bg-white border-red-200">
-          <CardContent className="py-8 text-center space-y-3">
-            <p className="text-red-600">{error}</p>
-            <Button variant="outline" onClick={() => void load(true)}>
-              再読み込み
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <p className="text-red-600">{error}</p>
+          <Button variant="outline" onClick={() => void load(true)}>
+            再読み込み
+          </Button>
+        </div>
       ) : isEmpty ? (
-        <Card className="bg-white border-gray-200">
-          <CardContent className="py-12 text-center space-y-4">
-            <Boxes className="mx-auto h-10 w-10 text-gray-300" />
-            <p className="text-gray-500">
-              オブジェクトはまだありません。
-              <br />
-              まずは第1レベルDFDのデータストアから取り込むのがおすすめです。
-            </p>
+        <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+          <Boxes className="h-10 w-10 text-gray-300" />
+          <p className="text-gray-600">
+            オブジェクトはまだありません。
             {canEdit && (
-            <div className="flex items-center justify-center gap-2">
+              <>
+                <br />
+                DFDのデータストアから取り込むと、早く始められます。
+              </>
+            )}
+          </p>
+          {canEdit && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <Button onClick={() => void handleImportFromDfd()} disabled={importing}>
-                {importing ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Import className="mr-2 h-4 w-4" />
-                )}
-                DFDのデータストアから取り込み
+                {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Import className="mr-2 h-4 w-4" />}
+                DFDのデータストアから取り込む
               </Button>
               <Button variant="outline" onClick={() => void handleAddObject()}>
                 <Plus className="mr-2 h-4 w-4" />
                 オブジェクトを手で追加
               </Button>
             </div>
-            )}
-          </CardContent>
-        </Card>
+          )}
+        </div>
       ) : (
-        <>
-          {/* ===== 領域一覧パネル＋キャンバス＋右サイドパネル ===== */}
-          <div className={fullScreen.on ? `${FULL_SCREEN_CLASS} flex gap-3 p-3` : 'flex h-[calc(100vh-340px)] min-h-[420px] gap-3'}>
+        <div className={`flex flex-col lg:flex-row ${fullScreen.on ? FULL_SCREEN_CLASS : 'h-full'}`}>
+          {/* 一覧のタブへ移っても、畳み方を覚えておくため隠すだけにする */}
+          <div className={view === 'diagram' ? 'contents' : 'hidden'}>
             <ScopeMembersPanel
               objects={objects}
               subProjects={subProjects}
@@ -849,7 +892,9 @@ export default function ObjectMapPage() {
                 setFocusNonce((n) => n + 1);
               }}
             />
-            <div className="min-w-0 flex-1 overflow-hidden rounded-lg border border-gray-200">
+          </div>
+          <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+            {view === 'diagram' ? (
               <ObjectMapCanvas
                 fullScreen={fullScreen}
                 objects={objects}
@@ -889,73 +934,62 @@ export default function ObjectMapPage() {
                 onImageGeometryChanged={handleImageGeometryChanged}
                 onDeleteImage={handleDeleteImage}
               />
-            </div>
-            {selectedObject && (
-              <ObjectDetailPanel
-                object={selectedObject}
-                projectId={projectId}
-                allTables={tables}
-                tableLinkMap={tableLinkMap}
-                onClose={() => setSelectedObjectId(null)}
-                onUpdate={handleUpdateObject}
-                onDelete={handleDeleteObject}
-                onLinkTable={handleLinkTable}
-              />
+            ) : (
+              // 閲覧専用のときは編集欄だけを無効にする（行の選択はできる）
+              <EditGate dim={false}>
+                {view === 'objects' ? (
+                  <ObjectListTable
+                    objects={objects}
+                    selectedObjectId={selectedObjectId}
+                    onSelect={setSelectedObjectId}
+                    onUpdate={handleUpdateObject}
+                    onDelete={handleDeleteObject}
+                  />
+                ) : view === 'relations' ? (
+                  <RelationListTable
+                    objects={objects}
+                    relations={relations}
+                    onCreate={(body) =>
+                      handleCreateRelation(
+                        body.sourceObjectId,
+                        body.targetObjectId,
+                        body.cardinality,
+                        body.label,
+                      )
+                    }
+                    onUpdate={handleUpdateRelation}
+                    onDelete={handleDeleteRelation}
+                  />
+                ) : (
+                  <ObjectScopeLinkPanel
+                    objects={objects}
+                    subProjects={subProjects}
+                    savingObjectId={savingScopeObjectId}
+                    onLinkChange={handleLinkObjectToSubProject}
+                  />
+                )}
+              </EditGate>
             )}
           </div>
-
-          {/* ===== 一覧ビュー（閲覧専用時は編集系を無効化。行選択は維持） ===== */}
-          <EditGate dim={false}>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-700">
-                <Database className="h-4 w-4 text-gray-400" />
-                オブジェクト一覧（{objects.length}）
-              </h2>
-              <ObjectListTable
-                objects={objects}
-                selectedObjectId={selectedObjectId}
-                onSelect={setSelectedObjectId}
-                onUpdate={handleUpdateObject}
-                onDelete={handleDeleteObject}
-              />
-            </div>
-            <div className="space-y-2">
-              <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-700">
-                <Spline className="h-4 w-4 text-gray-400" />
-                リレーション一覧（{relations.length}）
-              </h2>
-              <RelationListTable
-                objects={objects}
-                relations={relations}
-                onCreate={(body) =>
-                  handleCreateRelation(
-                    body.sourceObjectId,
-                    body.targetObjectId,
-                    body.cardinality,
-                    body.label,
-                  )
-                }
-                onUpdate={handleUpdateRelation}
-                onDelete={handleDeleteRelation}
-              />
-            </div>
-            {/* ===== 領域紐付け（オブジェクト × 領域） ===== */}
-            <ObjectScopeLinkPanel
-              objects={objects}
-              subProjects={subProjects}
-              savingObjectId={savingScopeObjectId}
-              onLinkChange={handleLinkObjectToSubProject}
+          {view === 'objects' && canEdit && (
+            <CanvasToolbar>
+              <ToolButton icon={Plus} label="オブジェクト追加" showLabel="always" onClick={() => void handleAddObject()} />
+            </CanvasToolbar>
+          )}
+          {selectedObject && (view === 'diagram' || view === 'objects') && (
+            <ObjectDetailPanel
+              object={selectedObject}
+              projectId={projectId}
+              allTables={tables}
+              tableLinkMap={tableLinkMap}
+              onClose={() => setSelectedObjectId(null)}
+              onUpdate={handleUpdateObject}
+              onDelete={handleDeleteObject}
+              onLinkTable={handleLinkTable}
             />
-          </div>
-          </EditGate>
-        </>
+          )}
+        </div>
       )}
-
-      {/* ===== バックグラウンド処理一覧（Mermaid→マップ生成などのAIジョブ） ===== */}
-      {!loading && !error && (
-        <BackgroundJobsPanel ref={jobsPanelRef} projectId={projectId} />
-      )}
-    </div>
+    </CanvasPage>
   );
 }

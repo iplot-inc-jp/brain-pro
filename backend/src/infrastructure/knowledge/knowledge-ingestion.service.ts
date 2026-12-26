@@ -7,7 +7,8 @@ import { CompanyKeyService } from '../services/company-key.service';
 import { ClaudeService } from '../services/claude.service';
 import { JobService } from '../services/job.service';
 import { FileExtractionService, FileKind } from './file-extraction.service';
-import { DriveService } from './drive.service';
+import { DriveDownload, DriveService } from './drive.service';
+import { classifyDriveFetchError } from './lib/drive-error';
 import { buildMergePlan } from './lib/merge-plan';
 import { readPptxSlides, splitPdfPages } from './lib/document-pages';
 import { KnowledgePageRepository } from './knowledge-page.repository';
@@ -1390,7 +1391,7 @@ export class KnowledgeIngestionService {
       if (!file.sourceRef) {
         throw new Error('DRIVE の sourceRef（driveFileId）が未設定です');
       }
-      const { bytes, mimeType, filename } = await this.drive.downloadFile(
+      const { bytes, mimeType, filename } = await this.downloadFromDrive(
         file.projectId,
         file.sourceRef,
       );
@@ -1409,6 +1410,20 @@ export class KnowledgeIngestionService {
     throw new Error(
       `原本の取得元が不明です（sourceType=${file.sourceType}, blobUrl 未設定）`,
     );
+  }
+
+  /**
+   * 全社共通のサービスアカウントは使わない（driveFileId だけで、別の会社が共有したファイルを取り込めてしまうため）。
+   */
+  private async downloadFromDrive(projectId: string, driveFileId: string): Promise<DriveDownload> {
+    try {
+      return await this.drive.downloadFile(projectId, driveFileId, { serviceAccount: 'ORGANIZATION' });
+    } catch (error) {
+      const raw = (error as Error).message;
+      this.logger.warn(`Google ドライブから取れませんでした（${driveFileId}）: ${raw}`);
+      const accounts = await this.drive.shareAccounts(projectId, 'ORGANIZATION');
+      throw new Error(classifyDriveFetchError(raw, accounts.map((account) => account.email)).userMessage);
+    }
   }
 
   /** 既存 Attachment（DB Bytes or ディスク url）から bytes を取得。 */

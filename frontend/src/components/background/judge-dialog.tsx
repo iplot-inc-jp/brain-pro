@@ -38,7 +38,7 @@ export function JudgeDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="gap-3">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="text-base">{label}</DialogTitle>
           <DialogDescription>ステークホルダー管理に登録した人から選びます（何人でも）。</DialogDescription>

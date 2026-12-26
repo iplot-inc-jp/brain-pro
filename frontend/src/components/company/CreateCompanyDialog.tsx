@@ -97,7 +97,7 @@ export function CreateCompanyDialog({
         onOpenChange(o);
       }}
     >
-      <DialogContent className="bg-white border-gray-200">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="text-gray-900 flex items-center gap-2">
             <Building2 className="h-5 w-5" /> 会社を作成

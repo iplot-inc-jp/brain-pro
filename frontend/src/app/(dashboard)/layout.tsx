@@ -25,7 +25,7 @@ import {
   Share2,
   GitCompare,
   Layers,
-  Github,
+  Plug,
   Building2,
   UserCog,
   ClipboardList,
@@ -1372,7 +1372,7 @@ export default function DashboardLayout({
       {
         label: '現状システム把握',
         items: [
-          { name: 'コード連携', href: `${base}/integrations`, icon: Github },
+          { name: '外部連携', href: `${base}/integrations`, icon: Plug },
           { name: 'ページ別スクリーンショット', href: `${base}/page-screenshots`, icon: ImageIcon },
           { name: 'DFD', href: `${base}/dfd`, icon: Share2 },
           { name: 'オブジェクト関係性マップ', href: `${base}/object-map`, icon: Boxes },
@@ -1823,7 +1823,8 @@ export default function DashboardLayout({
         "min-h-screen pt-[calc(3.5rem+var(--safe-top))] lg:pt-0 transition-all duration-200",
         sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
       )}>
-        <div className="p-5 sm:p-6 lg:p-8 pb-[calc(1.25rem+var(--safe-bottom))]">{children}</div>
+        {/* 図のページ（CanvasPage）は余白なしで画面いっぱいに出し、閲覧専用の帯は CanvasPage 側に任せる */}
+        <div className="p-5 pb-[calc(1.25rem+var(--safe-bottom))] sm:p-6 lg:p-8 has-[[data-canvas-page]]:!p-0 [&:has([data-canvas-page])_[data-read-only-banner]]:hidden [&:has([data-canvas-page])_[data-rag-label]]:hidden lg:[&:has([data-canvas-page])_[data-page-strip]]:top-2.5">{children}</div>
       </main>
     </div>
     </SidebarFavoritesContext.Provider>

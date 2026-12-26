@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ErTableDto } from '@/lib/data-objects';
-import { CARD_W, cardHeight, placeUnpositioned, pointFrom } from './er-layout';
+import { CARD_W, cardHeight, computeAutoArrange, placeUnpositioned, pointFrom, unionRect } from './er-layout';
 
 const table = (id: string, x: number, y: number, columns = 3): ErTableDto => ({
   id,
@@ -15,6 +15,39 @@ const table = (id: string, x: number, y: number, columns = 3): ErTableDto => ({
     isPrimaryKey: false, isForeignKey: false, isNullable: true, isUnique: false,
     foreignKeyTable: null, foreignKeyColumn: null, order: i,
   })),
+});
+
+describe('computeAutoArrange', () => {
+  const objects = Array.from({ length: 24 }, (_, i) => ({ id: `o${i}`, name: `対象${i}`, order: i }) as never);
+  const tables = Array.from({ length: 70 }, (_, i) => ({
+    ...table(`t${String(i).padStart(2, '0')}`, 0, 0, 4 + (i % 9)),
+    dataObjectId: i < 60 ? `o${i % 24}` : null,
+  }));
+  const rects = (placed: Map<string, { x: number; y: number }>, list = tables) =>
+    list.map((t) => ({ ...placed.get(t.id)!, w: CARD_W, h: cardHeight(t, 'all') }));
+
+  it('数が多いときは折り返し、画面に収まりやすい縦横の比にする', () => {
+    const all = unionRect(rects(computeAutoArrange(objects, tables)))!;
+    expect(all.w / all.h).toBeGreaterThan(1);
+    expect(all.w / all.h).toBeLessThan(2.6);
+  });
+
+  it('折り返しても、別のオブジェクトの囲みと重ならない', () => {
+    const placed = computeAutoArrange(objects, tables);
+    const groups = [...objects.map((o: { id: string }) => o.id), null].map(
+      (id) => unionRect(rects(placed, tables.filter((t) => t.dataObjectId === id)))!,
+    );
+    // 囲みは外側に余白とラベルを持つ
+    const apart = (a: typeof groups[0], b: typeof groups[0]) =>
+      a.x + a.w + 52 <= b.x || b.x + b.w + 52 <= a.x || a.y + a.h + 72 <= b.y || b.y + b.h + 72 <= a.y;
+    groups.forEach((a, i) => groups.slice(i + 1).forEach((b) => expect(apart(a, b)).toBe(true)));
+  });
+
+  it('少ないときは1列に並べる', () => {
+    const few = tables.slice(0, 3);
+    const placed = computeAutoArrange(objects, few);
+    expect(new Set(few.map((t) => placed.get(t.id)!.y)).size).toBe(1);
+  });
 });
 
 describe('placeUnpositioned', () => {

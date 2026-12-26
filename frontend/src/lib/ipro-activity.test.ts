@@ -83,6 +83,7 @@ describe('ipro activity history client', () => {
     expect(sourceLabel('project_memory')).toBe('プロジェクト記憶')
     expect(sourceLabel('future_source')).toBe('future_source')
     expect(platformLabel('lineworks')).toBe('LINE WORKS')
+    expect(platformLabel('chatwork')).toBe('Chatwork')
     expect(platformLabel(null)).toBe('未設定')
   })
 })

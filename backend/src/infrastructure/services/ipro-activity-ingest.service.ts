@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { IproWebhookSource, Prisma } from '@prisma/client';
 import { PrismaService } from '../persistence/prisma/prisma.service';
+import {
+  chatMessageRows,
+  eventDate,
+  optionalString,
+  requiredString,
+  safeMetadata,
+} from './ipro-chat-rows';
 
 export const IPRO_ACTIVITY_EVENT_TYPES = [
   'chat.message.created',
@@ -112,96 +119,36 @@ export class IproActivityIngestService {
     projectId: string,
     envelope: IproActivityEnvelope,
   ): Promise<void> {
-    const data = envelope.data;
-    const platform = this.requiredString(data.platform, 'platform');
-    const roomId = this.requiredString(data.roomId, 'roomId');
-    const messageId = this.requiredString(data.messageId, 'messageId');
-    const roomName = this.optionalString(data.roomName);
-    const roomType = this.optionalString(data.roomType);
-    const authorId = this.optionalString(data.userId);
-    const authorName = this.optionalString(data.userName);
-    const content = this.optionalString(data.text);
-    const media = this.optionalJson(data.media);
-    const mentions = this.optionalJson(data.mentions);
-    const hasMedia = Array.isArray(data.media)
-      ? data.media.length > 0
-      : data.media !== undefined && data.media !== null;
-    const sentAt = this.date(envelope.occurredAt);
+    const { room, message, document } = chatMessageRows(projectId, envelope);
+    const { platform, externalRoomId, roomType, name } = room;
 
-    const room = await tx.iproActivityRoom.upsert({
+    const roomRow = await tx.iproActivityRoom.upsert({
       where: {
-        projectId_platform_externalRoomId: {
-          projectId,
-          platform,
-          externalRoomId: roomId,
-        },
+        projectId_platform_externalRoomId: { projectId, platform, externalRoomId },
       },
-      create: {
-        projectId,
-        platform,
-        externalRoomId: roomId,
-        roomType,
-        name: roomName,
-      },
+      create: room,
       update: {
         ...(roomType !== null ? { roomType } : {}),
-        ...(roomName !== null ? { name: roomName } : {}),
+        ...(name !== null ? { name } : {}),
         active: true,
       },
     });
 
+    const messageRow = { ...message, activityRoomId: roomRow.id };
     await tx.iproActivityMessage.upsert({
       where: {
         projectId_platform_externalRoomId_externalMessageId: {
           projectId,
           platform,
-          externalRoomId: roomId,
-          externalMessageId: messageId,
+          externalRoomId,
+          externalMessageId: message.externalMessageId,
         },
       },
-      create: {
-        projectId,
-        activityRoomId: room.id,
-        platform,
-        externalRoomId: roomId,
-        externalMessageId: messageId,
-        roomType,
-        authorId,
-        authorName,
-        content,
-        ...(media !== undefined ? { media } : {}),
-        ...(mentions !== undefined ? { mentions } : {}),
-        hasMedia,
-        sentAt,
-        receivedEventId: envelope.eventId,
-      },
-      update: {
-        activityRoomId: room.id,
-        roomType,
-        authorId,
-        authorName,
-        content,
-        ...(media !== undefined ? { media } : {}),
-        ...(mentions !== undefined ? { mentions } : {}),
-        hasMedia,
-        sentAt,
-        receivedEventId: envelope.eventId,
-      },
+      create: messageRow,
+      update: messageRow,
     });
 
-    await this.upsertDocument(tx, projectId, envelope, {
-      source: 'chat',
-      sourceRef: `${platform}:${roomId}:${messageId}`,
-      title: roomName,
-      content: content ?? '',
-      platform,
-      roomId,
-      roomName,
-      authorId,
-      authorName,
-      hasMedia,
-      metadata: this.safeMetadata(data),
-    });
+    await this.upsertDocument(tx, document);
   }
 
   private async normalizeDocument(
@@ -209,44 +156,21 @@ export class IproActivityIngestService {
     projectId: string,
     envelope: IproActivityEnvelope,
   ): Promise<void> {
-    await this.upsertDocument(
-      tx,
+    await this.upsertDocument(tx, {
       projectId,
-      envelope,
-      this.projectDocument(envelope),
-    );
+      ...this.projectDocument(envelope),
+      occurredAt: eventDate(envelope.occurredAt),
+      eventId: envelope.eventId,
+    });
   }
 
   private async upsertDocument(
     tx: Prisma.TransactionClient,
-    projectId: string,
-    envelope: IproActivityEnvelope,
-    projection: DocumentProjection,
+    values: Prisma.IproActivityDocumentUncheckedCreateInput,
   ): Promise<void> {
-    const values = {
-      projectId,
-      source: projection.source,
-      sourceRef: projection.sourceRef,
-      platform: projection.platform,
-      roomId: projection.roomId,
-      roomName: projection.roomName,
-      authorId: projection.authorId,
-      authorName: projection.authorName,
-      title: projection.title,
-      content: projection.content,
-      hasMedia: projection.hasMedia,
-      occurredAt: this.date(envelope.occurredAt),
-      eventId: envelope.eventId,
-      metadata: projection.metadata,
-    };
+    const { projectId, source, sourceRef } = values;
     await tx.iproActivityDocument.upsert({
-      where: {
-        projectId_source_sourceRef: {
-          projectId,
-          source: projection.source,
-          sourceRef: projection.sourceRef,
-        },
-      },
+      where: { projectId_source_sourceRef: { projectId, source, sourceRef } },
       create: values,
       update: values,
     });
@@ -261,24 +185,24 @@ export class IproActivityIngestService {
       authorId: null,
       authorName: null,
       hasMedia: false,
-      metadata: this.safeMetadata(data),
+      metadata: safeMetadata(data),
     };
 
     if (envelope.eventType === 'document.created' || envelope.eventType === 'document.updated') {
       const id = this.requiredReference(data.documentId, 'documentId');
-      const title = this.optionalString(data.title);
-      const content = [title, this.optionalString(data.url), this.optionalString(data.contentHash)]
+      const title = optionalString(data.title);
+      const content = [title, optionalString(data.url), optionalString(data.contentHash)]
         .filter((value): value is string => Boolean(value))
         .join('\n');
       return { ...empty, source: 'document', sourceRef: id, title, content };
     }
     if (envelope.eventType === 'recording.created' || envelope.eventType === 'recording.ready') {
       const id = this.requiredReference(data.recordingId, 'recordingId');
-      const title = this.optionalString(data.title);
+      const title = optionalString(data.title);
       const content = [
         title,
-        this.optionalString(data.mediaStatus),
-        this.optionalString(data.transcriptStatus),
+        optionalString(data.mediaStatus),
+        optionalString(data.transcriptStatus),
       ]
         .filter((value): value is string => Boolean(value))
         .join('\n');
@@ -295,14 +219,14 @@ export class IproActivityIngestService {
         source,
         sourceRef: this.requiredReference(data.id, 'id'),
         title: source === 'project_context' ? 'プロジェクトコンテキスト' : 'プロジェクト記憶',
-        content: this.requiredString(data.content, 'content'),
+        content: requiredString(data.content, 'content'),
       };
     }
 
-    const tracker = this.requiredString(data.tracker, 'tracker');
-    const externalId = this.requiredString(data.externalId, 'externalId');
-    const title = this.optionalString(data.title);
-    const status = this.optionalString(data.status);
+    const tracker = requiredString(data.tracker, 'tracker');
+    const externalId = requiredString(data.externalId, 'externalId');
+    const title = optionalString(data.title);
+    const status = optionalString(data.status);
     return {
       ...empty,
       source: 'tracker_task',
@@ -354,38 +278,10 @@ export class IproActivityIngestService {
     return value.slice(0, MAX_ERROR_LENGTH);
   }
 
-  private requiredString(value: unknown, field: string): string {
-    if (typeof value !== 'string' || !value.trim()) {
-      throw new Error(`Invalid ${field}`);
-    }
-    return value;
-  }
-
   private requiredReference(value: unknown, field: string): string {
     if ((typeof value !== 'string' && typeof value !== 'number') || String(value).length === 0) {
       throw new Error(`Invalid ${field}`);
     }
     return String(value);
-  }
-
-  private optionalString(value: unknown): string | null {
-    return typeof value === 'string' ? value : null;
-  }
-
-  private optionalJson(value: unknown): Prisma.InputJsonValue | undefined {
-    if (value === undefined || value === null) return undefined;
-    return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
-  }
-
-  private safeMetadata(data: Record<string, unknown>): Prisma.InputJsonValue {
-    const json = JSON.stringify(data);
-    if (json.length <= 32_768) return JSON.parse(json) as Prisma.InputJsonValue;
-    return { truncated: true };
-  }
-
-  private date(value: string): Date {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) throw new Error('Invalid occurredAt');
-    return date;
   }
 }

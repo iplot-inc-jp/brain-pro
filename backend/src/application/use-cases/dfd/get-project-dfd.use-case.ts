@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  DFD_REPOSITORY, IDfdRepository, DfdGraph,
+  DFD_REPOSITORY, IDfdRepository,
   PROJECT_REPOSITORY, ProjectRepository,
   ORGANIZATION_REPOSITORY, OrganizationRepository,
   EntityNotFoundError, ForbiddenError,
@@ -10,10 +10,7 @@ import { DfdDiagramOutput, toDfdDiagramOutput } from './dfd.output';
 
 export interface GetProjectDfdInput { userId: string; projectId: string; }
 
-/**
- * 第1レベルDFD（flowId=null）の get-or-create。
- * Phase1 では空の図を返すだけ。生成ロジックは Phase2(Task6) で実装。
- */
+/** プロジェクト全体のDFDの get-or-create（追加の図は対象にしない） */
 @Injectable()
 export class GetProjectDfdUseCase {
   constructor(
@@ -29,15 +26,10 @@ export class GetProjectDfdUseCase {
       throw new ForbiddenError('You are not a member of this organization');
     }
 
-    let graph: DfdGraph | null = await this.repo.findGraphByProjectFlow(project.id, null);
-    if (!graph) {
-      const diagram = DfdDiagram.create(
-        { projectId: project.id, flowId: null, title: project.name },
-        this.repo.generateId(),
-      );
-      await this.repo.createDiagram(diagram);
-      graph = { diagram, nodes: [], flows: [] };
-    }
-    return toDfdDiagramOutput(graph);
+    const diagram = DfdDiagram.create(
+      { projectId: project.id, title: project.name },
+      this.repo.generateId(),
+    );
+    return toDfdDiagramOutput(await this.repo.findOrCreateMainDiagram(diagram));
   }
 }

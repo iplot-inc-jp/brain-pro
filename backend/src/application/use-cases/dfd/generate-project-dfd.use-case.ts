@@ -13,7 +13,7 @@ import { nextFreeY } from '../../../domain/services/free-placement';
 export interface GenerateProjectDfdInput { userId: string; projectId: string; }
 
 /**
- * 第1レベルDFD（flowId=null）の冪等生成。
+ * プロジェクト全体のDFD（flowId=null, isExtra=false）の冪等生成。追加の図には触らない。
  * - FUNCTION ノード = プロジェクトの BusinessFlow 群（refFlowId, label=flow.name, number 自動 1-1…）。
  * - データフロー = FlowNodeLink を flow→flow に畳む。direction で向きを確定する
  *   （OUTPUT: nodeFlow→targetFlow / INPUT: targetFlow→nodeFlow）。集約キーは source→target のみ。
@@ -36,14 +36,12 @@ export class GenerateProjectDfdUseCase {
       throw new ForbiddenError('You are not a member of this organization');
     }
 
-    // 第1 diagram（flowId=null）get-or-create。NULL は Postgres で distinct 扱いの
-    // ため @@unique では守れない → repo 側で partial unique index + 競合再読込により
-    // 並行 POST でも単一 diagram を担保する。
+    // 並行 POST でも1枚になることは repo 側で担保する
     const created = DfdDiagram.create(
       { projectId: project.id, flowId: null, title: project.name },
       this.repo.generateId(),
     );
-    const graph: DfdGraph = await this.repo.findOrCreateL1Diagram(created);
+    const graph: DfdGraph = await this.repo.findOrCreateMainDiagram(created);
     const diagramId = graph.diagram.id;
 
     // プロジェクトの BusinessFlow 群（FUNCTION 化対象）

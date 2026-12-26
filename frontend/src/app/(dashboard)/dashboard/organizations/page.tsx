@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Building2, Loader2, ArrowRight, Settings, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { HelpTooltip } from '@/components/ui/help-tooltip';
+import { PageHeader } from '@/components/ui/page-header';
 import { useProject } from '@/contexts/ProjectContext';
 import { CreateCompanyDialog } from '@/components/company/CreateCompanyDialog';
 import { companyRoleLabel, isCompanyAdminRole, SUPER_ADMIN_LABEL } from '@/lib/roles';
@@ -63,22 +63,22 @@ export default function OrganizationsPage() {
 
   return (
     <div className="space-y-6" style={{ fontFamily: '"Yu Gothic", "游ゴシック", sans-serif' }}>
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
+      <PageHeader
+        title={
+          <>
             会社
-            <HelpTooltip text="あなたが所属している会社の一覧です。カードの「開く」で切り替え、会社管理者は「設定」からメンバー招待・APIキー設定ができます。" />
             {isSuperAdmin && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 border border-purple-200 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+              <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-medium text-purple-700">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 {SUPER_ADMIN_LABEL}
               </span>
             )}
-          </h1>
-          <p className="text-gray-500 mt-1">所属している会社の一覧</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+          </>
+        }
+        description="所属している会社の一覧です。"
+        help="あなたが所属している会社の一覧です。カードの「開く」で切り替え、会社管理者は「設定」からメンバー招待・APIキー設定ができます。"
+        actions={
+          <>
           {isSuperAdmin && (
             <Link href="/dashboard/companies">
               <Button variant="outline" className="border-gray-300 text-gray-700">
@@ -91,8 +91,9 @@ export default function OrganizationsPage() {
             <Building2 className="h-4 w-4 mr-2" />
             会社を作成
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {loading ? (
         <div className="flex items-center justify-center h-[300px]">

@@ -24,7 +24,7 @@ export function GanttSelectionBar({
     <div
       role="toolbar"
       aria-label="選択したタスクの一括編集"
-      className="absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-0.5 whitespace-nowrap rounded-lg border border-gray-200 bg-white px-2 py-1 shadow-xl"
+      className="absolute bottom-4 left-1/2 z-40 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-lg [&>*]:shrink-0 border border-gray-200 bg-white px-2 py-1 shadow-xl"
     >
       <span className="px-2 text-xs font-medium text-blue-700">{count} 件を選択中</span>
       {FIELDS.map((field) => {

@@ -32,12 +32,14 @@ export const PROJECT_REF = '__project__';
  *  - target: 参照先モデル。列名だけで決まらない場合（種別で参照先が変わる列など）に指定する。
  *            関数が null を返したら「参照ではない」とみなし、値をそのまま使う。
  *  - keepOnUpdate: 既存行を更新するときはこの列に触れない（参照先がバンドル対象外の列）
+ *  - needsBody: 本体（ファイル）まで取り込めた参照先でなければ行を skip する。値は警告文（{n} は件数）
  */
 export interface FkSpec {
   field: string;
   required: boolean;
   target?: string | ((row: BundleRow) => string | null);
   keepOnUpdate?: boolean;
+  needsBody?: string;
 }
 
 /**
@@ -51,6 +53,9 @@ export interface FkSpec {
  *  - uniqueNullMatches: uniqueBy の値が null のとき「null 同士は同じ行」とみなすか。
  *              既定(false)は DB と同じく null を別物として扱う（＝既存行を探さない）。
  *  - matchById: merge でも、同じ id の行が取り込み先にあれば流用する（重複を作らない）
+ *  - matchByIdWithin: 親を指す列。merge でも、同じ id の行が同じ親の中にあれば流用する
+ *              （流用した親に、中身をもう一度足さない）
+ *  - idOnlyIf: 真偽の列。true の行は uniqueBy で突き合わせず、id だけで突き合わせる（merge も同じ）
  *  - keepOnReplace: replace でも行を削除しない
  *  - updateOmit: 既存行を更新するときに触れない列
  *  - keyRemap: 「キーが id の JSON」列（例: BusinessFlow.laneHeights = { [roleId]: 高さ }）
@@ -76,6 +81,8 @@ export interface ModelSpec {
   uniqueBy?: string[];
   uniqueNullMatches?: boolean;
   matchById?: boolean;
+  matchByIdWithin?: string;
+  idOnlyIf?: string;
   keepOnReplace?: boolean;
   updateOmit?: string[];
   keyRemap?: Array<{ field: string; target: string }>;
@@ -357,6 +364,8 @@ export class BundleImporter {
   private readonly idMap = new Map<string, Map<string, string>>();
   /** モデル -> 取り込み先プロジェクトに今ある id */
   private readonly idsInProject = new Map<string, Set<string>>();
+  /** 情報だけで本体の無い行（prepareCreate が警告を返した行）の新しい id */
+  private readonly withoutBody = new Set<string>();
   private readonly counts: Record<string, number> = {};
   /** merge で、ref が同じため更新した行の件数 */
   readonly updated: Record<string, number> = {};
@@ -433,7 +442,7 @@ export class BundleImporter {
         continue;
       }
       const same = byId.get(oldId);
-      if (same && (replace || spec.matchById)) {
+      if (same && (replace || (await this.reusesSameId(spec, row, same)))) {
         claimed.add(oldId);
         map.set(oldId, oldId);
         planned.push(
@@ -564,6 +573,15 @@ export class BundleImporter {
     );
   }
 
+  /** merge で、同じ id の既存行を流用するか */
+  private async reusesSameId(spec: ModelSpec, row: BundleRow, same: BundleRow): Promise<boolean> {
+    if (spec.matchById) return true;
+    if (spec.idOnlyIf) return row[spec.idOnlyIf] === true && same[spec.idOnlyIf] === true;
+    const parent = spec.matchByIdWithin && row[spec.matchByIdWithin];
+    if (typeof parent !== 'string') return false;
+    return (await this.resolveRef(spec, spec.matchByIdWithin!, row, parent)) === same[spec.matchByIdWithin!];
+  }
+
   private async loadExisting(spec: ModelSpec): Promise<BundleRow[]> {
     const where = this.deps.where(spec.model);
     if (this.deps.mode === 'replace' || spec.fillEmptyOnMerge) {
@@ -573,8 +591,10 @@ export class BundleImporter {
         ...(select ? { select } : {}),
       })) as BundleRow[];
     }
-    if (!this.hasUniqueKey(spec) && !spec.matchById && !spec.refField) return [];
+    if (!this.hasUniqueKey(spec) && !spec.matchById && !spec.matchByIdWithin && !spec.refField) return [];
     const select: Record<string, boolean> = { id: true };
+    if (spec.matchByIdWithin) select[spec.matchByIdWithin] = true;
+    if (spec.idOnlyIf) select[spec.idOnlyIf] = true;
     for (const f of spec.uniqueBy ?? []) select[f] = true;
     if (spec.refField) select[spec.refField] = true;
     return (await this.table(spec.model).findMany({ where, select })) as BundleRow[];
@@ -589,6 +609,7 @@ export class BundleImporter {
     row: BundleRow,
     fromFile: boolean,
   ): Promise<string | null> {
+    if (spec.idOnlyIf && row[spec.idOnlyIf] === true) return null;
     const fkFields = new Set([
       ...(spec.fks ?? []).map((f) => f.field),
       ...(spec.deferredFks ?? []),
@@ -918,6 +939,7 @@ export class BundleImporter {
         if (bad.has(c.plan)) continue;
         const note = c.plan.note;
         if (note) {
+          this.withoutBody.add(c.plan.newId);
           this.warnings.add(`note:${note}`, (n) => `${label}: ${note.replace('{n}', String(n))}`);
         }
         plan.saved.push(c.plan);
@@ -1060,6 +1082,11 @@ export class BundleImporter {
           continue;
         }
         const ref = await this.resolveRef(spec, key, row, value as string);
+        if (fk.needsBody && (!ref || this.withoutBody.has(ref))) {
+          const text = fk.needsBody;
+          this.warnings.add(`nobody:${spec.model}.${key}`, (n) => `${label}: ${text.replace('{n}', String(n))}`);
+          return null;
+        }
         if (ref) {
           data[key] = ref;
         } else if (fk.required) {

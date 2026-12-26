@@ -460,7 +460,10 @@ export class RagSourceService {
       } as any),
       this.prisma.meetingDocument.findMany({
         where: { projectId }, orderBy: [{ order: 'asc' }, { updatedAt: 'desc' }],
-        include: { meeting: { select: { name: true } } },
+        include: {
+          meeting: { select: { name: true } },
+          attachment: { select: { id: true, filename: true, displayName: true, mimeType: true } },
+        },
       } as any),
     ]);
     const base = this.base(projectId);
@@ -481,7 +484,8 @@ export class RagSourceService {
         kind: 'DOCUMENT', meeting: row.meeting?.name, documentKind: row.kind,
         fetchedTitle: row.fetchedTitle, content: row.fetchedContent, sourceUrl: row.googleDocUrl,
         fetchedAt: row.fetchedAt, updatedAt: row.updatedAt,
-      }, {}, row.googleDocUrl ? [{
+        ...(row.attachment ? { filename: row.attachment.filename } : {}),
+      }, {}, row.attachment ? this.attachmentFiles([row.attachment]) : row.googleDocUrl ? [{
         kind: 'EXTERNAL', label: title, url: row.googleDocUrl,
         filename: null, mimeType: row.fetchedMime ?? null,
       }] : []);

@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
@@ -28,10 +30,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Database, Plus, Search, Table as TableIcon, Loader2, ChevronLeft, Upload, Download, FileText, Check, AlertCircle, Sparkles, Server, Trash2, ScanLine } from 'lucide-react';
+import { Database, Plus, Search, Table as TableIcon, Loader2, Upload, Download, FileText, Check, AlertCircle, Sparkles, Server, Trash2, ScanLine } from 'lucide-react';
 import { informationTypeApi, type InformationType } from '@/lib/dfd';
 import { InformationTypePicker } from '@/components/masters/InformationTypePicker';
 import { dataObjectApi, type DataObjectDto } from '@/lib/data-objects';
+import { PickField } from '@/components/ui/pick-field';
+import { objectOptions } from '@/lib/pick-options';
 import { useReadOnly } from '@/components/read-only-context';
 import { EditGate } from '@/components/edit-gate';
 import { useToast } from '@/components/ui/use-toast';
@@ -104,7 +108,7 @@ export default function ProjectCatalogPage() {
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const howToRef = useRef<HTMLSpanElement>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
 
   // スキーマから取り込み(AI)
   const [isSchemaDialogOpen, setIsSchemaDialogOpen] = useState(false);
@@ -257,7 +261,7 @@ export default function ProjectCatalogPage() {
     },
     {
       combo: 'shift+/',
-      handler: () => howToRef.current?.querySelector('button')?.click(),
+      handler: () => setHowToOpen(true),
     },
   ]);
 
@@ -487,6 +491,7 @@ export default function ProjectCatalogPage() {
     }
   };
 
+  const objects = objectOptions(dataObjects);
   const filteredTables = tables.filter(
     (table) =>
       table.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -504,26 +509,17 @@ export default function ProjectCatalogPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-              データカタログ
-              <HelpTooltip text="システムが扱うデータの「設計図の一覧」です。テーブル（データのまとまり）とカラム（項目）のメタデータを一元管理し、CRUD表やER図の元データになります。" />
-            </h1>
-            <p className="text-gray-500 mt-1">テーブルとカラムのメタデータを管理</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span ref={howToRef} className="inline-flex">
-            <HowToPanel
+      <PageHeader
+        title="データカタログ"
+        description="システムが扱うテーブルとカラムの一覧です。"
+        help="システムが扱うデータの「設計図の一覧」です。テーブル（データのまとまり）とカラム（項目）のメタデータを一元管理し、CRUD表やER図の元データになります。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+        actions={
+          <>
+          <HowToPanel
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
               steps={[
                 'データの取り込み方法は3通り。①「DB直結」で接続文字列を登録し解析、②「スキーマから取り込み(AI)」でDDL/SQL/Prismaを貼り付けてAI解析、③「テーブル追加」で手動作成。',
                 'DB直結またはスキーマ貼付で取り込むと、テーブル・カラム・ステータスがAIにより自動生成されます。',
@@ -537,7 +533,6 @@ export default function ProjectCatalogPage() {
                 { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
               ]}
             />
-          </span>
           <ManualButton feature="catalog" />
           {canEdit && (<>
           {/* スキーマから取り込み(AI) */}
@@ -545,13 +540,8 @@ export default function ProjectCatalogPage() {
             if (!open) closeSchemaDialog();
             else setIsSchemaDialogOpen(true);
           }}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="border-violet-300 text-violet-700 hover:bg-violet-50">
-                <Sparkles className="h-4 w-4 mr-2" />
-                スキーマから取り込み(AI)
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="bg-white border-gray-200 max-w-2xl max-h-[85vh] overflow-y-auto">
+            <HeaderMenuAction label="スキーマから取り込み(AI)" icon={Sparkles} onSelect={() => setIsSchemaDialogOpen(true)} />
+            <DialogContent size="lg">
               <DialogHeader>
                 <DialogTitle className="text-gray-900 flex items-center gap-2">
                   スキーマから取り込み(AI)
@@ -570,7 +560,7 @@ export default function ProjectCatalogPage() {
                       value={schemaText}
                       onChange={(e) => setSchemaText(e.target.value)}
                       placeholder={`CREATE TABLE users (\n  id UUID PRIMARY KEY,\n  email VARCHAR(255) NOT NULL UNIQUE,\n  status VARCHAR(20)\n);\n\n-- または Prisma\nmodel User {\n  id    String @id\n  email String @unique\n}`}
-                      className="bg-white border-gray-300 text-gray-900 font-mono text-xs h-64"
+                      className="bg-white border-gray-300 text-gray-900 font-mono text-xs min-h-64"
                     />
                   </div>
                   {schemaError && (
@@ -640,13 +630,8 @@ export default function ProjectCatalogPage() {
             if (!open) closeImportDialog();
             else setIsImportDialogOpen(true);
           }}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="border-gray-300">
-                <Upload className="h-4 w-4 mr-2" />
-                CSVインポート
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="bg-white border-gray-200 max-w-2xl max-h-[85vh] overflow-y-auto">
+            <HeaderMenuAction label="CSVインポート" icon={Upload} onSelect={() => setIsImportDialogOpen(true)} />
+            <DialogContent size="lg">
               <DialogHeader>
                 <DialogTitle className="text-gray-900">CSVからインポート</DialogTitle>
                 <DialogDescription className="text-gray-500">
@@ -689,7 +674,7 @@ export default function ProjectCatalogPage() {
                       placeholder={`table_name,column_name,display_name,data_type,description,is_primary_key,is_foreign_key,is_nullable,is_unique,default_value,foreign_key_table,foreign_key_column
 users,id,ユーザーID,UUID,ユーザーの識別子,true,false,false,true,,,
 users,email,メールアドレス,STRING,メールアドレス,false,false,false,true,,,`}
-                      className="bg-white border-gray-300 text-gray-900 font-mono text-xs h-48"
+                      className="bg-white border-gray-300 text-gray-900 font-mono text-xs min-h-48"
                     />
                   </div>
                 </div>
@@ -773,7 +758,7 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
                 テーブル追加
               </Button>
             </DialogTrigger>
-          <DialogContent className="bg-white border-gray-200">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle className="text-gray-900">新規テーブル作成</DialogTitle>
               <DialogDescription className="text-gray-500">
@@ -823,19 +808,12 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
           </DialogContent>
         </Dialog>
           </>)}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* ── データカタログ本体（DB直結 / スキーマ貼付 / 手動テーブル）── */}
       <div className="space-y-6">
-      {/* 取り込みの説明 */}
-      <div className="flex items-start gap-2 p-3 bg-violet-50 border border-violet-200 rounded-lg">
-        <Sparkles className="h-5 w-5 text-violet-600 mt-0.5 shrink-0" />
-        <p className="text-sm text-violet-800">
-          DB直結 or スキーマ貼付でAIが解析し、テーブル/カラム/ステータスを生成。結果は編集可能。
-        </p>
-      </div>
-
       {/* DB直結（複数）（閲覧専用時は編集系を無効化） */}
       <EditGate dim={false}>
       <Card className="bg-white border-gray-200">
@@ -863,7 +841,7 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
                   DB接続を追加
                 </Button>
               </DialogTrigger>
-              <DialogContent className="bg-white border-gray-200">
+              <DialogContent>
                 <DialogHeader>
                   <DialogTitle className="text-gray-900">DB接続を追加</DialogTitle>
                   <DialogDescription className="text-gray-500">
@@ -1096,23 +1074,14 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
                       オブジェクト紐付け
                       <HelpTooltip text="このテーブルが属するオブジェクト（DFDのデータストア／オブジェクト関係性マップ／ER図の点線囲みを貫く共通マスタ）を選びます。1つのオブジェクトに複数テーブルを紐づけられます。" />
                     </Label>
-                    <Select
-                      value={tableObjectIds[table.id] ?? '__none__'}
-                      onValueChange={(value) => handleLinkDataObject(table.id, value)}
+                    <PickField
+                      label="オブジェクト"
+                      options={objects}
+                      value={tableObjectIds[table.id] ?? ''}
+                      onChange={(id) => handleLinkDataObject(table.id, id || '__none__')}
+                      emptyLabel="— 未設定 —"
                       disabled={savingObjectLinkId === table.id}
-                    >
-                      <SelectTrigger className="h-8 bg-white border-gray-300 text-gray-900 text-sm">
-                        <SelectValue placeholder="— 未設定 —" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-white">
-                        <SelectItem value="__none__">— 未設定 —</SelectItem>
-                        {dataObjects.map((obj) => (
-                          <SelectItem key={obj.id} value={obj.id}>
-                            {obj.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    />
                   </div>
                   </EditGate>
                 </CardContent>

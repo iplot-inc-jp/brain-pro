@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FullScreenButton, useFullScreen } from './full-screen';
+import { useFullScreen } from './full-screen';
 
 function Host({ onChange }: { onChange?: () => void }) {
   const fullScreen = useFullScreen(onChange);
   return (
     <div data-testid="area" className={fullScreen.on ? 'fixed' : 'relative'}>
-      <FullScreenButton {...fullScreen} />
+      <button onClick={fullScreen.toggle}>全画面</button>
       <input aria-label="検索" />
     </div>
   );
@@ -42,7 +42,7 @@ describe('全画面のボタン', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     document.removeEventListener('keydown', cancel);
     expect(area()).toBe('fixed');
-    fireEvent.click(screen.getByRole('button', { name: '縮小' }));
+    fireEvent.click(screen.getByRole('button', { name: '全画面' }));
     expect(area()).toBe('relative');
   });
 });

@@ -2,6 +2,7 @@
 
 /**
  * ExportImportButton — 各機能の JSON エクスポート / インポートをまとめた再利用ボタン群。
+ * ページのヘッダーの中では「…」メニューの2項目になる。
  *
  * - エクスポート: ボタン押下で `getExport()` を呼び JSON を取得し、Blob でファイルダウンロード
  *   （ファイル名は `fileBaseName`＋日時）。閲覧権限でも実行できる。
@@ -25,6 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useHeaderMenuItem } from '@/components/ui/header-menu';
 import { useToast } from '@/components/ui/use-toast';
 import { downloadJson, readJsonFile, warningsOf, type ImportMode } from '@/lib/io';
 
@@ -144,23 +146,47 @@ export function ExportImportButton({
 
   const showImport = onImport !== null && onImport !== undefined;
 
+  const inMenu = useHeaderMenuItem({
+    menu: 'more',
+    label: 'エクスポート',
+    icon: Download,
+    onSelect: () => void handleExport(),
+    disabled: exporting,
+    order: 20,
+  });
+  useHeaderMenuItem(
+    showImport
+      ? {
+          menu: 'more',
+          label: 'インポート',
+          icon: Upload,
+          onSelect: () => fileInputRef.current?.click(),
+          disabled: !canEdit,
+          hint: canEdit ? undefined : '編集権限がありません',
+          order: 21,
+        }
+      : null,
+  );
+
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        size={size}
-        onClick={handleExport}
-        disabled={exporting}
-        title={`${label}を JSON でエクスポート`}
-      >
-        {exporting ? (
-          <Loader2 className="h-4 w-4 animate-spin" />
-        ) : (
-          <Download className="h-4 w-4" />
-        )}
-        <span className="ml-1.5 hidden sm:inline">エクスポート</span>
-      </Button>
+      {!inMenu && (
+        <Button
+          type="button"
+          variant="outline"
+          size={size}
+          onClick={handleExport}
+          disabled={exporting}
+          title={`${label}を JSON でエクスポート`}
+        >
+          {exporting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Download className="h-4 w-4" />
+          )}
+          <span className="ml-1.5 hidden sm:inline">エクスポート</span>
+        </Button>
+      )}
 
       {showImport && (
         <>
@@ -171,21 +197,23 @@ export function ExportImportButton({
             className="hidden"
             onChange={(e) => handleFilePicked(e.target.files?.[0])}
           />
-          <Button
-            type="button"
-            variant="outline"
-            size={size}
-            onClick={() => fileInputRef.current?.click()}
-            disabled={!canEdit}
-            title={
-              canEdit
-                ? `${label}を JSON からインポート`
-                : '編集権限がありません'
-            }
-          >
-            <Upload className="h-4 w-4" />
-            <span className="ml-1.5 hidden sm:inline">インポート</span>
-          </Button>
+          {!inMenu && (
+            <Button
+              type="button"
+              variant="outline"
+              size={size}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={!canEdit}
+              title={
+                canEdit
+                  ? `${label}を JSON からインポート`
+                  : '編集権限がありません'
+              }
+            >
+              <Upload className="h-4 w-4" />
+              <span className="ml-1.5 hidden sm:inline">インポート</span>
+            </Button>
+          )}
         </>
       )}
 

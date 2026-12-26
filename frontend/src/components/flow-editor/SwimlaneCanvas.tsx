@@ -31,7 +31,6 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
-  Controls,
   MiniMap,
   Panel,
   Handle,
@@ -85,8 +84,6 @@ import {
   LayoutGrid,
   Database,
   RefreshCw,
-  Maximize2,
-  Minimize2,
   Monitor,
   Undo2,
   Redo2,
@@ -108,18 +105,30 @@ import {
   Target,
   Lightbulb,
   Ban,
-  Smile,
   MousePointer2,
   Hand,
   BoxSelect,
   Plug,
-  Search,
   Paperclip,
   type LucideIcon,
   ChevronDown,
-  HelpCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { CanvasToolbar, ToolButton, ToolSeparator } from '@/components/ui/canvas-page';
+import { PanelResizer } from '@/components/ui/panel-resizer';
+import { FLOW_FIT, FlowZoomBar } from '@/components/diagram/ZoomBar';
+import { MAX_ZOOM, MIN_ZOOM } from '@/components/diagram/view-zoom';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
+import { PickField, PickManyField } from '@/components/ui/pick-field';
+import { flowOptions, informationTypeOptions, nodeOptions, roleOptions, systemOptions } from '@/lib/pick-options';
 import {
   computeFlowLayout,
   DECISION_MIN_H,
@@ -320,7 +329,6 @@ export interface SwimlaneCanvasProps {
   lanePositionRef?: MutableRefObject<LanePositionFor | null>;
   /** 連携先フロー選択用の、同プロジェクトの他フロー一覧。 */
   otherFlows?: FlowSummary[];
-  onBack?: () => void;
   onUpdateFlow?: (id: string, name: string, description?: string) => void;
   /** position（flow 座標・左上基準）を渡すと、その位置に生成する（右クリックした場所）。 */
   onCreateNode?: (input: {
@@ -648,6 +656,11 @@ function nearestSideOf(nodeEl: HTMLElement, clientX: number, clientY: number): H
   return dy >= 0 ? 'bottom' : 'top';
 }
 
+/** 全角=1・半角=0.55 で数えた文字の幅。 */
+function textUnits(text: string): number {
+  return Array.from(text).reduce((sum, ch) => sum + (/[ -~｡-ﾟ]/.test(ch) ? 0.55 : 1), 0);
+}
+
 export function ContentNode({ id, data, selected }: { id: string; data: ContentNodeData; selected?: boolean }) {
   const cls = NODE_STYLE[data.ntype] ?? NODE_STYLE.PROCESS;
   const isDecision = data.ntype === 'DECISION';
@@ -666,6 +679,9 @@ export function ContentNode({ id, data, selected }: { id: string; data: ContentN
     else setValue(data.label);
   };
   const shots = data.shots?.length ? data.shots : null;
+  const hasBadges = !!data.hasChildFlow || !!data.hasLinks || (!shots && !!data.screens?.length);
+  // 2行の名前に印の行が付くと、もとの大きさでは枠からはみ出す
+  const tight = hasBadges && textUnits(data.label) > 8;
   // 4辺のハンドル: それぞれ source/target 兼用（ConnectionMode.Loose）。
   // 矢印を任意の辺へ付け替えられるようにする。小さなドットで、
   // ノード本体のドラッグを邪魔しないよう nodrag を付与。
@@ -805,7 +821,7 @@ export function ContentNode({ id, data, selected }: { id: string; data: ContentN
       ) : (
         <div
           title={isDecision ? data.label : undefined}
-          className={`font-medium leading-tight line-clamp-2 ${isDecision ? 'relative max-w-[62%] text-xs' : 'text-sm'}`}
+          className={`shrink-0 font-medium leading-tight line-clamp-2 ${isDecision ? 'relative max-w-[62%] text-xs' : tight ? 'text-xs' : 'text-sm'}`}
         >
           {data.label}
         </div>
@@ -828,19 +844,19 @@ export function ContentNode({ id, data, selected }: { id: string; data: ContentN
           <Pencil className="h-3 w-3" />
         </button>
       )}
-      {(data.hasChildFlow || data.hasLinks || (!shots && !!data.screens?.length)) && (
+      {hasBadges && (
         <div
           className={
             // ひし形の中は狭いので、印は右下の斜辺の外に出す
             isDecision
               ? 'absolute left-[70%] top-[80%] flex items-center gap-1.5 whitespace-nowrap'
-              : 'mt-0.5 flex max-w-full items-center justify-center gap-1.5'
+              : 'mt-0.5 flex max-w-full items-center justify-center gap-1.5 leading-none'
           }
         >
           {!shots && <NodeScreenBadge screens={data.screens ?? []} />}
           {data.hasChildFlow && (
             <span
-              className="text-[10px] text-indigo-600 flex items-center gap-0.5"
+              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[10px] text-indigo-600"
               title="右クリック → 詳細フローを開く"
             >
               <Layers className="w-2.5 h-2.5" />
@@ -849,7 +865,7 @@ export function ContentNode({ id, data, selected }: { id: string; data: ContentN
           )}
           {data.hasLinks && (
             <span
-              className="text-[10px] text-teal-600 flex items-center gap-0.5"
+              className="flex shrink-0 items-center gap-0.5 whitespace-nowrap text-[10px] text-teal-600"
               title="他の業務フローと連携あり"
             >
               <GitBranch className="w-2.5 h-2.5" />
@@ -1499,8 +1515,6 @@ function EditableEdge({
 // flow-layout の DEFAULT_LAYOUT_OPTIONS.nodeWidth/nodeHeight と揃える）。
 const NODE_W = 156;
 const NODE_H = 52;
-/** 「操作のヒント」の一覧の幅（w-80）。 */
-const HINT_WIDTH = 320;
 
 /**
  * 接続ドラッグ中のカスタム接続線（Whimsical風）。
@@ -2102,7 +2116,7 @@ function InformationTypeSidePanel({
         type="button"
         onClick={() => setCollapsed(false)}
         title="INPUT/OUTPUT 候補（情報種別マスタ）を開く"
-        className="absolute bottom-4 left-3 z-20 flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] font-medium text-gray-600 shadow-sm hover:bg-gray-50"
+        className="absolute bottom-16 left-3 z-20 sm:bottom-3 flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] font-medium text-gray-600 shadow-sm hover:bg-gray-50"
       >
         <Database className="h-4 w-4 text-indigo-500" />
         <span>INPUT/OUTPUT候補</span>
@@ -2355,16 +2369,14 @@ function RoleEditPanel({
       </select>
       {/* type==='SYSTEM' のときだけ、紐づくシステムを選ぶ。 */}
       {type === 'SYSTEM' && (
-        <select
+        <PickField
+          label="システム"
+          options={systemOptions(systems)}
           value={systemId}
-          onChange={(e) => setSystemId(e.target.value)}
-          className="w-full rounded border border-gray-300 px-2 py-1 text-[12px] bg-white"
-        >
-          <option value="">（システム未選択）</option>
-          {systems.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
-          ))}
-        </select>
+          onChange={setSystemId}
+          emptyLabel="（システム未選択）"
+          className="px-2 py-1 text-[12px]"
+        />
       )}
       {/* 色プリセット */}
       <div className="flex flex-wrap gap-1">
@@ -2693,8 +2705,6 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
   // React Flow を画面いっぱいに表示する。Esc / ボタン再押下で解除。
   const [isFullscreen, setIsFullscreen] = useState(false);
   // アイコン注釈パレット（ツールバーの「アイコン」ボタンのポップオーバー）の開閉。
-  const [iconPaletteOpen, setIconPaletteOpen] = useState(false);
-  const [hintAlign, setHintAlign] = useState<'left' | 'right'>('right');
   // クリック選択中の SCOPE 注釈。右サイドに「この囲みが何を受け取り何を出すか」
   // （境界をまたぐ INPUT/OUTPUT 矢印一覧）パネルを表示する。
   const [selectedScopeId, setSelectedScopeId] = useState<string | null>(null);
@@ -3504,7 +3514,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
 
   const spreading = !!spread;
   useEffect(() => {
-    const t = setTimeout(() => fitView({ padding: 0.2, duration: 300 }), 60);
+    const t = setTimeout(() => fitView({ ...FLOW_FIT, duration: 300 }), 60);
     return () => clearTimeout(t);
   }, [fitView, flowData.id, orientation, spreading]);
 
@@ -3513,7 +3523,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
     setIsFullscreen((prev) => {
       const next = !prev;
       // ラッパのサイズが変わってから fitView する（同期実行だと旧サイズで計算される）。
-      setTimeout(() => fitView({ padding: 0.2, duration: 200 }), 60);
+      setTimeout(() => fitView({ ...FLOW_FIT, duration: 200 }), 60);
       return next;
     });
   }, [fitView]);
@@ -3534,7 +3544,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       setIsFullscreen(false);
-      setTimeout(() => fitView({ padding: 0.2, duration: 200 }), 60);
+      setTimeout(() => fitView({ ...FLOW_FIT, duration: 200 }), 60);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -4336,271 +4346,99 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
           : 'relative flex h-full w-full flex-col bg-white'
       }
     >
-      {/* 上の帯: フロー名 + ツールバー。図に重ねず、幅が足りなければ折り返す */}
       {!props.embedded && (
-        <div data-flow-toolbar className="z-30 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-gray-200 bg-white px-3 py-2">
-          <div className="flex items-center gap-2">
-            {flowData.breadcrumbs.length > 1 && props.onBack && (
-              <Button variant="ghost" size="sm" onClick={props.onBack} className="text-gray-600">
-                <ChevronLeft className="w-4 h-4 mr-1" />戻る
-              </Button>
-            )}
-            <div className="flex items-center gap-1 text-sm">
-              {flowData.kind && (
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[11px] font-bold mr-1 ${
-                    flowData.kind === 'TOBE' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
-                  }`}
-                >
-                  {flowData.kind}
-                </span>
-              )}
-              {flowData.confidence === 'HYPOTHESIS' && (
-                <span className="px-1.5 py-0.5 rounded text-[11px] bg-amber-100 text-amber-700 mr-1">仮説</span>
-              )}
-              {flowData.breadcrumbs.map((c, i) => (
-                <span key={c.id} className="flex items-center">
-                  {i > 0 && <span className="text-gray-400 mx-1">/</span>}
-                  <span className={i === flowData.breadcrumbs.length - 1 ? 'font-medium text-gray-900' : 'text-gray-500'}>
-                    {c.name}
-                  </span>
-                </span>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setInteractMode((m) => (m === 'select' ? 'move' : 'select'))}
-              className="text-gray-700"
-              title="選択: ドラッグで範囲選択・ノード移動／移動: ドラッグで画面移動。選択中も Space 押しながらで画面移動"
-            >
-              {interactMode === 'select' ? (
-                <>
-                  <MousePointer2 className="w-4 h-4 mr-1" />
-                  選択
-                </>
-              ) : (
-                <>
-                  <Hand className="w-4 h-4 mr-1" />
-                  移動
-                </>
-              )}
-            </Button>
-            <span className="mx-0.5 h-5 w-px bg-gray-200" />
-            {(props.onUndo || props.onRedo) && (
-              <>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => props.onUndo?.()}
-                  disabled={!props.onUndo || !props.canUndo}
-                  className="text-gray-700"
-                  title="元に戻す（⌘Z / Ctrl+Z）"
-                >
-                  <Undo2 className="w-4 h-4" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => props.onRedo?.()}
-                  disabled={!props.onRedo || !props.canRedo}
-                  className="text-gray-700"
-                  title="やり直し（⌘⇧Z / Ctrl+Shift+Z）"
-                >
-                  <Redo2 className="w-4 h-4" />
-                </Button>
-                <span className="mx-0.5 h-5 w-px bg-gray-200" />
-              </>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleTidy}
-              disabled={!props.onTidyNodes || flowData.nodes.length === 0 || layoutSaving}
-              className="text-gray-700"
-              title="ぐちゃぐちゃな配置を、ロール×順序の綺麗なレイアウトに自動整列して保存します"
-            >
-              <LayoutGrid className="w-4 h-4 mr-1" />
-              整形
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleOrientation}
-              disabled={layoutSaving}
-              className="text-gray-700"
-              title="スイムレーンの向きを切り替え"
-            >
-              <RotateCw className="w-4 h-4 mr-1" />
-              {isVertical ? '縦' : '横'}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleScreens}
-              aria-pressed={showScreens}
-              className={showScreens ? 'border-blue-500 bg-blue-50 text-blue-700 hover:bg-blue-100' : 'text-gray-700'}
-              title="工程の横に、使う画面の画像を並べます（設定はこのブラウザに残ります）"
-            >
-              <Monitor className="w-4 h-4 mr-1" />
-              画面を表示
-            </Button>
-            {/* 注釈（付箋・コメント）追加。flowData.nodes とは別系統で永続化される。 */}
-            {props.onAddAnnotation && (
-              <>
-                <span className="mx-0.5 h-5 w-px bg-gray-200" />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAddAnnotation('STICKY')}
-                  className="text-gray-700"
-                  title="メモ（付箋）を追加"
-                >
-                  <StickyNote className="w-4 h-4 mr-1" />
+        <CanvasToolbar inline={isFullscreen}>
+          <ToolButton
+            icon={interactMode === 'select' ? MousePointer2 : Hand}
+            label={interactMode === 'select' ? '選択' : '移動'}
+            onClick={() => setInteractMode((m) => (m === 'select' ? 'move' : 'select'))}
+            title="選択: ドラッグで範囲選択・ノード移動／移動: ドラッグで画面移動。選択中も Space 押しながらで画面移動"
+          />
+          {(props.onUndo || props.onRedo) && (
+            <>
+              <ToolButton
+                icon={Undo2}
+                label="元に戻す"
+                showLabel="never"
+                onClick={() => props.onUndo?.()}
+                disabled={!props.onUndo || !props.canUndo}
+                title="元に戻す（⌘Z / Ctrl+Z）"
+              />
+              <ToolButton
+                icon={Redo2}
+                label="やり直し"
+                showLabel="never"
+                onClick={() => props.onRedo?.()}
+                disabled={!props.onRedo || !props.canRedo}
+                title="やり直し（⌘⇧Z / Ctrl+Shift+Z）"
+              />
+            </>
+          )}
+          <ToolSeparator />
+          {props.onAddAnnotation && (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <ToolButton icon={Plus} label="追加" showLabel="always" title="メモ・コメント・囲み・アイコンを図に置く" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56 bg-white">
+                <DropdownMenuItem onSelect={() => handleAddAnnotation('STICKY')} className="gap-2">
+                  <StickyNote className="h-4 w-4 text-gray-500" />
                   メモ（付箋）
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAddAnnotation('COMMENT')}
-                  className="text-gray-700"
-                  title="コメントを追加"
-                >
-                  <MessageSquarePlus className="w-4 h-4 mr-1" />
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleAddAnnotation('COMMENT')} className="gap-2">
+                  <MessageSquarePlus className="h-4 w-4 text-gray-500" />
                   コメント
-                </Button>
-                {/* スコープ囲み: 業務領域を点線/実線の角丸矩形＋背景塗りで囲う（ノードより背面）。 */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAddAnnotation('SCOPE')}
-                  className="text-gray-700"
-                  title="スコープ囲み（業務領域を枠で囲む）を追加。ラベルはダブルクリックで編集"
-                >
-                  <BoxSelect className="w-4 h-4 mr-1" />
-                  スコープ
-                </Button>
-                {/* アイコン注釈: ボタン→小さなパレットでアイコンを選んで追加。 */}
-                <div className="relative">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIconPaletteOpen((v) => !v)}
-                    className="text-gray-700"
-                    title="アイコン注釈を追加"
-                  >
-                    <Smile className="w-4 h-4 mr-1" />
-                    アイコン
-                  </Button>
-                  {iconPaletteOpen && (
-                    <>
-                      {/* 背景クリックでパレットを閉じる透明オーバーレイ */}
-                      <div
-                        className="fixed inset-0 z-30"
-                        onClick={() => setIconPaletteOpen(false)}
-                      />
-                      <div className="absolute left-0 top-full z-40 mt-1 grid grid-cols-4 gap-1 rounded-lg border border-gray-200 bg-white p-2 shadow-lg">
-                        {ICON_PALETTE.map((iconName) => {
-                          const IconComp = ICON_MAP[iconName];
-                          return (
-                            <button
-                              key={iconName}
-                              type="button"
-                              title={`${iconName} を追加`}
-                              onClick={() => {
-                                handleAddAnnotation('ICON', iconName);
-                                setIconPaletteOpen(false);
-                              }}
-                              className="flex h-8 w-8 items-center justify-center rounded-md text-gray-600 hover:bg-amber-50 hover:text-amber-600"
-                            >
-                              <IconComp className="h-5 w-5" />
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </>
-                  )}
+                </DropdownMenuItem>
+                {/* 業務領域を枠で囲う（ノードより背面）。名前はダブルクリックで編集 */}
+                <DropdownMenuItem onSelect={() => handleAddAnnotation('SCOPE')} className="gap-2">
+                  <BoxSelect className="h-4 w-4 text-gray-500" />
+                  スコープ（業務領域の囲み）
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs font-medium text-gray-500">アイコン</DropdownMenuLabel>
+                <div className="grid grid-cols-6 gap-0.5 p-1">
+                  {ICON_PALETTE.map((iconName) => {
+                    const IconComp = ICON_MAP[iconName];
+                    return (
+                      <DropdownMenuItem
+                        key={iconName}
+                        title={`${iconName} を追加`}
+                        aria-label={`${iconName} を追加`}
+                        onSelect={() => handleAddAnnotation('ICON', iconName)}
+                        className="h-8 w-8 justify-center p-0 text-gray-600"
+                      >
+                        <IconComp className="h-4 w-4" />
+                      </DropdownMenuItem>
+                    );
+                  })}
                 </div>
-                {/* よく使うアイコンのプリセット: DB / 人 をワンクリック配置（kind=ICON）。 */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAddAnnotation('ICON', 'Database')}
-                  className="text-gray-700"
-                  title="DB（データベース）アイコンを追加"
-                >
-                  <Database className="w-4 h-4 mr-1" />
-                  DB
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleAddAnnotation('ICON', 'User')}
-                  className="text-gray-700"
-                  title="人アイコンを追加"
-                >
-                  <User className="w-4 h-4 mr-1" />
-                  人
-                </Button>
-                <span className="mx-0.5 h-5 w-px bg-gray-200" />
-              </>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportPng}
-              className="text-gray-700"
-              title="現在の図をPNG画像で保存"
-            >
-              <Download className="w-4 h-4 mr-1" />
-              画像出力(PNG)
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleFullscreen}
-              className="text-gray-700"
-              title={isFullscreen ? '全画面を解除（Esc）' : '全画面表示'}
-            >
-              {isFullscreen ? (
-                <Minimize2 className="w-4 h-4 mr-1" />
-              ) : (
-                <Maximize2 className="w-4 h-4 mr-1" />
-              )}
-              {isFullscreen ? '縮小' : '全画面'}
-            </Button>
-            <details
-              className="group relative"
-              onToggle={(e) => {
-                // ツールバーが折り返して左端に来たときは、右寄せだと図の枠の左へはみ出して切れるので左寄せにする
-                const el = e.currentTarget;
-                const bar = el.closest('[data-flow-toolbar]');
-                if (!el.open || !bar) return;
-                const { left, right } = el.getBoundingClientRect();
-                const box = bar.getBoundingClientRect();
-                setHintAlign(right - HINT_WIDTH < box.left && left + HINT_WIDTH <= box.right ? 'left' : 'right');
-              }}
-            >
-              <summary className="flex h-8 cursor-pointer list-none items-center rounded-md px-2 text-xs text-gray-500 hover:bg-gray-100 [&::-webkit-details-marker]:hidden">
-                <HelpCircle className="mr-1 h-4 w-4" />
-                操作のヒント
-              </summary>
-              <ul className={`absolute ${hintAlign === 'left' ? 'left-0' : 'right-0'} top-full z-40 mt-1 w-80 list-disc space-y-1 rounded-lg border border-gray-200 bg-white py-3 pl-7 pr-4 text-xs text-gray-600 shadow-lg`}>
-                <li>ノードはドラッグで自由に配置できます（位置は保存されます）</li>
-                <li>別のレーンへ落とすと、担当のロールが変わります</li>
-                <li>配置が乱れたら「整形」で自動整列します</li>
-                <li>ノードをクリックすると、名前や種別を編集できます</li>
-                <li>ノードの4辺の丸をドラッグすると、矢印を引けます</li>
-                <li>矢印の「＋」で、途中に工程を挿入できます</li>
-                <li>レーンの境界をドラッグすると、高さを変えられます</li>
-                <li>「画面を表示」で、工程の横に画面の画像が並びます。画像を押すと全画面で見られます</li>
-                <li>右クリックで、追加・削除のメニューが開きます</li>
-              </ul>
-            </details>
-          </div>
-        </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+          <ToolButton
+            icon={LayoutGrid}
+            label="整形"
+            showLabel="always"
+            onClick={handleTidy}
+            disabled={!props.onTidyNodes || flowData.nodes.length === 0 || layoutSaving}
+            title="ぐちゃぐちゃな配置を、ロール×順序の綺麗なレイアウトに自動整列して保存します"
+          />
+          <ToolButton
+            icon={RotateCw}
+            label={isVertical ? '縦' : '横'}
+            onClick={toggleOrientation}
+            disabled={layoutSaving}
+            title="スイムレーンの向きを切り替え"
+          />
+          <ToolButton
+            icon={Monitor}
+            label="画面を表示"
+            onClick={toggleScreens}
+            active={showScreens}
+            title="工程の横に、使う画面の画像を並べます（設定はこのブラウザに残ります）"
+          />
+          <HeaderMenuAction label="画像で保存（PNG）" icon={Download} onSelect={handleExportPng} order={15} />
+        </CanvasToolbar>
       )}
       {showScreens && (
         <p className="shrink-0 border-b border-blue-100 bg-blue-50 px-3 py-1.5 text-xs text-gray-700">
@@ -4625,7 +4463,9 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
           )}
         </p>
       )}
-      <div className="relative min-h-0 flex-1">
+      {/* 編集パネルは図の右に並べる（狭い画面では図の上に重ねる） */}
+      <div className="relative flex min-h-0 flex-1">
+      <div className="relative min-w-0 flex-1">
       <ReactFlow
         nodes={dragNodes}
         edges={rfEdges}
@@ -4642,10 +4482,10 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
         elementsSelectable={!props.embedded}
         connectionMode={ConnectionMode.Loose}
         connectionLineComponent={GhostConnectionLine}
-        minZoom={0.2}
-        maxZoom={2}
+        minZoom={MIN_ZOOM}
+        maxZoom={MAX_ZOOM}
         fitView
-        fitViewOptions={{ padding: 0.2 }}
+        fitViewOptions={FLOW_FIT}
         panOnScroll
         zoomOnScroll={false}
         // 操作モード:
@@ -4724,9 +4564,9 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
         className="bg-gray-50"
       >
         <Background color="#e2e8f0" gap={22} />
-        <Controls className="bg-white border border-gray-200 rounded-lg shadow-sm" />
+        <FlowZoomBar fullScreen={props.embedded ? undefined : { on: isFullscreen, toggle: toggleFullscreen }} />
         <MiniMap
-          className="bg-white border border-gray-200 rounded-lg shadow-sm"
+          className="!mb-16 hidden rounded-lg border border-gray-200 bg-white shadow-sm lg:block"
           nodeColor={(n) => (n.type === 'lane' ? 'transparent' : '#93c5fd')}
           maskColor="rgba(0,0,0,0.04)"
         />
@@ -4759,6 +4599,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
           onCreateInformationType={props.onCreateInformationType}
         />
       )}
+      </div>
 
       {/* コンテキストメニュー */}
       {menu && (
@@ -4949,7 +4790,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
             crossesHumanSystem={crossesHumanSystem}
             nodes={flowData.nodes
               .filter((n) => n.type !== 'lane')
-              .map((n) => ({ id: n.id, label: n.label }))}
+              .map((n) => ({ id: n.id, label: n.label, roleName: n.role?.name }))}
             sourceLabel={flowData.nodes.find((n) => n.id === edge.sourceNodeId)?.label}
             targetLabel={flowData.nodes.find((n) => n.id === edge.targetNodeId)?.label}
             onClose={() => setSelectedEdgeId(null)}
@@ -5346,33 +5187,24 @@ function AddLinkForm({
       </div>
       <div>
         <label className="block text-[10px] text-gray-500 mb-0.5">連携先フロー</label>
-        <select
+        <PickField
+          label="連携先フロー"
+          options={flowOptions(flows)}
           value={draft.targetFlowId}
-          onChange={(e) => setDraft({ ...draft, targetFlowId: e.target.value, targetNodeId: '' })}
-          className="w-full px-2 py-1 text-xs border border-gray-300 rounded bg-white"
-        >
-          {flows.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.name}
-              {f.parentId ? '（詳細）' : ''}
-            </option>
-          ))}
-        </select>
+          onChange={(id) => setDraft({ ...draft, targetFlowId: id, targetNodeId: '' })}
+          className="px-2 py-1 text-xs"
+        />
       </div>
       <div>
         <label className="block text-[10px] text-gray-500 mb-0.5">連携先ノード（任意）</label>
-        <select
+        <PickField
+          label="連携先ノード"
+          options={nodeOptions(targetNodes)}
           value={draft.targetNodeId}
-          onChange={(e) => setDraft({ ...draft, targetNodeId: e.target.value })}
-          className="w-full px-2 py-1 text-xs border border-gray-300 rounded bg-white"
-        >
-          <option value="">（フロー全体）</option>
-          {targetNodes.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.label}
-            </option>
-          ))}
-        </select>
+          onChange={(id) => setDraft({ ...draft, targetNodeId: id })}
+          emptyLabel="（フロー全体）"
+          className="px-2 py-1 text-xs"
+        />
       </div>
       <div>
         <label className="block text-[10px] text-gray-500 mb-0.5">ラベル（任意）</label>
@@ -5407,15 +5239,9 @@ function AddLinkForm({
 }
 
 // ===========================================
-// 情報種別マスタからの INPUT/OUTPUT 多選択（チェックボックスリスト）
+// 情報種別マスタからの INPUT/OUTPUT 多選択
 // 選択した順に order を割り当てる（選択 = 末尾追加、解除 = 取り除き）。
 // ===========================================
-
-const CATEGORY_BADGE_STYLE: Record<InformationCategory, string> = {
-  INFORMATION: 'bg-sky-50 text-sky-700 border-sky-200',
-  OBJECT: 'bg-amber-50 text-amber-700 border-amber-200',
-  DOCUMENT: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-};
 
 // マスタが空でも各パネルからその場で情報種別を登録できる小フォーム。
 // 追加後は呼び出し側が informationTypes を再取得するため、各セレクトに即反映される。
@@ -5489,17 +5315,6 @@ function InformationTypeMultiSelect({
   selectedIds: string[];
   onChange: (ids: string[]) => void;
 }) {
-  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
-
-  const toggle = (id: string, checked: boolean) => {
-    if (checked) {
-      if (selected.has(id)) return;
-      onChange([...selectedIds, id]);
-    } else {
-      onChange(selectedIds.filter((x) => x !== id));
-    }
-  };
-
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
@@ -5511,32 +5326,7 @@ function InformationTypeMultiSelect({
           情報種別マスタが空です。参考マスタで情報種別を登録してください。
         </p>
       ) : (
-        <div className="max-h-44 overflow-auto rounded border border-gray-300 divide-y divide-gray-100">
-          {informationTypes.map((it) => {
-            const checked = selected.has(it.id);
-            const badgeCls =
-              CATEGORY_BADGE_STYLE[it.category] ?? CATEGORY_BADGE_STYLE.INFORMATION;
-            return (
-              <label
-                key={it.id}
-                className="flex items-center gap-2 px-2 py-1.5 hover:bg-gray-50 cursor-pointer"
-              >
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={(e) => toggle(it.id, e.target.checked)}
-                  className="rounded border-gray-300"
-                />
-                <span className="flex-1 truncate text-sm text-gray-800">{it.name}</span>
-                <span
-                  className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-medium ${badgeCls}`}
-                >
-                  {INFORMATION_CATEGORY_LABELS[it.category]}
-                </span>
-              </label>
-            );
-          })}
-        </div>
+        <PickManyField label={title} options={informationTypeOptions(informationTypes)} values={selectedIds} onChange={onChange} />
       )}
     </div>
   );
@@ -5547,15 +5337,6 @@ function InformationTypeMultiSelect({
 // プロジェクトの API 一覧（method+path で検索可能）から複数選択し、
 // パネルの保存時に onSaveApiLinks（PUT /flow-edges/:id/api-links 全置換）へ渡す。
 // ===========================================
-
-/** HTTP メソッド → バッジ配色。 */
-const API_METHOD_BADGE: Record<string, string> = {
-  GET: 'bg-sky-100 text-sky-700 border-sky-200',
-  POST: 'bg-emerald-100 text-emerald-700 border-emerald-200',
-  PUT: 'bg-amber-100 text-amber-700 border-amber-200',
-  PATCH: 'bg-orange-100 text-orange-700 border-orange-200',
-  DELETE: 'bg-rose-100 text-rose-700 border-rose-200',
-};
 
 function EdgeApiLinkSection({
   apiEndpoints,
@@ -5569,29 +5350,6 @@ function EdgeApiLinkSection({
   /** HUMAN⇄SYSTEM を跨ぐエッジで true。枠を強調し説明を添える。 */
   emphasized: boolean;
 }) {
-  const [query, setQuery] = useState('');
-  const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const byId = useMemo(
-    () => new Map(apiEndpoints.map((a) => [a.id, a] as const)),
-    [apiEndpoints],
-  );
-  // method + path + summary を対象に部分一致検索（大文字小文字無視）。
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return apiEndpoints;
-    return apiEndpoints.filter((a) =>
-      `${a.method} ${a.path} ${a.summary ?? ''}`.toLowerCase().includes(q),
-    );
-  }, [apiEndpoints, query]);
-
-  const toggle = (id: string, checked: boolean) => {
-    if (checked) {
-      if (!selected.has(id)) onChange([...selectedIds, id]);
-    } else {
-      onChange(selectedIds.filter((x) => x !== id));
-    }
-  };
-
   return (
     <div
       className={`space-y-2 rounded border px-2.5 py-2 ${
@@ -5608,82 +5366,18 @@ function EdgeApiLinkSection({
           人⇄システムを跨ぐ矢印です。対応するAPIエンドポイントを紐づけましょう（任意）。
         </p>
       )}
-      {/* 選択済みチップ（✕ で外す） */}
-      {selectedIds.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {selectedIds.map((id) => {
-            const ep = byId.get(id);
-            return (
-              <span
-                key={id}
-                className="inline-flex max-w-full items-center gap-1 rounded-full border border-violet-200 bg-white py-0.5 pl-1.5 pr-1 text-[10px] text-violet-700"
-                title={ep ? `${ep.method} ${ep.path}${ep.summary ? `（${ep.summary}）` : ''}` : id}
-              >
-                <span className="font-bold">{ep?.method ?? 'API'}</span>
-                <span className="max-w-[140px] truncate">{ep?.path ?? id}</span>
-                <button
-                  type="button"
-                  onClick={() => toggle(id, false)}
-                  className="rounded-full p-0.5 hover:bg-violet-100"
-                  title="紐づけを外す"
-                >
-                  <X className="h-2.5 w-2.5" />
-                </button>
-              </span>
-            );
-          })}
-        </div>
-      )}
-      {apiEndpoints.length === 0 ? (
+      {apiEndpoints.length === 0 && selectedIds.length === 0 ? (
         <p className="text-[10px] text-gray-400">
           プロジェクトにAPIエンドポイントが登録されていません（コードカタログから抽出できます）。
         </p>
       ) : (
-        <>
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-gray-400" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="method / path で検索"
-              className="w-full rounded border border-gray-300 bg-white py-1 pl-6 pr-2 text-[11px] focus:outline-none focus:ring-1 focus:ring-violet-400"
-            />
-          </div>
-          <div className="max-h-40 divide-y divide-gray-100 overflow-auto rounded border border-gray-200 bg-white">
-            {filtered.length === 0 ? (
-              <p className="px-2 py-1.5 text-[10px] text-gray-400">該当するAPIがありません。</p>
-            ) : (
-              filtered.map((ep) => {
-                const checked = selected.has(ep.id);
-                const badge =
-                  API_METHOD_BADGE[ep.method?.toUpperCase() ?? ''] ??
-                  'bg-gray-100 text-gray-600 border-gray-200';
-                return (
-                  <label
-                    key={ep.id}
-                    className="flex cursor-pointer items-center gap-1.5 px-2 py-1 hover:bg-violet-50/50"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => toggle(ep.id, e.target.checked)}
-                      className="rounded border-gray-300"
-                    />
-                    <span className={`shrink-0 rounded border px-1 py-0.5 text-[9px] font-bold ${badge}`}>
-                      {ep.method}
-                    </span>
-                    <span
-                      className="min-w-0 flex-1 truncate text-[11px] text-gray-800"
-                      title={`${ep.path}${ep.summary ? `（${ep.summary}）` : ''}`}
-                    >
-                      {ep.path}
-                    </span>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        </>
+        <PickManyField
+          label="API"
+          options={apiEndpoints.map((ep) => ({ value: ep.id, label: `${ep.method} ${ep.path}`, sub: ep.summary }))}
+          values={selectedIds}
+          onChange={onChange}
+          className="text-xs"
+        />
       )}
     </div>
   );
@@ -5714,8 +5408,8 @@ function EdgePropertyPanel({
 }: {
   edge: FlowDataEdge;
   informationTypes: InformationType[];
-  /** 付け替え先候補（このフローの処理ノード）。接続元/接続先のセレクトに出す。 */
-  nodes: Array<{ id: string; label: string }>;
+  /** 付け替え先候補（このフローの処理ノード）。接続元/接続先の欄に出す。 */
+  nodes: Array<{ id: string; label: string; roleName?: string }>;
   sourceLabel?: string;
   targetLabel?: string;
   /** プロジェクトの API エンドポイント一覧（API セクションの選択肢）。 */
@@ -5768,7 +5462,7 @@ function EdgePropertyPanel({
 
   // 情報種別 / ラベルが初期値から変わったぶんだけ送る（informationTypeId は '' → null）。
   // API 紐づけは別エンドポイント（PUT /flow-edges/:id/api-links）へ、変化時のみ全置換保存。
-  const save = useCallback(() => {
+  const save = (infoId = informationTypeId) => {
     if (onSaveApiLinks) {
       const sameIdSet =
         apiIds.length === initialApiIds.length &&
@@ -5777,23 +5471,11 @@ function EdgePropertyPanel({
     }
     if (!onUpdateEdge) return;
     const patch: { informationTypeId?: string | null; label?: string } = {};
-    if (informationTypeId !== initialInfoId) {
-      patch.informationTypeId = informationTypeId === '' ? null : informationTypeId;
-    }
+    if (infoId !== initialInfoId) patch.informationTypeId = infoId || null;
     if (label !== initialLabel) patch.label = label;
     if (patch.informationTypeId === undefined && patch.label === undefined) return;
     void onUpdateEdge(edge.id, patch);
-  }, [
-    onUpdateEdge,
-    edge.id,
-    informationTypeId,
-    label,
-    initialInfoId,
-    initialLabel,
-    onSaveApiLinks,
-    apiIds,
-    initialApiIds,
-  ]);
+  };
 
   // API セクション（選択UI）。HUMAN⇄SYSTEM を跨ぐ矢印では上部に強調表示する。
   const apiSection = onSaveApiLinks ? (
@@ -5806,7 +5488,8 @@ function EdgePropertyPanel({
   ) : null;
 
   return (
-    <div className="absolute top-0 right-0 h-full w-full sm:w-80 bg-white border-l border-gray-200 shadow-xl z-40 flex flex-col animate-in slide-in-from-right duration-200">
+    <div className="absolute top-0 right-0 h-full w-full sm:w-[var(--panel-w,20rem)] bg-white border-l border-gray-200 shadow-xl z-40 flex flex-col lg:relative lg:z-10 lg:shrink-0 lg:shadow-none">
+      <PanelResizer />
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
         <h3 className="text-sm font-semibold text-gray-900">矢印のプロパティ</h3>
         <div className="flex items-center gap-1">
@@ -5841,48 +5524,38 @@ function EdgePropertyPanel({
           <div className="space-y-2 rounded border border-gray-200 bg-gray-50 px-3 py-2">
             <div>
               <label className="block text-[11px] font-medium text-gray-500 mb-1">接続元（起点）</label>
-              <select
+              <PickField
+                label="接続元"
+                options={nodeOptions(nodes, edge.targetNodeId)}
                 value={edge.sourceNodeId}
-                onChange={(e) =>
+                onChange={(id) =>
                   onRepoint({
-                    sourceNodeId: e.target.value,
+                    sourceNodeId: id,
                     targetNodeId: edge.targetNodeId,
                     sourceHandle: edge.sourceHandle ?? null,
                     targetHandle: edge.targetHandle ?? null,
                   })
                 }
-                className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-400"
-              >
-                {nodes.map((n) => (
-                  <option key={n.id} value={n.id} disabled={n.id === edge.targetNodeId}>
-                    {n.label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <div className="flex justify-center">
               <ArrowRight className="h-3.5 w-3.5 rotate-90 text-gray-400" />
             </div>
             <div>
               <label className="block text-[11px] font-medium text-gray-500 mb-1">接続先（終点・矢印の先）</label>
-              <select
+              <PickField
+                label="接続先"
+                options={nodeOptions(nodes, edge.sourceNodeId)}
                 value={edge.targetNodeId}
-                onChange={(e) =>
+                onChange={(id) =>
                   onRepoint({
                     sourceNodeId: edge.sourceNodeId,
-                    targetNodeId: e.target.value,
+                    targetNodeId: id,
                     sourceHandle: edge.sourceHandle ?? null,
                     targetHandle: edge.targetHandle ?? null,
                   })
                 }
-                className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-400"
-              >
-                {nodes.map((n) => (
-                  <option key={n.id} value={n.id} disabled={n.id === edge.sourceNodeId}>
-                    {n.label}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
             <p className="text-[10px] text-gray-400">
               運ぶ情報は、起点ノードの OUTPUT・終点ノードの INPUT になります。
@@ -5909,19 +5582,16 @@ function EdgePropertyPanel({
           <label className="block text-[11px] font-medium text-gray-500 mb-1">
             運ぶ情報（情報種別）
           </label>
-          <select
+          <PickField
+            label="運ぶ情報"
+            options={informationTypeOptions(informationTypes)}
             value={informationTypeId}
-            onChange={(e) => setInformationTypeId(e.target.value)}
-            onBlur={save}
-            className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-400"
-          >
-            <option value="">（未設定）</option>
-            {informationTypes.map((it) => (
-              <option key={it.id} value={it.id}>
-                {it.name}（{INFORMATION_CATEGORY_LABELS[it.category]}）
-              </option>
-            ))}
-          </select>
+            onChange={(id) => {
+              setInformationTypeId(id);
+              save(id);
+            }}
+            emptyLabel="（未設定）"
+          />
           <div className="mt-1.5">
             <InlineInformationTypeCreate onCreate={onCreateInformationType} />
           </div>
@@ -5932,7 +5602,7 @@ function EdgePropertyPanel({
           <input
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            onBlur={save}
+            onBlur={() => save()}
             placeholder="例: 承認後"
             className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-400"
           />
@@ -6133,7 +5803,7 @@ function NodePropertyPanel({
   };
   const edit = (patch: Partial<NodeFormValues>) => setEdits((prev) => ({ ...prev, ...patch }));
 
-  const save = useCallback(() => {
+  const saveEdits = (edits: Partial<NodeFormValues>) => {
     if (!node) return;
     const { patch, links } = planNodeFormSave(edits, { ...saved, ...sent });
     if (patch) onUpdateNode?.(node.id, patch);
@@ -6141,12 +5811,14 @@ function NodePropertyPanel({
     if (links) void onSaveNodeInformationLinks?.(node.id, links);
     setSent((prev) => ({ ...prev, ...edits }));
     setEdits({});
-  }, [node, edits, saved, sent, onUpdateNode, onSaveNodeInformationLinks]);
+  };
+  const save = () => saveEdits(edits);
 
   if (!node) return null;
 
   return (
-    <div className="absolute top-0 right-0 h-full w-full sm:w-80 bg-white border-l border-gray-200 shadow-xl z-40 flex flex-col animate-in slide-in-from-right duration-200">
+    <div className="absolute top-0 right-0 h-full w-full sm:w-[var(--panel-w,20rem)] bg-white border-l border-gray-200 shadow-xl z-40 flex flex-col lg:relative lg:z-10 lg:shrink-0 lg:shadow-none">
+      <PanelResizer />
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
         <h3 className="text-sm font-semibold text-gray-900">ノードのプロパティ</h3>
         <div className="flex items-center gap-1">
@@ -6200,21 +5872,19 @@ function NodePropertyPanel({
 
         <div>
           <label className="block text-[11px] font-medium text-gray-500 mb-1">ロール</label>
-          <select
+          <PickField
+            label="ロール"
+            // 図で非表示にしているロールに割り当たっているとき、「（未割当）」に見えないように出す
+            options={[
+              ...(node.role && !roles.some((r) => r.id === node.role?.id)
+                ? [{ value: node.role.id, label: `${node.role.name}（非表示）` }]
+                : []),
+              ...roleOptions(roles),
+            ]}
             value={roleId}
-            onChange={(e) => edit({ roleId: e.target.value })}
-            onBlur={save}
-            className="w-full px-2.5 py-1.5 text-sm border border-gray-300 rounded bg-white focus:outline-none focus:ring-1 focus:ring-blue-400"
-          >
-            <option value="">（未割当）</option>
-            {/* 図で非表示にしているロールに割り当たっているとき、「（未割当）」に見えないように出す */}
-            {node.role && !roles.some((r) => r.id === node.role?.id) && (
-              <option value={node.role.id}>{node.role.name}（非表示）</option>
-            )}
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
+            onChange={(id) => saveEdits({ ...edits, roleId: id })}
+            emptyLabel="（未割当）"
+          />
         </div>
 
         <div>
@@ -6240,14 +5910,14 @@ function NodePropertyPanel({
           title="INPUT（受け取る情報）"
           informationTypes={informationTypes}
           selectedIds={inputIds}
-          onChange={(ids) => edit({ inputIds: ids })}
+          onChange={(ids) => saveEdits({ ...edits, inputIds: ids })}
         />
 
         <InformationTypeMultiSelect
           title="OUTPUT（渡す情報）"
           informationTypes={informationTypes}
           selectedIds={outputIds}
-          onChange={(ids) => edit({ outputIds: ids })}
+          onChange={(ids) => saveEdits({ ...edits, outputIds: ids })}
         />
 
         <div>
@@ -6399,7 +6069,8 @@ function ScopeIoPanel({
   };
 
   return (
-    <div className="absolute top-0 right-0 h-full w-full sm:w-80 bg-white border-l border-gray-200 shadow-xl z-40 flex flex-col animate-in slide-in-from-right duration-200">
+    <div className="absolute top-0 right-0 h-full w-full sm:w-[var(--panel-w,20rem)] bg-white border-l border-gray-200 shadow-xl z-40 flex flex-col lg:relative lg:z-10 lg:shrink-0 lg:shadow-none">
+      <PanelResizer />
       <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
         <h3 className="flex min-w-0 items-center gap-2 text-sm font-semibold text-gray-900">
           <span

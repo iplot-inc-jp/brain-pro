@@ -8,7 +8,7 @@
  *   テーブルをドラッグすると囲みも追従する。未分類テーブルは薄いグレー点線の「未分類」エリア。
  * - FKエッジ: カード間のベジェ＋FKカラム名ラベル（全カラム表示時はカラム行の高さに接続）
  * - オブジェクト関係線: 囲み同士を結ぶ点線＋カーディナリティ（1-1 / 1-N / N-N）
- * - ツールバー: 表示モード切替（全カラム / キーのみ / テーブル名のみ）・自動整列・ズーム
+ * - 上の帯: 表示モード切替（全カラム / キーのみ / テーブル名のみ）・全画面。自動整列は「…」
  * - ドラッグ移動 / ホイールズーム / 背景ドラッグでパン
  */
 
@@ -20,8 +20,12 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { KeyRound, LayoutGrid, Loader2, Minus, Plus, Scan, Table2 } from 'lucide-react';
-import { FULL_SCREEN_CLASS, FullScreenButton, useFullScreen } from '@/components/ui/full-screen';
+import { KeyRound, LayoutGrid, Loader2, Table2 } from 'lucide-react';
+import { ZoomBar } from '@/components/diagram/ZoomBar';
+import { FIT_MAX_ZOOM, clampZoom, useWheelView, zoomAt } from '@/components/diagram/view-zoom';
+import { CanvasToolbar, SEGMENTED, ToolButton, segmentClass } from '@/components/ui/canvas-page';
+import { FULL_SCREEN_CLASS, useFullScreen } from '@/components/ui/full-screen';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import type { ErGraphDto, ErTableDto } from '@/lib/data-objects';
 import { CARDINALITY_STYLES } from '../../object-map/_components/object-map-shared';
 import {
@@ -49,6 +53,7 @@ import {
 /** 関係線の端から 1 / N 表記までの距離 */
 const CARDINALITY_MARK_OFFSET = 16;
 
+
 interface Transform {
   x: number;
   y: number;
@@ -65,7 +70,8 @@ interface ErCanvasProps {
   onMoveTable: (tableId: string, position: Point) => void;
   /** ドラッグ終了（デバウンス保存のトリガ） */
   onDragEnd: () => void;
-  onAutoArrange: () => void;
+  /** 無ければ「自動整列」を出さない（閲覧専用） */
+  onAutoArrange?: () => void;
   arranging: boolean;
   savingPositions: boolean;
 }
@@ -87,6 +93,8 @@ export function ErCanvas({
   savingPositions,
 }: ErCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  /** 下に浮かぶ凡例とズーム。全体表示のとき、カードがこの下に隠れないように避ける */
+  const dockRef = useRef<HTMLDivElement>(null);
   const [transform, setTransform] = useState<Transform>({ x: 0, y: 0, k: 1 });
   const transformRef = useRef(transform);
   transformRef.current = transform;
@@ -148,21 +156,6 @@ export function ErCanvas({
     };
   }, []);
 
-  const zoomAt = useCallback((clientX: number, clientY: number, factor: number) => {
-    const el = containerRef.current;
-    if (!el) return;
-    const bounds = el.getBoundingClientRect();
-    setTransform((prev) => {
-      const k = Math.min(2.5, Math.max(0.15, prev.k * factor));
-      const px = clientX - bounds.left;
-      const py = clientY - bounds.top;
-      // カーソル位置のワールド座標を固定したままスケール
-      const wx = (px - prev.x) / prev.k;
-      const wy = (py - prev.y) / prev.k;
-      return { x: px - wx * k, y: py - wy * k, k };
-    });
-  }, []);
-
   const fitView = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -174,14 +167,12 @@ export function ErCanvas({
     const bbox = unionRect(rects);
     if (!bbox) return;
     const bounds = el.getBoundingClientRect();
-    const pad = 40;
-    const k = Math.min(
-      1.25,
-      Math.max(0.15, Math.min((bounds.width - pad * 2) / Math.max(bbox.w, 1), (bounds.height - pad * 2) / Math.max(bbox.h, 1))),
-    );
+    const height = bounds.height - (dockRef.current?.offsetHeight ?? 0);
+    const pad = 24;
+    const k = Math.min(FIT_MAX_ZOOM, clampZoom(Math.min((bounds.width - pad * 2) / Math.max(bbox.w, 1), (height - pad * 2) / Math.max(bbox.h, 1))));
     setTransform({
       x: (bounds.width - bbox.w * k) / 2 - bbox.x * k,
-      y: (bounds.height - bbox.h * k) / 2 - bbox.y * k,
+      y: (height - bbox.h * k) / 2 - bbox.y * k,
       k,
     });
   }, [objectHulls, unassignedHull, tableRects]);
@@ -195,17 +186,13 @@ export function ErCanvas({
     fitView();
   }, [fitView, graph.tables.length]);
 
-  // ホイールズーム（preventDefault が必要なので non-passive で登録）
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0015));
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, [zoomAt]);
+  useWheelView(containerRef, setTransform);
+
+  /** 見えている範囲の真ん中を動かさずに、倍率を変える */
+  const zoomTo = (zoom: number) => {
+    const b = containerRef.current?.getBoundingClientRect();
+    if (b) setTransform((v) => zoomAt(v, zoom, b.width / 2, b.height / 2));
+  };
 
   // ===== ドラッグ（テーブル） / パン（背景） =====
 
@@ -293,10 +280,33 @@ export function ErCanvas({
   // ===== 描画 =====
 
   return (
-    <div
-      ref={containerRef}
-      className={`select-none overflow-hidden ${fullScreen.on ? FULL_SCREEN_CLASS : 'relative h-full w-full bg-gray-50'}`}
-    >
+    <div className={`flex flex-col ${fullScreen.on ? FULL_SCREEN_CLASS : 'h-full w-full'}`}>
+      <CanvasToolbar inline={fullScreen.on}>
+        {/* カードの高さが変わっても、線と囲みは追従する */}
+        <div role="group" aria-label="カードの見せ方" className={SEGMENTED}>
+          {ER_DISPLAY_MODE_OPTIONS.map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              aria-pressed={mode === opt.value}
+              onClick={() => onModeChange(opt.value)}
+              className={segmentClass(mode === opt.value)}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        {onAutoArrange && (
+          <HeaderMenuAction
+            label="自動整列"
+            hint="オブジェクトごとにテーブルを並べ直します。いまの位置は上書きされます"
+            icon={LayoutGrid}
+            disabled={arranging}
+            onSelect={onAutoArrange}
+          />
+        )}
+      </CanvasToolbar>
+      <div ref={containerRef} className="relative min-h-0 flex-1 select-none overflow-hidden bg-gray-50">
       <svg
         className="h-full w-full cursor-grab touch-none active:cursor-grabbing"
         onPointerDown={handleBackgroundPointerDown}
@@ -553,93 +563,31 @@ export function ErCanvas({
         </g>
       </svg>
 
-      {/* ── ツールバー ── */}
-      <div className="absolute left-2 top-2 flex flex-wrap items-center gap-1.5 rounded-lg border border-gray-200 bg-white/90 p-1.5 shadow-sm backdrop-blur">
-        {/* 表示モード切替（カード高さが変わってもエッジ・囲みは追従する） */}
-        <div className="flex items-center overflow-hidden rounded-md border border-gray-200">
-          {ER_DISPLAY_MODE_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => onModeChange(opt.value)}
-              className={`px-2.5 py-1 text-xs font-medium transition-colors ${
-                mode === opt.value ? 'bg-blue-600 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
+      {/* 凡例（左下）とズーム（右下）。狭いときは上下に分かれ、重ならない */}
+      <div ref={dockRef} className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap-reverse items-end gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-gray-200 bg-white/95 px-2.5 py-1.5 text-[11px] text-gray-600 shadow-sm">
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-3 w-5 rounded border border-dashed border-indigo-400" />
+            オブジェクト
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-px w-5 bg-slate-400" />
+            FK参照
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block h-px w-5 border-t border-dashed border-indigo-400" />
+            オブジェクト関係（1-1 / 1-N / N-N）
+          </span>
         </div>
-        <div className="h-5 w-px bg-gray-200" />
-        <button
-          type="button"
-          onClick={onAutoArrange}
-          disabled={arranging}
-          className="inline-flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-50 disabled:opacity-50"
-          title="オブジェクトごとにテーブルをグリッド配置（未分類は右端）"
-        >
-          {arranging ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <LayoutGrid className="h-3.5 w-3.5" />}
-          自動整列
-        </button>
-        <div className="h-5 w-px bg-gray-200" />
-        <button
-          type="button"
-          onClick={() => {
-            const el = containerRef.current;
-            if (!el) return;
-            const b = el.getBoundingClientRect();
-            zoomAt(b.left + b.width / 2, b.top + b.height / 2, 1.2);
-          }}
-          className="rounded-md border border-gray-200 p-1 text-gray-600 hover:bg-gray-50"
-          title="ズームイン"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            const el = containerRef.current;
-            if (!el) return;
-            const b = el.getBoundingClientRect();
-            zoomAt(b.left + b.width / 2, b.top + b.height / 2, 1 / 1.2);
-          }}
-          className="rounded-md border border-gray-200 p-1 text-gray-600 hover:bg-gray-50"
-          title="ズームアウト"
-        >
-          <Minus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={fitView}
-          className="rounded-md border border-gray-200 p-1 text-gray-600 hover:bg-gray-50"
-          title="全体表示"
-        >
-          <Scan className="h-3.5 w-3.5" />
-        </button>
-        <FullScreenButton {...fullScreen} className="h-7 px-2 text-xs" />
+        {savingPositions && (
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white/95 px-2.5 py-1.5 text-[11px] text-gray-600 shadow-sm">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            位置を保存中...
+          </div>
+        )}
+        <ZoomBar zoom={transform.k} onZoom={zoomTo} onFit={fitView} fullScreen={fullScreen} className="ml-auto" />
       </div>
-
-      {/* 凡例＋保存状態 */}
-      <div className="pointer-events-none absolute bottom-2 left-2 flex items-center gap-3 rounded-md border border-gray-200 bg-white/90 px-2.5 py-1.5 text-[11px] text-gray-500 backdrop-blur">
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-3 w-5 rounded border border-dashed border-indigo-400" />
-          オブジェクト
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-px w-5 bg-slate-400" />
-          FK参照
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <span className="inline-block h-px w-5 border-t border-dashed border-indigo-400" />
-          オブジェクト関係（1-1 / 1-N / N-N）
-        </span>
       </div>
-      {savingPositions && (
-        <div className="absolute bottom-2 right-2 inline-flex items-center gap-1.5 rounded-md border border-gray-200 bg-white/90 px-2.5 py-1.5 text-[11px] text-gray-500 backdrop-blur">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          位置を保存中...
-        </div>
-      )}
     </div>
   );
 }

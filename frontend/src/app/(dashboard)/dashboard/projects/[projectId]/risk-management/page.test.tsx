@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
+import { pick } from '@/components/ui/pick-field.fixture';
 import RiskManagementPage from './page';
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }) }));
@@ -245,7 +246,8 @@ describe('リスクマネジメント', () => {
     const dialog = screen.getByRole('dialog');
     await user.click(within(dialog).getByRole('radio', { name: /登録した会議/ }));
     expect(within(dialog).getByRole('button', { name: '洗い出す' })).toBeDisabled();
-    await user.selectOptions(await within(dialog).findByRole('combobox', { name: '会議' }), 'm1');
+    await within(dialog).findByRole('button', { name: '会議：選んでください' });
+    await pick('会議', /定例/, dialog);
     await user.click(within(dialog).getByRole('button', { name: '洗い出す' }));
     await within(dialog).findByRole('button', { name: '選んだ2件を登録' });
     await user.click(within(dialog).getByRole('radio', { name: /貼り付ける/ }));
@@ -297,7 +299,7 @@ describe('リスクマネジメント', () => {
     await user.click(screen.getByRole('button', { name: '古いリスクを開く' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByLabelText(/対応策/)).toHaveValue('方式を打ち合わせる');
-    expect(within(dialog).getByRole('combobox', { name: '担当' })).toHaveDisplayValue('情報システム部門（名前だけ）');
+    expect(within(dialog).getByRole('button', { name: '担当：情報システム部門（名前だけ）' })).toBeTruthy();
     await user.type(within(dialog).getByLabelText(/対応策/), '。決まったら再見積する');
     await user.click(within(dialog).getByRole('button', { name: '保存' }));
     await waitFor(() => expect(sent).toHaveLength(1));

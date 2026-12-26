@@ -229,7 +229,7 @@ export const RECORD_TYPES = {
     list: 'GET /projects/:projectId/ingestion-sources/attachments',
   },
   drive_file: {
-    label: 'つないだ Google ドライブのファイル（外部へ通信する）',
+    label: 'Google ドライブのファイル（外部へ通信する。個人のアカウントをつないでいなければフォルダの指定が必要）',
     list: 'GET /projects/:projectId/drive/files',
   },
   external_material: {
@@ -376,7 +376,7 @@ export function registerTools(server, call, describe = describeRoute) {
         .optional()
         .describe(
           '絞り込み。必須: diagram_element は diagramKind（FLOW|DFD|OBJECT_MAP）と diagramId、node_attachment は nodeKind と nodeId。' +
-            '任意: rag_document は featureType / scopeLevel / limit、drive_file は folderId / q',
+            '任意: rag_document は featureType / scopeLevel / limit、drive_file は folderId か folderUrl / q',
         ),
     },
     wrap(({ filter, ...args }) => send('list', args, { query: filter })),

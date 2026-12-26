@@ -23,13 +23,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Users, Plus, User, Server, HelpCircle, Pencil, Trash2, Loader2, ChevronLeft } from 'lucide-react';
+import { Users, Plus, User, Server, HelpCircle, Pencil, Trash2, Loader2 } from 'lucide-react';
 import { useReadOnly } from '@/components/read-only-context';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
-import { HelpTooltip } from '@/components/ui/help-tooltip';
+import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
+import { PickField } from '@/components/ui/pick-field';
 import { systemApi, type SystemMaster } from '@/lib/masters';
+import { systemOptions } from '@/lib/pick-options';
 import { useNotifyingRequest } from '@/hooks/use-notifying-request';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -179,12 +181,8 @@ export default function ProjectRolesPage() {
   ];
 
   // キーボードショートカット
-  const openHowTo = useCallback(() => {
-    document
-      .getElementById('howto-trigger-roles')
-      ?.querySelector<HTMLButtonElement>('button')
-      ?.click();
-  }, []);
+  const [howToOpen, setHowToOpen] = useState(false);
+  const openHowTo = useCallback(() => setHowToOpen(true), []);
 
   useKeyboardShortcuts([
     { combo: 'n', handler: () => setIsCreateDialogOpen(true) },
@@ -202,26 +200,17 @@ export default function ProjectRolesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-3xl font-bold text-gray-900">ロール管理</h1>
-              <HelpTooltip text="ロールとは業務フローの「スイムレーン」に並ぶ担当主体です。人（顧客・営業など）／システム（基幹システム・外部APIなど）／その他に分類し、誰が・何が処理を担うのかを表します。" />
-            </div>
-            <p className="text-gray-500 mt-1">業務を担当する主体（人・システム）を定義</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span id="howto-trigger-roles" className="contents">
-            <HowToPanel
+      <PageHeader
+        title="ロール管理"
+        description="業務フローのレーンに並ぶ、人とシステムです。"
+        help="ロールとは業務フローの「スイムレーン」に並ぶ担当主体です。人（顧客・営業など）／システム（基幹システム・外部APIなど）／その他に分類し、誰が・何が処理を担うのかを表します。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+        actions={
+          <>
+          <HowToPanel
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
               steps={[
                 '「ロール追加」を押し、ロール名（例：顧客、受注システム）を入力します。',
                 '種別を 人／システム／その他 から選びます。種別ごとにアイコン（人＝User／システム＝Server）と色で区別されます。',
@@ -235,7 +224,6 @@ export default function ProjectRolesPage() {
                 { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
               ]}
             />
-          </span>
           <FeatureSectionIo
             projectId={projectId}
             sectionKey="roles"
@@ -251,7 +239,7 @@ export default function ProjectRolesPage() {
               ロール追加
             </Button>
           </DialogTrigger>
-          <DialogContent className="bg-white border-gray-200">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle className="text-gray-900">新規ロール作成</DialogTitle>
               <DialogDescription className="text-gray-500">
@@ -288,24 +276,13 @@ export default function ProjectRolesPage() {
               {newRole.type === 'SYSTEM' && (
                 <div className="space-y-2">
                   <Label className="text-gray-700">紐付けシステム</Label>
-                  <Select
-                    value={newRole.systemId || '__none__'}
-                    onValueChange={(value) =>
-                      setNewRole({ ...newRole, systemId: value === '__none__' ? '' : value })
-                    }
-                  >
-                    <SelectTrigger className="bg-white border-gray-300 text-gray-900">
-                      <SelectValue placeholder="システムを選択" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white border-gray-200">
-                      <SelectItem value="__none__" className="text-gray-500">未設定</SelectItem>
-                      {systems.map((sys) => (
-                        <SelectItem key={sys.id} value={sys.id} className="text-gray-700">
-                          {sys.name}（{systemKindLabel[sys.kind]}）
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <PickField
+                    label="紐付けシステム"
+                    options={systemOptions(systems)}
+                    value={newRole.systemId}
+                    onChange={(systemId) => setNewRole({ ...newRole, systemId })}
+                    emptyLabel="未設定"
+                  />
                 </div>
               )}
               <div className="space-y-2">
@@ -345,8 +322,9 @@ export default function ProjectRolesPage() {
           </DialogContent>
         </Dialog>
         )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Roles Grid */}
       {roles.length > 0 ? (
@@ -461,7 +439,7 @@ export default function ProjectRolesPage() {
 
       {/* 編集ダイアログ（種別・紐付けシステム含む） */}
       <Dialog open={!!editingRole} onOpenChange={(open) => { if (!open) setEditingRole(null); }}>
-        <DialogContent className="bg-white border-gray-200">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-gray-900">ロール編集</DialogTitle>
             <DialogDescription className="text-gray-500">
@@ -498,24 +476,13 @@ export default function ProjectRolesPage() {
             {editForm.type === 'SYSTEM' && (
               <div className="space-y-2">
                 <Label className="text-gray-700">紐付けシステム</Label>
-                <Select
-                  value={editForm.systemId || '__none__'}
-                  onValueChange={(value) =>
-                    setEditForm({ ...editForm, systemId: value === '__none__' ? '' : value })
-                  }
-                >
-                  <SelectTrigger className="bg-white border-gray-300 text-gray-900">
-                    <SelectValue placeholder="システムを選択" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-white border-gray-200">
-                    <SelectItem value="__none__" className="text-gray-500">未設定</SelectItem>
-                    {systems.map((sys) => (
-                      <SelectItem key={sys.id} value={sys.id} className="text-gray-700">
-                        {sys.name}（{systemKindLabel[sys.kind]}）
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <PickField
+                  label="紐付けシステム"
+                  options={systemOptions(systems)}
+                  value={editForm.systemId}
+                  onChange={(systemId) => setEditForm({ ...editForm, systemId })}
+                  emptyLabel="未設定"
+                />
               </div>
             )}
             <div className="space-y-2">

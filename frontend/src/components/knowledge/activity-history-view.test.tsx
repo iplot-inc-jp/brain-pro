@@ -70,6 +70,13 @@ describe('ActivityHistoryView', () => {
     expect(mocks.context).toHaveBeenCalledWith('project-1', 'message-1')
   })
 
+  it('CRM受信箱から割り当てた発言には「CRMから」を付ける', async () => {
+    mocks.search.mockResolvedValueOnce({ items: [item(), item({ id: 'document-2', messageId: 'message-2', content: '納期の相談', origin: 'crm' })], nextCursor: null })
+    render(<ActivityHistoryView projectId="project-1" kind="chat" />)
+    expect(await screen.findAllByText('CRMから')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: /納期の相談/ })).toHaveTextContent('CRMから')
+  })
+
   it('renders resource labels and receipt metadata in the inspector', async () => {
     mocks.search.mockResolvedValueOnce({
       items: [item({

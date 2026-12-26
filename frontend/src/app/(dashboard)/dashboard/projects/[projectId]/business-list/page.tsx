@@ -7,19 +7,19 @@
  * 一覧する。集約エンドポイントは作らず、既存3エンドポイント
  * （業務フロー / GAP / ステークホルダー）をフロントで結合する（@/lib/business-list）。
  *
- * - 担当者: チップ（×で外す）＋「選択」ポップオーバ（全ステークホルダーのチェックボックス）。
- *   トグルは楽観更新 → setFlowStakeholders で保存、失敗時は reload で巻き戻す。
+ * - 担当者: 選ぶ欄（PickManyField）。楽観更新 → setFlowStakeholders で保存、失敗時は reload で巻き戻す。
  * - 対応TOBE / GAP: 件数バッジをクリックで行内展開（各 TOBE はフローへ、GAP は GAP一覧へリンク）。
  * - ヘッダークリックで列ソート（担当者・名前・TOBE件数・GAP件数。useTableSort + SortableTh）。
- * - 編集系コントロールは canEdit でゲート（閲覧専用時はチップのみ表示）。
+ * - 編集系コントロールは canEdit でゲート（閲覧専用時は名前のみ表示）。
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { Loader2, ListChecks, Users, GitCompare } from 'lucide-react';
+import { Loader2, ListChecks, GitCompare } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
+import { PickManyField } from '@/components/ui/pick-field';
+import { namedOptions } from '@/lib/pick-options';
 import { Card, CardContent } from '@/components/ui/card';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { useTableSort } from '@/lib/use-table-sort';
@@ -42,20 +42,6 @@ function priorityBadgeClasses(priority: string | null | undefined): string {
   return 'bg-gray-100 text-gray-500';
 }
 
-// 担当者ポップオーバ（portal+fixed）のサイズ。w-60 / max-h-56。
-const POPOVER_W = 240;
-const POPOVER_H = 224;
-/** トリガ rect から fixed 座標を計算し、画面右端・下端で見切れないようクランプ/フリップする。 */
-function clampPopover(rect: DOMRect): { top: number; left: number } {
-  const M = 8;
-  const left = Math.max(M, Math.min(rect.left, window.innerWidth - POPOVER_W - M));
-  const top =
-    rect.bottom + 4 + POPOVER_H > window.innerHeight
-      ? Math.max(M, rect.top - POPOVER_H - 4) // 下に収まらなければ上にフリップ
-      : rect.bottom + 4;
-  return { top, left };
-}
-
 export default function BusinessListPage() {
   const params = useParams();
   const projectId = params.projectId as string;
@@ -66,9 +52,6 @@ export default function BusinessListPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // 担当者ピッカーのポップオーバ（開いている行ID と表示座標）。
-  const [openPicker, setOpenPicker] = useState<string | null>(null);
-  const [pickerPos, setPickerPos] = useState<{ top: number; left: number } | null>(null);
   // 担当者保存中の行（連打レース防止＝保存完了まで同じ行の操作を無効化）。
   const [savingId, setSavingId] = useState<string | null>(null);
 
@@ -103,7 +86,6 @@ export default function BusinessListPage() {
     () => new Map(stakeholders.map((s) => [s.id, s])),
     [stakeholders],
   );
-  const hasStakeholders = stakeholders.length > 0;
 
   // ソート accessor（未割当の担当者は null で常に末尾＝昇順/降順とも、件数は数値比較）。
   const sortAccessors = useMemo(
@@ -121,28 +103,11 @@ export default function BusinessListPage() {
     sortAccessors,
   );
 
-  // ポップオーバは fixed 座標固定なので、スクロール/リサイズで閉じる（トリガから乖離して浮くのを防ぐ）。
-  // capture:true で表の overflow-x-auto スクロールも拾う。
-  useEffect(() => {
-    if (!openPicker) return;
-    const close = () => setOpenPicker(null);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [openPicker]);
-
-  // 担当者トグル（楽観更新 → 保存、失敗時は reload で巻き戻す）。
-  const toggleAssignee = async (row: BusinessListRow, stakeholderId: string) => {
+  // 担当者の保存（楽観更新 → 保存、失敗時は reload で巻き戻す）。
+  const saveAssignees = async (row: BusinessListRow, nextIds: string[]) => {
     // 同じ行の保存中は連打を無視（replace-all の取りこぼし防止）。
     if (savingId === row.asis.id) return;
     setSavingId(row.asis.id);
-    const cur = (row.asis.assignees ?? []).map((a) => a.stakeholderId);
-    const nextIds = cur.includes(stakeholderId)
-      ? cur.filter((x) => x !== stakeholderId)
-      : [...cur, stakeholderId];
     setRows((prev) =>
       prev.map((r) =>
         r.asis.id === row.asis.id
@@ -276,118 +241,23 @@ export default function BusinessListPage() {
                           {i + 1}
                         </td>
 
-                        {/* 担当者（チップ + 複数選択ポップオーバ） */}
+                        {/* 担当者 */}
                         <td className="bg-blue-50/40 px-2 py-2 align-top">
-                          <div className="flex flex-wrap gap-1">
-                            {assignees.length === 0 && (
-                              <span className="text-xs text-gray-400">
-                                未割当
-                              </span>
-                            )}
-                            {assignees.map((a) => (
-                              <span
-                                key={a.stakeholderId}
-                                className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] text-blue-800"
-                              >
-                                {a.name ||
-                                  stakeholderById.get(a.stakeholderId)?.name ||
-                                  '（不明）'}
-                                {canEdit && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      toggleAssignee(r, a.stakeholderId)
-                                    }
-                                    className="text-blue-500 hover:text-blue-800"
-                                    aria-label="外す"
-                                  >
-                                    ×
-                                  </button>
-                                )}
-                              </span>
-                            ))}
-                          </div>
-                          {canEdit && (
-                            <div className="mt-1">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  if (openPicker === r.asis.id) {
-                                    setOpenPicker(null);
-                                    return;
-                                  }
-                                  setPickerPos(
-                                    clampPopover(
-                                      e.currentTarget.getBoundingClientRect(),
-                                    ),
-                                  );
-                                  setOpenPicker(r.asis.id);
-                                }}
-                                disabled={!hasStakeholders || savingId === r.asis.id}
-                                className="flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-1 text-[11px] text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
-                              >
-                                <Users className="h-3 w-3" />
-                                選択
-                              </button>
-                              {/* ポップオーバは portal + fixed で表 overflow のクリップを回避 */}
-                              {openPicker === r.asis.id &&
-                                hasStakeholders &&
-                                pickerPos &&
-                                createPortal(
-                                  <>
-                                    <button
-                                      type="button"
-                                      aria-label="閉じる"
-                                      onClick={() => setOpenPicker(null)}
-                                      className="fixed inset-0 z-40 cursor-default"
-                                    />
-                                    <div
-                                      style={{
-                                        position: 'fixed',
-                                        top: pickerPos.top,
-                                        left: pickerPos.left,
-                                      }}
-                                      className="z-50 max-h-56 w-60 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-lg"
-                                    >
-                                      {stakeholders.map((s) => {
-                                        const checked = assignees.some(
-                                          (a) => a.stakeholderId === s.id,
-                                        );
-                                        return (
-                                          <label
-                                            key={s.id}
-                                            className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-gray-50"
-                                          >
-                                            <input
-                                              type="checkbox"
-                                              checked={checked}
-                                              disabled={savingId === r.asis.id}
-                                              onChange={() =>
-                                                toggleAssignee(r, s.id)
-                                              }
-                                              className="h-3.5 w-3.5"
-                                            />
-                                            <span className="flex-1 text-gray-800">
-                                              {s.name}
-                                            </span>
-                                            {s.role && (
-                                              <span className="rounded bg-gray-100 px-1 text-[10px] text-gray-500">
-                                                {s.role}
-                                              </span>
-                                            )}
-                                          </label>
-                                        );
-                                      })}
-                                    </div>
-                                  </>,
-                                  document.body,
-                                )}
-                              {!hasStakeholders && (
-                                <p className="mt-1 text-[10px] text-gray-400">
-                                  ステークホルダー未登録
-                                </p>
-                              )}
-                            </div>
+                          {canEdit && stakeholders.length > 0 ? (
+                            <PickManyField
+                              label={`${r.asis.name}の担当者`}
+                              options={namedOptions(stakeholders, (s) => [s.affiliation, s.role].filter(Boolean).join(' / '))}
+                              values={assignees.map((a) => a.stakeholderId)}
+                              onChange={(ids) => void saveAssignees(r, ids)}
+                              disabled={savingId === r.asis.id}
+                              className="w-60"
+                            />
+                          ) : assignees.length > 0 ? (
+                            assignees.map((a) => a.name || '（不明）').join('、')
+                          ) : (
+                            <span className="text-xs text-gray-400">
+                              {stakeholders.length > 0 ? '未割当' : 'ステークホルダー未登録'}
+                            </span>
                           )}
                         </td>
 

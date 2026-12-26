@@ -154,6 +154,11 @@ import {
   UpdateDfdFlowUseCase,
   DeleteDfdFlowUseCase,
   SaveDfdPositionsUseCase,
+  ListDfdDiagramsUseCase,
+  CreateExtraDfdUseCase,
+  GetDfdDiagramUseCase,
+  UpdateDfdDiagramUseCase,
+  DeleteDfdDiagramUseCase,
   // DataObject（オブジェクト関係性マップ・ER図）
   GetObjectGraphUseCase,
   CreateDataObjectUseCase,
@@ -550,6 +555,13 @@ import { TaskWebhookService } from './infrastructure/services/task-webhook.servi
 import { TrackerImportService } from './infrastructure/services/trackers/tracker-import.service';
 import { IproActivityIngestService } from './infrastructure/services/ipro-activity-ingest.service';
 import { IproChatHistoryService } from './infrastructure/services/ipro-chat-history.service';
+import { CrmConnectionService } from './infrastructure/crm-inbox/crm-connection.service';
+import { CrmInboxService } from './infrastructure/crm-inbox/crm-inbox.service';
+import { CrmIngestService } from './infrastructure/crm-inbox/crm-ingest.service';
+import { CrmPlacementService } from './infrastructure/crm-inbox/crm-placement.service';
+import { CrmConnectionController } from './presentation/controllers/crm-connection.controller';
+import { CrmInboxController } from './presentation/controllers/crm-inbox.controller';
+import { CrmWebhookController } from './presentation/controllers/crm-webhook.controller';
 import { WebhookController } from './presentation/controllers/webhook.controller';
 import { TrackerConnectionController } from './presentation/controllers/tracker-connection.controller';
 import { IproBotConnectionController } from './presentation/controllers/ipro-bot-connection.controller';
@@ -588,9 +600,11 @@ import {
 import { KnowledgeSettingsController } from './presentation/controllers/knowledge-settings.controller';
 // ナレッジグラフ Google Drive ソースアダプタ（Phase 3）
 import { DriveService } from './infrastructure/knowledge/drive.service';
+import { GoogleServiceAccountService } from './infrastructure/knowledge/google-service-account.service';
 import { DiagramKgBridgeService } from './infrastructure/knowledge/diagram-kg-bridge.service';
 import { DiagramCleanupService } from './infrastructure/knowledge/diagram-cleanup.service';
 import { DriveController } from './presentation/controllers/drive.controller';
+import { GoogleServiceAccountController } from './presentation/controllers/google-service-account.controller';
 // Liveblocks リアルタイム・プレゼンス（トークン発行）
 import { LiveblocksController } from './presentation/controllers/liveblocks.controller';
 import { IssueLiveblocksTokenUseCase } from './application/use-cases/liveblocks/issue-liveblocks-token.use-case';
@@ -758,6 +772,10 @@ import { PromptService } from './infrastructure/prompts/prompt.service';
     IproWebhookSourceController,
     IproActivityWebhookController,
     IproChatHistoryController,
+    // CRM受信箱（会社に1つの受け口 → 会社管理者がプロジェクトへ割り当て）
+    CrmWebhookController,
+    CrmConnectionController,
+    CrmInboxController,
     // 外部トラッカー Webhook 秘密の管理（admin）
     TrackerWebhookController,
     LlmUsageController,
@@ -781,6 +799,7 @@ import { PromptService } from './infrastructure/prompts/prompt.service';
     PromptSettingsController,
     // Google Drive ソースアダプタ（Phase 3）
     DriveController,
+    GoogleServiceAccountController,
     // Liveblocks リアルタイム・プレゼンス
     LiveblocksController,
   ],
@@ -1078,6 +1097,11 @@ import { PromptService } from './infrastructure/prompts/prompt.service';
     UpdateDfdFlowUseCase,
     DeleteDfdFlowUseCase,
     SaveDfdPositionsUseCase,
+    ListDfdDiagramsUseCase,
+    CreateExtraDfdUseCase,
+    GetDfdDiagramUseCase,
+    UpdateDfdDiagramUseCase,
+    DeleteDfdDiagramUseCase,
     // DataObject（オブジェクト関係性マップ・ER図）
     GetObjectGraphUseCase,
     CreateDataObjectUseCase,
@@ -1270,6 +1294,10 @@ import { PromptService } from './infrastructure/prompts/prompt.service';
     TrackerImportService,
     IproActivityIngestService,
     IproChatHistoryService,
+    CrmConnectionService,
+    CrmPlacementService,
+    CrmIngestService,
+    CrmInboxService,
     // ナレッジグラフ バッチ取り込み（Blob 保管 / 型別抽出 / 1ファイルパイプライン）
     BlobStorageService,
     FileExtractionService,
@@ -1283,6 +1311,7 @@ import { PromptService } from './infrastructure/prompts/prompt.service';
     RagIndexService,
     PromptService,
     // Google Drive ソースアダプタ（Phase 3）
+    GoogleServiceAccountService,
     DriveService,
     // KGブリッジ（ダイアグラムノード → KGエンティティ + 添付ドキュメント登録）
     DiagramKgBridgeService,

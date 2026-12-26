@@ -1,12 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  useParams,
-  usePathname,
-  useRouter,
-  useSearchParams,
-} from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -28,7 +23,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { TaskViewNav } from '@/components/tasks/TaskViewNav';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { PageHeader } from '@/components/ui/page-header';
+import { PickField, PickManyField } from '@/components/ui/pick-field';
+import { issueNodeOptions, roleOptions, textOptions } from '@/lib/pick-options';
 import { UserAvatar } from '@/components/ui/user-avatar';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -63,11 +62,8 @@ import {
   Trash2,
   Pencil,
   Flag,
-  GanttChartSquare,
   Search,
   X,
-  ListChecks,
-  Columns3,
   User,
   CalendarDays,
   GitBranch,
@@ -92,7 +88,6 @@ import {
   taskIssueTypeMeta,
   taskIssueTypeOf,
   issueNodeKindMeta,
-  issueNodeKindOptionLabel,
   TASK_STATUSES,
   TASK_PRIORITIES,
   TASK_ISSUE_TYPES,
@@ -154,8 +149,6 @@ const emptyForm: FormState = {
   issueNodeId: '',
 };
 
-const NONE = '__none__'; // Select は空文字を value にできないためのプレースホルダ
-
 const taskGridColumnDefs: ColumnDef<TaskTreeNode>[] = TASK_GRID_COLUMNS.map(
   (column) => ({
     id: column.id,
@@ -200,16 +193,9 @@ export default function TasksPage() {
 
   // 表示モード（一覧 / ボード）。?view=board で深リンク可能
   // （サイドメニューの「看板」はこのクエリ付きで遷移してくる）。
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const view: 'list' | 'board' =
     searchParams.get('view') === 'board' ? 'board' : 'list';
-  const setView = (v: 'list' | 'board') => {
-    router.replace(v === 'board' ? `${pathname}?view=board` : pathname, {
-      scroll: false,
-    });
-  };
 
   // フィルタ
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
@@ -219,6 +205,9 @@ export default function TasksPage() {
   const [filterIssueType, setFilterIssueType] = useState<string>('ALL');
   const [filterSprint, setFilterSprint] = useState<string>('ALL');
   const [query, setQuery] = useState('');
+  const [moreFilters, setMoreFilters] = useState(false);
+  const showMoreFilters =
+    moreFilters || filterMilestone !== 'ALL' || filterCategory !== 'ALL' || filterSprint !== 'ALL';
   // 一覧のカラムソート（null = 手動順 order のまま）
   const [sortKey, setSortKey] = useState<TaskSortKey | null>(null);
   const [sortDir, setSortDir] = useState<TaskSortDir>('asc');
@@ -525,7 +514,7 @@ export default function TasksPage() {
       : new Set<string>();
     return orderedNodes
       .filter((n) => !excluded.has(n.id))
-      .map((n) => ({ id: n.id, label: `${wbs.get(n.id) ?? ''} ${n.title}` }));
+      .map((n) => ({ value: n.id, label: `${wbs.get(n.id) ?? ''} ${n.title}` }));
   }, [orderedNodes, editingId, tasks, wbs]);
 
   // エピック選択肢：種別 EPIC のタスク。編集中タスク自身は除外（自己参照防止）。
@@ -533,7 +522,7 @@ export default function TasksPage() {
     () =>
       epicTasks
         .filter((e) => e.id !== editingId)
-        .map((e) => ({ id: e.id, title: e.title })),
+        .map((e) => ({ value: e.id, label: e.title })),
     [epicTasks, editingId]
   );
 
@@ -546,7 +535,7 @@ export default function TasksPage() {
     () =>
       orderedNodes
         .filter((n) => !unselectablePredecessors.has(n.id))
-        .map((n) => ({ id: n.id, label: `${wbs.get(n.id) ?? ''} ${n.title}` })),
+        .map((n) => ({ value: n.id, label: `${wbs.get(n.id) ?? ''} ${n.title}` })),
     [orderedNodes, unselectablePredecessors, wbs]
   );
 
@@ -686,15 +675,6 @@ export default function TasksPage() {
     }
   };
 
-  const togglePredecessor = (id: string) => {
-    setForm((f) => ({
-      ...f,
-      predecessorIds: f.predecessorIds.includes(id)
-        ? f.predecessorIds.filter((x) => x !== id)
-        : [...f.predecessorIds, id],
-    }));
-  };
-
   // ---------------------------------------------------------------------
   // 描画
   // ---------------------------------------------------------------------
@@ -710,7 +690,7 @@ export default function TasksPage() {
     <div className="space-y-6">
       <PageHeader
         title="タスク管理"
-        description="プロジェクトのタスクを WBS（作業分解）でバックログ的に管理します"
+        description="やることを親子に分けて、状態・担当・期限を管理します。"
         help="タスクを親子（WBS）構造で整理し、状態・担当・期限・進捗を一覧で管理します。マイルストーンや先行タスク（依存関係）も登録でき、ガントチャートと連動します。"
         backHref={`/dashboard/projects/${projectId}`}
         actions={
@@ -722,7 +702,7 @@ export default function TasksPage() {
                 '親タスクを選ぶとサブタスクとして WBS 番号（例 1.2.3）付きでインデント表示されます。',
                 '先行タスクを指定すると依存関係が登録され、ガント／WBS 画面に反映されます。',
                 '各行の状態バッジから直接ステータスを変更でき、鉛筆で編集・ゴミ箱で削除できます。',
-                '上部の「一覧／ボード」またはサイドメニューの「看板」で表示を切り替えられます。ボードではカードを別の列にドラッグして状態を変更できます（スマホではカード下の状態セレクトで変更）。',
+                '上部の「一覧／ボード／ガント／アジャイル」で見方を切り替えられます。ボードではカードを別の列にドラッグして状態を変更できます（スマホではカード下の状態セレクトで変更）。',
                 '上部のフィルタ（状態・担当・マイルストーン・カテゴリ・種別・スプリント・キーワード）で絞り込めます。',
               ]}
             />
@@ -734,51 +714,14 @@ export default function TasksPage() {
               canEdit={canEdit}
               onDone={() => void fetchAll()}
             />
-            {/* 表示切替：一覧 / ボード */}
-            <div className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5">
-              <button
-                type="button"
-                onClick={() => setView('list')}
-                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium transition-colors ${
-                  view === 'list'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-                aria-pressed={view === 'list'}
-              >
-                <ListChecks className="h-4 w-4" />
-                一覧
-              </button>
-              <button
-                type="button"
-                onClick={() => setView('board')}
-                className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium transition-colors ${
-                  view === 'board'
-                    ? 'bg-white text-blue-600 shadow-sm'
-                    : 'text-gray-500 hover:text-gray-700'
-                }`}
-                aria-pressed={view === 'board'}
-              >
-                <Columns3 className="h-4 w-4" />
-                ボード
-              </button>
-            </div>
-            <Link href="./tasks/gantt">
-              <Button variant="outline" className="gap-1.5">
-                <GanttChartSquare className="h-4 w-4" />
-                WBS/ガント
-              </Button>
-            </Link>
+            <TaskViewNav projectId={projectId} current={view} />
             {canEdit && (
-              <Button
-                variant="outline"
-                onClick={() => setImportHubOpen(true)}
-                className="gap-1.5"
-                title="Backlog / Jira のCSV、または Excel(AI) からタスクを取り込みます"
-              >
-                <Download className="h-4 w-4" />
-                取り込み
-              </Button>
+              <HeaderMenuAction
+                label="ほかのツールから取り込む"
+                hint="Backlog・Jira のCSVと、Excel"
+                icon={Download}
+                onSelect={() => setImportHubOpen(true)}
+              />
             )}
             {canEdit && (
               <Button
@@ -794,8 +737,6 @@ export default function TasksPage() {
       />
 
       {/* フィルタバー */}
-      <Card className="bg-white border-gray-200">
-        <CardContent className="p-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[180px]">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -803,7 +744,7 @@ export default function TasksPage() {
                 placeholder="キーワードで検索（タイトル・説明・担当・カテゴリ）"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                className="pl-8 bg-white border-gray-300"
+                className="pl-8 bg-white border-gray-300 h-9"
               />
             </div>
 
@@ -821,38 +762,13 @@ export default function TasksPage() {
               ]}
             />
 
-            <FilterSelect
-              value={filterAssignee}
-              onChange={setFilterAssignee}
-              placeholder="担当"
-              width="w-[140px]"
-              options={[
-                { value: 'ALL', label: 'すべての担当' },
-                ...assigneeOptions.map((a) => ({ value: a, label: a })),
-              ]}
-            />
-
-            <FilterSelect
-              value={filterMilestone}
-              onChange={setFilterMilestone}
-              placeholder="MS"
-              width="w-[150px]"
-              options={[
-                { value: 'ALL', label: 'MS問わず' },
-                { value: 'YES', label: 'マイルストーンのみ' },
-                { value: 'NO', label: '通常タスクのみ' },
-              ]}
-            />
-
-            <FilterSelect
-              value={filterCategory}
-              onChange={setFilterCategory}
-              placeholder="カテゴリ"
-              width="w-[150px]"
-              options={[
-                { value: 'ALL', label: 'すべてのカテゴリ' },
-                ...categoryOptions.map((c) => ({ value: c, label: c })),
-              ]}
+            <PickField
+              label="絞り込む担当"
+              options={textOptions(assigneeOptions)}
+              value={filterAssignee === 'ALL' ? '' : filterAssignee}
+              onChange={(v) => setFilterAssignee(v || 'ALL')}
+              emptyLabel="すべての担当"
+              className="h-9 w-[140px]"
             />
 
             <FilterSelect
@@ -869,16 +785,43 @@ export default function TasksPage() {
               ]}
             />
 
-            <FilterSelect
-              value={filterSprint}
-              onChange={setFilterSprint}
-              placeholder="スプリント"
-              width="w-[160px]"
-              options={[
-                { value: 'ALL', label: 'すべてのスプリント' },
-                ...sprintOptions.map((s) => ({ value: s, label: s })),
-              ]}
-            />
+            {showMoreFilters ? (
+              <>
+                <FilterSelect
+                  value={filterMilestone}
+                  onChange={setFilterMilestone}
+                  placeholder="MS"
+                  width="w-[150px]"
+                  options={[
+                    { value: 'ALL', label: 'MS問わず' },
+                    { value: 'YES', label: 'マイルストーンのみ' },
+                    { value: 'NO', label: '通常タスクのみ' },
+                  ]}
+                />
+
+                <PickField
+                  label="絞り込むカテゴリ"
+                  options={textOptions(categoryOptions)}
+                  value={filterCategory === 'ALL' ? '' : filterCategory}
+                  onChange={(v) => setFilterCategory(v || 'ALL')}
+                  emptyLabel="すべてのカテゴリ"
+                  className="h-9 w-[160px]"
+                />
+
+                <PickField
+                  label="絞り込むスプリント"
+                  options={textOptions(sprintOptions)}
+                  value={filterSprint === 'ALL' ? '' : filterSprint}
+                  onChange={(v) => setFilterSprint(v || 'ALL')}
+                  emptyLabel="すべてのスプリント"
+                  className="h-9 w-[180px]"
+                />
+              </>
+            ) : (
+              <Button variant="ghost" size="sm" onClick={() => setMoreFilters(true)} className="text-gray-600">
+                ほかの条件
+              </Button>
+            )}
 
             {hasActiveFilters && (
               <Button
@@ -892,8 +835,6 @@ export default function TasksPage() {
               </Button>
             )}
           </div>
-        </CardContent>
-      </Card>
 
       {/* 一覧 / ボード */}
       {tasks.length === 0 ? (
@@ -1271,7 +1212,7 @@ export default function TasksPage() {
 
       {/* 作成/編集ダイアログ */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="bg-white border-gray-200 max-w-2xl">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle className="text-gray-900">
               {editingId ? 'タスクを編集' : 'タスクを追加'}
@@ -1378,25 +1319,14 @@ export default function TasksPage() {
                 label="エピック"
                 help="このタスクが属するエピック（種別 EPIC のタスク）を選びます。種別が EPIC のときは選べません。"
               >
-                <Select
-                  value={form.epicId || NONE}
-                  onValueChange={(v) =>
-                    setForm({ ...form, epicId: v === NONE ? '' : v })
-                  }
+                <PickField
+                  label="エピック"
+                  options={epicOptions}
+                  value={form.epicId}
+                  onChange={(epicId) => setForm({ ...form, epicId })}
+                  emptyLabel="（エピック未割当）"
                   disabled={form.issueType === 'EPIC'}
-                >
-                  <SelectTrigger className="bg-white border-gray-300">
-                    <SelectValue placeholder="（エピック未割当）" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-white">
-                    <SelectItem value={NONE}>（エピック未割当）</SelectItem>
-                    {epicOptions.map((o) => (
-                      <SelectItem key={o.id} value={o.id}>
-                        {o.title}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
               </Field>
             </div>
 
@@ -1421,18 +1351,15 @@ export default function TasksPage() {
                 label="スプリント"
                 help="スプリント識別子（任意の文字列）。例：Sprint 1 / 2026-S1。"
               >
-                <Input
-                  placeholder="例：Sprint 1"
+                <PickField
+                  label="スプリント"
+                  options={textOptions(sprintOptions)}
                   value={form.sprint}
-                  onChange={(e) => setForm({ ...form, sprint: e.target.value })}
-                  className="bg-white border-gray-300"
-                  list="task-sprint-options"
+                  onChange={(sprint) => setForm({ ...form, sprint })}
+                  emptyLabel="（未設定）"
+                  placeholder="例：Sprint 1"
+                  allowNew
                 />
-                <datalist id="task-sprint-options">
-                  {sprintOptions.map((s) => (
-                    <option key={s} value={s} />
-                  ))}
-                </datalist>
               </Field>
             </div>
 
@@ -1440,24 +1367,13 @@ export default function TasksPage() {
               label="親タスク"
               help="選ぶとサブタスクになります。自分自身とその子孫は選べません。"
             >
-              <Select
-                value={form.parentId || NONE}
-                onValueChange={(v) =>
-                  setForm({ ...form, parentId: v === NONE ? '' : v })
-                }
-              >
-                <SelectTrigger className="bg-white border-gray-300">
-                  <SelectValue placeholder="（トップレベル）" />
-                </SelectTrigger>
-                <SelectContent className="bg-white">
-                  <SelectItem value={NONE}>（トップレベル）</SelectItem>
-                  {parentOptions.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <PickField
+                label="親タスク"
+                options={parentOptions}
+                value={form.parentId}
+                onChange={(parentId) => setForm({ ...form, parentId })}
+                emptyLabel="（トップレベル）"
+              />
             </Field>
 
             <div className="grid grid-cols-2 gap-4">
@@ -1473,24 +1389,13 @@ export default function TasksPage() {
               </Field>
 
               <Field label="担当ロール">
-                <Select
-                  value={form.assigneeRoleId || NONE}
-                  onValueChange={(v) =>
-                    setForm({ ...form, assigneeRoleId: v === NONE ? '' : v })
-                  }
-                >
-                  <SelectTrigger className="bg-white border-gray-300">
-                    <SelectValue placeholder="（未選択）" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-white">
-                    <SelectItem value={NONE}>（未選択）</SelectItem>
-                    {roles.map((r) => (
-                      <SelectItem key={r.id} value={r.id}>
-                        {r.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <PickField
+                  label="担当ロール"
+                  options={roleOptions(roles)}
+                  value={form.assigneeRoleId}
+                  onChange={(assigneeRoleId) => setForm({ ...form, assigneeRoleId })}
+                  emptyLabel="（未選択）"
+                />
               </Field>
             </div>
 
@@ -1573,20 +1478,15 @@ export default function TasksPage() {
                 label="マイルストーン"
                 help="節目の名前。開始日と期限が同じ日のタスクは、ガントに ◆ で表示されます。"
               >
-                <Input
-                  placeholder="例：要件定義完了"
+                <PickField
+                  label="マイルストーン"
+                  options={textOptions(milestoneOptions)}
                   value={form.milestone}
-                  onChange={(e) =>
-                    setForm({ ...form, milestone: e.target.value })
-                  }
-                  className="bg-white border-gray-300"
-                  list="task-milestone-options"
+                  onChange={(milestone) => setForm({ ...form, milestone })}
+                  emptyLabel="（未設定）"
+                  placeholder="例：要件定義完了"
+                  allowNew
                 />
-                <datalist id="task-milestone-options">
-                  {milestoneOptions.map((m) => (
-                    <option key={m} value={m} />
-                  ))}
-                </datalist>
               </Field>
             </div>
 
@@ -1599,22 +1499,13 @@ export default function TasksPage() {
                   選択できる他のタスクがありません
                 </p>
               ) : (
-                <div className="max-h-36 overflow-y-auto rounded-md border border-gray-200 p-2 space-y-1">
-                  {predecessorOptions.map((o) => (
-                    <label
-                      key={o.id}
-                      className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer hover:bg-gray-50 rounded px-1 py-0.5"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={form.predecessorIds.includes(o.id)}
-                        onChange={() => togglePredecessor(o.id)}
-                        className="h-4 w-4 accent-blue-600"
-                      />
-                      <span className="truncate">{o.label}</span>
-                    </label>
-                  ))}
-                </div>
+                <PickManyField
+                  label="先行タスク"
+                  options={predecessorOptions}
+                  // 親を変えて選べなくなったものは、保存もされないので見せない
+                  values={form.predecessorIds.filter((id) => !unselectablePredecessors.has(id))}
+                  onChange={(predecessorIds) => setForm({ ...form, predecessorIds })}
+                />
               )}
             </Field>
 
@@ -1628,25 +1519,13 @@ export default function TasksPage() {
                 </p>
               ) : (
                 <div className="flex items-center gap-2">
-                  <Select
-                    value={form.issueNodeId || NONE}
-                    onValueChange={(v) =>
-                      setForm({ ...form, issueNodeId: v === NONE ? '' : v })
-                    }
-                  >
-                    <SelectTrigger className="bg-white border-gray-300">
-                      <SelectValue placeholder="（紐付けなし）" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white">
-                      <SelectItem value={NONE}>（紐付けなし）</SelectItem>
-                      {issueNodes.map((n) => (
-                        <SelectItem key={n.id} value={n.id}>
-                          [{issueNodeKindOptionLabel(n.kind)}] {n.label}
-                          {n.treeTitle ? `（${n.treeTitle}）` : ''}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <PickField
+                    label="関連ノード"
+                    options={issueNodeOptions(issueNodes)}
+                    value={form.issueNodeId}
+                    onChange={(issueNodeId) => setForm({ ...form, issueNodeId })}
+                    emptyLabel="（紐付けなし）"
+                  />
                   {form.issueNodeId && (
                     <Button
                       type="button"
@@ -1772,7 +1651,7 @@ function FilterSelect({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={`${width} bg-white border-gray-300 h-10`}>
+      <SelectTrigger className={`${width} bg-white border-gray-300 h-9`}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent className="bg-white">

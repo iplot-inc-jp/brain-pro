@@ -336,6 +336,10 @@ export interface DriveFileList {
   connected: boolean;
   email?: string | null;
   files: DriveFile[];
+  /** この一覧を読んだアカウント。null = まだ何も読んでいない。 */
+  via?: 'CONNECTED_ACCOUNT' | 'SERVICE_ACCOUNT' | null;
+  /** 会社の招待用アカウント。フォルダをこのアドレスに共有すると、URL から開ける。 */
+  serviceAccountEmail?: string | null;
 }
 
 /**
@@ -651,12 +655,13 @@ export const driveApi = {
   },
 
   /**
-   * 接続済みなら Drive のファイル一覧。folderId 指定でそのフォルダ配下。
-   * GET /api/projects/:id/drive/files?folderId=（backend は @Query('folderId')）
+   * Drive のファイル一覧。folderId か folderUrl で、そのフォルダの中身。
+   * GET /api/projects/:id/drive/files?folderId=|folderUrl=
    */
-  async listFiles(projectId: string, folderId?: string): Promise<DriveFileList> {
+  async listFiles(projectId: string, folder: { id?: string | null; url?: string } = {}): Promise<DriveFileList> {
     const params = new URLSearchParams();
-    if (folderId) params.set('folderId', folderId);
+    if (folder.id) params.set('folderId', folder.id);
+    else if (folder.url) params.set('folderUrl', folder.url);
     const qs = params.toString();
     const res = await fetch(
       `${API_URL}/api/projects/${projectId}/drive/files${qs ? `?${qs}` : ''}`,

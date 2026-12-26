@@ -1,9 +1,10 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
@@ -21,15 +22,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { PickField } from '@/components/ui/pick-field';
+import { gapOptions } from '@/lib/pick-options';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  ChevronLeft,
   ChevronRight,
   Plus,
   Loader2,
@@ -69,8 +64,6 @@ type GapItemOption = {
   businessArea: string;
   gapDescription: string | null;
 };
-
-const NO_GAP = '__none__';
 
 // pattern ごとのアイコン（一覧/picker 共有）。
 const PATTERN_ICON: Record<IssueTreePattern, typeof Search> = {
@@ -112,17 +105,17 @@ export default function IssueTreesPage() {
     pattern: 'ISSUE_POINT',
     name: '',
     rootQuestion: '',
-    gapItemId: NO_GAP,
+    gapItemId: '',
   });
 
   // GAP（課題）一覧（起点に出来る）
   const [gapItems, setGapItems] = useState<GapItemOption[]>([]);
 
-  const howToRef = useRef<HTMLDivElement>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
 
   const openCreate = useCallback((pattern: IssueTreePattern = 'ISSUE_POINT') => {
     if (!canEdit) return;
-    setNewTree({ pattern, name: '', rootQuestion: '', gapItemId: NO_GAP });
+    setNewTree({ pattern, name: '', rootQuestion: '', gapItemId: '' });
     setCreateError(null);
     setIsCreateOpen(true);
   }, [canEdit]);
@@ -136,7 +129,7 @@ export default function IssueTreesPage() {
   useKeyboardShortcuts([
     {
       combo: 'shift+/',
-      handler: () => howToRef.current?.querySelector('button')?.click(),
+      handler: () => setHowToOpen(true),
     },
     {
       combo: 'n',
@@ -208,14 +201,14 @@ export default function IssueTreesPage() {
           pattern: newTree.pattern,
           name: newTree.name.trim(),
           rootQuestion: newTree.rootQuestion.trim() || undefined,
-          gapItemId: newTree.gapItemId !== NO_GAP ? newTree.gapItemId : undefined,
+          gapItemId: newTree.gapItemId || undefined,
         }),
       });
       if (res.ok) {
         await fetchTrees();
         await fetchGapItems();
         setIsCreateOpen(false);
-        setNewTree({ pattern: 'ISSUE_POINT', name: '', rootQuestion: '', gapItemId: NO_GAP });
+        setNewTree({ pattern: 'ISSUE_POINT', name: '', rootQuestion: '', gapItemId: '' });
       } else {
         const data = await res.json().catch(() => ({}));
         setCreateError(data.message || 'ツリーの作成に失敗しました');
@@ -251,10 +244,7 @@ export default function IssueTreesPage() {
     filter === 'ALL' ? trees : trees.filter((t) => patternOf(t) === filter);
 
   // 作成ダイアログで選択中の GAP（「GAPから取り込む」ボタンの出し分けに使う）。
-  const selectedGap =
-    newTree.gapItemId !== NO_GAP
-      ? gapItems.find((g) => g.id === newTree.gapItemId) ?? null
-      : null;
+  const selectedGap = gapItems.find((g) => g.id === newTree.gapItemId) ?? null;
 
   const filterTabs: { value: FilterType; label: string; count: number }[] = [
     { value: 'ALL', label: 'すべて', count: trees.length },
@@ -275,26 +265,17 @@ export default function IssueTreesPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-3xl font-bold text-gray-900">課題ツリー</h1>
-              <HelpTooltip text="問題をツリー状に分解して構造化する道具です。論点（イシュー）・原因（Why）・対象分割（What）・打ち手（How/MECE）・KPI の6パターンから選んで作成できます。GAP（課題）を起点に紐づけられます。" />
-            </div>
-            <p className="text-gray-500 mt-1">論点・原因究明・対象分割・打ち手・KPI の構造化</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div ref={howToRef}>
-            <HowToPanel
+      <PageHeader
+        title="課題ツリー"
+        description="論点・原因・打ち手・KPIを、木の形に分けて考えます。"
+        help="問題をツリー状に分解して構造化する道具です。論点（イシュー）・原因（Why）・対象分割（What）・打ち手（How/MECE）・KPI の6パターンから選んで作成できます。GAP（課題）を起点に紐づけられます。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+        actions={
+          <>
+          <HowToPanel
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
               title="課題ツリー一覧の使い方"
               steps={[
                 '「ツリー作成」で6つのパターン（イシューツリー／Why／What／How／MECEアクション／KPI）から1つ選び、ツリー名とルートの問いを入力します。',
@@ -309,7 +290,6 @@ export default function IssueTreesPage() {
                 { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
               ]}
             />
-          </div>
           <ManualButton feature="issue-trees" />
           {canEdit && (
             <Button
@@ -320,10 +300,12 @@ export default function IssueTreesPage() {
               ツリー作成
             </Button>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      {/* パターンの説明 */}
+      {/* 型の説明。1本でもあれば、型は「ツリー作成」の中で選ぶ */}
+      {canEdit && trees.length === 0 && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         {ISSUE_TREE_PATTERNS.map((p) => {
           const meta = PATTERN_META[p];
@@ -352,6 +334,7 @@ export default function IssueTreesPage() {
           );
         })}
       </div>
+      )}
 
       {/* フィルタ */}
       <div className="flex flex-wrap items-center gap-2">
@@ -452,20 +435,22 @@ export default function IssueTreesPage() {
             <p className="text-sm text-gray-400 mb-4">
               論点を分解し、原因を掘り下げ、打ち手を検討しましょう
             </p>
-            <Button
-              onClick={() => openCreate(filter === 'ALL' ? 'ISSUE_POINT' : filter)}
-              className="bg-blue-600 hover:bg-blue-700"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              ツリー作成
-            </Button>
+            {canEdit && (
+              <Button
+                onClick={() => openCreate(filter === 'ALL' ? 'ISSUE_POINT' : filter)}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                ツリー作成
+              </Button>
+            )}
           </CardContent>
         </Card>
       )}
 
       {/* 作成ダイアログ */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="bg-white border-gray-200 sm:max-w-[560px]">
+        <DialogContent className="sm:max-w-[560px]">
           <DialogHeader>
             <DialogTitle className="text-gray-900 flex items-center gap-2">
               <GitBranch className="h-5 w-5 text-blue-600" />
@@ -551,30 +536,14 @@ export default function IssueTreesPage() {
                 <Label className="text-gray-700">GAP（課題）を起点にする（任意）</Label>
                 <HelpTooltip text="GAP は ASIS（現状）と TOBE（あるべき姿）の差から生まれた課題です。GAP を起点にすると、その課題を解くためのツリーとして紐づけて管理できます。" />
               </div>
-              <Select
+              <PickField
+                label="起点にするGAP"
+                options={gapOptions(gapItems)}
                 value={newTree.gapItemId}
-                onValueChange={(v) => setNewTree({ ...newTree, gapItemId: v })}
+                onChange={(v) => setNewTree({ ...newTree, gapItemId: v })}
+                emptyLabel="起点にしない"
                 disabled={gapItems.length === 0}
-              >
-                <SelectTrigger className="bg-white border-gray-300">
-                  <SelectValue
-                    placeholder={
-                      gapItems.length === 0
-                        ? 'GAP（課題）がありません'
-                        : '起点にするGAPを選択（任意）'
-                    }
-                  />
-                </SelectTrigger>
-                <SelectContent className="bg-white">
-                  <SelectItem value={NO_GAP}>起点にしない</SelectItem>
-                  {gapItems.map((g) => (
-                    <SelectItem key={g.id} value={g.id}>
-                      {g.businessArea}
-                      {g.gapDescription ? `：${g.gapDescription}` : ''}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              />
               <p className="text-xs text-gray-400">
                 選択したGAPにこのツリーが紐づきます（課題ツリー）。
               </p>

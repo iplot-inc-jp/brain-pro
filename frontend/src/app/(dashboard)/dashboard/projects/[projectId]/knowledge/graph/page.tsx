@@ -13,10 +13,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
-import { PageHeader } from '@/components/ui/page-header'
-import { Button } from '@/components/ui/button'
+import { CanvasPage, CanvasToolbar, ToolButton } from '@/components/ui/canvas-page'
+import { HowToPanel } from '@/components/ui/how-to-panel'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent } from '@/components/ui/card'
 import { useReadOnly } from '@/components/read-only-context'
 import {
   Brain,
@@ -29,7 +28,7 @@ import {
   FileText,
   X,
 } from 'lucide-react'
-import { FULL_SCREEN_CLASS, FullScreenButton, useFullScreen } from '@/components/ui/full-screen'
+import { FULL_SCREEN_CLASS, useFullScreen } from '@/components/ui/full-screen'
 import { cn } from '@/lib/utils'
 import type {
   KnowledgeNode,
@@ -328,71 +327,118 @@ export default function KnowledgeGraphPage() {
 
   const isEmpty = !loading && nodes.length === 0 && documents.length === 0
 
-  return (
-    <div className="flex h-[calc(100vh-7rem)] flex-col gap-3">
-      <PageHeader
-        title={
-          <span className="inline-flex items-center gap-2">
-            <Brain className="h-5 w-5 text-primary" />
-            ナレッジグラフ
-          </span>
-        }
-        description="取り込んだ文書から抽出したタグ・実体・関係をグラフで可視化します。"
-        help="ノード/文書クリックで詳細。ドラッグで配置を保存。Ctrl+ホイールでズーム、背景ドラッグでパン。「全画面」で画面いっぱいに広げられます（Esc で解除）。"
-        actions={
-          <Button variant="outline" size="sm" onClick={load}>
-            <RefreshCw className="h-4 w-4 mr-1.5" />
-            更新
-          </Button>
-        }
+  // 凡例を兼ねた絞り込み。押すと、その種類を隠す・出す
+  const legend = (
+    <div
+      role="group"
+      aria-label="表示する種類"
+      className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-gray-200 bg-white/95 p-1 shadow-sm"
+    >
+      <FilterChip
+        active={showTags}
+        onClick={() => setShowTags((v) => !v)}
+        color={TAG_COLOR}
+        icon={<TagIcon className="h-3.5 w-3.5" />}
+        label="タグ"
       />
-
-      {error && (
-        <div className="text-sm text-destructive bg-destructive/10 rounded-md px-3 py-2">
-          {error}
-        </div>
-      )}
-
-      {/* 全画面では、検索と絞り込みごと広げる */}
-      <div className={fullScreen.on ? `${FULL_SCREEN_CLASS} flex flex-col gap-3 p-3` : 'contents'}>
-      {/* ツールバー: 検索＋フィルタ */}
-      {!isEmpty && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="ラベル検索…"
-              className="h-9 w-52 pl-8"
+      <FilterChip
+        active={showDocuments}
+        onClick={() => setShowDocuments((v) => !v)}
+        color="#64748b"
+        icon={<FileText className="h-3.5 w-3.5" />}
+        label="文書"
+      />
+      <FilterChip
+        active={showEntities}
+        onClick={() => setShowEntities((v) => !v)}
+        color="#334155"
+        icon={<Box className="h-3.5 w-3.5" />}
+        label="実体"
+      />
+      {/* 実体の種類（実体を出しているときだけ） */}
+      {showEntities && kinds.length > 0 && (
+        <>
+          <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-gray-200" />
+          {kinds.map((kind) => (
+            <FilterChip
+              key={kind}
+              active={!excludedKinds.has(kind)}
+              onClick={() => toggleKind(kind)}
+              color={ENTITY_KIND_COLOR[kind] ?? '#64748b'}
+              label={ENTITY_KIND_LABEL[kind] ?? kind}
             />
-            {searching && (
-              <Loader2 className="absolute right-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground" />
-            )}
-            {searchInput && !searching && (
-              <button
-                onClick={() => setSearchInput('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                aria-label="検索クリア"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
+          ))}
+        </>
+      )}
+    </div>
+  )
 
+  return (
+    <CanvasPage
+      title="ナレッジグラフ"
+      help="取り込んだ文書から取り出したタグ・実体（人・組織・システムなど）と、そのつながりを図にしたものです。"
+      backHref={`/dashboard/projects/${projectId}`}
+      backLabel="プロジェクトへ戻る"
+      actions={
+        <HowToPanel
+          title="ナレッジグラフの使い方"
+          steps={[
+            'タグや実体を押すと、説明・出典の文書・つながりのある相手が横に出ます。',
+            '名前で探すには、上の検索欄に入れます。当てはまらないものは薄くなります。',
+            '左下の「タグ」「文書」「実体」と種類の名前を押すと、その種類を隠したり出したりできます。',
+            'ドラッグすると位置を変えられます（位置は自動で保存）。',
+            '2本指のスクロールか背景のドラッグで動かし、右下のバーか、⌘（Ctrl）を押しながらのスクロールで拡大・縮小します。',
+            '新しく取り込んだ文書は、「更新」を押すと図に出ます。',
+          ]}
+        />
+      }
+      notice={
+        error ? (
+          <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+            <span className="min-w-0 flex-1">{error}</span>
+            <button type="button" aria-label="お知らせを閉じる" title="閉じる" onClick={() => setError(null)} className="shrink-0 rounded p-0.5 hover:bg-red-100">
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null
+      }
+    >
+      <div className={`flex flex-col ${fullScreen.on ? FULL_SCREEN_CLASS : 'h-full'}`}>
+        <CanvasToolbar inline={fullScreen.on}>
+          {!isEmpty && (
+            <div className="relative">
+              <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
+              <Input
+                aria-label="ラベル検索"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="ラベル検索…"
+                className="h-8 w-44 pl-8 pr-7 text-sm sm:w-56"
+              />
+              {searching && (
+                <Loader2 className="absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-gray-500" />
+              )}
+              {searchInput && !searching && (
+                <button
+                  onClick={() => setSearchInput('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-900"
+                  aria-label="検索クリア"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          )}
           {/* 検索ヒット件数（ノード＋文書）。文書は showDocuments で初めて図に出る。 */}
           {searchInput.trim() !== '' && !searching && (
-            <span className="text-xs text-muted-foreground">
+            <span className="whitespace-nowrap px-1 text-xs text-gray-600">
               ノード {highlightIds.size} 件
               {highlightDocIds.size > 0 && (
                 <>
                   {' / '}
                   文書 {highlightDocIds.size} 件
                   {!showDocuments && (
-                    <button
-                      onClick={() => setShowDocuments(true)}
-                      className="ml-1 text-primary hover:underline"
-                    >
+                    <button onClick={() => setShowDocuments(true)} className="ml-1 text-blue-700 hover:underline">
                       （文書を表示）
                     </button>
                   )}
@@ -400,94 +446,51 @@ export default function KnowledgeGraphPage() {
               )}
             </span>
           )}
+          <ToolButton icon={RefreshCw} label="更新" onClick={load} title="最新の内容を読み直す" />
+        </CanvasToolbar>
 
-          <FilterChip
-            active={showTags}
-            onClick={() => setShowTags((v) => !v)}
-            color={TAG_COLOR}
-            icon={<TagIcon className="h-3.5 w-3.5" />}
-            label="タグ"
-          />
-          <FilterChip
-            active={showEntities}
-            onClick={() => setShowEntities((v) => !v)}
-            color="#334155"
-            icon={<Box className="h-3.5 w-3.5" />}
-            label="実体"
-          />
-          <FilterChip
-            active={showDocuments}
-            onClick={() => setShowDocuments((v) => !v)}
-            color="#64748b"
-            icon={<FileText className="h-3.5 w-3.5" />}
-            label="文書"
-          />
-
-          {/* 種別フィルタ（実体表示時のみ） */}
-          {showEntities && kinds.length > 0 && (
-            <>
-              <span className="mx-0.5 h-5 w-px bg-border" />
-              {kinds.map((kind) => (
-                <FilterChip
-                  key={kind}
-                  active={!excludedKinds.has(kind)}
-                  onClick={() => toggleKind(kind)}
-                  color={ENTITY_KIND_COLOR[kind] ?? '#64748b'}
-                  label={ENTITY_KIND_LABEL[kind] ?? kind}
-                />
-              ))}
-            </>
-          )}
-          <FullScreenButton {...fullScreen} className="ml-auto" />
-        </div>
-      )}
-
-      {/* キャンバス領域 */}
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-lg border">
         {loading ? (
-          <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
+          <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-gray-600">
             <Loader2 className="h-5 w-5 animate-spin" />
             読み込み中…
           </div>
         ) : isEmpty ? (
-          <div className="flex h-full items-center justify-center">
-            <Card className="border-0 shadow-none">
-              <CardContent className="space-y-3 py-12 text-center">
-                <Brain className="mx-auto h-10 w-10 text-muted-foreground/50" />
-                <div className="text-sm text-muted-foreground">
-                  まだナレッジがありません。まずは取り込みで文書を読み込んでください。
-                </div>
-                <Link
-                  href={`/dashboard/projects/${projectId}/knowledge/ingestion`}
-                  className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-                >
-                  <FileStack className="h-4 w-4" />
-                  取り込みダッシュボードへ
-                </Link>
-              </CardContent>
-            </Card>
+          <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm">
+            <Brain className="h-10 w-10 text-gray-300" />
+            <p className="text-gray-600">まだナレッジがありません。まずは取り込みで文書を読み込んでください。</p>
+            <Link
+              href={`/dashboard/projects/${projectId}/knowledge/ingestion`}
+              className="inline-flex items-center gap-1.5 text-blue-700 hover:underline"
+            >
+              <FileStack className="h-4 w-4" />
+              取り込みダッシュボードへ
+            </Link>
           </div>
         ) : (
-          <>
-            <KnowledgeGraphCanvas
-              nodes={nodes}
-              relations={relations}
-              documents={documents}
-              layout={layout}
-              mentions={mentions}
-              showDocuments={showDocuments}
-              highlightNodeIds={highlightIds}
-              highlightDocumentIds={highlightDocIds}
-              isNodeVisible={isNodeVisible}
-              selectedNodeId={selectedNodeId}
-              selectedDocumentId={selectedDocumentId}
-              onSelectNode={setSelectedNodeId}
-              onSelectDocument={setSelectedDocumentId}
-              onNodeMoved={handleNodeMoved}
-              onDocumentMoved={handleDocumentMoved}
-              readOnly={!canEdit}
-              fitSignal={fitSignal}
-            />
+          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            <div className="min-h-0 min-w-0 flex-1">
+              <KnowledgeGraphCanvas
+                nodes={nodes}
+                relations={relations}
+                documents={documents}
+                layout={layout}
+                mentions={mentions}
+                showDocuments={showDocuments}
+                highlightNodeIds={highlightIds}
+                highlightDocumentIds={highlightDocIds}
+                isNodeVisible={isNodeVisible}
+                selectedNodeId={selectedNodeId}
+                selectedDocumentId={selectedDocumentId}
+                onSelectNode={setSelectedNodeId}
+                onSelectDocument={setSelectedDocumentId}
+                onNodeMoved={handleNodeMoved}
+                onDocumentMoved={handleDocumentMoved}
+                readOnly={!canEdit}
+                fullScreen={fullScreen}
+                legend={legend}
+                fitSignal={fitSignal}
+              />
+            </div>
 
             {(selectedNode || selectedDocument) && (
               <NodeDetailPanel
@@ -509,11 +512,10 @@ export default function KnowledgeGraphPage() {
                 }}
               />
             )}
-          </>
+          </div>
         )}
       </div>
-      </div>
-    </div>
+    </CanvasPage>
   )
 }
 
@@ -532,9 +534,11 @@ function FilterChip({
 }) {
   return (
     <button
+      type="button"
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors',
         active
           ? 'border-transparent text-white'
           : 'border-border bg-white text-muted-foreground hover:bg-secondary',

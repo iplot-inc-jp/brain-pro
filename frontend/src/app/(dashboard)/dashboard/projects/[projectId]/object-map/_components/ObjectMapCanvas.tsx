@@ -18,6 +18,7 @@
  *  - エッジクリック → その場に編集ポップ（カーディナリティ/線形/始点辺・終点辺/ラベル/削除）。
  *  - 付箋（STICKY）/メモ（COMMENT）= foreignObject の注釈。ドラッグ移動・ダブルクリックで編集・hoverで削除。
  *  - ノードドラッグ終了 → onObjectMoved（親がデバウンスして SaveObjectPositions）。
+ *  - 道具は CanvasToolbar。図のページでは上の帯に、共有ページではキャンバスの上に出る。
  */
 
 import {
@@ -33,9 +34,6 @@ import {
   Plus,
   Import,
   Spline,
-  Scan,
-  ZoomIn,
-  ZoomOut,
   Loader2,
   Trash2,
   X,
@@ -49,7 +47,10 @@ import {
 } from 'lucide-react';
 import { AiModelSelect } from '@/components/prompts/ai-model-select';
 import { Button } from '@/components/ui/button';
-import { FullScreenButton } from '@/components/ui/full-screen';
+import { ZoomBar } from '@/components/diagram/ZoomBar';
+import { FIT_MAX_ZOOM, clampZoom, useWheelView, zoomAt } from '@/components/diagram/view-zoom';
+import { CanvasToolbar, ToolButton, ToolSeparator } from '@/components/ui/canvas-page';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { toast } from '@/components/ui/use-toast';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -351,6 +352,8 @@ export function ObjectMapCanvas({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  /** 下に浮かぶ凡例とズーム。全体表示のとき、カードがこの下に隠れないように避ける */
+  const dockRef = useRef<HTMLDivElement>(null);
 
   const [view, setView] = useState<ViewTransform>({ x: 40, y: 40, k: 1 });
   const viewRef = useRef(view);
@@ -507,47 +510,12 @@ export function ObjectMapCanvas({
     return { x: (clientX - rect.left - v.x) / v.k, y: (clientY - rect.top - v.y) / v.k };
   }, []);
 
-  // ===== ホイール: ズーム（Ctrl+wheel / Macピンチ）/ パン（2本指スクロール） =====
-  // React の onWheel は passive のため native で登録。
-  // e.ctrlKey===true（Macのピンチや Ctrl+wheel）はズーム、それ以外（トラックパッド2本指
-  // スクロール・通常ホイール）はパン（view を deltaX/deltaY ぶん動かす）。
-  useEffect(() => {
-    const el = svgRef.current;
-    if (!el) return;
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      if (e.ctrlKey) {
-        // ズーム（カーソル位置を中心に拡縮）
-        const rect = el.getBoundingClientRect();
-        const px = e.clientX - rect.left;
-        const py = e.clientY - rect.top;
-        setView((v) => {
-          const k = clamp(v.k * Math.exp(-e.deltaY * 0.0015), 0.25, 2.5);
-          const wx = (px - v.x) / v.k;
-          const wy = (py - v.y) / v.k;
-          return { k, x: px - wx * k, y: py - wy * k };
-        });
-      } else {
-        // パン（2本指スクロール）。横方向は deltaX、縦方向は deltaY。
-        setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, []);
+  useWheelView(svgRef, setView);
 
-  const zoomBy = useCallback((factor: number) => {
-    const el = svgRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const px = rect.width / 2;
-    const py = rect.height / 2;
-    setView((v) => {
-      const k = clamp(v.k * factor, 0.25, 2.5);
-      const wx = (px - v.x) / v.k;
-      const wy = (py - v.y) / v.k;
-      return { k, x: px - wx * k, y: py - wy * k };
-    });
+  /** 見えている範囲の真ん中を動かさずに、倍率を変える */
+  const zoomTo = useCallback((zoom: number) => {
+    const rect = svgRef.current?.getBoundingClientRect();
+    if (rect) setView((v) => zoomAt(v, zoom, rect.width / 2, rect.height / 2));
   }, []);
 
   // ===== 全体表示（fit） =====
@@ -563,11 +531,12 @@ export function ObjectMapCanvas({
     const maxY = Math.max(...ys) + CARD_H + 60;
     const w = Math.max(maxX - minX, 1);
     const h = Math.max(maxY - minY, 1);
-    const k = clamp(Math.min(rect.width / w, rect.height / h), 0.25, 1.25);
+    const height = rect.height - (dockRef.current?.offsetHeight ?? 0);
+    const k = Math.min(FIT_MAX_ZOOM, clampZoom(Math.min(rect.width / w, height / h)));
     setView({
       k,
       x: (rect.width - w * k) / 2 - minX * k,
-      y: (rect.height - h * k) / 2 - minY * k,
+      y: (height - h * k) / 2 - minY * k,
     });
   }, [objects]);
 
@@ -594,7 +563,8 @@ export function ObjectMapCanvas({
   busyRef.current = connectMode || !!connectSourceId || !!edgeEdit || !!editingAnnotationId || !!selectedScopeId;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      // defaultPrevented: 選ぶ画面などを閉じた Esc では、図の選択を外さない
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       // 途中の操作をやめる Esc で、全画面まで一緒に戻さない
       if (busyRef.current) e.preventDefault();
       setConnectSourceId(null);
@@ -1355,10 +1325,71 @@ export function ObjectMapCanvas({
   }
 
   return (
-    <div ref={containerRef} className="relative h-full w-full overflow-hidden bg-slate-50">
+    <div className="flex h-full w-full flex-col overflow-hidden bg-slate-50">
+      <CanvasToolbar inline={!!fullScreen?.on}>
+        {!readOnly && (
+          <>
+            <ToolButton icon={Plus} label="オブジェクト追加" showLabel="always" onClick={onAddObject} />
+            <ToolButton
+              icon={Spline}
+              label="関係線を追加"
+              showLabel="always"
+              active={connectMode}
+              onClick={() => {
+                setConnectMode((m) => !m);
+                setConnectSourceId(null);
+                setConnectSourceHandle(null);
+              }}
+              title="つなぐ2つのオブジェクトを順に押して、関係線を引く"
+            />
+            <ToolButton icon={StickyNote} label="付箋" onClick={() => addAnnotationAtCenter('STICKY')} title="付箋（黄色のメモ）を追加" />
+            <ToolButton icon={MessageSquare} label="メモ" onClick={() => addAnnotationAtCenter('COMMENT')} title="メモ（白い吹き出し）を追加" />
+            <ToolButton icon={Frame} label="囲みを追加" onClick={addScopeAtCenter} title="領域（業務の範囲）を囲む枠を追加" />
+            <ToolSeparator />
+          </>
+        )}
+        <ToolButton
+          icon={scopesShown ? Eye : EyeOff}
+          label={scopesShown ? '囲みを隠す' : '囲みを表示'}
+          showLabel={readOnly ? 'always' : 'auto'}
+          onClick={() => setScopesShown((v) => !v)}
+        />
+        {!readOnly && (
+          <>
+            <HeaderMenuAction
+              label="AIで生成"
+              hint="文章やMermaidから、オブジェクトと関係線をまとめて作ります"
+              icon={Wand2}
+              order={-3}
+              onSelect={() => {
+                setMermaidImportError(null);
+                setShowMermaidImport(true);
+              }}
+            />
+            <HeaderMenuAction
+              label="DFDのデータストアから取り込む"
+              icon={Import}
+              order={-2}
+              disabled={importing}
+              onSelect={onImportFromDfd}
+            />
+            {/* 個別に隠した囲みはクリックで選べないため、ここから戻す */}
+            {hiddenScopes.length > 0 && (
+              <HeaderMenuAction
+                label={`隠した囲みを戻す（${hiddenScopes.length}）`}
+                icon={Eye}
+                order={-1}
+                onSelect={() => hiddenScopes.forEach((a) => void onUpdateScope(a.id, { visible: true }))}
+              />
+            )}
+          </>
+        )}
+      </CanvasToolbar>
+
+      <div ref={containerRef} className="relative min-h-0 flex-1 overflow-hidden">
       {/* ドラッグオーバー時のインジケータ */}
       {isDragOver && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center rounded-lg border-2 border-dashed border-blue-400 bg-blue-50/40">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center border-2 border-dashed border-blue-400 bg-blue-50/40">
           <p className="rounded-md bg-white/90 px-4 py-2 text-sm font-medium text-blue-600 shadow">
             ここに画像をドロップ
           </p>
@@ -1836,145 +1867,20 @@ export function ObjectMapCanvas({
         </g>
       </svg>
 
-      {/* ===== ツールバー（左上） ===== */}
-      <div className="absolute left-3 top-3 flex items-center gap-1 rounded-lg border border-gray-200 bg-white/95 p-1 shadow-sm">
-        {!readOnly && (
-          <>
-            <Button size="sm" variant="ghost" className="h-8 gap-1.5 px-2 text-xs" onClick={onAddObject}>
-              <Plus className="h-4 w-4" />
-              オブジェクト追加
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 gap-1.5 px-2 text-xs"
-              onClick={onImportFromDfd}
-              disabled={importing}
-            >
-              {importing ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Import className="h-4 w-4" />
-              )}
-              DFDのデータストアから取り込み
-            </Button>
-            <div className="mx-0.5 h-5 w-px bg-gray-200" />
-            <Button
-              size="sm"
-              variant={connectMode ? 'default' : 'ghost'}
-              className="h-8 gap-1.5 px-2 text-xs"
-              onClick={() => {
-                setConnectMode((m) => !m);
-                setConnectSourceId(null);
-                setConnectSourceHandle(null);
-              }}
-            >
-              <Spline className="h-4 w-4" />
-              関係線を追加
-            </Button>
-            <div className="mx-0.5 h-5 w-px bg-gray-200" />
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 gap-1.5 px-2 text-xs"
-              onClick={() => addAnnotationAtCenter('STICKY')}
-            >
-              <StickyNote className="h-4 w-4 text-amber-500" />
-              付箋
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 gap-1.5 px-2 text-xs"
-              onClick={() => addAnnotationAtCenter('COMMENT')}
-            >
-              <MessageSquare className="h-4 w-4 text-gray-500" />
-              メモ
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 gap-1.5 px-2 text-xs"
-              onClick={addScopeAtCenter}
-              title="領域（業務範囲）を囲む矩形を追加します"
-            >
-              <Frame className="h-4 w-4 text-indigo-500" />
-              スコープ
-            </Button>
-            <div className="mx-0.5 h-5 w-px bg-gray-200" />
-          </>
-        )}
-        <Button
-          size="sm"
-          variant={scopesShown ? 'ghost' : 'default'}
-          className="h-8 gap-1.5 px-2 text-xs"
-          onClick={() => setScopesShown((s) => !s)}
-          title="スコープ囲みの表示/非表示を切り替えます"
-        >
-          {scopesShown ? <Eye className="h-4 w-4" /> : <EyeOff className="h-4 w-4" />}
-          囲み{scopesShown ? '表示' : '非表示'}
-        </Button>
-        {/* 個別に隠した囲みはクリックで選べないため、ここから戻す */}
-        {!readOnly && hiddenScopes.length > 0 && (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 gap-1.5 px-2 text-xs"
-            onClick={() => hiddenScopes.forEach((a) => void onUpdateScope(a.id, { visible: true }))}
-            title="個別に非表示にした囲みを、すべて表示に戻します"
-          >
-            <Eye className="h-4 w-4" />
-            隠した囲みを戻す（{hiddenScopes.length}）
-          </Button>
-        )}
-        {!readOnly && (
-          <>
-            <div className="mx-0.5 h-5 w-px bg-gray-200" />
-            <Button
-              size="sm"
-              variant="ghost"
-              className="h-8 gap-1.5 px-2 text-xs"
-              onClick={() => {
-                setMermaidImportError(null);
-                setShowMermaidImport(true);
-              }}
-              title="Mermaid記法または自然言語の説明から、AIがオブジェクトと関係を一括生成します"
-            >
-              <Wand2 className="h-4 w-4 text-violet-500" />
-              AIで生成
-            </Button>
-          </>
-        )}
-      </div>
-
-      {/* ===== ズーム操作（右下） ===== */}
-      <div className="absolute bottom-3 right-3 flex items-center gap-1 rounded-lg border border-gray-200 bg-white/95 p-1 shadow-sm">
-        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => zoomBy(1 / 1.25)} title="縮小">
-          <ZoomOut className="h-4 w-4" />
-        </Button>
-        <span className="w-10 text-center text-[11px] tabular-nums text-gray-500">
-          {Math.round(view.k * 100)}%
-        </span>
-        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => zoomBy(1.25)} title="拡大">
-          <ZoomIn className="h-4 w-4" />
-        </Button>
-        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={fitView} title="全体表示">
-          <Scan className="h-4 w-4" />
-        </Button>
-        {fullScreen && <FullScreenButton {...fullScreen} className="h-7 px-2 text-xs" />}
-      </div>
-
-      {/* ===== 凡例（左下） ===== */}
-      <div className="absolute bottom-3 left-3 flex items-center gap-3 rounded-lg border border-gray-200 bg-white/95 px-2.5 py-1.5 shadow-sm">
-        {RELATION_CARDINALITY_OPTIONS.map((opt) => {
-          const s = CARDINALITY_STYLES[opt.value];
-          return (
-            <span key={opt.value} className="inline-flex items-center gap-1 text-[10px] text-gray-600">
-              <span className="inline-block h-0.5 w-5 rounded" style={{ background: s.color }} />
-              {s.short}（{opt.label}）
-            </span>
-          );
-        })}
+      {/* ===== 凡例（左下）とズーム（右下）。狭いときは上下に分かれ、重ならない ===== */}
+      <div ref={dockRef} className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap-reverse items-end gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-gray-200 bg-white/95 px-2.5 py-1.5 shadow-sm">
+          {RELATION_CARDINALITY_OPTIONS.map((opt) => {
+            const s = CARDINALITY_STYLES[opt.value];
+            return (
+              <span key={opt.value} className="inline-flex items-center gap-1 text-[10px] text-gray-600">
+                <span className="inline-block h-0.5 w-5 rounded" style={{ background: s.color }} />
+                {s.short}（{opt.label}）
+              </span>
+            );
+          })}
+        </div>
+        <ZoomBar zoom={view.k} onZoom={zoomTo} onFit={fitView} fullScreen={fullScreen} className="ml-auto" />
       </div>
 
       {/* ===== 接続モードのヒント ===== */}
@@ -1987,7 +1893,7 @@ export function ObjectMapCanvas({
       )}
 
       {/* ===== エッジ編集ポップ ===== */}
-      {edgeEdit && editingRelation && (
+      {!readOnly && edgeEdit && editingRelation && (
         <div
           className="absolute z-10 w-64 rounded-lg border border-gray-200 bg-white p-3 shadow-lg"
           style={{ left: edgeEdit.x, top: edgeEdit.y, transform: 'translate(-50%, 8px)' }}
@@ -2010,7 +1916,7 @@ export function ObjectMapCanvas({
           <div className="space-y-2">
             <div>
               <label className="mb-1 block text-[11px] font-medium text-gray-500">
-                カーディナリティ
+                件数の対応
               </label>
               <select
                 className="h-8 w-full rounded-md border border-input bg-background px-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
@@ -2121,15 +2027,15 @@ export function ObjectMapCanvas({
       )}
 
       {/* ===== スコープ囲み編集パネル（右上。囲み選択時） ===== */}
-      {selectedScope && (
+      {!readOnly && selectedScope && (
         <div
-          className="absolute right-3 top-3 z-10 w-72 rounded-lg border border-gray-200 bg-white p-3 shadow-lg"
+          className="absolute right-3 top-3 z-10 max-h-[calc(100%-4.5rem)] w-72 overflow-y-auto rounded-lg border border-gray-200 bg-white p-3 shadow-lg"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="mb-2 flex items-center justify-between">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
               <Frame className="h-3.5 w-3.5 text-indigo-500" />
-              スコープ囲み
+              囲み
             </p>
             <button
               type="button"
@@ -2243,7 +2149,7 @@ export function ObjectMapCanvas({
               variant="outline"
               className="h-8 w-full gap-1.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
               onClick={() => {
-                if (!window.confirm('このスコープ囲みを削除しますか？')) return;
+                if (!window.confirm('この囲みを削除しますか？')) return;
                 setSelectedScopeId(null);
                 void onDeleteScope(selectedScope.id);
               }}
@@ -2255,6 +2161,8 @@ export function ObjectMapCanvas({
         </div>
       )}
 
+      </div>
+
       {/* ===== mermaidから生成ダイアログ ===== */}
       <Dialog
         open={showMermaidImport}
@@ -2262,7 +2170,7 @@ export function ObjectMapCanvas({
           if (!open && !mermaidImporting) setShowMermaidImport(false);
         }}
       >
-        <DialogContent className="max-w-2xl bg-white">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle className="text-gray-900">AIで生成</DialogTitle>
             <DialogDescription className="text-gray-500">

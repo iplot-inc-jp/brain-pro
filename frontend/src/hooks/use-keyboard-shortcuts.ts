@@ -50,6 +50,8 @@ function eventKey(e: KeyboardEvent): string {
   if (key === ' ' || key === 'spacebar') return 'space'
   if (key === 'esc') return 'escape'
   if (key === 'del') return 'delete'
+  // Shift を押しながらの「/」は、多くのキーボードで '?' として届く
+  if (key === '?') return '/'
   return key
 }
 

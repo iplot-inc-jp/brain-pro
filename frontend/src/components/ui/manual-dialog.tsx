@@ -3,6 +3,7 @@
 import * as React from 'react'
 import { BookOpen } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useHeaderMenuItem } from '@/components/ui/header-menu'
 import {
   Dialog,
   DialogContent,
@@ -24,7 +25,7 @@ export interface ManualButtonProps {
 }
 
 /**
- * 「マニュアルを見る」アウトラインボタン。
+ * 「マニュアルを見る」ボタン。ページのヘッダーの中では「使い方」メニューの1項目になる。
  * クリックで該当機能のマニュアル(目的・操作動画・簡易図解・手順)をモーダル表示します。
  * feature が未登録の場合は何も描画しません。
  */
@@ -34,20 +35,26 @@ export function ManualButton({
   className,
 }: ManualButtonProps) {
   const entry = getManualEntry(feature)
+  const [open, setOpen] = React.useState(false)
+  const inMenu = useHeaderMenuItem(
+    entry ? { menu: 'help', label, icon: BookOpen, onSelect: () => setOpen(true), order: 1 } : null,
+  )
   if (!entry) return null
 
   const { title, purpose, steps, Illustration } = entry
   const media = guideMediaOf(feature)
 
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className={className}>
-          <BookOpen className="mr-1.5 h-4 w-4" aria-hidden="true" />
-          {label}
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-2xl bg-white text-slate-900">
+    <Dialog open={open} onOpenChange={setOpen}>
+      {!inMenu && (
+        <DialogTrigger asChild>
+          <Button variant="outline" size="sm" className={className}>
+            <BookOpen className="mr-1.5 h-4 w-4" aria-hidden="true" />
+            {label}
+          </Button>
+        </DialogTrigger>
+      )}
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle style={{ color: '#050f3e' }}>{title}</DialogTitle>
         </DialogHeader>

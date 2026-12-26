@@ -8,7 +8,7 @@
  *   ステータス（開催中/休止 トグル）・対象ステークホルダー（チップ）・対象領域（チップ）。
  * - 行クリック → 全項目の編集モーダル。新規作成・削除（confirm）。
  * - 主催・対象は Stakeholder マスタ（GET /api/projects/:projectId/stakeholders）から選択。
- * - 対象領域は SubProject マスタ（領域→サブ領域の入れ子チェックボックス）から複数選択。
+ * - 対象領域は SubProject マスタ（領域→サブ領域の入れ子）から複数選択。
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -18,8 +18,7 @@ import {
   Loader2,
   Plus,
   Trash2,
-  X,
-  Save,
+    Save,
   Users,
   Crown,
   CalendarClock,
@@ -28,7 +27,6 @@ import {
   ExternalLink,
   ShieldAlert,
   FolderTree,
-  CornerDownRight,
 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -50,8 +48,9 @@ import {
   setMeetingStakeholders,
   setMeetingSubProjects,
   listStakeholders,
-  orderDomainTree,
 } from '@/lib/stakeholders';
+import { PickField, PickManyField } from '@/components/ui/pick-field';
+import { stakeholderOptions, treeOptions } from '@/lib/pick-options';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
 import { GoogleShareGuide } from '@/components/google/GoogleShareGuide';
 import {
@@ -63,6 +62,7 @@ import {
   riskLifecycle,
   type Risk,
 } from '@/lib/risks';
+import { RecordModal, primaryButton, subtleButton, useGuardedClose } from '@/components/records/record-modal';
 
 // 形式の選択肢（schema 上は自由文字列だが UI では3択 + 未設定）。
 const FORMAT_OPTIONS = ['対面', 'オンライン', 'ハイブリッド'] as const;
@@ -233,12 +233,6 @@ export default function MeetingsPage() {
     [subProjects],
   );
 
-  // 領域→サブ領域の入れ子順（親→子、循環は orderDomainTree がガード）。
-  const subProjectTree = useMemo(
-    () => orderDomainTree(subProjects),
-    [subProjects],
-  );
-
   /** 領域チップの title 用：「親領域 > サブ領域」のパス表記。 */
   const subProjectPath = useCallback(
     (sp: SubProjectMaster): string => {
@@ -305,6 +299,7 @@ export default function MeetingsPage() {
     setModalOpen(false);
     setEditId(null);
   };
+  const tryClose = useGuardedClose(modalOpen, draft, closeModal);
 
   const handleSave = async () => {
     const input = draftToInput(draft);
@@ -368,22 +363,6 @@ export default function MeetingsPage() {
 
   const setDraftField = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
-
-  const toggleDraftStakeholder = (id: string) =>
-    setDraft((prev) => ({
-      ...prev,
-      stakeholderIds: prev.stakeholderIds.includes(id)
-        ? prev.stakeholderIds.filter((x) => x !== id)
-        : [...prev.stakeholderIds, id],
-    }));
-
-  const toggleDraftSubProject = (id: string) =>
-    setDraft((prev) => ({
-      ...prev,
-      subProjectIds: prev.subProjectIds.includes(id)
-        ? prev.subProjectIds.filter((x) => x !== id)
-        : [...prev.subProjectIds, id],
-    }));
 
   return (
     <div className="space-y-6">
@@ -759,460 +738,326 @@ export default function MeetingsPage() {
 
       {/* 編集／追加モーダル（全項目） */}
       {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={closeModal}
-        >
-          <div
-            className="max-h-[88vh] w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
-              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#050f3e]">
-                <CalendarClock className="h-4 w-4 text-blue-600" />
-                {editId ? `${draft.name || '（無題）'} を編集` : '会議体を追加'}
-              </h3>
-              <button
-                type="button"
-                onClick={closeModal}
-                className="rounded p-1 text-gray-500 hover:bg-gray-100"
-                aria-label="閉じる"
-              >
-                <X className="h-4 w-4" />
+        <RecordModal
+          wide
+          title={editId ? `${draft.name || '（無題）'} を編集` : '会議体を追加'}
+          icon={<CalendarClock className="h-4 w-4 flex-shrink-0 text-blue-600" />}
+          onClose={tryClose}
+          footer={
+            <>
+              {modalError && <p role="alert" className="mr-auto text-sm text-rose-600">{modalError}</p>}
+              <button type="button" onClick={tryClose} className={subtleButton}>キャンセル</button>
+              <button type="button" onClick={handleSave} disabled={saving} className={primaryButton}>
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                保存
               </button>
+            </>
+          }
+        >
+            {/* 会議名 */}
+            <Field label="会議名" required>
+              <input
+                type="text"
+                value={draft.name}
+                onChange={(e) => setDraftField('name', e.target.value)}
+                placeholder="例：定例ステアリングコミッティ"
+                className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </Field>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="目的">
+                <textarea
+                  value={draft.purpose}
+                  onChange={(e) => setDraftField('purpose', e.target.value)}
+                  rows={2}
+                  placeholder="何のための会議か"
+                  className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </Field>
+              <Field label="ゴール・アウトプット">
+                <textarea
+                  value={draft.goal}
+                  onChange={(e) => setDraftField('goal', e.target.value)}
+                  rows={2}
+                  placeholder="会議の終わりに何が決まっている状態か"
+                  className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </Field>
             </div>
 
-            <div className="max-h-[66vh] space-y-3 overflow-auto px-5 py-4">
-              {/* 会議名 */}
-              <Field label="会議名" required>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="頻度">
                 <input
                   type="text"
-                  value={draft.name}
-                  onChange={(e) => setDraftField('name', e.target.value)}
-                  placeholder="例：定例ステアリングコミッティ"
+                  value={draft.frequency}
+                  onChange={(e) => setDraftField('frequency', e.target.value)}
+                  placeholder="例：週次／隔週／月次"
                   className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </Field>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="目的">
-                  <textarea
-                    value={draft.purpose}
-                    onChange={(e) => setDraftField('purpose', e.target.value)}
-                    rows={2}
-                    placeholder="何のための会議か"
-                    className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </Field>
-                <Field label="ゴール・アウトプット">
-                  <textarea
-                    value={draft.goal}
-                    onChange={(e) => setDraftField('goal', e.target.value)}
-                    rows={2}
-                    placeholder="会議の終わりに何が決まっている状態か"
-                    className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </Field>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="頻度">
-                  <input
-                    type="text"
-                    value={draft.frequency}
-                    onChange={(e) => setDraftField('frequency', e.target.value)}
-                    placeholder="例：週次／隔週／月次"
-                    className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </Field>
-                <Field label="曜日・時間">
-                  <input
-                    type="text"
-                    value={draft.dayTime}
-                    onChange={(e) => setDraftField('dayTime', e.target.value)}
-                    placeholder="例：毎週月曜 10:00"
-                    className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </Field>
-                <Field label="所要時間（分）">
-                  <input
-                    type="number"
-                    min={0}
-                    value={draft.durationMinutes}
-                    onChange={(e) =>
-                      setDraftField('durationMinutes', e.target.value)
-                    }
-                    placeholder="例：60"
-                    className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </Field>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="形式">
-                  <select
-                    value={draft.format}
-                    onChange={(e) => setDraftField('format', e.target.value)}
-                    className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  >
-                    <option value="">（未設定）</option>
-                    {FORMAT_OPTIONS.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <div className="sm:col-span-2">
-                  <Field label="場所 / 会議URL">
-                    <input
-                      type="text"
-                      value={draft.locationUrl}
-                      onChange={(e) =>
-                        setDraftField('locationUrl', e.target.value)
-                      }
-                      placeholder="例：本社3F会議室A / https://meet.example.com/..."
-                      className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                    />
-                  </Field>
-                </div>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="主催（ファシリテーター）">
-                  <select
-                    value={draft.ownerStakeholderId}
-                    onChange={(e) =>
-                      setDraftField('ownerStakeholderId', e.target.value)
-                    }
-                    className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  >
-                    <option value="">
-                      {stakeholders.length > 0
-                        ? '（未設定）'
-                        : '（ステークホルダー未登録）'}
-                    </option>
-                    {stakeholders.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                        {s.affiliation ? `（${s.affiliation}）` : ''}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="議事録担当">
-                  <input
-                    type="text"
-                    value={draft.minutesOwner}
-                    onChange={(e) =>
-                      setDraftField('minutesOwner', e.target.value)
-                    }
-                    placeholder="議事録担当"
-                    className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </Field>
-                <Field label="意思決定者">
-                  <input
-                    type="text"
-                    value={draft.decisionMaker}
-                    onChange={(e) =>
-                      setDraftField('decisionMaker', e.target.value)
-                    }
-                    placeholder="意思決定者"
-                    className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                </Field>
-              </div>
-
-              {/* ステータス */}
-              <Field label="ステータス">
-                <div className="flex gap-2">
-                  {(
-                    [
-                      { value: 'ACTIVE', label: '開催中' },
-                      { value: 'SUSPENDED', label: '休止' },
-                    ] as const
-                  ).map((o) => (
-                    <button
-                      key={o.value}
-                      type="button"
-                      onClick={() => setDraftField('status', o.value)}
-                      className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                        draft.status === o.value
-                          ? o.value === 'ACTIVE'
-                            ? 'border-emerald-400 bg-emerald-50 text-emerald-700'
-                            : 'border-gray-400 bg-gray-100 text-gray-700'
-                          : 'border-gray-200 bg-white text-gray-400 hover:bg-gray-50'
-                      }`}
-                    >
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
+              <Field label="曜日・時間">
+                <input
+                  type="text"
+                  value={draft.dayTime}
+                  onChange={(e) => setDraftField('dayTime', e.target.value)}
+                  placeholder="例：毎週月曜 10:00"
+                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
               </Field>
-
-              {/* 対象ステークホルダー（複数選択） */}
-              <Field label="対象ステークホルダー">
-                {stakeholders.length === 0 ? (
-                  <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-700">
-                    ステークホルダーが未登録です。
-                    <Link
-                      href={`/dashboard/projects/${projectId}/stakeholder-management`}
-                      className="ml-1 font-medium underline"
-                    >
-                      ステークホルダーマネジメント
-                    </Link>
-                    で関係者を登録すると選択できます。
-                  </p>
-                ) : (
-                  <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-md border border-gray-200 p-1.5">
-                    {stakeholders.map((s) => {
-                      const checked = draft.stakeholderIds.includes(s.id);
-                      return (
-                        <label
-                          key={s.id}
-                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-gray-50"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleDraftStakeholder(s.id)}
-                            className="h-3.5 w-3.5"
-                          />
-                          <span className="flex-1 text-gray-800">{s.name}</span>
-                          {s.affiliation && (
-                            <span className="text-[10px] text-gray-400">
-                              {s.affiliation}
-                            </span>
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-                {draft.stakeholderIds.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {draft.stakeholderIds.map((sid) => (
-                      <span
-                        key={sid}
-                        className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] text-blue-800"
-                      >
-                        {stakeholderById.get(sid)?.name ?? '（不明）'}
-                        <button
-                          type="button"
-                          onClick={() => toggleDraftStakeholder(sid)}
-                          className="text-blue-500 hover:text-blue-800"
-                          aria-label="外す"
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </Field>
-
-              {/* 対象領域（領域→サブ領域の入れ子チェックボックスで複数選択） */}
-              <Field label="対象領域">
-                {subProjects.length === 0 ? (
-                  <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-700">
-                    領域が未登録です。
-                    <Link
-                      href={`/dashboard/projects/${projectId}/domains`}
-                      className="ml-1 font-medium underline"
-                    >
-                      領域
-                    </Link>
-                    で領域・サブ領域を登録すると選択できます。
-                  </p>
-                ) : (
-                  <div className="max-h-44 space-y-0.5 overflow-y-auto rounded-md border border-gray-200 p-1.5">
-                    {subProjectTree.map(({ row: sp, depth }) => {
-                      const checked = draft.subProjectIds.includes(sp.id);
-                      return (
-                        <label
-                          key={sp.id}
-                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-gray-50"
-                          style={{ paddingLeft: `${8 + depth * 20}px` }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleDraftSubProject(sp.id)}
-                            className="h-3.5 w-3.5"
-                          />
-                          {depth > 0 ? (
-                            <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                          ) : (
-                            <FolderTree className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
-                          )}
-                          <span
-                            className={`flex-1 ${
-                              depth > 0
-                                ? 'text-gray-700'
-                                : 'font-medium text-gray-800'
-                            }`}
-                          >
-                            {sp.name}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
-                {draft.subProjectIds.length > 0 && (
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {draft.subProjectIds.map((spid) => {
-                      const sp = subProjectById.get(spid);
-                      return (
-                        <span
-                          key={spid}
-                          className="inline-flex items-center gap-1 rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] text-indigo-800"
-                          title={sp ? subProjectPath(sp) : undefined}
-                        >
-                          {sp?.name ?? '（不明）'}
-                          <button
-                            type="button"
-                            onClick={() => toggleDraftSubProject(spid)}
-                            className="text-indigo-500 hover:text-indigo-800"
-                            aria-label="外す"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      );
-                    })}
-                  </div>
-                )}
-              </Field>
-
-              {/* レビュー対象リスク（Risk.reviewMeetingId の逆引き、読み取り専用） */}
-              {editId && (
-                <Field label="レビュー対象リスク">
-                  {(() => {
-                    const reviewRisks = risksByMeeting.get(editId) ?? [];
-                    if (reviewRisks.length === 0) {
-                      return (
-                        <p className="text-xs text-gray-400">
-                          この会議をレビュー会議に設定しているリスクはありません。
-                          紐付けは
-                          <Link
-                            href={`/dashboard/projects/${projectId}/risk-management`}
-                            className="mx-1 font-medium text-blue-600 hover:underline"
-                          >
-                            リスクマネジメント
-                          </Link>
-                          の各リスク編集（レビュー会議）から行います。
-                        </p>
-                      );
-                    }
-                    return (
-                      <ul className="space-y-1 rounded-md border border-gray-200 p-2">
-                        {reviewRisks.map((r) => {
-                          const score = riskScore(
-                            r.probabilityScore,
-                            r.impactScore,
-                          );
-                          const lc = lifecycleMeta(riskLifecycle(r));
-                          return (
-                            <li
-                              key={r.id}
-                              className="flex items-center gap-2 text-xs"
-                            >
-                              {score != null ? (
-                                <span
-                                  className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${scoreBandBadgeClasses[scoreBand(score)]}`}
-                                  title="スコア（確率×影響）"
-                                >
-                                  {score}
-                                </span>
-                              ) : (
-                                <span className="inline-flex shrink-0 rounded-full border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-400">
-                                  未評価
-                                </span>
-                              )}
-                              <span
-                                className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${lc.chip}`}
-                              >
-                                {lc.label}
-                              </span>
-                              <Link
-                                href={`/dashboard/projects/${projectId}/risk-management`}
-                                className="inline-flex min-w-0 items-center gap-1 text-blue-600 hover:underline"
-                                title="リスクマネジメントで開く"
-                              >
-                                <ShieldAlert className="h-3 w-3 shrink-0" />
-                                <span className="truncate">{riskName(r)}</span>
-                                <ExternalLink className="h-3 w-3 shrink-0" />
-                              </Link>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    );
-                  })()}
-                </Field>
-              )}
-
-              <Field label="アジェンダ雛形">
-                <textarea
-                  value={draft.agendaTemplate}
+              <Field label="所要時間（分）">
+                <input
+                  type="number"
+                  min={0}
+                  value={draft.durationMinutes}
                   onChange={(e) =>
-                    setDraftField('agendaTemplate', e.target.value)
+                    setDraftField('durationMinutes', e.target.value)
                   }
-                  rows={3}
-                  placeholder={'1. 前回からの進捗\n2. 課題・リスク\n3. 次アクション'}
-                  className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  placeholder="例：60"
+                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </Field>
-              <Field label="事前資料">
-                <textarea
-                  value={draft.preMaterials}
-                  onChange={(e) => setDraftField('preMaterials', e.target.value)}
-                  rows={2}
-                  placeholder="事前に共有しておく資料・準備"
-                  className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </Field>
-              <Field label="備考">
-                <textarea
-                  value={draft.note}
-                  onChange={(e) => setDraftField('note', e.target.value)}
-                  rows={2}
-                  placeholder="備考"
-                  className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
-              </Field>
+            </div>
 
-              {modalError && (
-                <p className="text-xs text-rose-600">{modalError}</p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="形式">
+                <select
+                  value={draft.format}
+                  onChange={(e) => setDraftField('format', e.target.value)}
+                  className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  <option value="">（未設定）</option>
+                  {FORMAT_OPTIONS.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="場所 / 会議URL">
+                  <input
+                    type="text"
+                    value={draft.locationUrl}
+                    onChange={(e) =>
+                      setDraftField('locationUrl', e.target.value)
+                    }
+                    placeholder="例：本社3F会議室A / https://meet.example.com/..."
+                    className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </Field>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="主催（ファシリテーター）">
+                <PickField
+                  label="主催"
+                  options={stakeholderOptions(stakeholders)}
+                  value={draft.ownerStakeholderId}
+                  onChange={(id) => setDraftField('ownerStakeholderId', id)}
+                  emptyLabel={
+                    stakeholders.length > 0
+                      ? '（未設定）'
+                      : '（ステークホルダー未登録）'
+                  }
+                />
+              </Field>
+              <Field label="議事録担当">
+                <input
+                  type="text"
+                  value={draft.minutesOwner}
+                  onChange={(e) =>
+                    setDraftField('minutesOwner', e.target.value)
+                  }
+                  placeholder="議事録担当"
+                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </Field>
+              <Field label="意思決定者">
+                <input
+                  type="text"
+                  value={draft.decisionMaker}
+                  onChange={(e) =>
+                    setDraftField('decisionMaker', e.target.value)
+                  }
+                  placeholder="意思決定者"
+                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                />
+              </Field>
+            </div>
+
+            {/* ステータス */}
+            <Field label="ステータス">
+              <div className="flex gap-2">
+                {(
+                  [
+                    { value: 'ACTIVE', label: '開催中' },
+                    { value: 'SUSPENDED', label: '休止' },
+                  ] as const
+                ).map((o) => (
+                  <button
+                    key={o.value}
+                    type="button"
+                    onClick={() => setDraftField('status', o.value)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      draft.status === o.value
+                        ? o.value === 'ACTIVE'
+                          ? 'border-emerald-400 bg-emerald-50 text-emerald-700'
+                          : 'border-gray-400 bg-gray-100 text-gray-700'
+                        : 'border-gray-200 bg-white text-gray-400 hover:bg-gray-50'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+            </Field>
+
+            {/* 対象ステークホルダー（複数選択） */}
+            <Field label="対象ステークホルダー">
+              {stakeholders.length === 0 ? (
+                <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-700">
+                  ステークホルダーが未登録です。
+                  <Link
+                    href={`/dashboard/projects/${projectId}/stakeholder-management`}
+                    className="ml-1 font-medium underline"
+                  >
+                    ステークホルダーマネジメント
+                  </Link>
+                  で関係者を登録すると選択できます。
+                </p>
+              ) : (
+                <PickManyField
+                  label="対象ステークホルダー"
+                  options={stakeholderOptions(stakeholders)}
+                  values={draft.stakeholderIds}
+                  onChange={(ids) => setDraftField('stakeholderIds', ids)}
+                />
               )}
-            </div>
+            </Field>
 
-            <div className="flex items-center justify-end gap-2 border-t border-gray-200 px-5 py-3">
-              <button
-                type="button"
-                onClick={closeModal}
-                className="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving}
-                className="flex items-center gap-1.5 rounded-md bg-[#050f3e] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                保存
-              </button>
-            </div>
-          </div>
-        </div>
+            {/* 対象領域（領域→サブ領域の入れ子から複数選択） */}
+            <Field label="対象領域">
+              {subProjects.length === 0 ? (
+                <p className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-700">
+                  領域が未登録です。
+                  <Link
+                    href={`/dashboard/projects/${projectId}/domains`}
+                    className="ml-1 font-medium underline"
+                  >
+                    領域
+                  </Link>
+                  で領域・サブ領域を登録すると選択できます。
+                </p>
+              ) : (
+                <PickManyField
+                  label="対象領域"
+                  options={treeOptions(subProjects)}
+                  values={draft.subProjectIds}
+                  onChange={(ids) => setDraftField('subProjectIds', ids)}
+                />
+              )}
+            </Field>
+
+            {/* レビュー対象リスク（Risk.reviewMeetingId の逆引き、読み取り専用） */}
+            {editId && (
+              <Field label="レビュー対象リスク">
+                {(() => {
+                  const reviewRisks = risksByMeeting.get(editId) ?? [];
+                  if (reviewRisks.length === 0) {
+                    return (
+                      <p className="text-xs text-gray-400">
+                        この会議をレビュー会議に設定しているリスクはありません。
+                        紐付けは
+                        <Link
+                          href={`/dashboard/projects/${projectId}/risk-management`}
+                          className="mx-1 font-medium text-blue-600 hover:underline"
+                        >
+                          リスクマネジメント
+                        </Link>
+                        の各リスク編集（レビュー会議）から行います。
+                      </p>
+                    );
+                  }
+                  return (
+                    <ul className="space-y-1 rounded-md border border-gray-200 p-2">
+                      {reviewRisks.map((r) => {
+                        const score = riskScore(
+                          r.probabilityScore,
+                          r.impactScore,
+                        );
+                        const lc = lifecycleMeta(riskLifecycle(r));
+                        return (
+                          <li
+                            key={r.id}
+                            className="flex items-center gap-2 text-xs"
+                          >
+                            {score != null ? (
+                              <span
+                                className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${scoreBandBadgeClasses[scoreBand(score)]}`}
+                                title="スコア（確率×影響）"
+                              >
+                                {score}
+                              </span>
+                            ) : (
+                              <span className="inline-flex shrink-0 rounded-full border border-gray-200 bg-gray-50 px-1.5 py-0.5 text-[10px] text-gray-400">
+                                未評価
+                              </span>
+                            )}
+                            <span
+                              className={`inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${lc.chip}`}
+                            >
+                              {lc.label}
+                            </span>
+                            <Link
+                              href={`/dashboard/projects/${projectId}/risk-management`}
+                              className="inline-flex min-w-0 items-center gap-1 text-blue-600 hover:underline"
+                              title="リスクマネジメントで開く"
+                            >
+                              <ShieldAlert className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{riskName(r)}</span>
+                              <ExternalLink className="h-3 w-3 shrink-0" />
+                            </Link>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  );
+                })()}
+              </Field>
+            )}
+
+            <Field label="アジェンダ雛形">
+              <textarea
+                value={draft.agendaTemplate}
+                onChange={(e) =>
+                  setDraftField('agendaTemplate', e.target.value)
+                }
+                rows={3}
+                placeholder={'1. 前回からの進捗\n2. 課題・リスク\n3. 次アクション'}
+                className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </Field>
+            <Field label="事前資料">
+              <textarea
+                value={draft.preMaterials}
+                onChange={(e) => setDraftField('preMaterials', e.target.value)}
+                rows={2}
+                placeholder="事前に共有しておく資料・準備"
+                className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </Field>
+            <Field label="備考">
+              <textarea
+                value={draft.note}
+                onChange={(e) => setDraftField('note', e.target.value)}
+                rows={2}
+                placeholder="備考"
+                className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+            </Field>
+        </RecordModal>
       )}
       </EditGate>
     </div>

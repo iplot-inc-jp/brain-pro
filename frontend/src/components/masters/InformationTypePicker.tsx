@@ -2,7 +2,7 @@
 
 /**
  * INPUT/OUTPUT（情報種別=InformationType）を選ぶ共通ピッカー。
- * - 既存の INPUT/OUTPUT を select で選べる。
+ * - 既存の INPUT/OUTPUT を、検索できるモーダルから選べる。
  * - 「＋」ボタンからその場で新規追加（informationTypeApi.create）→ 作成したものを即選択。
  * IO を選ぶ箇所（データカタログ・業務フロー編集・DFD 等）で共通利用する。
  */
@@ -26,15 +26,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Plus, Loader2 } from 'lucide-react';
+import { PickField } from '@/components/ui/pick-field';
 import {
   informationTypeApi,
-  INFORMATION_CATEGORY_LABELS,
   INFORMATION_CATEGORY_OPTIONS,
   type InformationType,
   type InformationCategory,
 } from '@/lib/dfd';
-
-const NONE = '__none__';
+import { informationTypeOptions, textOptions } from '@/lib/pick-options';
 
 interface InformationTypePickerProps {
   projectId: string;
@@ -57,7 +56,6 @@ interface InformationTypePickerProps {
   /** 「未設定」を選べるようにするか（既定 true） */
   allowNone?: boolean;
   noneLabel?: string;
-  triggerClassName?: string;
   /**
    * value/onChange で扱う値の種別（既定 'id'）。
    * - 'id': 従来動作（InformationType の ID で選択・新規作成時も ID を返す）
@@ -76,7 +74,6 @@ export function InformationTypePicker({
   disabled,
   allowNone = true,
   noneLabel = '— 未設定 —',
-  triggerClassName = 'h-8 bg-white border-gray-300 text-gray-900 text-sm',
   valueMode = 'id',
 }: InformationTypePickerProps) {
   const [open, setOpen] = useState(false);
@@ -115,46 +112,25 @@ export function InformationTypePicker({
     }
   };
 
-  // valueMode='name' のとき select の option 値は種別「名前」を使う。
-  // 既存のフリーテキスト値が一覧に無い場合でも選択表示が消えないよう、補助 option を足す。
-  const byName = valueMode === 'name';
-  const optionValueOf = (it: InformationType) => (byName ? it.name : it.id);
-  // name-mode では option 値が「名前」になるため、同名種別が複数あると Radix の
-  // value が衝突して選択が曖昧になる。名前単位で先勝ちで一意化する（id-mode は id で一意なのでそのまま）。
-  const optionItems = byName
-    ? informationTypes.filter(
-        (it, i) =>
-          informationTypes.findIndex((o) => o.name === it.name) === i,
-      )
-    : informationTypes;
-  const currentInList =
-    value == null ||
-    optionItems.some((it) => optionValueOf(it) === value);
+  // valueMode='name' は名前が値になる。同じ名前は1つにまとめ、マスタに無い昔の値（自由入力）も残す。
+  const all = informationTypeOptions(informationTypes);
+  const options =
+    valueMode === 'name'
+      ? textOptions(informationTypes.map((it) => it.name), value).map((o) => ({ ...o, sub: all.find((a) => a.label === o.label)?.sub }))
+      : all;
 
   return (
     <div className="flex items-center gap-1">
-      <Select
-        value={value ?? NONE}
-        onValueChange={(v) => onChange(v === NONE ? null : v)}
+      <PickField
+        label="INPUT/OUTPUT"
+        options={options}
+        value={value ?? ''}
+        onChange={(v) => onChange(v || null)}
+        emptyLabel={allowNone ? noneLabel : undefined}
+        placeholder={noneLabel}
         disabled={disabled}
-      >
-        <SelectTrigger className={triggerClassName}>
-          <SelectValue placeholder={noneLabel} />
-        </SelectTrigger>
-        <SelectContent className="bg-white">
-          {allowNone && <SelectItem value={NONE}>{noneLabel}</SelectItem>}
-          {/* 一覧に無い既存値（マスタ未登録の自由入力名など）も選択肢として残す。
-              Radix Select は value="" を許可しないため、空文字は補助 option を出さない。 */}
-          {!currentInList && value && (
-            <SelectItem value={value}>{value}</SelectItem>
-          )}
-          {optionItems.map((it) => (
-            <SelectItem key={it.id} value={optionValueOf(it)}>
-              {it.name}（{INFORMATION_CATEGORY_LABELS[it.category]}）
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        className="flex-1"
+      />
 
       <Button
         type="button"

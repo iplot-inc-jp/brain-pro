@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { PanelResizer } from '@/components/ui/panel-resizer'
 import { cn } from '@/lib/utils'
 import type {
   KnowledgeNode,
@@ -119,7 +120,9 @@ function PanelShell({
   onClose: () => void
 }) {
   return (
-    <div className="absolute right-0 top-0 z-20 h-full w-80 max-w-[85vw] border-l bg-white shadow-xl flex flex-col">
+    // 広い画面では図の右、狭い画面では図の下に並べる（図のズームなどに重ねない）
+    <aside aria-label="詳細" className="relative flex h-1/2 w-full shrink-0 flex-col border-t border-gray-200 bg-white lg:h-full lg:w-[var(--panel-w,20rem)] lg:border-l lg:border-t-0">
+      <PanelResizer />
       <div className="flex items-center justify-between border-b px-3 py-2.5">
         <span className="text-sm font-semibold text-foreground">詳細</span>
         <button
@@ -133,7 +136,7 @@ function PanelShell({
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 space-y-4">
         {children}
       </div>
-    </div>
+    </aside>
   )
 }
 

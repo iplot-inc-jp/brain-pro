@@ -48,4 +48,13 @@ describe('自動生成した DFD ノードの後始末', () => {
     expect(ids(db)).toEqual(['d-f1', 'd-f2', 'd-f3', 'd-hand', 'd-ext', 'd-n2', 'd-hand2']);
     expect(db.rows('nodeAttachment')).toEqual([]);
   });
+
+  it('追加の図は手で描く図なので、写したノードも消さずに参照だけ外す', async () => {
+    const db = setup();
+    db.seed('dfdDiagram', { id: 'x', projectId: 'p', flowId: null, isExtra: true });
+    db.seed('dfdNode', { id: 'x-f1', diagramId: 'x', kind: 'FUNCTION', label: '受注', refFlowId: 'f1' });
+    await new PrismaBusinessFlowRepository(db as any).delete('f1');
+    expect(ids(db)).toEqual(['d-f3', 'd-hand', 'd-ext', 'x-f1']);
+    expect(db.row('dfdNode', 'x-f1')).toMatchObject({ refFlowId: null });
+  });
 });

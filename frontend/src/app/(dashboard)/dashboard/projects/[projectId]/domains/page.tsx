@@ -32,7 +32,9 @@ import { Button } from '@/components/ui/button';
 import { EditGate } from '@/components/edit-gate';
 import { useReadOnly } from '@/components/read-only-context';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
+import { PickField } from '@/components/ui/pick-field';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
+import { namedOptions } from '@/lib/pick-options';
 import { countDescendants } from '@/lib/tree-descendants';
 import { useToast } from '@/components/ui/use-toast';
 import {
@@ -333,19 +335,14 @@ export default function DomainsPage() {
           {/* サブ領域の追加 */}
           <div className="flex items-center gap-2">
             <CornerDownRight className="h-4 w-4 shrink-0 text-gray-400" />
-            <select
+            <PickField
+              label="親領域"
+              options={namedOptions(domains)}
               value={newSubParentId}
-              onChange={(e) => setNewSubParentId(e.target.value)}
-              className="rounded border border-gray-300 bg-white px-2 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
-              title="親領域"
-            >
-              <option value="">親領域を選択…</option>
-              {domains.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
+              onChange={setNewSubParentId}
+              emptyLabel="親領域を選択…"
+              className="w-1/3 sm:w-56"
+            />
             <input
               value={newSubName}
               onChange={(e) => setNewSubName(e.target.value)}

@@ -6,11 +6,13 @@ import {
   ErrorNote, Field, RecordModal, SharedFields, inputClass, primaryButton, subtleButton, type SharedDraft,
 } from '@/components/records/record-modal';
 import { useReadOnly } from '@/components/read-only-context';
+import { PickField } from '@/components/ui/pick-field';
 import {
   INQUIRY_KINDS, KIND_META, PRIORITY_META, inquiryApi, statusLabel, statusOptions,
   type Inquiry, type InquiryInput, type InquiryKind, type InquiryPriority, type InquiryStatus,
 } from '@/lib/inquiries';
-import { parseCodes, shortDate } from '@/lib/record-fields';
+import { occurrenceOptions, stakeholderOptions, textOptions } from '@/lib/pick-options';
+import { parseCodes } from '@/lib/record-fields';
 import type { MeetingOccurrence } from '@/lib/meeting-occurrences';
 import type { Stakeholder } from '@/lib/stakeholders';
 
@@ -90,6 +92,7 @@ export function InquiryDialog({
   defaultKind,
   meetings,
   stakeholders,
+  words,
   onSaved,
   onDelete,
   onClose,
@@ -100,6 +103,8 @@ export function InquiryDialog({
   defaultKind: InquiryKind;
   meetings: MeetingOccurrence[];
   stakeholders: Stakeholder[];
+  /** 部署・相手・分類の候補（これまでに使ったもの） */
+  words: Record<'department' | 'person' | 'category', string[]>;
   onSaved: (row: Inquiry) => void;
   onDelete: (row: Inquiry) => void;
   onClose: () => void;
@@ -139,6 +144,20 @@ export function InquiryDialog({
 
   const area = (key: 'body' | 'reason' | 'assumption' | 'answer' | 'response' | 'declineReason', rows = 2) => (
     <textarea value={draft[key]} onChange={(e) => set(key, e.target.value)} rows={rows} className={`${inputClass} resize-y`} />
+  );
+  /** これまでに使った言葉から選ぶ欄。新しい言葉も書ける */
+  const word = (key: keyof typeof words, label: string, placeholder: string) => (
+    <Field label={label}>
+      <PickField
+        label={label}
+        options={textOptions(words[key])}
+        value={draft[key]}
+        onChange={(v) => set(key, v)}
+        emptyLabel="（なし）"
+        placeholder={placeholder}
+        allowNew
+      />
+    </Field>
   );
 
   return (
@@ -208,34 +227,30 @@ export function InquiryDialog({
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="部署"><input list="inquiry-departments" value={draft.department} onChange={(e) => set('department', e.target.value)} placeholder="例：営業部" className={inputClass} /></Field>
-          <Field label="相手の名前"><input list="inquiry-people" value={draft.person} onChange={(e) => set('person', e.target.value)} placeholder="例：山田" className={inputClass} /></Field>
+          {word('department', '部署', '例：営業部')}
+          {word('person', '相手の名前', '例：山田')}
           <Field label="ステークホルダー">
-            <select
+            <PickField
+              label="ステークホルダー"
+              emptyLabel="（結ばない）"
+              options={stakeholderOptions(stakeholders)}
               value={draft.stakeholderId}
-              onChange={(e) => {
-                const hit = stakeholders.find((s) => s.id === e.target.value);
+              onChange={(id) => {
+                const hit = stakeholders.find((s) => s.id === id);
                 setDraft((d) => ({
                   ...d,
-                  stakeholderId: e.target.value,
+                  stakeholderId: id,
                   person: d.person || hit?.name || '',
                   department: d.department || hit?.affiliation || '',
                 }));
               }}
-              className={inputClass}
-            >
-              <option value="">（結ばない）</option>
-              {stakeholders.map((s) => <option key={s.id} value={s.id}>{[s.name, s.affiliation].filter(Boolean).join('／')}</option>)}
-            </select>
+            />
           </Field>
           <Field label="会議">
-            <select value={draft.meetingOccurrenceId} onChange={(e) => set('meetingOccurrenceId', e.target.value)} className={inputClass}>
-              <option value="">（結ばない）</option>
-              {meetings.map((m) => <option key={m.id} value={m.id}>{[shortDate(m.heldAt), m.title].filter(Boolean).join(' ')}</option>)}
-            </select>
+            <PickField label="会議" options={occurrenceOptions(meetings)} value={draft.meetingOccurrenceId} onChange={(v) => set('meetingOccurrenceId', v)} emptyLabel="（結ばない）" />
           </Field>
           <Field label="期限"><input type="date" value={draft.dueDate} onChange={(e) => set('dueDate', e.target.value)} className={inputClass} /></Field>
-          <Field label="分類"><input list="inquiry-categories" value={draft.category} onChange={(e) => set('category', e.target.value)} placeholder="例：受注" className={inputClass} /></Field>
+          {word('category', '分類', '例：受注')}
         </div>
         {!isFeedback && (
           <div className="grid gap-3 sm:grid-cols-[1fr_10rem]">
@@ -245,7 +260,7 @@ export function InquiryDialog({
         )}
         <Field label="対応の内容">{area('response')}</Field>
         {(draft.status === 'DECLINED' || draft.declineReason) && <Field label="見送りの理由">{area('declineReason')}</Field>}
-        <SharedFields draft={draft} set={(key, value) => set(key, value as Draft[typeof key])} />
+        <SharedFields projectId={projectId} disabled={!canEdit} draft={draft} set={(key, value) => set(key, value as Draft[typeof key])} />
       </fieldset>
     </RecordModal>
   );

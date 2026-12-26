@@ -15,6 +15,7 @@ import {
   Search,
 } from 'lucide-react'
 
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
@@ -36,9 +37,9 @@ import {
 export const ACTIVITY_HISTORY_COPY = {
   chat: {
     title: 'チャット履歴',
-    description: 'ipro-dbから届いた会話を、ルームや発言者をまたいで確認できます。',
+    description: '外から届いた会話を、ルームや発言者をまたいで確認できます。',
     emptyTitle: '受信したチャットはまだありません',
-    emptyBody: 'Webhookでチャットを受信すると、ここに新しい順で表示されます。',
+    emptyBody: 'チャットが届くか、会社の「CRM受信箱」でこのプロジェクトに割り当てると、ここに新しい順で表示されます。',
     filterLabel: 'プラットフォーム',
   },
   resource: {
@@ -515,6 +516,9 @@ export function ActivityHistoryView({
                         </span>
                         <span className="mt-1 block text-xs font-medium text-slate-500">
                           {itemSubtitle(item, kind)}
+                          {item.origin === 'crm' && (
+                            <Badge variant="muted" className="ml-2">CRMから</Badge>
+                          )}
                         </span>
                         {kind === 'resource' && item.title && (
                           <span className="mt-2 block line-clamp-2 text-sm leading-6 text-slate-700">

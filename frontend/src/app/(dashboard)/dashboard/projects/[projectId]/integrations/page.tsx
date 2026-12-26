@@ -8,7 +8,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  ChevronLeft,
   Github,
   Plus,
   Loader2,
@@ -21,8 +20,10 @@ import {
   CheckCircle2,
   AlertCircle,
   GitCommit,
-  Sparkles,
 } from 'lucide-react';
+import { CrmInboxLink } from '@/components/crm-inbox/inbox-link';
+import { GoogleConnection } from '@/components/google/GoogleConnection';
+import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
@@ -532,31 +533,18 @@ export default function IntegrationsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-              <Github className="w-7 h-7 text-blue-600" />
-              コード連携（GitHub）
-              <HelpTooltip text="連携したリポジトリのコードをAIが解析し、API・テーブル・ステータス・ロールを抽出して、API×ロール権限表やテーブル状態×ロール（ステータス×ロール）マトリクスへ自動反映します。" />
-            </h1>
-            <p className="text-gray-500 mt-1">
-              ソースコードを解析し、API・テーブル・ステータス・ロールを各マトリクスへ自動反映します。
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="外部連携"
+        description="Google・GitHub・課題管理ツールなどとつなぎます。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+        actions={
           <HowToPanel
             open={howToOpen}
             onOpenChange={setHowToOpen}
+            title="外部連携の使い方"
             steps={[
+              'Google: 招待用アカウントを登録し、そのアドレスをファイルの「共有」に追加すると、読み込めるようになります。',
               'GitHub でトークン（読み取り用の鍵）を作ります。作り方は「リポジトリ連携」を押すと出ます。',
               '「リポジトリ連携」で、リポジトリの名前・ブランチ・トークンを入れて「連携する」を押します。',
               '画面の画像を取り込むだけなら、つないだあと「ページ別スクリーンショット」の「GitHub から取り込む」を押します。',
@@ -571,43 +559,35 @@ export default function IntegrationsPage() {
               { keys: '?', desc: 'この操作方法を開く' },
             ]}
           />
-          {canEdit && (
-            <Button onClick={() => setShowCreate((v) => !v)} className="bg-blue-600 hover:bg-blue-700">
-              <Plus className="h-4 w-4 mr-2" />
-              リポジトリ連携
-            </Button>
-          )}
+        }
+      />
+
+      <GoogleConnection projectId={projectId} />
+      <CrmInboxLink projectId={projectId} />
+
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900">
+            <Github className="h-5 w-5 text-gray-700" aria-hidden="true" />
+            GitHub
+          </h2>
+          <p className="mt-1 text-sm text-gray-600">
+            コードを読んで、API・テーブル・ステータス・ロールの表に反映します。リポジトリの docs/screenshots/ の画像は
+            <Link href={`/dashboard/projects/${projectId}/page-screenshots`} className="text-blue-700 hover:underline">
+              ページ別スクリーンショット
+            </Link>
+            に取り込めます。
+          </p>
         </div>
+        {canEdit && (
+          <Button size="sm" onClick={() => setShowCreate((v) => !v)} className="bg-blue-600 hover:bg-blue-700">
+            <Plus className="mr-1 h-4 w-4" />
+            リポジトリ連携
+          </Button>
+        )}
       </div>
 
       <EditGate dim={false}>
-      {/* 説明バナー */}
-      <Card className="bg-blue-50/50 border-blue-200">
-        <CardContent className="p-4">
-          <div className="flex items-start gap-3">
-            <Sparkles className="h-5 w-5 text-blue-600 flex-shrink-0 mt-0.5" />
-            <div className="text-sm text-gray-700 leading-relaxed">
-              <p className="font-medium text-gray-900 mb-1">コードからマトリクスを自動生成</p>
-              <p>
-                連携したリポジトリのコードから、AIが
-                <span className="font-semibold text-blue-700">API・テーブル・ステータス・ロール</span>
-                を抽出し、<span className="font-semibold">API×ロール</span>権限表や
-                <span className="font-semibold">テーブル状態×ロール</span>マトリクスへ反映します。
-                自動同期を有効にすると、背景エージェントが対象ブランチの commit
-                を監視して、変更を検知するたびに同期を実行します。
-              </p>
-              <p className="mt-1">
-                つなぐと、リポジトリの docs/screenshots/ に置いた画面の画像も
-                <Link href={`/dashboard/projects/${projectId}/page-screenshots`} className="text-blue-700 underline">
-                  ページ別スクリーンショット
-                </Link>
-                に取り込めます。
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* 作成フォーム */}
       {showCreate && (
         <Card className="bg-white border-gray-200">

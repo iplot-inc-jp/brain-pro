@@ -28,8 +28,12 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { CanvasPage, SEGMENTED, ToolButton, segmentClass } from '@/components/ui/canvas-page';
+import { EditPanel, LabelGrid, type EditSection } from '@/components/ui/edit-panel';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
+import { HowToPanel } from '@/components/ui/how-to-panel';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useReadOnly } from '@/components/read-only-context';
 import {
   Plus,
@@ -38,13 +42,9 @@ import {
   Loader2,
   Check,
   Download,
+  Pencil,
   Printer,
-  ChevronUp,
-  ChevronDown,
   Ban,
-  Columns3,
-  Rows3,
-  HelpCircle,
 } from 'lucide-react';
 import {
   overviewMatrixApi,
@@ -97,6 +97,10 @@ const DEFAULT_TAG_OPTIONS: TagOption[] = [
   { key: '△', label: '一部', color: '#d97706' },
   { key: '×', label: '不可', color: '#dc2626' },
 ];
+
+/** 見出しの「非該当」ボタン。ふだんは隠し、その見出しに触れたときだけ出す（タッチ画面では常に出す）。 */
+const BAN_BUTTON =
+  '-mr-4 ml-0.5 rounded p-0.5 text-gray-400 opacity-0 transition-opacity hover:bg-gray-200 hover:text-gray-700 focus-visible:opacity-100 group-hover/head:opacity-100 [@media(hover:none)]:opacity-100 print:hidden';
 
 // ---------------------------------------------------------------------------
 // 初期化ヘルパー
@@ -175,9 +179,11 @@ function csvEscape(value: string): string {
 export function OverviewMatrixEditor({
   matrixId,
   snapshot,
+  backHref,
 }: {
   matrixId: string;
   snapshot: OverviewMatrixSnapshot;
+  backHref: string;
 }) {
   const { canEdit } = useReadOnly();
 
@@ -197,6 +203,11 @@ export function OverviewMatrixEditor({
 
   // インライン編集中のセル（TEXT モード）。
   const [editingCell, setEditingCell] = useState<CellKey | null>(null);
+
+  const hasGrid =
+    axes.filter((a) => a.axisIndex < 2).every((a) => a.items.length > 0);
+  // 行・列・凡例などの設定。ふだんは隠し、表がまだ無いときだけはじめから開く
+  const [settingsOpen, setSettingsOpen] = useState(!hasGrid);
 
   const markDirty = useCallback(() => {
     setDirty(true);
@@ -241,30 +252,24 @@ export function OverviewMatrixEditor({
     markDirty();
   };
 
-  const addItem = (axisIndex: number) => {
-    const id = crypto.randomUUID();
+  const addItems = (axisIndex: number, labels: string[]) => {
+    const added = labels.map((label) => ({
+      id: crypto.randomUUID(),
+      label,
+      order: 0,
+      sourceType: 'FREE',
+      sourceId: null,
+    }));
     setAxes((prev) =>
       prev.map((a) =>
         a.axisIndex === axisIndex
-          ? {
-              ...a,
-              items: [
-                ...a.items,
-                {
-                  id,
-                  label: '',
-                  order: a.items.length,
-                  sourceType: 'FREE',
-                  sourceId: null,
-                },
-              ],
-            }
+          ? { ...a, items: [...a.items, ...added].map((it, i) => ({ ...it, order: i })) }
           : a,
       ),
     );
     // 第3軸の最初の項目には、いま表に出ている2軸のセルを引き継ぐ
     if (axisIndex === 2 && layerAxis?.items.length === 0) {
-      setCells((prev) => moveCellsToLayer(prev, id));
+      setCells((prev) => moveCellsToLayer(prev, added[0].id));
     }
     markDirty();
   };
@@ -488,10 +493,6 @@ export function OverviewMatrixEditor({
   };
 
   // ---- tagOptions（凡例）編集 ------------------------------------------
-
-  const ensureTagOptions = () => {
-    if (tagOptions.length === 0) setTagOptions(DEFAULT_TAG_OPTIONS);
-  };
 
   const addTagOption = () => {
     setTagOptions((prev) => [...prev, { key: '', label: '', color: '#64748b' }]);
@@ -778,7 +779,7 @@ export function OverviewMatrixEditor({
           type="button"
           onClick={() => grayOutSlice('col', h.colItemId!)}
           title="この列を一括で非該当/該当に切替"
-          className="ml-1 rounded p-0.5 text-gray-300 hover:bg-gray-200 hover:text-gray-600"
+          className={BAN_BUTTON}
         >
           <Ban className="h-3 w-3" />
         </button>
@@ -790,7 +791,7 @@ export function OverviewMatrixEditor({
           type="button"
           onClick={() => grayOutSlice('layer', h.layerItemId!)}
           title="この第3軸スライスを一括で非該当/該当に切替"
-          className="ml-1 rounded p-0.5 text-gray-300 hover:bg-gray-200 hover:text-gray-600"
+          className={BAN_BUTTON}
         >
           <Ban className="h-3 w-3" />
         </button>
@@ -799,494 +800,412 @@ export function OverviewMatrixEditor({
     return null;
   };
 
-  const hasGrid =
-    (rowAxis?.items.length ?? 0) > 0 && (colAxis?.items.length ?? 0) > 0;
+  // ---- 設定（「編集」で開く面） ------------------------------------------
 
-  // ---- JSX --------------------------------------------------------------
-
-  return (
-    <div className="space-y-4">
-      {/* ===== ツールバー ===== */}
-      <div className="space-y-3 rounded-lg border border-gray-200 bg-white p-3">
-        {/* 表名・目的 */}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-          <div className="sm:flex-1">
+  const axisSection = (axis: EditAxis, kind: string): EditSection => ({
+    key: `axis-${axis.axisIndex}`,
+    title: axis.axisIndex === 2 ? kind : `${kind}（${axis.name || '名前なし'}）`,
+    count: axis.items.length,
+    content: (
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+          <label className="flex items-center gap-2">
+            見出し
             <Input
+              value={axis.name}
+              onChange={(e) => updateAxisName(axis.axisIndex, e.target.value)}
+              className="h-8 w-52 bg-white text-sm"
+            />
+          </label>
+          {axis.axisIndex === 2 && (
+            <>
+              <span className="flex items-center gap-2">
+                置く場所
+                <span role="group" aria-label="3つ目の軸を置く場所" className={SEGMENTED}>
+                  {(['COL', 'ROW'] as const).map((side) => (
+                    <button
+                      key={side}
+                      type="button"
+                      aria-pressed={axis.side === side}
+                      onClick={() => updateAxisSide(2, side)}
+                      className={segmentClass(axis.side === side)}
+                    >
+                      {side === 'COL' ? '列を分ける' : '行を分ける'}
+                    </button>
+                  ))}
+                </span>
+              </span>
+              <Button variant="ghost" size="sm" onClick={removeThirdAxis} className="h-8 px-2 text-xs text-red-700">
+                <Trash2 className="mr-1 h-3.5 w-3.5" />
+                この軸をやめる
+              </Button>
+            </>
+          )}
+        </div>
+        <LabelGrid
+          itemName={kind}
+          items={axis.items}
+          onChange={(id, label) => updateItemLabel(axis.axisIndex, id, label)}
+          onAdd={(labels) => addItems(axis.axisIndex, labels)}
+          onRemove={(id) => deleteItem(axis.axisIndex, id)}
+          onMove={(id, dir) => moveItem(axis.axisIndex, id, dir)}
+        />
+      </div>
+    ),
+  });
+
+  const usesTags = cellMode === 'TAGS' || cellMode === 'SYMBOL';
+
+  const sections: EditSection[] = [
+    ...(rowAxis ? [axisSection(rowAxis, '行')] : []),
+    ...(colAxis ? [axisSection(colAxis, '列')] : []),
+    layerAxis
+      ? axisSection(layerAxis, '3つ目の軸')
+      : {
+          key: 'axis-2',
+          title: '3つ目の軸',
+          hint: '使っていません',
+          content: (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
+              行と列に加えて、もう1つの分け方（時期・拠点など）を足せます。
+              <Button variant="outline" size="sm" onClick={() => addThirdAxis('COL')} className="h-8 bg-white text-xs">
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                列を分ける
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => addThirdAxis('ROW')} className="h-8 bg-white text-xs">
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                行を分ける
+              </Button>
+            </div>
+          ),
+        },
+    {
+      key: 'cells',
+      title: 'マスの入れ方',
+      count: usesTags ? tagOptions.length : undefined,
+      content: (
+        <div className="space-y-2">
+          <div role="group" aria-label="マスの入れ方" className={SEGMENTED}>
+            {CELL_MODES.map(({ mode, label }) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={cellMode === mode}
+                onClick={() => changeCellMode(mode)}
+                className={segmentClass(cellMode === mode)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {usesTags && (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(14rem,1fr))] gap-x-3 gap-y-1.5">
+              {tagOptions.map((o, idx) => (
+                <li key={idx} className="flex items-center gap-1.5 rounded border border-gray-200 bg-white px-1.5">
+                  <input
+                    type="color"
+                    value={o.color ?? '#64748b'}
+                    onChange={(e) => updateTagOption(idx, { color: e.target.value })}
+                    className="h-5 w-5 shrink-0 cursor-pointer rounded border-0 bg-transparent p-0"
+                    aria-label={`選択肢 ${idx + 1} の色`}
+                    title="色"
+                  />
+                  <input
+                    value={o.key}
+                    onChange={(e) => updateTagOption(idx, { key: e.target.value })}
+                    aria-label={`選択肢 ${idx + 1} の記号`}
+                    placeholder="記号"
+                    className="h-8 w-14 min-w-0 border-r border-gray-200 bg-transparent text-sm focus:outline-none"
+                  />
+                  <input
+                    value={o.label}
+                    onChange={(e) => updateTagOption(idx, { label: e.target.value })}
+                    aria-label={`選択肢 ${idx + 1} の意味`}
+                    placeholder="意味"
+                    className="h-8 min-w-0 flex-1 bg-transparent text-sm focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => deleteTagOption(idx)}
+                    className="shrink-0 rounded p-0.5 text-gray-500 hover:text-red-600"
+                    aria-label={`選択肢「${o.label || o.key}」を削除`}
+                    title="削除"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              ))}
+              <li>
+                <Button variant="ghost" size="sm" onClick={addTagOption} className="h-8 px-2 text-xs text-blue-700">
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  選択肢を追加
+                </Button>
+              </li>
+            </ul>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'matrix',
+      title: '名前と目的',
+      content: (
+        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="space-y-1">
+            <Label htmlFor="matrix-name" className="text-xs text-gray-600">
+              表の名前
+            </Label>
+            <Input
+              id="matrix-name"
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
                 markDirty();
               }}
-              disabled={!canEdit}
-              placeholder="俯瞰マトリクス名"
-              className="h-9 text-base font-semibold"
+              className="h-9 bg-white text-sm"
             />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="matrix-purpose" className="text-xs text-gray-600">
+              目的
+            </Label>
             <Input
+              id="matrix-purpose"
               value={purpose}
               onChange={(e) => {
                 setPurpose(e.target.value);
                 markDirty();
               }}
-              disabled={!canEdit}
-              placeholder="目的（任意）"
-              className="mt-1.5 h-8 border-transparent bg-transparent text-sm text-gray-500 hover:border-gray-200 focus:bg-white"
+              placeholder="例: 変更の種類ごとに、必要な作業の抜けを防ぐ"
+              className="h-9 bg-white text-sm"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCsvDownload}
-              className="gap-1.5"
-            >
-              <Download className="h-4 w-4" />
-              CSV
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => window.print()}
-              className="gap-1.5"
-            >
-              <Printer className="h-4 w-4" />
-              印刷
-            </Button>
-            {canEdit && (
-              <Button
-                size="sm"
-                onClick={handleSave}
-                disabled={saving}
-                className="gap-1.5 bg-blue-600 hover:bg-blue-700"
-              >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : savedAt && !dirty ? (
-                  <Check className="h-4 w-4" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
-                {saving
-                  ? '保存中...'
-                  : dirty
-                    ? '保存（未保存の変更）'
-                    : savedAt
-                      ? '保存しました'
-                      : '保存'}
-              </Button>
-            )}
-          </div>
         </div>
+      ),
+    },
+  ];
 
-        {/* モード切替 + 軸の追加/削除 */}
-        {canEdit && (
-          <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 pt-2">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-medium text-gray-500">セル:</span>
-              <div className="inline-flex rounded-lg border border-gray-200 p-0.5 text-xs">
-                {CELL_MODES.map(({ mode, label }) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => changeCellMode(mode)}
-                    className={`rounded-md px-2.5 py-1 transition-colors ${
-                      cellMode === mode
-                        ? 'bg-blue-600 text-white'
-                        : 'text-gray-600 hover:bg-gray-100'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
+  // ---- JSX --------------------------------------------------------------
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs font-medium text-gray-500">第3軸:</span>
-              {layerAxis ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={removeThirdAxis}
-                  className="h-7 gap-1 text-xs"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  軸を削除
-                </Button>
-              ) : (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => addThirdAxis('COL')}
-                    className="h-7 gap-1 text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    軸を追加（列）
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => addThirdAxis('ROW')}
-                    className="h-7 gap-1 text-xs"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    軸を追加（行）
-                  </Button>
-                </>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* 凡例（tagOptions）エディタ */}
-        {(cellMode === 'TAGS' || cellMode === 'SYMBOL') && (
-          <div className="space-y-1.5 border-t border-gray-100 pt-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-gray-500">凡例:</span>
-              {canEdit && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    ensureTagOptions();
-                    addTagOption();
-                  }}
-                  className="h-6 gap-1 px-1.5 text-xs text-blue-600"
-                >
-                  <Plus className="h-3 w-3" />
-                  選択肢を追加
-                </Button>
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {tagOptions.map((o, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center gap-1 rounded border border-gray-200 bg-gray-50 px-1.5 py-1"
-                >
-                  <input
-                    type="color"
-                    value={o.color ?? '#64748b'}
-                    disabled={!canEdit}
-                    onChange={(e) => updateTagOption(idx, { color: e.target.value })}
-                    className="h-5 w-5 cursor-pointer rounded border-0 bg-transparent p-0"
-                    title="色"
-                  />
-                  <input
-                    type="text"
-                    value={o.key}
-                    disabled={!canEdit}
-                    onChange={(e) => updateTagOption(idx, { key: e.target.value })}
-                    placeholder="記号"
-                    className="w-12 rounded border border-gray-200 px-1 py-0.5 text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={o.label}
-                    disabled={!canEdit}
-                    onChange={(e) => updateTagOption(idx, { label: e.target.value })}
-                    placeholder="意味"
-                    className="w-20 rounded border border-gray-200 px-1 py-0.5 text-xs"
-                  />
-                  {canEdit && (
-                    <button
-                      type="button"
-                      onClick={() => deleteTagOption(idx)}
-                      className="rounded p-0.5 text-gray-300 hover:text-red-600"
-                      title="削除"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
-              {tagOptions.length === 0 && (
-                <span className="text-xs text-gray-300">
-                  選択肢がありません。「選択肢を追加」で凡例を定義してください。
+  return (
+    <CanvasPage
+      title={
+        <span className="truncate" title={purpose || name}>
+          {name || '名前のない表'}
+        </span>
+      }
+      help={purpose || undefined}
+      backHref={backHref}
+      backLabel="俯瞰思考一覧へ"
+      tabs={
+        usesTags && tagOptions.length > 0 ? (
+          <ul aria-label="記号の意味" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-600">
+            {tagOptions.map((o, i) => (
+              <li key={i} className="whitespace-nowrap">
+                <span className="mr-1 font-bold" style={{ color: o.color ?? '#334155' }}>
+                  {o.key}
                 </span>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      {/* ===== 軸定義パネル ===== */}
-      <div className="grid gap-3 lg:grid-cols-3 print:hidden">
-        {axes.map((axis) => (
-          <Card key={axis.axisIndex} className="bg-white border-gray-200">
-            <CardContent className="space-y-2 p-3">
-              <div className="flex items-center gap-2">
-                <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-semibold text-gray-500">
-                  {axis.axisIndex === 0
-                    ? '行軸'
-                    : axis.axisIndex === 1
-                      ? '列軸'
-                      : '第3軸'}
-                </span>
-                <Input
-                  value={axis.name}
-                  onChange={(e) => updateAxisName(axis.axisIndex, e.target.value)}
-                  disabled={!canEdit}
-                  placeholder="軸名"
-                  className="h-7 text-sm font-medium"
-                />
-              </div>
-
-              {/* 第3軸の結合方向 */}
-              {axis.axisIndex === 2 && canEdit && (
-                <div className="flex items-center gap-1 text-xs">
-                  <span className="text-gray-500">結合:</span>
-                  <button
-                    type="button"
-                    onClick={() => updateAxisSide(2, 'COL')}
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${
-                      axis.side === 'COL'
-                        ? 'border-blue-400 bg-blue-50 text-blue-700'
-                        : 'border-gray-200 text-gray-500'
-                    }`}
-                  >
-                    <Columns3 className="h-3 w-3" />列
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => updateAxisSide(2, 'ROW')}
-                    className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 ${
-                      axis.side === 'ROW'
-                        ? 'border-blue-400 bg-blue-50 text-blue-700'
-                        : 'border-gray-200 text-gray-500'
-                    }`}
-                  >
-                    <Rows3 className="h-3 w-3" />行
-                  </button>
-                </div>
-              )}
-
-              {/* 項目リスト */}
-              <div className="space-y-1">
-                {axis.items.map((it, i) => (
-                  <div key={it.id} className="flex items-center gap-1">
-                    <Input
-                      value={it.label}
-                      onChange={(e) =>
-                        updateItemLabel(axis.axisIndex, it.id, e.target.value)
-                      }
-                      disabled={!canEdit}
-                      placeholder="項目名"
-                      className="h-7 text-xs"
-                    />
-                    {canEdit && (
-                      <div className="flex shrink-0 items-center">
-                        <button
-                          type="button"
-                          onClick={() => moveItem(axis.axisIndex, it.id, -1)}
-                          disabled={i === 0}
-                          className="rounded p-0.5 text-gray-300 hover:text-gray-600 disabled:opacity-30"
-                          title="上へ"
-                        >
-                          <ChevronUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => moveItem(axis.axisIndex, it.id, 1)}
-                          disabled={i === axis.items.length - 1}
-                          className="rounded p-0.5 text-gray-300 hover:text-gray-600 disabled:opacity-30"
-                          title="下へ"
-                        >
-                          <ChevronDown className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteItem(axis.axisIndex, it.id)}
-                          className="rounded p-0.5 text-gray-300 hover:text-red-600"
-                          title="削除"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {canEdit && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => addItem(axis.axisIndex)}
-                  className="h-7 w-full gap-1 text-xs text-blue-600"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  項目を追加
-                </Button>
-              )}
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* ===== マトリクス表 ===== */}
-      <Card className="bg-white border-gray-200 overflow-hidden">
-        <CardContent className="p-0">
-          {!hasGrid ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center">
-              <HelpCircle className="mb-2 h-8 w-8 text-gray-300" />
-              <p className="text-sm text-gray-500">
-                行軸・列軸の項目を追加するとマトリクスが表示されます
-              </p>
-              <p className="mt-1 text-xs text-gray-400">
-                上の軸定義パネルの「項目を追加」から始めましょう
-              </p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="border-collapse text-sm">
-                <thead>
-                  {layout.headerCells.map((hrow, ri) => (
-                    <tr key={ri} className="bg-gray-50">
-                      {hrow.map((h, ci) => (
-                        <th
-                          key={ci}
-                          colSpan={h.colSpan}
-                          rowSpan={h.rowSpan}
-                          className={`border border-gray-200 px-2 py-2 text-xs font-semibold text-gray-700 ${
-                            h.kind === 'corner' || h.kind === 'rowAxisName'
-                              ? 'sticky left-0 z-10 bg-gray-100 text-left'
-                              : 'text-center'
-                          }`}
-                        >
-                          <span className="inline-flex items-center">
-                            {h.label || (
-                              <span className="text-gray-300">（無名）</span>
-                            )}
-                            {headerGrayButton(h)}
-                          </span>
-                        </th>
-                      ))}
-                    </tr>
-                  ))}
-                </thead>
-                <tbody>
-                  {layout.bodyRows.map((brow, ri) => (
-                    <tr key={`${brow.rowItemId}-${ri}`} className="hover:bg-gray-50/40">
-                      {/* 行見出し（rowSpanForRowHeader===0 のときは描かない） */}
-                      {brow.rowSpanForRowHeader > 0 && (
-                        <th
-                          rowSpan={brow.rowSpanForRowHeader}
-                          className="sticky left-0 z-10 border border-gray-200 bg-gray-50 px-2 py-1.5 text-left align-top text-xs font-semibold text-gray-700"
-                        >
-                          <span className="inline-flex items-center">
-                            {brow.rowLabel || (
-                              <span className="text-gray-300">（無名）</span>
-                            )}
-                            {canEdit && (
-                              <button
-                                type="button"
-                                onClick={() => grayOutSlice('row', brow.rowItemId)}
-                                title="この行を一括で非該当/該当に切替"
-                                className="ml-1 rounded p-0.5 text-gray-300 hover:bg-gray-200 hover:text-gray-600"
-                              >
-                                <Ban className="h-3 w-3" />
-                              </button>
-                            )}
-                          </span>
-                        </th>
-                      )}
-                      {/* 3-axis-row の第3軸見出し（2 列目） */}
-                      {brow.layerHeader && (
-                        <th className="border border-gray-200 bg-gray-50/70 px-2 py-1.5 text-left text-xs font-medium text-gray-600">
-                          <span className="inline-flex items-center">
-                            {brow.layerHeader.label || (
-                              <span className="text-gray-300">（無名）</span>
-                            )}
-                            {canEdit && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  grayOutSlice('layer', brow.layerHeader!.layerItemId)
-                                }
-                                title="この第3軸スライスを一括で非該当/該当に切替"
-                                className="ml-1 rounded p-0.5 text-gray-300 hover:bg-gray-200 hover:text-gray-600"
-                              >
-                                <Ban className="h-3 w-3" />
-                              </button>
-                            )}
-                          </span>
-                        </th>
-                      )}
-                      {/* セル */}
-                      {brow.cells.map((ref, ci) => {
-                        const cell = cells[
-                          cellKey(ref.rowItemId, ref.colItemId, ref.layerItemId)
-                        ];
-                        const applicable = cell?.isApplicable ?? true;
-                        return (
-                          <td
-                            key={ci}
-                            className={`relative border border-gray-200 px-1.5 py-1 align-top ${
-                              applicable ? '' : 'bg-gray-100'
-                            }`}
-                            style={{ minWidth: 120 }}
-                          >
-                            {canEdit && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  toggleCellApplicable(
-                                    ref.rowItemId,
-                                    ref.colItemId,
-                                    ref.layerItemId,
-                                  )
-                                }
-                                title={
-                                  applicable
-                                    ? 'このセルを非該当（グレーアウト）にする'
-                                    : 'このセルを該当に戻す'
-                                }
-                                className={`absolute right-0.5 top-0.5 z-[1] rounded p-0.5 ${
-                                  applicable
-                                    ? 'text-gray-200 hover:text-gray-500'
-                                    : 'text-gray-400 hover:text-gray-700'
-                                }`}
-                              >
-                                <Ban className="h-3 w-3" />
-                              </button>
-                            )}
-                            {renderCellBody(
-                              ref.rowItemId,
-                              ref.colItemId,
-                              ref.layerItemId,
-                            )}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                {o.label}
+              </li>
+            ))}
+          </ul>
+        ) : undefined
+      }
+      actions={
+        <>
+          <span className="hidden whitespace-nowrap px-1 text-xs text-gray-500 xl:inline" title={`全${audit.total}マス`}>
+            未記入 {audit.undefinedCount}・非該当 {audit.inapplicableCount}
+          </span>
+          {canEdit && (
+            <ToolButton
+              icon={Pencil}
+              label="編集"
+              showLabel="always"
+              active={settingsOpen}
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen((v) => !v)}
+              title="行・列・選択肢・名前を編集"
+              className="border border-gray-200"
+            />
           )}
-        </CardContent>
-      </Card>
-
-      {/* ===== 監査パネル ===== */}
-      <div className="flex flex-wrap items-center gap-4 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm">
-        <span className="font-medium text-gray-600">空白セル監査</span>
-        <span className="inline-flex items-center gap-1.5 text-amber-700">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" />
-          未定 <strong>{audit.undefinedCount}</strong>
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-gray-500">
-          <span className="inline-block h-2.5 w-2.5 rounded-full bg-gray-300" />
-          非該当 <strong>{audit.inapplicableCount}</strong>
-        </span>
-        <span className="text-xs text-gray-400">/ 全 {audit.total} セル</span>
+          {canEdit && (
+            <Button
+              size="sm"
+              onClick={handleSave}
+              disabled={saving}
+              variant={dirty ? 'default' : 'outline'}
+              title={dirty ? '保存していない変更があります' : undefined}
+              className={`h-8 gap-1.5 px-2.5 text-xs ${dirty ? 'bg-blue-600 hover:bg-blue-700' : ''}`}
+            >
+              {saving ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : savedAt && !dirty ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              {saving ? '保存中' : dirty ? '変更を保存' : savedAt ? '保存しました' : '保存'}
+            </Button>
+          )}
+          <HeaderMenuAction label="CSVで保存" icon={Download} onSelect={handleCsvDownload} />
+          <HeaderMenuAction label="印刷" icon={Printer} onSelect={() => window.print()} />
+          <HowToPanel
+            title="俯瞰マトリクスの使い方"
+            steps={[
+              'マスを押して入れます。記号の表では、押すたびに次の記号へ変わります。',
+              '「編集」を押すと、行・列・3つ目の軸・選択肢・名前の設定がまとめて開きます。',
+              '行や列は、入力して Enter で続けて足せます。表計算の列をコピーして貼り付けると、まとめて入ります。',
+              '当てはまらないマスは、マスや見出しに触れると出る「⊘」で非該当にできます。',
+              '変えたあとは「変更を保存」を押します。',
+            ]}
+          />
+        </>
+      }
+      notice={
+        error ? (
+          <p role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null
+      }
+    >
+      <div className="flex h-full flex-col print:block print:h-auto">
+        {canEdit && settingsOpen && (
+          <EditPanel label="表の設定" sections={sections} onClose={() => setSettingsOpen(false)} />
+        )}
+        <div className="min-h-0 flex-1 overflow-auto print:overflow-visible">
+          {!hasGrid ? (
+            <p className="p-8 text-center text-sm text-gray-600">
+              {canEdit ? '行と列に名前を入れると、ここに表が出ます。' : 'この表には、まだ行と列がありません。'}
+            </p>
+          ) : (
+            <table className="w-full border-separate border-spacing-0 text-sm">
+              <thead className="sticky top-0 z-20">
+                {layout.headerCells.map((hrow, ri) => (
+                  <tr key={ri} className="bg-gray-50">
+                    {hrow.map((h, ci) => (
+                      <th
+                        key={ci}
+                        colSpan={h.colSpan}
+                        rowSpan={h.rowSpan}
+                        className={`group/head border-b border-r border-gray-200 px-2 py-2 text-xs font-semibold text-gray-700 ${
+                          h.kind === 'corner' || h.kind === 'rowAxisName'
+                            ? 'sticky left-0 z-10 bg-gray-100 text-left'
+                            : 'bg-gray-50 text-center'
+                        }`}
+                      >
+                        <span className="inline-flex items-center">
+                          {h.label || (
+                            <span className="text-gray-300">（無名）</span>
+                          )}
+                          {headerGrayButton(h)}
+                        </span>
+                      </th>
+                    ))}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                {layout.bodyRows.map((brow, ri) => (
+                  <tr key={`${brow.rowItemId}-${ri}`} className="hover:bg-gray-50/40">
+                    {/* 行見出し（rowSpanForRowHeader===0 のときは描かない） */}
+                    {brow.rowSpanForRowHeader > 0 && (
+                      <th
+                        rowSpan={brow.rowSpanForRowHeader}
+                        className="group/head sticky left-0 z-10 border-b border-r border-gray-200 bg-gray-50 px-2 py-1.5 text-left align-top text-xs font-semibold text-gray-700"
+                      >
+                        <span className="inline-flex items-center">
+                          {brow.rowLabel || (
+                            <span className="text-gray-300">（無名）</span>
+                          )}
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => grayOutSlice('row', brow.rowItemId)}
+                              title="この行を一括で非該当/該当に切替"
+                              className={BAN_BUTTON}
+                            >
+                              <Ban className="h-3 w-3" />
+                            </button>
+                          )}
+                        </span>
+                      </th>
+                    )}
+                    {/* 3-axis-row の第3軸見出し（2 列目） */}
+                    {brow.layerHeader && (
+                      <th className="group/head border-b border-r border-gray-200 bg-gray-50 px-2 py-1.5 text-left text-xs font-medium text-gray-600">
+                        <span className="inline-flex items-center">
+                          {brow.layerHeader.label || (
+                            <span className="text-gray-300">（無名）</span>
+                          )}
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                grayOutSlice('layer', brow.layerHeader!.layerItemId)
+                              }
+                              title="この第3軸スライスを一括で非該当/該当に切替"
+                              className={BAN_BUTTON}
+                            >
+                              <Ban className="h-3 w-3" />
+                            </button>
+                          )}
+                        </span>
+                      </th>
+                    )}
+                    {/* セル */}
+                    {brow.cells.map((ref, ci) => {
+                      const cell = cells[
+                        cellKey(ref.rowItemId, ref.colItemId, ref.layerItemId)
+                      ];
+                      const applicable = cell?.isApplicable ?? true;
+                      return (
+                        <td
+                          key={ci}
+                          className={`group/cell relative border-b border-r border-gray-200 px-1.5 py-1 align-top ${
+                            applicable ? '' : 'bg-gray-100'
+                          }`}
+                          style={{ minWidth: 120 }}
+                        >
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                toggleCellApplicable(
+                                  ref.rowItemId,
+                                  ref.colItemId,
+                                  ref.layerItemId,
+                                )
+                              }
+                              title={
+                                applicable
+                                  ? 'このセルを非該当（グレーアウト）にする'
+                                  : 'このセルを該当に戻す'
+                              }
+                              className={`absolute right-0.5 top-0.5 z-[1] rounded p-0.5 text-gray-400 transition-opacity hover:text-gray-700 focus-visible:opacity-100 print:hidden ${
+                                applicable
+                                  ? 'opacity-0 group-hover/cell:opacity-100 [@media(hover:none)]:opacity-100'
+                                  : ''
+                              }`}
+                            >
+                              <Ban className="h-3 w-3" />
+                            </button>
+                          )}
+                          {renderCellBody(
+                            ref.rowItemId,
+                            ref.colItemId,
+                            ref.layerItemId,
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
       </div>
-    </div>
+    </CanvasPage>
   );
 }

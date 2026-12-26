@@ -10,6 +10,13 @@ export interface DfdGraph {
   flows: DfdFlow[];
 }
 
+/** 図の一覧の1行 */
+export interface DfdDiagramSummary {
+  diagram: DfdDiagram;
+  flowName: string | null;
+  nodeCount: number;
+}
+
 /** 第2レベル生成のソース：業務フロー(FlowNode/FlowEdge) の素材 */
 export interface SourceFlowNode {
   id: string;
@@ -44,18 +51,21 @@ export interface SourceFlowLink {
 }
 
 export interface IDfdRepository {
-  /** project + flow（null=第1レベル）で図グラフを取得 */
+  /** project + flow（null=プロジェクト全体の図。追加の図は含まない）で図グラフを取得 */
   findGraphByProjectFlow(projectId: string, flowId: string | null): Promise<DfdGraph | null>;
   /** diagramId で図グラフを取得 */
   findGraphByDiagramId(diagramId: string): Promise<DfdGraph | null>;
   findDiagramById(id: string): Promise<DfdDiagram | null>;
   createDiagram(d: DfdDiagram): Promise<void>;
-  /**
-   * 第1レベル(flowId=null)図の find-or-create を並行安全に行う。
-   * Postgres は NULL を distinct 扱いするため @@unique([projectId, flowId]) は
-   * flowId=null を守れない。partial unique index で担保し、競合時は既存を返す。
-   */
-  findOrCreateL1Diagram(d: DfdDiagram): Promise<DfdGraph>;
+  /** プロジェクト全体の図の find-or-create。同時に呼ばれても1枚だけ作り、競合時は既存を返す */
+  findOrCreateMainDiagram(d: DfdDiagram): Promise<DfdGraph>;
+  /** 全体の図・追加の図・業務フローの図の順の一覧（何も作らない） */
+  listDiagrams(projectId: string): Promise<DfdDiagramSummary[]>;
+  /** 追加の図を末尾に作る。copyFromId の図があれば、ノード・矢印・付箋・画像を写す */
+  createExtraDiagram(d: DfdDiagram, copyFromId?: string | null): Promise<DfdGraph>;
+  updateDiagram(d: DfdDiagram): Promise<void>;
+  /** 図と、図を指しているが DB の連鎖削除が効かない行（共有リンク・画像・ノードの添付）を消す */
+  deleteDiagram(id: string): Promise<void>;
   saveNode(n: DfdNode): Promise<void>;
   findNodeById(id: string): Promise<DfdNode | null>;
   deleteNode(id: string): Promise<void>;

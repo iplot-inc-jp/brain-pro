@@ -21,6 +21,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EditGate } from '@/components/edit-gate';
 import { useReadOnly } from '@/components/read-only-context';
+import { PickField } from '@/components/ui/pick-field';
+import { textOptions } from '@/lib/pick-options';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { useTableSort } from '@/lib/use-table-sort';
 import {
@@ -36,7 +38,7 @@ import {
   type GlossaryTermStatus,
 } from '@/lib/masters';
 
-// カテゴリ入力のプレースホルダ例（自由文字列なので候補を datalist で補助する）。
+// カテゴリの例（自由文字列なので、使用中のカテゴリと一緒に候補へ出す）。
 const CATEGORY_EXAMPLES = ['取引先', '商品', '在庫', '受注・出荷', '仕入', '金額'];
 
 // 「正」入力の候補例（自由文字列。どのシステムを信じるかを書く）。
@@ -160,6 +162,7 @@ export default function GlossaryPage() {
     });
     return Array.from(set).sort();
   }, [terms]);
+  const categoryWords = [...CATEGORY_EXAMPLES, ...categories];
 
   // フィルタ適用後の一覧（カテゴリ + キーワード）。
   // キーワードは用語名・意味・正・用語対応の値すべてを横断して探す
@@ -256,15 +259,14 @@ export default function GlossaryPage() {
             </div>
             <div className="w-40 space-y-1">
               <label className="block text-[11px] font-medium text-gray-500">カテゴリ</label>
-              <input
-                list="glossary-category-options"
+              <PickField
+                label="新しい用語のカテゴリ"
+                options={textOptions(categoryWords)}
                 value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleCreate();
-                }}
+                onChange={setNewCategory}
+                emptyLabel="（なし）"
                 placeholder="例：取引先"
-                className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                allowNew
               />
             </div>
             <div className="w-56 space-y-1">
@@ -292,13 +294,6 @@ export default function GlossaryPage() {
         </Card>
       </EditGate>
 
-      <datalist id="glossary-category-options">
-        {CATEGORY_EXAMPLES.concat(
-          categories.filter((c) => !CATEGORY_EXAMPLES.includes(c)),
-        ).map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
       <datalist id="glossary-sot-options">
         {SOURCE_OF_TRUTH_EXAMPLES.map((c) => (
           <option key={c} value={c} />
@@ -429,6 +424,7 @@ export default function GlossaryPage() {
                             status={status}
                             isOpen={isOpen}
                             canEdit={canEdit}
+                            categoryWords={categoryWords}
                             onToggle={() => toggleExpand(term.id)}
                             onPatch={patchTerm}
                             onDelete={() => void handleDelete(term)}
@@ -455,6 +451,7 @@ function TermRow({
   status,
   isOpen,
   canEdit,
+  categoryWords,
   onToggle,
   onPatch,
   onDelete,
@@ -465,6 +462,7 @@ function TermRow({
   status: GlossaryTermStatus;
   isOpen: boolean;
   canEdit: boolean;
+  categoryWords: string[];
   onToggle: () => void;
   onPatch: (id: string, patch: Parameters<typeof glossaryTermApi.update>[1]) => Promise<void>;
   onDelete: () => void;
@@ -548,15 +546,15 @@ function TermRow({
           />
         </td>
         <td className="px-2 py-2">
-          <input
-            list="glossary-category-options"
-            defaultValue={term.category ?? ''}
+          <PickField
+            label="カテゴリ"
+            options={textOptions(categoryWords)}
+            value={term.category ?? ''}
+            onChange={(v) => void onPatch(term.id, { category: v || null })}
+            emptyLabel="（なし）"
+            allowNew
             disabled={!canEdit}
-            onBlur={(e) => {
-              const v = e.target.value.trim();
-              if (v !== (term.category ?? '')) void onPatch(term.id, { category: v || null });
-            }}
-            className={inputCls}
+            className="px-1.5 py-1"
           />
         </td>
         <td className="px-2 py-2">

@@ -10,16 +10,15 @@
  * - GET /er-graph で objects / tables(columns) / fkEdges / relations を取得し SVG キャンバスに描画
  * - テーブルのドラッグ → erPosition をデバウンス一括保存（PUT /er-positions）
  * - 表示モード切替（全カラム / キーのみ / テーブル名のみ）・自動整列・ズーム/パン
- * - キャンバス下の一覧パネルで「所属オブジェクト」を即時変更（PUT /tables/:id/data-object）
+ * - 「テーブル一覧」タブで「所属オブジェクト」を即時変更（PUT /tables/:id/data-object）
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Boxes, Database, DownloadCloud, Loader2, Plus, Share2 } from 'lucide-react';
+import { Boxes, Database, Loader2, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { PageHeader } from '@/components/ui/page-header';
+import { CanvasPage, SEGMENTED, segmentClass } from '@/components/ui/canvas-page';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
 import { dataObjectApi, type ErGraphDto, type PositionItem } from '@/lib/data-objects';
@@ -39,6 +38,11 @@ import { EditGate } from '@/components/edit-gate';
 /** ドラッグ後の位置保存デバウンス（ms） */
 const SAVE_DEBOUNCE_MS = 800;
 
+const TABS = [
+  { key: 'diagram', label: '図' },
+  { key: 'tables', label: 'テーブル一覧' },
+] as const;
+
 export default function ErDiagramPage() {
   const params = useParams();
   const projectId = params.projectId as string;
@@ -50,6 +54,7 @@ export default function ErDiagramPage() {
   /** 操作系（保存・紐づけ）の軽微なエラー。キャンバスは生かしたままバナー表示する */
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const [view, setView] = useState<(typeof TABS)[number]['key']>('diagram');
   const [mode, setMode] = useState<ErDisplayMode>('all');
 
   // テーブル位置（ローカルが正。ドラッグで更新し、デバウンスでサーバへ一括保存）
@@ -67,7 +72,7 @@ export default function ErDiagramPage() {
   const [savingLinkTableId, setSavingLinkTableId] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
 
-  // オブジェクト作成ダイアログ。一覧パネルの select「＋新規作成」起点のときは
+  // オブジェクト作成ダイアログ。一覧の select「＋新規作成」起点のときは
   // pendingLinkTableId に紐づけ先テーブルIDを保持し、作成後にそのテーブルへ紐づける。
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [pendingLinkTableId, setPendingLinkTableId] = useState<string | null>(null);
@@ -309,158 +314,126 @@ export default function ErDiagramPage() {
   }, [graph, fkEdgeCount]);
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title="ER図"
-        description="データカタログのテーブルをER図として描き、データオブジェクト（点線囲み）でグルーピングします。"
-        help="テーブル＝ERエンティティカード、オブジェクト＝点線の角丸囲みです。FK参照はカード間の実線、オブジェクト間の関係（関係性マップで定義）は囲み同士の点線で、両端の 1 / N が対応する件数を表します。"
-        backHref={`/dashboard/projects/${projectId}`}
-        backLabel="プロジェクトへ戻る"
-        actions={
-          <>
-            {canEdit && (
-            <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => openCreateDialog()}>
-              <Plus className="mr-2 h-4 w-4" />
+    <CanvasPage
+      title="ER図"
+      help="データカタログのテーブルを並べ、オブジェクト（点線の囲み）ごとにまとめた図です。オブジェクトは、DFDのデータストア・オブジェクト関係性マップと同じものを指します。"
+      backHref={`/dashboard/projects/${projectId}`}
+      backLabel="プロジェクトへ戻る"
+      tabs={
+        <div role="group" aria-label="表示の切り替え" className={SEGMENTED}>
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={view === tab.key}
+              onClick={() => setView(tab.key)}
+              className={segmentClass(view === tab.key)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      }
+      actions={
+        <>
+          {canEdit && (
+            <Button size="sm" onClick={() => openCreateDialog()} className="h-8 bg-blue-600 px-2.5 text-xs hover:bg-blue-700">
+              <Plus className="mr-1 h-4 w-4" />
               オブジェクト追加
             </Button>
-            )}
-            <HowToPanel
-              title="ER図の使い方"
-              steps={[
-                'テーブルカードをドラッグして配置できます（位置は自動保存）。所属オブジェクトの点線囲みはドラッグに追従します。',
-                'ツールバーで「全カラム / キーのみ / テーブル名のみ」の表示を切り替えられます。FKエッジはカードの高さに追従します。',
-                '「自動整列」でオブジェクトごとにテーブルをグリッド配置します（オブジェクトは横並び、未分類は右端）。',
-                'キャンバス下の一覧パネルで各テーブルの「所属オブジェクト」を変更すると即時保存され、囲みに反映されます。',
-                '「オブジェクト追加」でデータオブジェクトを新規作成できます。一覧パネルの所属 select の「＋ 新規オブジェクトを作成…」なら、作成と同時にそのテーブルが紐づきます。',
-                'カラムのFK（参照先テーブル）はデータカタログの各テーブル詳細で編集できます。',
-                'ツールバーの「全画面」で画面いっぱいに広げられます（Esc で解除）。',
-              ]}
-            />
-            <ManualButton feature="er-diagram" />
-          </>
-        }
-      />
-
-      <div className="flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-        <Share2 className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
-        <p className="text-sm text-indigo-800">
-          データオブジェクトは、DFDのデータストア・オブジェクト関係性マップ・ER図の囲みを貫く共通マスタです。
-          {summary && <span className="ml-2 text-indigo-600">（{summary}）</span>}
-        </p>
-      </div>
-
-      {actionError && (
-        <div className="flex items-center justify-between rounded-lg border border-red-200 bg-red-50 px-3 py-2">
-          <p className="text-sm text-red-600">{actionError}</p>
-          <Button variant="ghost" size="sm" className="text-red-600" onClick={() => setActionError(null)}>
-            閉じる
-          </Button>
-        </div>
-      )}
-
-      {loading ? (
-        <div className="flex items-center justify-center py-16">
+          )}
+          <HowToPanel
+            title="ER図の使い方"
+            steps={[
+              'テーブルのカードをドラッグして並べます（位置は自動で保存）。点線の囲みはカードに合わせて動きます。',
+              '2本指のスクロールか背景のドラッグで動かし、右下のバーか、⌘（Ctrl）を押しながらのスクロールで拡大・縮小します。',
+              '「全カラム / キーのみ / テーブル名のみ」で、カードに出す内容を切り替えます。',
+              'テーブル間の実線はFK参照、囲み同士の点線はオブジェクトの関係です。両端の 1 / N は、対応する件数を表します。',
+              '「…」の「自動整列」で、オブジェクトごとに並べ直せます（未分類は最後）。',
+              '「テーブル一覧」のタブで、テーブルの所属オブジェクトを変えられます。テーブル名を押すと、データカタログの詳細が開きます。',
+              '「オブジェクト追加」で新しい囲みを作ります。テーブル一覧の所属の欄からも作れ、そのテーブルがそのまま入ります。',
+              'カラムやFKは、データカタログのテーブルの詳細で直します。',
+            ]}
+          />
+          <ManualButton feature="er-diagram" />
+        </>
+      }
+      notice={
+        <>
+          {actionError && (
+            <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
+              <span className="min-w-0 flex-1">{actionError}</span>
+              <button type="button" aria-label="お知らせを閉じる" title="閉じる" onClick={() => setActionError(null)} className="shrink-0 rounded p-0.5 hover:bg-red-100">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {graph && hasTables && !hasObjects && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+              <Boxes className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 flex-1">オブジェクトがまだ無いため、すべてのテーブルを「未分類」に並べています。</span>
+              <Link href={`/dashboard/projects/${projectId}/object-map`} className="shrink-0 underline">
+                関係性マップを開く
+              </Link>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  onClick={handleImportFromDfd}
+                  disabled={importing}
+                  className="h-7 bg-amber-600 px-2 text-xs text-white hover:bg-amber-700"
+                >
+                  {importing && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  DFDから取り込む
+                </Button>
+              )}
+            </div>
+          )}
+        </>
+      }
+    >
+      {loading && !graph ? (
+        // 読み直しのあいだは図を残し、拡大率を保つ
+        <div className="flex h-full items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
         </div>
       ) : error ? (
-        <Card className="bg-white border-red-200">
-          <CardContent className="py-8 text-center space-y-3">
-            <p className="text-red-600">{error}</p>
-            <Button variant="outline" onClick={() => void load()}>
-              再読み込み
-            </Button>
-          </CardContent>
-        </Card>
-      ) : !hasTables ? (
-        // 空状態: テーブル0件 → データカタログへ誘導
-        <Card className="bg-white border-gray-200">
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
-              <Database className="h-8 w-8 text-gray-400" />
-            </div>
-            <p className="mb-2 text-gray-500">テーブルがまだありません</p>
-            <p className="mb-4 text-center text-sm text-gray-400">
-              ER図はデータカタログのテーブル・カラムから描かれます。
-              <br />
-              まずデータカタログでDB直結・スキーマ取り込み(AI)・手動作成のいずれかでテーブルを登録してください。
-            </p>
+        <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <p className="text-red-600">{error}</p>
+          <Button variant="outline" onClick={() => void load()}>
+            再読み込み
+          </Button>
+        </div>
+      ) : !graph || !hasTables ? (
+        <div className="flex h-full flex-col items-center justify-center gap-4 p-6 text-center">
+          <Database className="h-10 w-10 text-gray-300" />
+          <p className="text-gray-600">
+            テーブルがまだありません。
+            <br />
+            データカタログにテーブルを登録すると、ここに図が出ます。
+          </p>
+          <Button asChild className="bg-blue-600 hover:bg-blue-700">
             <Link href={`/dashboard/projects/${projectId}/catalog`}>
-              <Button className="bg-blue-600 hover:bg-blue-700">
-                <Database className="mr-2 h-4 w-4" />
-                データカタログへ
-              </Button>
+              <Database className="mr-2 h-4 w-4" />
+              データカタログを開く
             </Link>
-          </CardContent>
-        </Card>
+          </Button>
+        </div>
+      ) : view === 'diagram' ? (
+        <ErCanvas
+          graph={graph}
+          positions={positions}
+          mode={mode}
+          onModeChange={setMode}
+          onMoveTable={canEdit ? handleMoveTable : () => {}}
+          onDragEnd={canEdit ? handleDragEnd : () => {}}
+          onAutoArrange={canEdit ? () => void handleAutoArrange() : undefined}
+          arranging={arranging}
+          savingPositions={savingPositions}
+        />
       ) : (
-        <>
-          {!hasObjects && (
-            // 空状態: オブジェクト0件 → 関係性マップ / DFD取り込みへ誘導（テーブルは未分類として描画中）
-            <div className="flex flex-col gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-2">
-                <Boxes className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
-                <p className="text-sm text-amber-800">
-                  データオブジェクトが未定義のため、全テーブルを「未分類」として表示しています。
-                  オブジェクト関係性マップで定義するか、第1レベルDFDのデータストアから取り込めます。
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-2">
-                {canEdit && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="border-amber-300 text-amber-700 hover:bg-amber-100"
-                  onClick={() => openCreateDialog()}
-                >
-                  <Plus className="mr-1.5 h-4 w-4" />
-                  オブジェクトを追加
-                </Button>
-                )}
-                <Link href={`/dashboard/projects/${projectId}/object-map`}>
-                  <Button variant="outline" size="sm" className="border-amber-300 text-amber-700 hover:bg-amber-100">
-                    <Boxes className="mr-1.5 h-4 w-4" />
-                    関係性マップへ
-                  </Button>
-                </Link>
-                {canEdit && (
-                <Button
-                  size="sm"
-                  className="bg-amber-600 hover:bg-amber-700"
-                  onClick={handleImportFromDfd}
-                  disabled={importing}
-                >
-                  {importing ? (
-                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  ) : (
-                    <DownloadCloud className="mr-1.5 h-4 w-4" />
-                  )}
-                  DFDから取り込み
-                </Button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* SVGキャンバス */}
-          <div className="h-[calc(100vh-340px)] min-h-[480px] overflow-hidden rounded-lg border border-gray-200">
-            {graph && (
-              <ErCanvas
-                graph={graph}
-                positions={positions}
-                mode={mode}
-                onModeChange={setMode}
-                onMoveTable={canEdit ? handleMoveTable : () => {}}
-                onDragEnd={canEdit ? handleDragEnd : () => {}}
-                onAutoArrange={canEdit ? () => void handleAutoArrange() : () => {}}
-                arranging={arranging}
-                savingPositions={savingPositions}
-              />
-            )}
-          </div>
-
-          {/* 一覧パネル（オブジェクト別グルーピング＋所属変更）（閲覧専用時は編集を無効化） */}
-          {graph && (
-            <EditGate dim={false}>
+        <div className="h-full space-y-3 overflow-y-auto p-4">
+          <p className="text-xs text-gray-600">{summary}</p>
+          <EditGate dim={false}>
             <TableListPanel
               projectId={projectId}
               objects={graph.objects}
@@ -469,9 +442,8 @@ export default function ErDiagramPage() {
               onLinkChange={(tableId, dataObjectId) => void handleLinkChange(tableId, dataObjectId)}
               onCreateForTable={(tableId) => openCreateDialog(tableId)}
             />
-            </EditGate>
-          )}
-        </>
+          </EditGate>
+        </div>
       )}
 
       {/* オブジェクト作成ダイアログ（共通マスタとして作成。select 起点なら作成後に紐づけ） */}
@@ -480,6 +452,6 @@ export default function ErDiagramPage() {
         onOpenChange={handleCreateDialogOpenChange}
         onSubmit={handleCreateObject}
       />
-    </div>
+    </CanvasPage>
   );
 }

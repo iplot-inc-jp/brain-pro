@@ -5,7 +5,7 @@
  *
  * - 添付をフォルダごとのアコーディオンでグルーピング表示（folder=null は「未分類」）
  * - 表示名（displayName || filename）のインライン編集（鉛筆 → input → blur/Enter で保存）
- * - フォルダ移動（既存フォルダ名の select ＋「新しいフォルダ…」で自由入力）
+ * - フォルダ移動（既存フォルダを検索して選ぶ。書いた名前で新しく作れる）
  * - アップロード時に振り分け先フォルダを指定可能
  *
  * フォルダ候補は専用マスタを持たず、プロジェクト内で観測した既存 folder 値
@@ -27,6 +27,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { FileDropZone } from '@/components/ui/file-drop-zone';
+import { PickField } from '@/components/ui/pick-field';
+import { textOptions } from '@/lib/pick-options';
 import {
   informationTypeApi,
   isLinkAttachment,
@@ -36,8 +38,6 @@ import {
 } from '@/lib/dfd';
 import { uploadProjectFile } from '@/lib/upload';
 
-/** 「新しいフォルダ…」選択肢の内部値（実フォルダ名と衝突しない sentinel）。 */
-const NEW_FOLDER_VALUE = '__new_folder__';
 /** 未分類（folder=null）グループの内部キー。 */
 const UNFILED_KEY = '';
 
@@ -51,10 +51,7 @@ function attachmentLabel(a: InformationTypeAttachment): string {
   return a.displayName || a.filename;
 }
 
-/**
- * フォルダ選択 select。既存フォルダ候補＋現在値＋「新しいフォルダ…」（prompt で自由入力）。
- * value=null は「未分類」。
- */
+/** フォルダを選ぶ欄。検索欄に書いた名前で、新しいフォルダも作れる。value=null は「未分類」。 */
 function FolderSelect({
   value,
   candidates,
@@ -67,42 +64,20 @@ function FolderSelect({
   candidates: string[];
   onSelect: (folder: string | null) => void;
   disabled?: boolean;
-  className?: string;
-  title?: string;
+  className: string;
+  title: string;
 }) {
-  // 候補に現在値が含まれない場合（移動直後など）も表示できるようマージ
-  const options = useMemo(() => {
-    const set = new Set(candidates);
-    if (value) set.add(value);
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
-  }, [candidates, value]);
-
   return (
-    <select
+    <PickField
+      label={title}
+      options={textOptions([...candidates].sort((a, b) => a.localeCompare(b, 'ja')), value)}
       value={value ?? ''}
+      onChange={(folder) => onSelect(folder || null)}
+      emptyLabel="未分類"
+      allowNew
       disabled={disabled}
-      onChange={(e) => {
-        const v = e.target.value;
-        if (v === NEW_FOLDER_VALUE) {
-          const name = window.prompt('新しいフォルダ名を入力してください');
-          const trimmed = name?.trim();
-          // キャンセル・空入力時は何もしない（controlled なので表示は元の値に戻る）
-          if (trimmed) onSelect(trimmed);
-          return;
-        }
-        onSelect(v || null);
-      }}
-      className={`rounded border border-gray-200 bg-white px-1 py-0.5 text-gray-600 focus:outline-none focus:ring-1 focus:ring-blue-400 disabled:opacity-40 ${className ?? 'text-[11px]'}`}
-      title={title ?? 'フォルダ'}
-    >
-      <option value="">未分類</option>
-      {options.map((f) => (
-        <option key={f} value={f}>
-          {f}
-        </option>
-      ))}
-      <option value={NEW_FOLDER_VALUE}>＋ 新しいフォルダ…</option>
-    </select>
+      className={`gap-1 px-1.5 py-0.5 text-gray-600 ${className}`}
+    />
   );
 }
 
@@ -516,7 +491,7 @@ export function IoAttachmentsPanel({
             candidates={folderCandidates}
             onSelect={setUploadFolder}
             disabled={uploading || addingLink}
-            className="text-[11px]"
+            className="w-32 text-[11px]"
             title="追加先フォルダ（アップロード・リンク共通）"
           />
         </label>

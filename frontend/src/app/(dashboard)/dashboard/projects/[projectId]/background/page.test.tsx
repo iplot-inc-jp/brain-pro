@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
+import { pick, pickField } from '@/components/ui/pick-field.fixture';
 import { applyCharterPatch, normalizeDetails } from '@/lib/charter-details';
 import type { ProjectCharter } from '@/lib/pmbok';
 import BackgroundPage from './page';
@@ -90,8 +91,8 @@ describe('背景・目的ページ', () => {
     await userEvent.tab();
     await userEvent.type(screen.getByLabelText('予算'), '1,800万円');
     await userEvent.tab();
-    await userEvent.selectOptions(screen.getByLabelText('スポンサー'), 's1');
-    await userEvent.selectOptions(screen.getByLabelText('承認者'), 's1');
+    await pick('スポンサー', /田中/);
+    await pick('承認者', /田中/);
     await waitFor(() =>
       expect(puts).toEqual([
         { scopeOut: null },
@@ -226,7 +227,7 @@ describe('背景・目的ページ', () => {
     await open(false);
     expect(screen.getByLabelText('背景のまとめ')).toBeDisabled();
     expect(screen.getByLabelText('背景のまとめ')).toHaveValue(LONG);
-    expect(screen.getByLabelText('スポンサー')).toBeDisabled();
+    expect(pickField('スポンサー')).toBeDisabled();
     expect(screen.queryByRole('grid')).toBeNull();
   });
 });

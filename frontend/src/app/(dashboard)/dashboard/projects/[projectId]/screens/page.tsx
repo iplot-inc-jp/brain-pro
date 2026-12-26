@@ -13,6 +13,7 @@ import { ImageViewer } from '@/components/ui/image-viewer'
 import { Input } from '@/components/ui/input'
 import { ManualButton } from '@/components/ui/manual-dialog'
 import { PageHeader } from '@/components/ui/page-header'
+import { PickField } from '@/components/ui/pick-field'
 import { SortableTh } from '@/components/ui/sortable-th'
 import { useReadOnly } from '@/components/read-only-context'
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo'
@@ -30,6 +31,7 @@ import {
   type ScreenSpec,
   type ScreenStatus,
 } from '@/lib/screens'
+import { textOptions } from '@/lib/pick-options'
 import { CONFIDENCES } from '@/lib/provenance'
 import { useTableSort } from '@/lib/use-table-sort'
 import { cn } from '@/lib/utils'
@@ -183,17 +185,14 @@ export default function ScreensPage() {
             </option>
           ))}
         </select>
-        <select
+        <PickField
+          label="絞り込む使う人"
+          options={textOptions(roles)}
           value={role}
-          onChange={(e) => setRole(e.target.value)}
-          aria-label="使う人で絞り込む"
-          className={cn(selectClass, 'w-auto max-w-[14rem]')}
-        >
-          <option value="">使う人: すべて</option>
-          {roles.map((r) => (
-            <option key={r} value={r}>{r}</option>
-          ))}
-        </select>
+          onChange={setRole}
+          emptyLabel="使う人: すべて"
+          className="w-auto max-w-[14rem]"
+        />
         <span className="text-xs text-muted-foreground">{sorted.length} 画面</span>
       </div>
 

@@ -16,6 +16,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { PageHeader } from '@/components/ui/page-header';
+import { PickField } from '@/components/ui/pick-field';
+import { gapOptions, issueNodeOptions } from '@/lib/pick-options';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { FileDropZone } from '@/components/ui/file-drop-zone';
@@ -49,7 +51,6 @@ import {
   taskStatusLabels,
   taskPriorityLabels,
   issueNodeKindMeta,
-  issueNodeKindOptionLabel,
   TASK_STATUSES,
   TASK_PRIORITIES,
   type Task,
@@ -83,8 +84,6 @@ type EditState = {
   issueNodeId: string;
   gapItemId: string;
 };
-
-const NONE = '__none__'; // Select は空文字を value にできないためのプレースホルダ
 
 /** GAP ピッカー/表示用のラベル（業務領域：GAP概要 を短縮）。 */
 function gapItemLabel(g: GapItemLite): string {
@@ -669,28 +668,13 @@ export default function TaskDetailPage() {
                   </p>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <Select
-                      value={edit.issueNodeId || NONE}
-                      onValueChange={(v) =>
-                        setEdit({
-                          ...edit,
-                          issueNodeId: v === NONE ? '' : v,
-                        })
-                      }
-                    >
-                      <SelectTrigger className="bg-white border-gray-300">
-                        <SelectValue placeholder="（紐付けなし）" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-white">
-                        <SelectItem value={NONE}>（紐付けなし）</SelectItem>
-                        {issueNodes.map((n) => (
-                          <SelectItem key={n.id} value={n.id}>
-                            [{issueNodeKindOptionLabel(n.kind)}] {n.label}
-                            {n.treeTitle ? `（${n.treeTitle}）` : ''}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <PickField
+                      label="関連ノード"
+                      options={issueNodeOptions(issueNodes)}
+                      value={edit.issueNodeId}
+                      onChange={(issueNodeId) => setEdit({ ...edit, issueNodeId })}
+                      emptyLabel="（紐付けなし）"
+                    />
                     {edit.issueNodeId && (
                       <Button
                         type="button"
@@ -717,27 +701,13 @@ export default function TaskDetailPage() {
                   </p>
                 ) : (
                   <div className="flex items-center gap-2">
-                    <Select
-                      value={edit.gapItemId || NONE}
-                      onValueChange={(v) =>
-                        setEdit({
-                          ...edit,
-                          gapItemId: v === NONE ? '' : v,
-                        })
-                      }
-                    >
-                      <SelectTrigger className="bg-white border-gray-300">
-                        <SelectValue placeholder="（紐付けなし）" />
-                      </SelectTrigger>
-                      <SelectContent className="bg-white">
-                        <SelectItem value={NONE}>（紐付けなし）</SelectItem>
-                        {gapItems.map((g) => (
-                          <SelectItem key={g.id} value={g.id}>
-                            {gapItemLabel(g)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <PickField
+                      label="GAP（課題）"
+                      options={gapOptions(gapItems)}
+                      value={edit.gapItemId}
+                      onChange={(gapItemId) => setEdit({ ...edit, gapItemId })}
+                      emptyLabel="（紐付けなし）"
+                    />
                     {edit.gapItemId && (
                       <Button
                         type="button"

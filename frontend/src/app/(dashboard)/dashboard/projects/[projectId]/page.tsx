@@ -12,10 +12,10 @@ import {
   Plus,
   ArrowRight,
   Loader2,
-  ChevronLeft,
   Table as TableIcon,
   Clock,
 } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
@@ -101,12 +101,8 @@ export default function ProjectDetailPage() {
   }, [fetchProjectData]);
 
   // キーボードショートカット
-  const openHowTo = useCallback(() => {
-    document
-      .getElementById('howto-trigger-overview')
-      ?.querySelector<HTMLButtonElement>('button')
-      ?.click();
-  }, []);
+  const [howToOpen, setHowToOpen] = useState(false);
+  const openHowTo = useCallback(() => setHowToOpen(true), []);
 
   useKeyboardShortcuts([
     { combo: 't', handler: () => router.push(`/dashboard/projects/${projectId}/catalog`) },
@@ -125,25 +121,16 @@ export default function ProjectDetailPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard/projects">
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              プロジェクト一覧
-            </Button>
-          </Link>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-3xl font-bold text-gray-900">{project?.name || 'プロジェクト'}</h1>
-              <HelpTooltip text="プロジェクトダッシュボードです。方法論の各エリア（背景→現状把握→課題→設計→推進）の設定充実度を自動集計し、今 何を設定すべきかを可視化します。下部ではデータカタログ・業務フロー・ロールも横断的に確認できます。" />
-            </div>
-            <p className="text-gray-500 mt-1">プロジェクトダッシュボード</p>
-          </div>
-        </div>
-        <span id="howto-trigger-overview" className="contents">
+      <PageHeader
+        title={project?.name || 'プロジェクト'}
+        help="プロジェクトダッシュボードです。方法論の各エリア（背景→現状把握→課題→設計→推進）の設定充実度を自動集計し、今 何を設定すべきかを可視化します。下部ではデータカタログ・業務フロー・ロールも横断的に確認できます。"
+        backHref="/dashboard/projects"
+        backLabel="プロジェクト一覧へ戻る"
+        actions={
+          <>
           <HowToPanel
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
             steps={[
               '上部の3つのカードでテーブル・業務フロー・ロールの登録数をひと目で確認できます。',
               '各セクションの「すべて表示」から、データカタログ・業務フロー・ロールの管理ページへ移動できます。',
@@ -157,8 +144,9 @@ export default function ProjectDetailPage() {
               { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
             ]}
           />
-        </span>
-      </div>
+          </>
+        }
+      />
 
       {/* 設定の充実度（プロジェクト診断）＋ LLM分析 */}
       <ReadinessBoard projectId={projectId} />

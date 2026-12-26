@@ -204,6 +204,8 @@ model Organization {
   invites  OrganizationInvite[]
   projects Project[]
   iproBotConnection IproBotConnection?
+  googleServiceAccount OrganizationGoogleServiceAccount?
+  crmConnection CrmConnection?
   apiKeys  ApiKey[]
   knowledgeFolderTemplates KnowledgeFolderTemplate[]
 
@@ -225,6 +227,22 @@ model IproBotConnection {
 
   @@unique([organizationId])
   @@map("ipro_bot_connections")
+}
+
+// 会社に1つ登録する Google のサービスアカウント。Google 側の「共有」でこのアドレスを招待すると、
+// 会社のプロジェクトからそのファイルとフォルダを読める。
+model OrganizationGoogleServiceAccount {
+  id             String   @id @default(uuid())
+  organizationId String   @unique @map("organization_id")
+  email          String
+  keyEnc         String   @map("key_enc") @db.Text // AES-256-GCM 暗号化した鍵（client_email と private_key）
+  createdById    String?  @map("created_by_id") // 今の鍵を登録した人
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("organization_google_service_accounts")
 }
 
 model OrganizationMember {
@@ -355,6 +373,9 @@ model Project {
   iproActivityRooms       IproActivityRoom[]
   iproActivityMessages    IproActivityMessage[]
   iproActivityDocuments   IproActivityDocument[]
+  crmCompanies            CrmCompany[]
+  crmThreads              CrmInboxThread[]        @relation("CrmThreadProject")
+  crmPlacedThreads        CrmInboxThread[]        @relation("CrmThreadPlacedProject")
   knowledgeFolders        KnowledgeFolder[]
   screens                 Screen[]
   screenImages            ScreenImage[]
@@ -631,6 +652,7 @@ model IproActivityMessage {
   hasMedia          Boolean  @default(false) @map("has_media")
   sentAt            DateTime @map("sent_at")
   receivedEventId   String   @map("received_event_id")
+  origin            String? // 'crm' = 会社の CRM受信箱から割り当てたもの。null = このプロジェクトの受信元に届いたもの
   createdAt         DateTime @default(now()) @map("created_at")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
@@ -659,6 +681,7 @@ model IproActivityDocument {
   hasMedia    Boolean  @default(false) @map("has_media")
   occurredAt  DateTime @map("occurred_at")
   eventId     String   @map("event_id")
+  origin      String? // IproActivityMessage.origin と同じ
   metadata    Json?
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
@@ -673,6 +696,130 @@ model IproActivityDocument {
   @@index([projectId, authorId])
   @@index([projectId, hasMedia, occurredAt(sort: Desc)])
   @@map("ipro_activity_documents")
+}
+
+// ===========================================
+// CRM受信箱（会社に1つの受け口。チャットと議事録を受け取り、プロジェクトへ割り当てる）
+// ===========================================
+//
+// 届いたものは CrmInboxItem に置き、割り当て先が決まったものだけをプロジェクトの表へ写す。
+//   割り当て先 = CrmInboxThread.projectId（人が選んだもの）→ CrmCompany.projectId（お客様の既定）→ なし
+//   実際に写してある先 = CrmInboxThread.placedProjectId
+// 2つが違うもの・写し残しがあるもの（pending）は infrastructure/crm-inbox/crm-placement.service.ts が揃える。
+
+model CrmConnection {
+  id             String    @id @default(uuid())
+  organizationId String    @unique @map("organization_id")
+  // URL token は平文保存せず、SHA-256 hex のみを保持する。
+  tokenHash      String    @unique @map("token_hash")
+  secretEnc      String    @map("secret_enc") @db.Text // 署名の鍵。AES-256-GCM の暗号文
+  active         Boolean   @default(true)
+  lastReceivedAt DateTime? @map("last_received_at")
+  lastError      String?   @map("last_error") @db.Text
+  createdById    String?   @map("created_by_id")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  companies    CrmCompany[]
+  threads      CrmInboxThread[]
+
+  @@map("crm_connections")
+}
+
+// CRM のお客様1社。projectId = このお客様の既定のプロジェクト。
+model CrmCompany {
+  id           String   @id @default(uuid())
+  connectionId String   @map("connection_id")
+  externalId   String   @map("external_id") // CRM 側の会社の ID
+  name         String
+  projectId    String?  @map("project_id")
+  lastAt       DateTime @map("last_at") // いちばん新しい会話・会議の時刻（一覧の並び順）
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  connection CrmConnection    @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  project    Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  threads    CrmInboxThread[]
+
+  @@unique([connectionId, externalId])
+  @@index([projectId])
+  @@map("crm_companies")
+}
+
+enum CrmThreadKind {
+  CHAT
+  MEETING
+}
+
+// 割り当ての単位。お客様ごとのチャットルーム1つ、または会議1回。
+model CrmInboxThread {
+  id              String        @id @default(uuid())
+  connectionId    String        @map("connection_id")
+  companyId       String        @map("company_id")
+  kind            CrmThreadKind
+  key             String // CHAT は platform・roomId、MEETING は meetingId から作る（crm-event.ts）。お客様が替わっても同じ1件
+  platform        String?
+  externalId      String        @map("external_id") // roomId / meetingId
+  title           String?
+  deals           Json? // CRM の案件名（どのプロジェクトのものか見分ける手がかり）
+  lastAt          DateTime      @map("last_at")
+  itemCount       Int           @default(0) @map("item_count")
+  projectId       String?       @map("project_id") // 人が選んだ割り当て先。null = お客様の既定に従う
+  customerChanged Boolean       @default(false) @map("customer_changed") // CRM でお客様が付け替えられ、人がまだ確かめていない
+  ignored         Boolean       @default(false) // 取り込まない
+  placedProjectId String?       @map("placed_project_id") // 実際に中身を写してある先
+  occurrenceId    String?       @map("occurrence_id") // MEETING: 写した先の実会議。写したあと null = プロジェクト側で消された
+  pending         Boolean       @default(false) // 割り当て先へ写し終えていない
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  connection    CrmConnection      @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  company       CrmCompany         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  project       Project?           @relation("CrmThreadProject", fields: [projectId], references: [id], onDelete: SetNull)
+  placedProject Project?           @relation("CrmThreadPlacedProject", fields: [placedProjectId], references: [id], onDelete: SetNull)
+  occurrence    MeetingOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: SetNull)
+  items         CrmInboxItem[]
+
+  @@unique([connectionId, key])
+  @@index([connectionId, lastAt])
+  @@index([companyId])
+  @@index([projectId])
+  @@index([placedProjectId])
+  @@index([occurrenceId])
+  @@map("crm_inbox_threads")
+}
+
+// 届いた中身。発言1つ・会議1回につき1行で、送り直されたら新しい中身で上書きする。
+model CrmInboxItem {
+  id         String   @id @default(uuid())
+  threadId   String   @map("thread_id")
+  externalId String   @map("external_id") // messageId / meetingId
+  eventId    String   @map("event_id") // 最後に受け取ったイベント。同じものが再び届いたら何もしない
+  occurredAt DateTime @map("occurred_at")
+  data       Json // 長さと URL を確かめたあとの data
+  placed     Boolean  @default(false) // この中身を割り当て先へ写したか
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  thread CrmInboxThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, externalId])
+  @@index([threadId, placed])
+  @@index([threadId, occurredAt])
+  @@map("crm_inbox_items")
+}
+
+// CRM から作った実会議に、最後に CRM から入れた値。人が直した欄を送り直しで上書きしないために比べる。
+model CrmMeetingRecord {
+  id           String   @id @default(uuid())
+  occurrenceId String   @unique @map("occurrence_id")
+  sent         Json
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  occurrence MeetingOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+
+  @@map("crm_meeting_records")
 }
 
 // ===========================================
@@ -2019,6 +2166,7 @@ model Attachment {
   diagramElements DiagramElement[]
   nodeAttachments NodeAttachment[]
   externalMaterialImports ExternalMaterialImport[]
+  meetingDocuments MeetingDocument[]
 
   @@map("attachments")
 }
@@ -2212,10 +2360,17 @@ enum DfdNodeKind {
   DATA_STORE
 }
 
+// - 全体の図（1プロジェクト1枚）: flowId=null, isExtra=false。業務フローと同期する。
+// - 業務フローごとの図: flowId 指定。
+// - 追加の図（何枚でも）: flowId=null, isExtra=true。手で描く図で、同期の対象にならない。
+// 全体の図が1枚だけであることは、実行時に作る部分索引で守る（persistence/dfd-diagram-index.ts）。
 model DfdDiagram {
   id          String   @id @default(uuid())
   projectId   String   @map("project_id")
   flowId      String?  @unique @map("flow_id")
+  isExtra     Boolean  @default(false) @map("is_extra")
+  // 追加の図の並び順
+  order       Int      @default(0)
   title       String?
   docId       String?  @map("doc_id")
   authorName  String?  @map("author_name")
@@ -2558,6 +2713,9 @@ model MeetingOccurrence {
   meeting Meeting? @relation(fields: [meetingId], references: [id], onDelete: SetNull)
   inquiries       Inquiry[]
   decisionRecords Decision[]
+  documents       MeetingDocument[]
+  crmRecord       CrmMeetingRecord?
+  crmThreads      CrmInboxThread[]
 
   @@index([projectId])
   @@index([meetingId])
@@ -3700,18 +3858,24 @@ model FlowStakeholder {
 //   INTERNAL  = アプリ内ドキュメント。本文は Liveblocks(Yjs) ルーム
 //               `meetingdoc:{id}` が真実源（DBには本文を持たない＝共同編集の標準形）。
 //   GOOGLE_DOC = 外部 Google Document へのリンク（googleDocUrl を保持）。
+//   FILE      = アップロードしたファイル（本体は Attachment。attachmentId を保持）。
 // ========================================================================
 enum MeetingDocumentKind {
   INTERNAL
   GOOGLE_DOC
+  FILE
 }
 
 model MeetingDocument {
   id           String              @id @default(uuid())
   projectId    String              @map("project_id")
   meetingId    String              @map("meeting_id")
+  // どの回の資料か（実会議）。null=会議そのものの資料
+  occurrenceId String?             @map("occurrence_id")
   kind         MeetingDocumentKind @default(INTERNAL)
   title        String              @default("")
+  // FILE のとき：ファイル本体。
+  attachmentId String?             @map("attachment_id")
   // GOOGLE_DOC のとき：外部 Google Document の URL。
   googleDocUrl String?             @map("google_doc_url")
   // GOOGLE_DOC を Drive 連携経由で取得したときの本文スナップショット（検索/AI参照用にこちらにも保存）。
@@ -3730,9 +3894,14 @@ model MeetingDocument {
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  occurrence MeetingOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: SetNull)
+  // 本体が消えた FILE は開けないので、行ごと消す（添付の削除 API は、使われていれば断る）
+  attachment Attachment? @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
 
   @@index([projectId])
   @@index([meetingId])
+  @@index([occurrenceId])
+  @@index([attachmentId])
   @@map("meeting_documents")
 }
 

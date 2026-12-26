@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { ExternalLink } from 'lucide-react';
+import { PickField } from '@/components/ui/pick-field';
+import { stakeholderOptions } from '@/lib/pick-options';
 import type { Stakeholder } from '@/lib/stakeholders';
 
 type DeciderKey = 'sponsorStakeholderId' | 'approverStakeholderId';
@@ -25,6 +27,7 @@ export function DeciderSection({
   stakeholderPage: string;
   onSelect: (key: DeciderKey, id: string | null) => void;
 }) {
+  const people = stakeholderOptions(stakeholders);
   return (
     <div className="space-y-3">
       {loadError ? (
@@ -37,19 +40,14 @@ export function DeciderSection({
               <span className="ml-1.5 font-normal text-gray-500" aria-hidden="true">
                 {hint}
               </span>
-              <select
-                aria-label={label}
+              <PickField
+                label={label}
+                options={people}
                 value={value[key] ?? ''}
-                onChange={(e) => onSelect(key, e.target.value || null)}
-                className="mt-1 h-9 w-full min-w-0 rounded-md border border-gray-200 bg-white px-2.5 text-sm font-normal text-gray-800 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              >
-                <option value="">まだ決まっていない</option>
-                {stakeholders.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.affiliation ? `${s.name}（${s.affiliation}）` : s.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(id) => onSelect(key, id || null)}
+                emptyLabel="まだ決まっていない"
+                className="mt-1 min-h-9 font-normal"
+              />
             </label>
           ))}
         </div>

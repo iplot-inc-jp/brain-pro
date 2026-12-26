@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { Columns2, X } from 'lucide-react';
+import { PickField } from '@/components/ui/pick-field';
+import { namedOptions } from '@/lib/pick-options';
 
 type LinkableFlow = {
   id: string;
@@ -80,22 +82,17 @@ export function LinkedTobeList({
         </div>
       ))}
       {others.length > 0 && (
-        <select
-          value=""
-          onChange={(e) => add(e.target.value)}
-          aria-label="対応するTOBEを追加"
-          className="w-full rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900 focus:outline-none focus:ring-1 focus:ring-amber-400"
-        >
-          <option value="">{linked.length > 0 ? 'TOBEを追加…' : 'TOBEを選択…'}</option>
-          {others.map((t) => {
+        <PickField
+          label="対応するTOBE"
+          options={namedOptions(others, (t) => {
             const current = linkedAsisName(t);
-            return (
-              <option key={t.id} value={t.id}>
-                {current ? `${t.name}（「${current}」に対応中）` : t.name}
-              </option>
-            );
+            return current && `「${current}」に対応中`;
           })}
-        </select>
+          value=""
+          onChange={add}
+          placeholder={linked.length > 0 ? 'TOBEを追加…' : 'TOBEを選択…'}
+          className="px-2 py-1 text-xs"
+        />
       )}
     </div>
   );

@@ -1,14 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, Layers, Search, X } from 'lucide-react';
+import { useMemo } from 'react';
 import type { SubProjectMaster } from '@/lib/masters';
+import { PickField, type PickOption } from './pick-field';
 
 /**
  * 領域（SubProject）の共通ピッカー。
- * - 検索可能（マッチした領域とその祖先だけをツリー表示）
- * - 親子関係をインデント＋開閉つきツリーで表示
- * - ボタンクリックで開くインラインモーダル（ポップオーバー）
+ * 押すと検索つきのモーダルが開き、親子を字下げして並べる。
  *
  * value:
  *   ''        … 未選択（フィルタ用途では「すべて」）
@@ -104,189 +102,34 @@ export function SubProjectPicker({
   className = '',
   disabled = false,
 }: SubProjectPickerProps) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const rootRef = useRef<HTMLDivElement>(null);
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  const tree = useMemo(() => buildTree(subProjects), [subProjects]);
-
-  // 検索: マッチした領域とその祖先を残す（階層が崩れないように）
-  const visibleIds = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return null; // null = 全件
-    const byId = new Map(subProjects.map((s) => [s.id, s]));
-    const keep = new Set<string>();
-    for (const s of subProjects) {
-      if (s.name.toLowerCase().includes(q)) {
-        keep.add(s.id);
-        let p = s.parentId;
-        while (p && byId.has(p) && !keep.has(p)) {
-          keep.add(p);
-          p = byId.get(p)!.parentId;
-        }
-      }
-    }
-    return keep;
-  }, [query, subProjects]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+  const options = useMemo(() => {
+    const rows: PickOption[] = noneValue ? [{ value: noneValue, label: '（未設定）' }] : [];
+    const walk = (node: TreeNode, depth: number, parents: string[]) => {
+      rows.push({
+        value: node.id,
+        label: node.name,
+        full: [...parents, node.name].join(' / '),
+        sub: parents.join(' / ') || null,
+        depth,
+      });
+      node.children.forEach((c) => walk(c, depth + 1, [...parents, node.name]));
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    // 開いたら検索へフォーカス
-    setTimeout(() => searchRef.current?.focus(), 0);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  const selectedLabel =
-    value === '' ? '' : noneValue && value === noneValue ? '（未設定）' : subProjectPath(value, subProjects);
-
-  const pick = (v: string) => {
-    onChange(v);
-    setOpen(false);
-    setQuery('');
-  };
-
-  const toggleCollapse = (id: string) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
-  const renderNode = (node: TreeNode, depth: number): React.ReactNode => {
-    if (visibleIds && !visibleIds.has(node.id)) return null;
-    const hasChildren = node.children.length > 0;
-    const isCollapsed = collapsed.has(node.id) && !query.trim();
-    const isSelected = value === node.id;
-    return (
-      <div key={node.id}>
-        <div
-          className={`flex items-center gap-1 rounded px-1.5 py-1 text-sm cursor-pointer hover:bg-blue-50 ${
-            isSelected ? 'bg-blue-100 text-blue-800 font-medium' : 'text-gray-700'
-          }`}
-          style={{ paddingLeft: depth * 16 + 6 }}
-          onClick={() => pick(node.id)}
-        >
-          {hasChildren ? (
-            <button
-              type="button"
-              className="shrink-0 text-gray-400 hover:text-gray-600"
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleCollapse(node.id);
-              }}
-              aria-label={isCollapsed ? '展開' : '折りたたみ'}
-            >
-              {isCollapsed ? (
-                <ChevronRight className="h-3.5 w-3.5" />
-              ) : (
-                <ChevronDown className="h-3.5 w-3.5" />
-              )}
-            </button>
-          ) : (
-            <span className="w-3.5 shrink-0" />
-          )}
-          <Layers className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-          <span className="truncate">{node.name}</span>
-        </div>
-        {!isCollapsed && node.children.map((c) => renderNode(c, depth + 1))}
-      </div>
-    );
-  };
+    buildTree(subProjects).forEach((n) => walk(n, 0, []));
+    return rows;
+  }, [subProjects, noneValue]);
 
   return (
-    <div ref={rootRef} className={`relative inline-block ${className}`}>
-      <button
-        type="button"
+    <div className={`inline-block max-w-full ${className}`}>
+      <PickField
+        label="領域"
+        options={options}
+        value={value}
+        onChange={onChange}
+        emptyLabel={allowAll ? 'すべて' : '（選ばない）'}
+        placeholder={placeholder}
         disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
-        className={`inline-flex h-9 min-w-[140px] max-w-[240px] items-center justify-between gap-1 rounded-md border border-gray-300 bg-white px-2.5 text-sm hover:border-gray-400 disabled:opacity-50 ${
-          selectedLabel ? 'text-gray-900' : 'text-gray-400'
-        }`}
-      >
-        <span className="truncate">{selectedLabel || placeholder}</span>
-        <span className="flex items-center gap-0.5 shrink-0">
-          {value !== '' && !disabled && (
-            <X
-              className="h-3.5 w-3.5 text-gray-400 hover:text-gray-600"
-              onClick={(e) => {
-                e.stopPropagation();
-                pick('');
-              }}
-              aria-label="クリア"
-            />
-          )}
-          <ChevronDown className="h-4 w-4 text-gray-400" />
-        </span>
-      </button>
-
-      {open && (
-        <div className="absolute z-50 mt-1 w-[280px] rounded-md border border-gray-200 bg-white shadow-lg">
-          <div className="flex items-center gap-1.5 border-b border-gray-100 px-2.5 py-2">
-            <Search className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-            <input
-              ref={searchRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="領域名で検索"
-              className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
-            />
-            {query && (
-              <button type="button" onClick={() => setQuery('')} aria-label="検索をクリア">
-                <X className="h-3.5 w-3.5 text-gray-400 hover:text-gray-600" />
-              </button>
-            )}
-          </div>
-          <div className="max-h-[280px] overflow-y-auto p-1.5">
-            {allowAll && (
-              <div
-                className={`rounded px-1.5 py-1 pl-[26px] text-sm cursor-pointer hover:bg-blue-50 ${
-                  value === '' ? 'bg-blue-100 text-blue-800 font-medium' : 'text-gray-500'
-                }`}
-                onClick={() => pick('')}
-              >
-                すべて
-              </div>
-            )}
-            {noneValue && (
-              <div
-                className={`rounded px-1.5 py-1 pl-[26px] text-sm cursor-pointer hover:bg-blue-50 ${
-                  value === noneValue ? 'bg-blue-100 text-blue-800 font-medium' : 'text-gray-500'
-                }`}
-                onClick={() => pick(noneValue)}
-              >
-                （未設定）
-              </div>
-            )}
-            {tree.length === 0 ? (
-              <p className="px-2 py-3 text-center text-xs text-gray-400">領域がありません</p>
-            ) : (
-              tree.map((n) => renderNode(n, 0))
-            )}
-            {visibleIds && visibleIds.size === 0 && (
-              <p className="px-2 py-3 text-center text-xs text-gray-400">
-                「{query}」に一致する領域がありません
-              </p>
-            )}
-          </div>
-        </div>
-      )}
+        className="min-h-9 min-w-[140px]"
+      />
     </div>
   );
 }

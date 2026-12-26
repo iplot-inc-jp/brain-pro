@@ -62,6 +62,26 @@
   }
 }
 
+/* 文章の入力欄は、中身に合わせて高さが伸びる（画面の7割まで。右下のつまみで手でも変えられる）。
+   高さをクラスで決めた欄と、図の中の付箋には影響しない。対応していないブラウザでは、これまでどおり rows の高さ。 */
+@layer base {
+  @supports (field-sizing: content) {
+    textarea {
+      field-sizing: content;
+      max-height: 70dvh;
+    }
+    textarea[rows='2'] { min-height: calc(2 * 1lh + 0.75rem); }
+    textarea[rows='3'] { min-height: calc(3 * 1lh + 0.75rem); }
+    textarea[rows='4'] { min-height: calc(4 * 1lh + 0.75rem); }
+    textarea[rows='5'] { min-height: calc(5 * 1lh + 0.75rem); }
+    textarea[rows='6'] { min-height: calc(6 * 1lh + 0.75rem); }
+    textarea[rows='7'] { min-height: calc(7 * 1lh + 0.75rem); }
+    textarea[rows='8'] { min-height: calc(8 * 1lh + 0.75rem); }
+    textarea[rows='12'] { min-height: calc(12 * 1lh + 0.75rem); }
+    textarea[rows='18'] { min-height: calc(18 * 1lh + 0.75rem); }
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
@@ -283,19 +303,6 @@
   stroke: #2563eb;
 }
 
-.react-flow__controls {
-  @apply border border-border rounded-lg overflow-hidden;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
-}
-
-.react-flow__controls button {
-  @apply bg-white text-foreground border-border;
-}
-
-.react-flow__controls button:hover {
-  @apply bg-secondary;
-}
-
 .react-flow__minimap {
   @apply border border-border rounded-lg overflow-hidden;
   background: hsl(var(--card));
@@ -339,6 +346,12 @@
 .sidebar-scroll::-webkit-scrollbar-thumb {
   background: hsl(var(--muted-foreground) / 0.3);
   border-radius: 2px;
+}
+
+/* 画面全体を覆う幕。親の space-y-* が余白を付けると、幕の上が白く空くので消す */
+.fixed.inset-0 {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
 }
 
 ::selection {

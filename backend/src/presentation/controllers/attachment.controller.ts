@@ -6,9 +6,11 @@ import {
   Delete,
   Body,
   Param,
+  Query,
   Res,
   NotFoundException,
   BadRequestException,
+  ConflictException,
   UseInterceptors,
   UploadedFile,
   UseGuards,
@@ -19,7 +21,6 @@ import { IsString, IsOptional, IsInt, Min, ValidateIf } from 'class-validator';
 import { Response } from 'express';
 import { v4 as uuid } from 'uuid';
 import * as fs from 'fs';
-import * as path from 'path';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { Public } from '../decorators/public.decorator';
 import {
@@ -30,9 +31,8 @@ import { EntityNotFoundError, ForbiddenError } from '../../domain';
 import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorator';
 import { ProjectAccessGuard } from '../guards/project-access.guard';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
+import { attachmentDiskPath, removeAttachmentFromDisk } from '../../infrastructure/services/attachment-cleanup';
 import { decodeUploadFilename } from './upload-filename.util';
-
-const UPLOAD_DIR = path.join(process.cwd(), 'uploads');
 
 // Vercel Functions のリクエストボディ上限（約4.5MB）対策。
 // 4MB を超えるアップロードは multer が LIMIT_FILE_SIZE エラーを投げ、
@@ -98,17 +98,6 @@ async function assertProjectMember(
   if (!member) {
     throw new ForbiddenError('You are not a member of this organization');
   }
-}
-
-/**
- * ファイル名をディスク保存用にサニタイズ（パス区切り・制御文字を除去）
- */
-function sanitizeFilename(name: string): string {
-  return (name || 'file')
-    .replace(/[/\\]/g, '_')
-    .replace(/[\x00-\x1f]/g, '')
-    .replace(/\s+/g, '_')
-    .slice(0, 200);
 }
 
 // DTOs
@@ -672,7 +661,7 @@ export class AttachmentController {
   @Public()
   @Get('attachments/:id/file')
   @ApiOperation({ summary: '添付ファイルの実体を配信（認証不要）' })
-  async serveFile(@Param('id') id: string, @Res() res: Response) {
+  async serveFile(@Param('id') id: string, @Res() res: Response, @Query('download') download?: string) {
     const row = await this.prisma.attachment.findUnique({ where: { id } });
     if (!row) {
       throw new EntityNotFoundError('Attachment', id);
@@ -690,7 +679,9 @@ export class AttachmentController {
     res.setHeader('Content-Type', row.mimeType || 'application/octet-stream');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${encodeURIComponent(row.filename)}"`,
+      download
+        ? `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(row.filename)}`
+        : `inline; filename="${encodeURIComponent(row.filename)}"`,
     );
 
     // 新方式: ファイル本体が DB（data: Bytes）にあればそのまま送出
@@ -701,13 +692,13 @@ export class AttachmentController {
 
     // client直アップロード: Blob 公開URLへ 302 リダイレクト（関数を通さず最速）
     if (row.blobUrl) {
-      res.redirect(302, row.blobUrl);
+      // Blob は ?download=1 を付けると、開かずに保存になる
+      res.redirect(302, download ? `${row.blobUrl}?download=1` : row.blobUrl);
       return;
     }
 
     // 旧方式フォールバック: 既存ローカルデータ（ディスク保存）互換
-    const sanitized = sanitizeFilename(row.filename);
-    const diskPath = path.join(UPLOAD_DIR, `${row.id}-${sanitized}`);
+    const diskPath = attachmentDiskPath(row);
     if (!fs.existsSync(diskPath)) {
       throw new NotFoundException('添付ファイルの実体が見つかりません');
     }
@@ -760,19 +751,18 @@ export class AttachmentController {
 
     await this.projectAccess.assertPrincipalAccess(user, row.projectId, 'edit');
 
-    await this.prisma.attachment.delete({ where: { id } });
-
-    // 旧方式（ディスク保存）の実体が残っていれば best-effort で削除
-    // （serverless の read-only FS でも例外にしない）
-    try {
-      const sanitized = sanitizeFilename(row.filename);
-      const diskPath = path.join(UPLOAD_DIR, `${row.id}-${sanitized}`);
-      if (fs.existsSync(diskPath)) {
-        fs.unlinkSync(diskPath);
-      }
-    } catch {
-      // 実体が無くても・消せなくても無視
+    const doc = await this.prisma.meetingDocument.findFirst({
+      where: { attachmentId: id },
+      select: { title: true },
+    });
+    if (doc) {
+      throw new ConflictException(
+        `このファイルは会議の資料「${doc.title || row.filename}」で使われています。先に会議の資料のほうを削除してください。`,
+      );
     }
+
+    await this.prisma.attachment.delete({ where: { id } });
+    removeAttachmentFromDisk(row);
 
     return { success: true };
   }

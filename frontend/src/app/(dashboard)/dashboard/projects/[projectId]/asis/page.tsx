@@ -575,7 +575,7 @@ export default function AsisManagementPage() {
 
       {/* ── ASISフロー作成ダイアログ ─────────────────────── */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="bg-white text-gray-900">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>ASISフローを作成</DialogTitle>
           </DialogHeader>

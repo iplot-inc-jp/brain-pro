@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/select';
 import { Folder, Plus, Building2, Loader2, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
+import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
@@ -233,16 +234,12 @@ export default function ProjectsPage() {
 
   return (
     <div className="space-y-6" style={{ fontFamily: '"Yu Gothic", "游ゴシック", sans-serif' }}>
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-            プロジェクト選択
-            <HelpTooltip text="プロジェクトは作業の単位です。1つの会社の中に複数のプロジェクト（例: ECサイト、基幹システム刷新）を持てます。" />
-          </h1>
-          <p className="text-gray-500 mt-1">作業するプロジェクトを選択してください</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="プロジェクト選択"
+        description="作業するプロジェクトを選んでください。"
+        help="プロジェクトは作業の単位です。1つの会社の中に複数のプロジェクト（例: ECサイト、基幹システム刷新）を持てます。"
+        actions={
+          <>
           <HowToPanel
             open={howToOpen}
             onOpenChange={setHowToOpen}
@@ -271,7 +268,7 @@ export default function ProjectsPage() {
               新規プロジェクト
             </Button>
           </DialogTrigger>
-          <DialogContent className="bg-white border-gray-200">
+          <DialogContent>
             <DialogHeader>
               <DialogTitle className="text-gray-900">新規プロジェクト作成</DialogTitle>
               <DialogDescription className="text-gray-500">
@@ -323,8 +320,9 @@ export default function ProjectsPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Organization Selector */}
       {organizations.length > 1 && (

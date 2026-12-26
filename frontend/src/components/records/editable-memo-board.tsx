@@ -17,18 +17,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Loader2, Trash2, Plus, X, Save } from 'lucide-react';
+import { PickField, type PickOption } from '@/components/ui/pick-field';
+import { Loader2, Trash2, Plus, Save } from 'lucide-react';
+import { RecordModal, primaryButton, subtleButton, useGuardedClose } from './record-modal';
 
 /** ボードが扱う行の最低限の形（id + order）。 */
 export interface MemoRow {
   id: string;
   order: number;
-}
-
-/** select 列の選択肢（value は保存される ID、空文字は「未選択」）。 */
-export interface MemoSelectOption {
-  value: string;
-  label: string;
 }
 
 /**
@@ -40,7 +36,7 @@ export interface MemoColumn<T> {
   label: string;
   kind?: 'text' | 'multiline' | 'select';
   /** kind='select' の選択肢。先頭に「未選択(空文字)」相当を含めず、本体が自動で付与する。 */
-  options?: MemoSelectOption[];
+  options?: PickOption[];
   /** select の「未選択」表示ラベル（既定: 「未選択」）。 */
   emptyLabel?: string;
 }
@@ -132,6 +128,7 @@ export function EditableMemoBoard<T extends MemoRow, TInput>({
     setModalOpen(false);
     setEditId(null);
   };
+  const tryClose = useGuardedClose(modalOpen, draft, closeModal);
 
   const setDraftField = (key: string, value: string) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
@@ -290,98 +287,59 @@ export function EditableMemoBoard<T extends MemoRow, TInput>({
 
       {/* 編集／追加モーダル（全項目） */}
       {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={closeModal}
-        >
-          <div
-            className="max-h-[85vh] w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
-              <h3 className="text-sm font-semibold text-[#050f3e]">
-                {editId ? `${entityLabel}を編集` : `${entityLabel}を追加`}
-              </h3>
-              <button
-                type="button"
-                onClick={closeModal}
-                className="rounded p-1 text-gray-500 hover:bg-gray-100"
-                aria-label="閉じる"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="max-h-[60vh] space-y-3 overflow-auto px-5 py-4">
-              {columns.map((col) => {
-                const value = draft[col.key] ?? '';
-                return (
-                  <div key={col.key} className="space-y-1">
-                    <label className="flex items-center justify-between text-[11px] font-medium text-gray-500">
-                      <span>{col.label}</span>
-                    </label>
-                    {col.kind === 'select' ? (
-                      <select
-                        value={value}
-                        onChange={(e) => setDraftField(col.key, e.target.value)}
-                        className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      >
-                        <option value="">{col.emptyLabel ?? '未選択'}</option>
-                        {(col.options ?? []).map((o) => (
-                          <option key={o.value} value={o.value}>
-                            {o.label}
-                          </option>
-                        ))}
-                      </select>
-                    ) : col.kind === 'text' ? (
-                      <input
-                        type="text"
-                        value={value}
-                        onChange={(e) => setDraftField(col.key, e.target.value)}
-                        placeholder={col.label}
-                        className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    ) : (
-                      <textarea
-                        value={value}
-                        onChange={(e) => setDraftField(col.key, e.target.value)}
-                        rows={2}
-                        placeholder={col.label}
-                        className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    )}
-                  </div>
-                );
-              })}
-              {actionError && (
-                <p className="text-xs text-rose-600">{actionError}</p>
-              )}
-            </div>
-
-            <div className="flex items-center justify-end gap-2 border-t border-gray-200 px-5 py-3">
-              <button
-                type="button"
-                onClick={closeModal}
-                className="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100"
-              >
-                キャンセル
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveModal}
-                disabled={saving}
-                className="flex items-center gap-1.5 rounded-md bg-[#050f3e] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-              >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Save className="h-4 w-4" />
-                )}
+        <RecordModal
+          wide
+          title={editId ? `${entityLabel}を編集` : `${entityLabel}を追加`}
+          onClose={tryClose}
+          footer={
+            <>
+              {actionError && <p role="alert" className="mr-auto text-sm text-rose-600">{actionError}</p>}
+              <button type="button" onClick={tryClose} className={subtleButton}>キャンセル</button>
+              <button type="button" onClick={handleSaveModal} disabled={saving} className={primaryButton}>
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 保存
               </button>
+            </>
+          }
+        >
+            <div className="grid gap-3 sm:grid-cols-2">
+            {columns.map((col) => {
+              const value = draft[col.key] ?? '';
+              return (
+                <div key={col.key} className="space-y-1">
+                  <label className="flex items-center justify-between text-[11px] font-medium text-gray-500">
+                    <span>{col.label}</span>
+                  </label>
+                  {col.kind === 'select' ? (
+                    <PickField
+                      label={col.label}
+                      options={col.options ?? []}
+                      value={value}
+                      onChange={(v) => setDraftField(col.key, v)}
+                      emptyLabel={col.emptyLabel ?? '未選択'}
+                    />
+                  ) : col.kind === 'text' ? (
+                    <input
+                      type="text"
+                      value={value}
+                      onChange={(e) => setDraftField(col.key, e.target.value)}
+                      placeholder={col.label}
+                      className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  ) : (
+                    <textarea
+                      value={value}
+                      onChange={(e) => setDraftField(col.key, e.target.value)}
+                      rows={2}
+                      placeholder={col.label}
+                      className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  )}
+                </div>
+              );
+            })}
             </div>
-          </div>
-        </div>
+        </RecordModal>
       )}
     </div>
   );

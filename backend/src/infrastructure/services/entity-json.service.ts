@@ -6,6 +6,7 @@ import {
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../persistence/prisma/prisma.service';
+import { findOrInsertMainDfd } from '../persistence/dfd-diagram-index';
 import { deleteGeneratedDfdNodes } from '../persistence/generated-dfd-nodes';
 import { nextFreeSlot } from '../../domain/services/free-placement';
 import { normalizeNodeScreens } from '../../application/use-cases/flow-graph/screen-slug';
@@ -37,6 +38,17 @@ import { normalizeNodeScreens } from '../../application/use-cases/flow-graph/scr
  */
 
 export const ENTITY_JSON_VERSION = 1 as const;
+
+const DFD_BUNDLE_INCLUDE = {
+  nodes: {
+    orderBy: { createdAt: 'asc' },
+    include: { dataObject: { select: { name: true } } },
+  },
+  flows: {
+    orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+    include: { informationType: { select: { name: true } } },
+  },
+} satisfies Prisma.DfdDiagramInclude;
 
 // ===========================================================================
 // 型定義（Bundle）
@@ -193,6 +205,8 @@ export interface DfdBundle {
   version: number;
   /** 1=プロジェクト全体（第1レベル）, 2=業務フロー単位（第2レベル） */
   level: 1 | 2;
+  /** MAIN=全体の図 / EXTRA=追加の図 / FLOW=業務フローの図（get で同梱。書き込み時は無視）。 */
+  kind?: 'MAIN' | 'EXTRA' | 'FLOW';
   /** level=2 のとき、対象業務フロー ID（get で同梱）。 */
   flowId?: string | null;
   diagramId?: string; // get で同梱（情報用）
@@ -770,124 +784,58 @@ export class EntityJsonService {
 
   /**
    * DFD を DfdBundle として取得。
-   * level=1: projectId + flowId=null の図、level=2: flowId 指定の図。
+   * level=1: プロジェクト全体の図、level=2: flowId 指定の図。
    * 図が無ければ空の図を get-or-create して返す。
    */
   async getDfdBundle(
     projectId: string,
     flowId: string | null,
   ): Promise<{ bundle: DfdBundle; projectId: string }> {
-    const level: 1 | 2 = flowId ? 2 : 1;
-    const existing = await this.prisma.dfdDiagram.findFirst({
-      where: { projectId, flowId: flowId ?? null },
-      include: {
-        nodes: {
-          orderBy: { createdAt: 'asc' },
-          include: { dataObject: { select: { name: true } } },
-        },
-        flows: {
-          orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
-          include: { informationType: { select: { name: true } } },
-        },
-      },
+    const find = () =>
+      this.prisma.dfdDiagram.findFirst({
+        where: flowId ? { projectId, flowId } : { projectId, flowId: null, isExtra: false },
+        orderBy: { createdAt: 'asc' },
+        include: DFD_BUNDLE_INCLUDE,
+      });
+    if (!flowId) {
+      const diagram = await findOrInsertMainDfd(this.prisma, find, () =>
+        this.prisma.dfdDiagram.create({
+          data: { id: randomUUID(), projectId, flowId: null, title: null },
+          include: DFD_BUNDLE_INCLUDE,
+        }),
+      );
+      return this.toDfdBundle(diagram);
+    }
+    const existing = await find();
+    if (existing) return this.toDfdBundle(existing);
+    const flow = await this.prisma.businessFlow.findUnique({
+      where: { id: flowId },
+      select: { name: true },
     });
+    // 並行リクエストでも1枚になるよう upsert で作る（unique は projectId + flowId）
+    return this.toDfdBundle(
+      await this.prisma.dfdDiagram.upsert({
+        where: { projectId_flowId: { projectId, flowId } },
+        create: { id: randomUUID(), projectId, flowId, title: flow?.name ?? null },
+        update: {},
+        include: DFD_BUNDLE_INCLUDE,
+      }),
+    );
+  }
 
-    // get-or-create（空の図）。title は flow 名があれば流用。
-    // find-then-create は READ COMMITTED 下で原子的でなく、並行リクエストで P2002 を踏む。
-    //  - L2（flowId 指定）: 複合 @@unique([projectId, flowId]) 上の upsert で原子化。
-    //  - L1（flowId=null）: Postgres は NULL を distinct 扱いするため複合 unique が効かない。
-    //    既存 DfdRepositoryImpl.findOrCreateL1Diagram と同じく partial unique index を冪等に
-    //    張り、create が P2002 で落ちたら勝者を読み直す方式に合わせる。
-    const diagram =
-      existing ??
-      (await (async () => {
-        let title: string | null = null;
-        if (flowId) {
-          const flow = await this.prisma.businessFlow.findUnique({
-            where: { id: flowId },
-            select: { name: true },
-          });
-          title = flow?.name ?? null;
-        }
+  /** 図の id で DfdBundle を取得（追加の図はこちらでしか指せない）。無ければ null */
+  async getDfdBundleById(id: string): Promise<{ bundle: DfdBundle; projectId: string } | null> {
+    const diagram = await this.prisma.dfdDiagram.findUnique({
+      where: { id },
+      include: DFD_BUNDLE_INCLUDE,
+    });
+    return diagram && this.toDfdBundle(diagram);
+  }
 
-        if (flowId) {
-          const created = await this.prisma.dfdDiagram.upsert({
-            where: { projectId_flowId: { projectId, flowId } },
-            create: { id: randomUUID(), projectId, flowId, title },
-            update: {},
-            include: {
-              nodes: {
-                orderBy: { createdAt: 'asc' },
-                include: { dataObject: { select: { name: true } } },
-              },
-              flows: {
-                orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
-                include: { informationType: { select: { name: true } } },
-              },
-            },
-          });
-          return created;
-        }
-
-        // L1: partial unique index を冪等に張り、create を P2002 リトライで単一に絞る。
-        await this.prisma.$executeRawUnsafe(
-          `CREATE UNIQUE INDEX IF NOT EXISTS "dfd_diagrams_project_l1_unique" ` +
-            `ON "dfd_diagrams" ("project_id") WHERE "flow_id" IS NULL`,
-        );
-        try {
-          const created = await this.prisma.dfdDiagram.create({
-            data: { id: randomUUID(), projectId, flowId: null, title },
-          });
-          return { ...created, nodes: [], flows: [] };
-        } catch (e) {
-          if (
-            e instanceof Prisma.PrismaClientKnownRequestError &&
-            e.code === 'P2002'
-          ) {
-            const winner = await this.prisma.dfdDiagram.findFirst({
-              where: { projectId, flowId: null },
-              include: {
-                nodes: {
-                  orderBy: { createdAt: 'asc' },
-                  include: { dataObject: { select: { name: true } } },
-                },
-                flows: {
-                  orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
-                  include: { informationType: { select: { name: true } } },
-                },
-              },
-            });
-            if (winner) return winner;
-          }
-          throw e;
-        }
-      })());
-
-    const dfdNodes = diagram.nodes as Array<{
-      id: string;
-      kind: DfdBundleNode['kind'];
-      label: string;
-      number: string | null;
-      dataObject: { name: string } | null;
-      refFlowId: string | null;
-      refNodeId: string | null;
-      positionX: number;
-      positionY: number;
-    }>;
-    const dfdFlows = diagram.flows as Array<{
-      sourceNodeId: string;
-      targetNodeId: string;
-      dataItem: string;
-      informationType: { name: string } | null;
-      sourceHandle: string | null;
-      targetHandle: string | null;
-      pathStyle: string | null;
-      labelT: number | null;
-      infoT: number | null;
-      order: number;
-    }>;
-
-    const nodes: DfdBundleNode[] = dfdNodes.map((n) => ({
+  private toDfdBundle(
+    diagram: Prisma.DfdDiagramGetPayload<{ include: typeof DFD_BUNDLE_INCLUDE }>,
+  ): { bundle: DfdBundle; projectId: string } {
+    const nodes: DfdBundleNode[] = diagram.nodes.map((n) => ({
       localId: n.id,
       kind: n.kind,
       label: n.label,
@@ -899,7 +847,7 @@ export class EntityJsonService {
       positionY: n.positionY,
     }));
 
-    const flows: DfdBundleFlow[] = dfdFlows.map((f) => ({
+    const flows: DfdBundleFlow[] = diagram.flows.map((f) => ({
       sourceLocalId: f.sourceNodeId,
       targetLocalId: f.targetNodeId,
       label: f.dataItem,
@@ -914,7 +862,8 @@ export class EntityJsonService {
 
     const bundle: DfdBundle = {
       version: ENTITY_JSON_VERSION,
-      level,
+      level: diagram.flowId ? 2 : 1,
+      kind: diagram.flowId ? 'FLOW' : diagram.isExtra ? 'EXTRA' : 'MAIN',
       flowId: diagram.flowId,
       diagramId: diagram.id,
       projectId: diagram.projectId,
@@ -941,32 +890,39 @@ export class EntityJsonService {
   ): Promise<{ diagramId: string; warnings: string[] }> {
     this.assertVersion(bundle?.version, 'DFD');
     this.assertArrays(bundle, ['nodes', 'flows']);
+    const target = await this.getDfdBundle(projectId, flowId);
+    return this.replaceDfdContents(projectId, target.bundle.diagramId!, bundle);
+  }
+
+  /** 図の id で DFD を丸ごと置換（追加の図はこちらでしか指せない）。 */
+  async replaceDfdById(
+    id: string,
+    bundle: DfdBundle,
+  ): Promise<{ diagramId: string; warnings: string[] }> {
+    this.assertVersion(bundle?.version, 'DFD');
+    this.assertArrays(bundle, ['nodes', 'flows']);
+    const diagram = await this.prisma.dfdDiagram.findUnique({
+      where: { id },
+      select: { projectId: true },
+    });
+    if (!diagram) throw new NotFoundException('DFDが見つかりません');
+    return this.replaceDfdContents(diagram.projectId, id, bundle);
+  }
+
+  private async replaceDfdContents(
+    projectId: string,
+    dId: string,
+    bundle: DfdBundle,
+  ): Promise<{ diagramId: string; warnings: string[] }> {
     const warnings: string[] = [];
-    const diagramId = await this.prisma.$transaction(
+    await this.prisma.$transaction(
       async (tx) => {
-        // 図 get-or-create
-        let diagram = await tx.dfdDiagram.findFirst({
-          where: { projectId, flowId: flowId ?? null },
-          select: { id: true },
-        });
-        if (!diagram) {
-          const created = await tx.dfdDiagram.create({
-            data: {
-              id: randomUUID(),
-              projectId,
-              flowId: flowId ?? null,
-              title: bundle.title ?? null,
-            },
-            select: { id: true },
-          });
-          diagram = created;
-        } else if (bundle.title !== undefined) {
+        if (bundle.title !== undefined) {
           await tx.dfdDiagram.update({
-            where: { id: diagram.id },
+            where: { id: dId },
             data: { title: bundle.title },
           });
         }
-        const dId = diagram.id;
 
         // 配下 flows を全削除し、nodes は Bundle に無くなったものだけ削除
         await tx.dfdFlow.deleteMany({ where: { diagramId: dId } });
@@ -1085,12 +1041,10 @@ export class EntityJsonService {
             },
           });
         }
-
-        return dId;
       },
       { timeout: 120_000, maxWait: 20_000 },
     );
-    return { diagramId, warnings };
+    return { diagramId: dId, warnings };
   }
 
   // =========================================================================
@@ -1691,6 +1645,12 @@ export class EntityJsonService {
       properties: {
         version: versionProp,
         level: { type: 'integer', enum: [1, 2] },
+        kind: {
+          type: 'string',
+          enum: ['MAIN', 'EXTRA', 'FLOW'],
+          description:
+            'Echoed on GET; ignored on write. EXTRA = additional hand-drawn project diagram (level 1), read/written via /dfd-diagrams/:id/json.',
+        },
         flowId: { ...nullableString, description: 'L2 target business flow id (echoed on GET).' },
         diagramId: { type: 'string', description: 'Echoed on GET; ignored on write.' },
         projectId: { type: 'string', description: 'Echoed on GET; ignored on write.' },

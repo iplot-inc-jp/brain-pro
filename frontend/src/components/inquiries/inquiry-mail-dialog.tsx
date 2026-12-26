@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Loader2, Mail } from 'lucide-react';
 import { ErrorNote, Field, RecordModal, inputClass, primaryButton, subtleButton } from '@/components/records/record-modal';
 import { useReadOnly } from '@/components/read-only-context';
+import { PickField } from '@/components/ui/pick-field';
 import type { Inquiry } from '@/lib/inquiries';
 import { mailText, recipientsOf } from '@/lib/inquiry-share';
 
@@ -91,11 +92,15 @@ export function InquiryMailDialog({
       <div className="grid gap-3 md:grid-cols-[16rem_1fr]">
         <div className="space-y-3">
           <Field label="相手">
-            <select value={selected.key} onChange={(e) => setKey(e.target.value)} className={inputClass}>
-              {recipients.map((r) => (
-                <option key={r.key} value={r.key}>{[r.department, r.person].filter(Boolean).join(' ') || '（相手が未設定）'}（{r.rows.length}件）</option>
-              ))}
-            </select>
+            <PickField
+              label="相手"
+              options={recipients.map((r) => ({
+                value: r.key,
+                label: `${[r.department, r.person].filter(Boolean).join(' ') || '（相手が未設定）'}（${r.rows.length}件）`,
+              }))}
+              value={selected.key}
+              onChange={setKey}
+            />
           </Field>
           <ul className="max-h-40 space-y-1.5 overflow-auto md:max-h-[50vh]">
             {selected.rows.map((r) => (

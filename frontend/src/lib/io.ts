@@ -222,6 +222,14 @@ export const entityJsonIo = {
       'DFD のインポートに失敗しました',
     );
   },
+  /** GET /dfd-diagrams/:id/json → 追加した DFD 1枚。 */
+  exportDfdDiagram(diagramId: string): Promise<EntityBundle> {
+    return getJson<EntityBundle>(`/dfd-diagrams/${diagramId}/json`, 'DFD のエクスポートに失敗しました');
+  },
+  /** PUT /dfd-diagrams/:id/json → 追加した DFD の中身を丸ごと置換。 */
+  importDfdDiagram(diagramId: string, bundle: EntityBundle): Promise<EntityBundle> {
+    return sendJson('PUT', `/dfd-diagrams/${diagramId}/json`, bundle, 'DFD のインポートに失敗しました');
+  },
   /** GET /projects/:id/dfd/json → DfdBundle（第1レベル）。 */
   exportProjectDfd(projectId: string): Promise<EntityBundle> {
     return getJson<EntityBundle>(

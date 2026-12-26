@@ -127,7 +127,7 @@ export function JiraImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="bg-white border-gray-200 max-w-2xl">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-gray-900">
             <FileSpreadsheet className="h-5 w-5 text-blue-600" />

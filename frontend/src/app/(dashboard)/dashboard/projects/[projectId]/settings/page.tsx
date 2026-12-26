@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ArrowLeft, FolderCog, Users, Loader2, Trash2, AlertTriangle } from 'lucide-react'
+import { PageHeader } from '@/components/ui/page-header'
 import { HelpTooltip } from '@/components/ui/help-tooltip'
 import { HowToPanel } from '@/components/ui/how-to-panel'
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts'
@@ -167,12 +168,8 @@ export default function ProjectSettingsPage() {
   };
 
   // キーボードショートカット
-  const openHowTo = useCallback(() => {
-    document
-      .getElementById('howto-trigger-settings')
-      ?.querySelector<HTMLButtonElement>('button')
-      ?.click();
-  }, []);
+  const [howToOpen, setHowToOpen] = useState(false);
+  const openHowTo = useCallback(() => setHowToOpen(true), []);
 
   useKeyboardShortcuts([
     {
@@ -213,21 +210,13 @@ export default function ProjectSettingsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" className="text-gray-600">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">プロジェクト設定</h1>
-            <p className="text-gray-500 mt-1">{project.name} の設定を管理</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="プロジェクト設定"
+        description={project.name}
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+        actions={
+          <>
           <ProjectBundleIo
             projectId={projectId}
             projectName={project.name}
@@ -236,8 +225,9 @@ export default function ProjectSettingsPage() {
               if (typeof window !== 'undefined') window.location.reload();
             }}
           />
-          <span id="howto-trigger-settings" className="contents">
-            <HowToPanel
+          <HowToPanel
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
               steps={[
                 '「基本設定」タブでプロジェクト名・スラッグ・説明を編集し、「保存」を押します。',
                 '「ロール」タブでは登録済みロールの一覧を確認できます（追加・編集はロール管理ページへ）。',
@@ -250,9 +240,9 @@ export default function ProjectSettingsPage() {
                 { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
               ]}
             />
-          </span>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* メッセージ表示 */}
       {message && (

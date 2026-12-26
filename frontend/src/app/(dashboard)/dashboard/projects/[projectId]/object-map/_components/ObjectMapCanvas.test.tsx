@@ -111,7 +111,7 @@ describe('ObjectMapCanvas', () => {
     };
     drag();
     expect(callbacks.onObjectMoved).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByTitle('スコープ囲みの表示/非表示を切り替えます'));
+    fireEvent.click(screen.getByRole('button', { name: '囲みを隠す' }));
     drag();
     expect(callbacks.onObjectMoved).toHaveBeenCalledTimes(1);
     expect(callbacks.onObjectMovedSilent).toHaveBeenCalledTimes(1);

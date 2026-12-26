@@ -54,7 +54,7 @@ export function ImportSourceDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-white">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>タスクの取り込み</DialogTitle>
           <DialogDescription>取り込み元を選択してください。</DialogDescription>

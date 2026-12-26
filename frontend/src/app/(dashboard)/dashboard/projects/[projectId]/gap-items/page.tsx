@@ -25,19 +25,20 @@ import {
 } from '@/components/ui/select';
 import {
   Ban,
-  ChevronLeft,
   Plus,
   Loader2,
   GitCompareArrows,
   Trash2,
   Check,
   RotateCcw,
-  Filter,
   GitBranch,
   ExternalLink,
   BarChart3,
   ClipboardList,
 } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
+import { PickField } from '@/components/ui/pick-field';
+import { flowOptions, nodeOptions } from '@/lib/pick-options';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { SortableTh } from '@/components/ui/sortable-th';
@@ -124,8 +125,6 @@ type FlowNodeSummary = {
 };
 
 const ALL = 'ALL';
-// 選択式 Select の「未選択 / 指定なし」を表す番兵値（空文字は Radix Select で不可）
-const NONE = '__none__';
 
 // スコープフィルタ（既定「すべて」。スコープ外バッジで判別できるようにする）
 type ScopeFilter = 'ALL' | 'IN' | 'OUT';
@@ -279,29 +278,11 @@ export default function GapItemsPage() {
 
   // フロー名 → フロー の解決マップ（一覧チップ表示用）
   const flowById = new Map(flows.map((f) => [f.id, f]));
-  const asisFlowOptions = flows.filter((f) => f.kind === 'ASIS');
-  const tobeFlowOptions = flows.filter((f) => f.kind === 'TOBE');
-
-  // ASISセル: 行の asisFlowId を既存ASISフローから選択して PUT 更新
-  const handleAsisFlowSelect = (item: GapItem, value: string) => {
-    const next = value === NONE ? null : value;
-    if ((item.asisFlowId ?? null) === next) return;
-    patchItem(item.id, { asisFlowId: next });
-  };
-
-  // TOBEセル: 行の tobeFlowId を既存TOBEフローから選択して PUT 更新（ASISと対称）
-  const handleTobeFlowSelect = (item: GapItem, value: string) => {
-    const next = value === NONE ? null : value;
-    if ((item.tobeFlowId ?? null) === next) return;
-    patchItem(item.id, { tobeFlowId: next });
-  };
+  const asisFlowOptions = flowOptions(flows.filter((f) => f.kind === 'ASIS'));
+  const tobeFlowOptions = flowOptions(flows.filter((f) => f.kind === 'TOBE'));
 
   // 対象業務フロー選択（フロー名を businessArea に入れる）
   const handleTargetFlowChange = (value: string) => {
-    if (value === NONE) {
-      setNewItem((prev) => ({ ...prev, targetFlowId: '' }));
-      return;
-    }
     const flow = flowById.get(value);
     setNewItem((prev) => ({
       ...prev,
@@ -311,23 +292,13 @@ export default function GapItemsPage() {
   };
 
   const handleAsisFlowChange = async (value: string) => {
-    if (value === NONE) {
-      setNewItem((prev) => ({ ...prev, asisFlowId: '', asisNodeId: '' }));
-      setAsisNodes([]);
-      return;
-    }
     setNewItem((prev) => ({ ...prev, asisFlowId: value, asisNodeId: '' }));
-    setAsisNodes(await fetchNodes(value));
+    setAsisNodes(value ? await fetchNodes(value) : []);
   };
 
   const handleTobeFlowChange = async (value: string) => {
-    if (value === NONE) {
-      setNewItem((prev) => ({ ...prev, tobeFlowId: '', tobeNodeId: '' }));
-      setTobeNodes([]);
-      return;
-    }
     setNewItem((prev) => ({ ...prev, tobeFlowId: value, tobeNodeId: '' }));
-    setTobeNodes(await fetchNodes(value));
+    setTobeNodes(value ? await fetchNodes(value) : []);
   };
 
   // 作成
@@ -522,27 +493,14 @@ export default function GapItemsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-              <GitCompareArrows className="w-7 h-7 text-blue-600" />
-              GAP（課題一覧）
-              <HelpTooltip text="GAP = TOBE（あるべき姿）− ASIS（現状）。理想と現実の差分こそが「本当に解くべき課題」です。" />
-            </h1>
-            <p className="text-gray-500 mt-1">
-              GAP = TOBE（あるべき姿）− ASIS（現状）。この差分こそが「本当の課題」です。
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="GAP（課題一覧）"
+        description="あるべき姿（TOBE）と現状（ASIS）の差が、解くべき課題です。"
+        help="GAP = TOBE（あるべき姿）− ASIS（現状）。理想と現実の差分こそが「本当に解くべき課題」です。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+        actions={
+          <>
           <HowToPanel
             open={howToOpen}
             onOpenChange={setHowToOpen}
@@ -575,8 +533,9 @@ export default function GapItemsPage() {
               GAP追加
             </Button>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* タブ: GAP一覧（既定） / 分析 / 課題一覧・対応表（URL ?tab= で駆動・サイドメニュー連動） */}
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
@@ -611,17 +570,11 @@ export default function GapItemsPage() {
         </div>
       )}
       {/* フィルタ + 集計（閲覧専用でも使える。編集する欄だけを個別に無効にする） */}
-      <Card className="bg-white border-gray-200">
-        <CardContent className="p-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2 text-gray-500 text-sm">
-              <Filter className="h-4 w-4" />
-              フィルタ
-            </div>
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <Label className="text-gray-700 text-sm">優先度</Label>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="flex items-center gap-2">
+              <Label className="whitespace-nowrap text-xs text-gray-600">優先度</Label>
               <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                <SelectTrigger className="w-full sm:w-[140px] bg-white border-gray-300">
+                <SelectTrigger className="h-8 w-28 bg-white border-gray-300 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-white">
@@ -632,10 +585,10 @@ export default function GapItemsPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <Label className="text-gray-700 text-sm">状態</Label>
+            <div className="flex items-center gap-2">
+              <Label className="whitespace-nowrap text-xs text-gray-600">状態</Label>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full sm:w-[140px] bg-white border-gray-300">
+                <SelectTrigger className="h-8 w-28 bg-white border-gray-300 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="bg-white">
@@ -646,8 +599,8 @@ export default function GapItemsPage() {
               </Select>
             </div>
             {/* スコープフィルタ（チップ。既定「すべて」） */}
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <Label className="text-gray-700 text-sm">スコープ</Label>
+            <div className="flex items-center gap-2">
+              <Label className="whitespace-nowrap text-xs text-gray-600">スコープ</Label>
               <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5">
                 {SCOPE_FILTERS.map((opt) => (
                   <button
@@ -665,7 +618,7 @@ export default function GapItemsPage() {
                 ))}
               </div>
             </div>
-            <div className="ml-auto flex items-center gap-3 text-sm">
+            <div className="ml-auto flex items-center gap-2 whitespace-nowrap text-xs">
               <span className="text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
                 OPEN {openCount}
               </span>
@@ -676,9 +629,7 @@ export default function GapItemsPage() {
                 スコープ外 {outOfScopeCount}
               </span>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+      </div>
 
       {/* 本体 */}
       {loading ? (
@@ -730,7 +681,7 @@ export default function GapItemsPage() {
         <Card className="bg-white border-gray-200 overflow-hidden">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <table className="w-full min-w-[80rem] border-collapse text-sm">
                 <thead>
                   <tr className="bg-gray-50 text-left text-gray-600">
                     <SortableTh
@@ -875,23 +826,15 @@ export default function GapItemsPage() {
                             rows={2}
                             className="w-full resize-y bg-transparent text-gray-900 outline-none focus:bg-white focus:ring-1 focus:ring-blue-300 rounded px-1 py-0.5 placeholder:text-gray-400"
                           />
-                          <Select
+                          <PickField
+                            label="ASISフロー"
+                            options={asisFlowOptions}
+                            value={item.asisFlowId ?? ''}
+                            onChange={(id) => patchItem(item.id, { asisFlowId: id || null })}
+                            emptyLabel="（未設定）"
                             disabled={!canEdit}
-                            value={item.asisFlowId ?? NONE}
-                            onValueChange={(v) => handleAsisFlowSelect(item, v)}
-                          >
-                            <SelectTrigger className="h-8 bg-white border-gray-300 text-xs text-gray-700">
-                              <SelectValue placeholder="ASISフローを選択" />
-                            </SelectTrigger>
-                            <SelectContent className="bg-white">
-                              <SelectItem value={NONE}>（未設定）</SelectItem>
-                              {asisFlowOptions.map((f) => (
-                                <SelectItem key={f.id} value={f.id}>
-                                  {f.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            className="text-xs"
+                          />
                         </td>
                         {/* TOBE: あるべき姿の説明 + 既存TOBEフローから選択 */}
                         <td className="min-w-[180px] space-y-1 px-3 py-2 align-top">
@@ -906,23 +849,15 @@ export default function GapItemsPage() {
                             rows={2}
                             className="w-full resize-y bg-transparent text-gray-900 outline-none focus:bg-white focus:ring-1 focus:ring-blue-300 rounded px-1 py-0.5 placeholder:text-gray-400"
                           />
-                          <Select
+                          <PickField
+                            label="TOBEフロー"
+                            options={tobeFlowOptions}
+                            value={item.tobeFlowId ?? ''}
+                            onChange={(id) => patchItem(item.id, { tobeFlowId: id || null })}
+                            emptyLabel="（未設定）"
                             disabled={!canEdit}
-                            value={item.tobeFlowId ?? NONE}
-                            onValueChange={(v) => handleTobeFlowSelect(item, v)}
-                          >
-                            <SelectTrigger className="h-8 bg-white border-gray-300 text-xs text-gray-700">
-                              <SelectValue placeholder="TOBEフローを選択" />
-                            </SelectTrigger>
-                            <SelectContent className="bg-white">
-                              <SelectItem value={NONE}>（未設定）</SelectItem>
-                              {tobeFlowOptions.map((f) => (
-                                <SelectItem key={f.id} value={f.id}>
-                                  {f.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                            className="text-xs"
+                          />
                         </td>
                         {/* GAP（差分＝本当の課題） */}
                         <td className="min-w-[200px] px-3 py-2 align-top bg-amber-50/40">
@@ -985,7 +920,7 @@ export default function GapItemsPage() {
                                   ? 'スコープ外（クリックで対応対象に戻す）'
                                   : '対応対象（クリックでスコープ外にする）'
                               }
-                              className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-xs transition-colors ${
+                              className={`inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 py-0.5 text-xs transition-colors ${
                                 outOfScope
                                   ? 'border-gray-400 bg-gray-200 text-gray-700 hover:bg-gray-300'
                                   : 'border-gray-200 bg-white text-gray-400 hover:border-gray-300 hover:text-gray-600'
@@ -1001,7 +936,7 @@ export default function GapItemsPage() {
                           {item.issueTreeId ? (
                             <Link
                               href={`/dashboard/projects/${projectId}/issue-trees/${item.issueTreeId}`}
-                              className="inline-flex items-center gap-1.5 text-xs px-2 py-1 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
+                              className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs px-2 py-1 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
                             >
                               <ExternalLink className="h-3.5 w-3.5" />
                               ツリーを開く
@@ -1085,7 +1020,7 @@ export default function GapItemsPage() {
 
       {/* 作成ダイアログ */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="bg-white border-gray-200 max-w-2xl max-h-[85vh] overflow-y-auto">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle className="text-gray-900 flex items-center gap-2">
               <GitCompareArrows className="h-5 w-5 text-blue-600" />
@@ -1099,22 +1034,13 @@ export default function GapItemsPage() {
           <div className="space-y-4 py-2">
             <div className="space-y-2">
               <Label className="text-gray-700">対象業務（業務フローから選択）</Label>
-              <Select
-                value={newItem.targetFlowId || NONE}
-                onValueChange={handleTargetFlowChange}
-              >
-                <SelectTrigger className="bg-white border-gray-300">
-                  <SelectValue placeholder="業務フローを選択（任意）" />
-                </SelectTrigger>
-                <SelectContent className="bg-white">
-                  <SelectItem value={NONE}>選択しない（自由入力）</SelectItem>
-                  {flows.map((f) => (
-                    <SelectItem key={f.id} value={f.id}>
-                      [{f.kind}] {f.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <PickField
+                label="対象業務"
+                options={flowOptions(flows)}
+                value={newItem.targetFlowId}
+                onChange={handleTargetFlowChange}
+                emptyLabel="選択しない（自由入力）"
+              />
               <p className="text-xs text-gray-400">
                 フローを選ぶと業務領域にフロー名が入ります。未選択でも下の欄に自由入力できます。
               </p>
@@ -1137,86 +1063,40 @@ export default function GapItemsPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-gray-700">ASISフロー（任意）</Label>
-                <Select
-                  value={newItem.asisFlowId || NONE}
-                  onValueChange={handleAsisFlowChange}
-                >
-                  <SelectTrigger className="bg-white border-gray-300">
-                    <SelectValue placeholder="ASISフローを選択" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-white">
-                    <SelectItem value={NONE}>指定なし</SelectItem>
-                    {asisFlowOptions.map((f) => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {f.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <PickField
+                  label="ASISフロー"
+                  options={asisFlowOptions}
+                  value={newItem.asisFlowId}
+                  onChange={handleAsisFlowChange}
+                  emptyLabel="指定なし"
+                />
                 {newItem.asisFlowId && (
-                  <Select
-                    value={newItem.asisNodeId || NONE}
-                    onValueChange={(v) =>
-                      setNewItem((prev) => ({
-                        ...prev,
-                        asisNodeId: v === NONE ? '' : v,
-                      }))
-                    }
-                  >
-                    <SelectTrigger className="bg-white border-gray-300">
-                      <SelectValue placeholder="ノードを選択（任意）" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white">
-                      <SelectItem value={NONE}>指定なし</SelectItem>
-                      {asisNodes.map((n) => (
-                        <SelectItem key={n.id} value={n.id}>
-                          {n.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <PickField
+                    label="ASISフローのノード"
+                    options={nodeOptions(asisNodes)}
+                    value={newItem.asisNodeId}
+                    onChange={(asisNodeId) => setNewItem((prev) => ({ ...prev, asisNodeId }))}
+                    emptyLabel="指定なし"
+                  />
                 )}
               </div>
               <div className="space-y-2">
                 <Label className="text-gray-700">TOBEフロー（任意）</Label>
-                <Select
-                  value={newItem.tobeFlowId || NONE}
-                  onValueChange={handleTobeFlowChange}
-                >
-                  <SelectTrigger className="bg-white border-gray-300">
-                    <SelectValue placeholder="TOBEフローを選択" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-white">
-                    <SelectItem value={NONE}>指定なし</SelectItem>
-                    {tobeFlowOptions.map((f) => (
-                      <SelectItem key={f.id} value={f.id}>
-                        {f.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <PickField
+                  label="TOBEフロー"
+                  options={tobeFlowOptions}
+                  value={newItem.tobeFlowId}
+                  onChange={handleTobeFlowChange}
+                  emptyLabel="指定なし"
+                />
                 {newItem.tobeFlowId && (
-                  <Select
-                    value={newItem.tobeNodeId || NONE}
-                    onValueChange={(v) =>
-                      setNewItem((prev) => ({
-                        ...prev,
-                        tobeNodeId: v === NONE ? '' : v,
-                      }))
-                    }
-                  >
-                    <SelectTrigger className="bg-white border-gray-300">
-                      <SelectValue placeholder="ノードを選択（任意）" />
-                    </SelectTrigger>
-                    <SelectContent className="bg-white">
-                      <SelectItem value={NONE}>指定なし</SelectItem>
-                      {tobeNodes.map((n) => (
-                        <SelectItem key={n.id} value={n.id}>
-                          {n.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <PickField
+                    label="TOBEフローのノード"
+                    options={nodeOptions(tobeNodes)}
+                    value={newItem.tobeNodeId}
+                    onChange={(tobeNodeId) => setNewItem((prev) => ({ ...prev, tobeNodeId }))}
+                    emptyLabel="指定なし"
+                  />
                 )}
               </div>
             </div>

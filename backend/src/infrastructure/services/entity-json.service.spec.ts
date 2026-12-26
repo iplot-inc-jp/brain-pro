@@ -149,6 +149,38 @@ describe('DFD の JSON', () => {
     await svc.replaceDfdFromBundle('p', 'f', viaJson(bundle));
     expect(db.rows('dfdNode').map((n) => n.id)).toEqual(['d1', 'd2', 'd3']);
   });
+
+  it('プロジェクトの DFD は全体の図だけを指し、追加の図は図の id で出し入れする', async () => {
+    const { db, svc } = setup();
+    db.seed('dfdDiagram', { id: 'x', projectId: 'p', isExtra: true, title: '追加', createdAt: new Date(0) });
+    db.seed('dfdNode', { id: 'xn', diagramId: 'x', kind: 'FUNCTION', label: '手描き' });
+
+    const main = (await svc.getDfdBundle('p', null)).bundle;
+    expect([main.diagramId, main.kind, main.nodes]).toEqual(['l1', 'MAIN', []]);
+    await svc.replaceDfdFromBundle('p', null, { ...viaJson(main), title: '全体' });
+    expect(db.row('dfdDiagram', 'x')).toMatchObject({ title: '追加' });
+
+    const extra = await svc.getDfdBundleById('x');
+    expect(extra).toMatchObject({ projectId: 'p', bundle: { diagramId: 'x', kind: 'EXTRA', level: 1, flowId: null } });
+    const edited = viaJson(extra!.bundle);
+    edited.nodes.push({ localId: 'new', kind: 'EXTERNAL_ENTITY', label: '顧客' });
+    await svc.replaceDfdById('x', edited);
+    expect(db.rows('dfdNode').filter((n) => n.diagramId === 'x').map((n) => n.label)).toEqual(['手描き', '顧客']);
+    expect(db.row('dfdDiagram', 'l1')).toMatchObject({ title: '全体' });
+    expect(await svc.getDfdBundleById('none')).toBeNull();
+  });
+
+  it('追加の図しか無いプロジェクトでも、全体の図を作って書き込める（前の版の索引が残っていても）', async () => {
+    const { db, svc } = setup();
+    db.seed('dfdDiagram', { id: 'x', projectId: 'q', isExtra: true, title: '追加' });
+    await db.$executeRawUnsafe(
+      'CREATE UNIQUE INDEX IF NOT EXISTS "dfd_diagrams_project_l1_unique" ON "dfd_diagrams" ("project_id") WHERE "flow_id" IS NULL',
+    );
+    const { diagramId } = await svc.replaceDfdFromBundle('q', null, { version: 1, level: 1, title: '全体', nodes: [], flows: [] });
+    expect(db.rows('dfdDiagram').filter((d) => d.projectId === 'q').map((d) => [d.id, d.isExtra, d.title])).toEqual([
+      ['x', true, '追加'], [diagramId, false, '全体'],
+    ]);
+  });
 });
 
 describe('イシューツリーの JSON', () => {

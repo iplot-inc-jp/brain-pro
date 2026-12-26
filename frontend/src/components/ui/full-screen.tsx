@@ -1,8 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { isEditableTarget } from '@/components/flow-editor/flow-edit-helpers';
 
 /** 図を囲む枠を画面いっぱいに広げるときのクラス。 */
@@ -35,21 +33,4 @@ export function useFullScreen(onResized?: () => void) {
   }, [on]);
 
   return { on, toggle };
-}
-
-export function FullScreenButton({ on, toggle, className }: { on: boolean; toggle: () => void; className?: string }) {
-  const Icon = on ? Minimize2 : Maximize2;
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={toggle}
-      title={on ? '全画面を解除（Esc）' : '全画面表示'}
-      className={className}
-    >
-      <Icon className="mr-1 h-4 w-4" />
-      {on ? '縮小' : '全画面'}
-    </Button>
-  );
 }

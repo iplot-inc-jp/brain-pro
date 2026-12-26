@@ -1,5 +1,8 @@
 // ミーティングドキュメント API クライアント（会議ごとに複数）。
+// FILE = アップロードしたファイル / GOOGLE_DOC = Google の URL / INTERNAL = アプリの中で書くメモ。
 // INTERNAL の本文は Liveblocks(Yjs) ルーム roomId が真実源（DBには本文を持たない）。
+import { uploadProjectFile } from '@/lib/upload';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
 function headers(): Record<string, string> {
@@ -9,7 +12,22 @@ function headers(): Record<string, string> {
   return h;
 }
 
-export type MeetingDocumentKind = 'INTERNAL' | 'GOOGLE_DOC';
+async function messageOf(res: Response, fallback: string): Promise<string> {
+  const data = await res.json().catch(() => null);
+  const message = data?.message;
+  return (Array.isArray(message) ? message.join(' / ') : message) || fallback;
+}
+
+export type MeetingDocumentKind = 'INTERNAL' | 'GOOGLE_DOC' | 'FILE';
+
+/** FILE のファイル本体。url は、URL を知っていれば誰でも開ける。 */
+export interface MeetingDocumentFile {
+  attachmentId: string;
+  filename: string;
+  mimeType: string;
+  size: number | null;
+  url: string;
+}
 
 /**
  * Google 側のタブ1件。id は Docs ならタブID（"t.xxx" → プレビューURLの ?tab=）、
@@ -36,6 +54,9 @@ export interface MeetingDocument {
   kind: MeetingDocumentKind;
   title: string;
   googleDocUrl: string | null;
+  /** どの開催回（実会議）の資料か。 */
+  occurrenceId?: string | null;
+  file?: MeetingDocumentFile | null;
   order: number;
   /** Liveblocks ルームID（INTERNAL の共同編集本文はこのルームの Yjs が真実源）。 */
   roomId: string;
@@ -73,13 +94,15 @@ export const meetingDocumentApi = {
       kind?: MeetingDocumentKind;
       title?: string;
       googleDocUrl?: string | null;
+      attachmentId?: string;
+      occurrenceId?: string | null;
     },
   ): Promise<MeetingDocument> {
     const res = await fetch(
       `${API_URL}/api/projects/${projectId}/meeting-documents`,
       { method: 'POST', headers: headers(), body: JSON.stringify(body) },
     );
-    if (!res.ok) throw new Error('ドキュメントの作成に失敗しました');
+    if (!res.ok) throw new Error(await messageOf(res, 'ドキュメントの作成に失敗しました'));
     return res.json();
   },
 
@@ -98,6 +121,7 @@ export const meetingDocumentApi = {
       title?: string;
       googleDocUrl?: string | null;
       meetingId?: string;
+      occurrenceId?: string | null;
       order?: number;
     },
   ): Promise<MeetingDocument> {
@@ -177,4 +201,42 @@ export async function confirmDeleteMeeting(
   return confirm(
     [`会議体「${meeting.name || '（無題）'}」を削除しますか？`, documents].filter(Boolean).join('\n'),
   );
+}
+
+/** 拡張子を除いたファイル名（資料の題名の初期値）。 */
+export const fileTitle = (filename: string) => filename.replace(/\.[^./\\]+$/, '') || filename;
+
+export interface UploadOutcome {
+  created: MeetingDocument[];
+  /** 登録できなかったファイルと理由。 */
+  failed: { filename: string; reason: string }[];
+}
+
+/** ファイルを順に置き、会議の資料として登録する。途中で失敗しても残りは続ける。 */
+export async function uploadMeetingFiles(
+  projectId: string,
+  target: { meetingId: string; occurrenceId?: string | null },
+  files: File[],
+  onProgress?: (done: number) => void,
+): Promise<UploadOutcome> {
+  const outcome: UploadOutcome = { created: [], failed: [] };
+  for (let i = 0; i < files.length; i += 1) {
+    onProgress?.(i);
+    const file = files[i];
+    try {
+      const attachment = await uploadProjectFile(projectId, file, { folder: '会議の資料' });
+      outcome.created.push(
+        await meetingDocumentApi.create(projectId, {
+          meetingId: target.meetingId,
+          ...(target.occurrenceId ? { occurrenceId: target.occurrenceId } : {}),
+          kind: 'FILE',
+          attachmentId: attachment.id,
+          title: fileTitle(file.name),
+        }),
+      );
+    } catch (err) {
+      outcome.failed.push({ filename: file.name, reason: err instanceof Error ? err.message : '登録できませんでした' });
+    }
+  }
+  return outcome;
 }

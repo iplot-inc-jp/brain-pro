@@ -1,4 +1,5 @@
-import { DfdGraph } from '../../../domain/repositories/dfd.repository';
+import { DfdDiagramSummary, DfdGraph } from '../../../domain/repositories/dfd.repository';
+import { DfdDiagramKind } from '../../../domain/entities/dfd-diagram.entity';
 import { DfdNode } from '../../../domain/entities/dfd-node.entity';
 import { DfdFlow } from '../../../domain/entities/dfd-flow.entity';
 
@@ -29,9 +30,22 @@ export interface DfdFlowOutput {
   order: number;
 }
 
+export interface DfdDiagramSummaryOutput {
+  id: string;
+  projectId: string;
+  kind: DfdDiagramKind;
+  title: string | null;
+  flowId: string | null;
+  flowName: string | null;
+  nodeCount: number;
+  order: number;
+  updatedAt: string;
+}
+
 export interface DfdDiagramOutput {
   id: string;
   projectId: string;
+  kind: DfdDiagramKind;
   flowId: string | null;
   title: string | null;
   docId: string | null;
@@ -74,12 +88,28 @@ export function toDfdFlowOutput(f: DfdFlow): DfdFlowOutput {
   };
 }
 
+export function toDfdDiagramSummaryOutput(s: DfdDiagramSummary): DfdDiagramSummaryOutput {
+  const d = s.diagram;
+  return {
+    id: d.id,
+    projectId: d.projectId,
+    kind: d.kind,
+    title: d.fields.title,
+    flowId: d.flowId,
+    flowName: s.flowName,
+    nodeCount: s.nodeCount,
+    order: d.fields.order,
+    updatedAt: d.updatedAt.toISOString(),
+  };
+}
+
 export function toDfdDiagramOutput(graph: DfdGraph): DfdDiagramOutput {
   const d = graph.diagram;
   const f = d.fields;
   return {
     id: d.id,
     projectId: d.projectId,
+    kind: d.kind,
     flowId: d.flowId,
     title: f.title,
     docId: f.docId,

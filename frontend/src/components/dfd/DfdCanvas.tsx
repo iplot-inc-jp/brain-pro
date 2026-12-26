@@ -9,7 +9,7 @@
  *   - 破線楕円のシステム境界（背景レイヤ）＋凡例パネル＋帳票ヘッダ/フッタ。
  *   - ノードドラッグ → onSavePositions（左上座標を positionX/Y で保存）。
  *   - onConnect → onAddFlow（dataItem は仮入力 → 後で編集）。
- *   - ツールバー: 外部実体追加 / オブジェクト追加 / 付箋・メモ / 再生成 / PNG出力(toPng)。
+ *   - ツールバー: 処理 / 外部実体 / オブジェクト / 付箋・メモ。図のページでは上の帯に出る（CanvasToolbar）。
  *   - 注釈（付箋・メモ）: DfdAnnotation API で永続化される別系統ノード。
  *     SwimlaneCanvas の注釈実装を踏襲（ドラッグ移動・インライン編集・色・✕削除・リサイズ）。
  *     diagram.nodes/flows とは独立しているため、DFDの再生成・整形の影響を受けない。
@@ -28,7 +28,6 @@ import {
   ReactFlow,
   ReactFlowProvider,
   Background,
-  Controls,
   MiniMap,
   Panel,
   Handle,
@@ -54,6 +53,10 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import Link from 'next/link';
+import { CanvasToolbar, ToolButton, ToolSeparator, useInCanvasPage } from '@/components/ui/canvas-page';
+import { FLOW_FIT, FlowZoomBar } from '@/components/diagram/ZoomBar';
+import { MAX_ZOOM, MIN_ZOOM } from '@/components/diagram/view-zoom';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { useParams } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { toPng } from 'html-to-image';
@@ -61,13 +64,10 @@ import {
   Plus,
   Trash2,
   Download,
-  RotateCw,
   Square,
   Database,
   Circle,
   FileText,
-  Maximize2,
-  Minimize2,
   Boxes,
   StickyNote,
   MessageSquarePlus,
@@ -76,15 +76,10 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { PickField } from '@/components/ui/pick-field';
 import { InformationTypePicker } from '@/components/masters/InformationTypePicker';
 import type { DataObjectDto } from '@/lib/data-objects';
+import { objectOptions } from '@/lib/pick-options';
 import {
   assignFunctionNumbers,
   informationTypeApi,
@@ -106,9 +101,6 @@ import { NodeInspectorPanel } from '@/components/diagram/NodeInspectorPanel';
 import { firstImageFile } from '@/components/diagram/diagram-drop';
 import { toast } from '@/components/ui/use-toast';
 import { NODE_H, NODE_W, edgeSides } from './dfd-edge-sides';
-
-/** 図を画面に収めるときの余白。上は操作ボタン、下は凡例に図が隠れない広さにする。 */
-const FIT_PADDING = { top: '80px', right: '24px', bottom: '40px', left: '24px' } as const;
 
 // 色（navy / blue / emerald / slate）
 const NAVY = '#050f3e';
@@ -878,6 +870,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
   // 付箋/メモの注釈・ノードの既存ドラッグ・接続は SelectionMode.Partial と panOnDrag=[1,2] で両立する。
   const [interactMode, setInteractMode] = useState<'select' | 'move'>('select');
   // 全画面トグル（fixed inset-0 z-50 オーバーレイ）。Esc で解除。
+  const inPage = useInCanvasPage();
   const [isFullscreen, setIsFullscreen] = useState(false);
   // オブジェクト追加ピッカー（既存オブジェクト選択 or 新規名入力）。
   const [dataStorePickerOpen, setDataStorePickerOpen] = useState(false);
@@ -887,7 +880,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
   useEffect(() => {
     if (!isFullscreen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false);
+      if (e.key === 'Escape' && !e.defaultPrevented) setIsFullscreen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -920,7 +913,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
 
   // 全画面切替の前後でビューを合わせ直す（拡大/縮小どちらでも fitView）。
   useEffect(() => {
-    const t = setTimeout(() => fitView({ padding: FIT_PADDING, duration: 300 }), 120);
+    const t = setTimeout(() => fitView({ ...FLOW_FIT, duration: 300 }), 120);
     return () => clearTimeout(t);
   }, [isFullscreen, fitView]);
 
@@ -1219,7 +1212,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
   );
 
   useEffect(() => {
-    const t = setTimeout(() => fitView({ padding: FIT_PADDING, duration: 300 }), 60);
+    const t = setTimeout(() => fitView({ ...FLOW_FIT, duration: 300 }), 60);
     return () => clearTimeout(t);
   }, [fitView, diagram.id]);
 
@@ -1331,7 +1324,8 @@ function DfdCanvasInner(props: DfdCanvasProps) {
         if (!(el instanceof HTMLElement)) return true;
         return !(
           el.classList?.contains('react-flow__minimap') ||
-          el.classList?.contains('react-flow__controls')
+          el.classList?.contains('react-flow__controls') ||
+          el.classList?.contains('react-flow__panel')
         );
       },
     })
@@ -1345,6 +1339,10 @@ function DfdCanvasInner(props: DfdCanvasProps) {
         /* 画像化失敗は致命ではない */
       });
   }, [diagram.title, getNodes]);
+
+  const handleAddFunction = useCallback(() => {
+    void props.onAddNode?.({ kind: 'FUNCTION', label: '新しい処理', positionX: 280, positionY: 40 });
+  }, [props]);
 
   const handleAddExternal = useCallback(() => {
     void props.onAddNode?.({ kind: 'EXTERNAL_ENTITY', label: '外部実体', positionX: 40, positionY: 40 });
@@ -1442,9 +1440,10 @@ function DfdCanvasInner(props: DfdCanvasProps) {
   return (
     <div
       ref={wrapperRef}
-      className={`bg-white ${isFullscreen ? 'fixed inset-0 z-50 w-screen h-screen' : 'relative w-full h-full'}`}
+      className={`flex flex-col bg-white ${isFullscreen ? 'fixed inset-0 z-50 h-screen w-screen' : 'relative h-full w-full'}`}
     >
-      {/* 帳票ヘッダ */}
+      {/* 帳票ヘッダ（図のページでは、上の帯に題名があるので出さない） */}
+      {!inPage && (
       <div className="border-b-2 px-4 py-2 flex items-center justify-between gap-4" style={{ borderColor: NAVY }}>
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-[11px] font-bold tracking-widest px-1.5 py-0.5 rounded" style={{ backgroundColor: NAVY, color: '#fff' }}>
@@ -1462,10 +1461,88 @@ function DfdCanvasInner(props: DfdCanvasProps) {
           <div className="flex flex-col"><dt className="text-gray-400">承認者</dt><dd className="font-medium">{diagram.approverName || '—'}</dd></div>
         </dl>
       </div>
+      )}
+
+      <CanvasToolbar inline={isFullscreen}>
+        <ToolButton
+          icon={interactMode === 'select' ? MousePointer2 : Hand}
+          label={interactMode === 'select' ? '選択' : '移動'}
+          onClick={() => setInteractMode((m) => (m === 'select' ? 'move' : 'select'))}
+          title="選択: ドラッグで範囲選択・要素の移動／移動: ドラッグで画面を動かす。選択中も Space を押しながらで画面を動かせます"
+        />
+        {props.onAddNode && (
+          <>
+            <ToolSeparator />
+            <ToolButton icon={Circle} label="処理" showLabel="always" onClick={handleAddFunction} title="処理（作業や機能）を追加" />
+            <ToolButton icon={Square} label="外部実体" showLabel="always" onClick={handleAddExternal} title="外部実体（社外・他部署・ほかのシステム）を追加" />
+            {/* オブジェクト追加: 既存オブジェクトから選択 or 新規名入力。
+                新規名は backend が同名オブジェクト（共通マスタ）を get-or-create して自動リンクする。 */}
+            <div className="relative">
+              <ToolButton
+                icon={Database}
+                label="オブジェクト"
+                showLabel="always"
+                onClick={() => setDataStorePickerOpen((v) => !v)}
+                disabled={!props.onAddNode}
+                title="オブジェクトを追加。登録済みから選ぶか、新しい名前で作ります"
+              />
+              {dataStorePickerOpen && (
+                <>
+                  {/* 背景クリックでピッカーを閉じる透明オーバーレイ */}
+                  <div className="fixed inset-0 z-30" onClick={() => setDataStorePickerOpen(false)} />
+                  <div className="absolute left-0 top-full z-40 mt-1 w-72 space-y-2 rounded-lg border border-gray-200 bg-white p-3 shadow-lg">
+                    {dataObjects.length > 0 && (
+                      <div>
+                        <label className="block text-[10px] text-gray-400 mb-0.5">既存のオブジェクトから選択</label>
+                        <PickField
+                          label="オブジェクト"
+                          options={objectOptions(dataObjects)}
+                          value=""
+                          onChange={handleAddDataStoreFromObject}
+                          placeholder="オブジェクトを選ぶ…"
+                        />
+                      </div>
+                    )}
+                    <div>
+                      <label className="block text-[10px] text-gray-400 mb-0.5">新しい名前で追加</label>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          value={newDataStoreName}
+                          onChange={(e) => setNewDataStoreName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleAddDataStoreByName();
+                            if (e.key === 'Escape') setDataStorePickerOpen(false);
+                          }}
+                          placeholder="例: 受注台帳"
+                          className="h-8 min-w-0 flex-1 rounded border border-gray-300 px-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
+                        />
+                        <Button size="sm" onClick={handleAddDataStoreByName} disabled={!newDataStoreName.trim()}>
+                          <Plus className="w-4 h-4 mr-0.5" />追加
+                        </Button>
+                      </div>
+                      <p className="mt-1 text-[10px] text-gray-400">
+                        同名のオブジェクト（共通マスタ）を自動作成・紐づけします。
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </>
+        )}
+        {/* 注釈（付箋・メモ）。図の要素とは別に保存され、作り直しの影響を受けない */}
+        {props.onAddAnnotation && (
+          <>
+            <ToolButton icon={StickyNote} label="付箋" onClick={() => handleAddAnnotation('STICKY')} title="付箋（黄色のメモ）を追加" />
+            <ToolButton icon={MessageSquarePlus} label="メモ" onClick={() => handleAddAnnotation('COMMENT')} title="メモ（白い吹き出し）を追加" />
+          </>
+        )}
+        <HeaderMenuAction label="画像で保存（PNG）" icon={Download} order={15} onSelect={handleExportPng} />
+      </CanvasToolbar>
 
       {/* キャンバス */}
       {/* eslint-disable-next-line @typescript-eslint/no-misused-promises */}
-      <div className="relative w-full" style={{ height: 'calc(100% - 76px)' }} onDragOver={onDragOver} onDrop={onDrop}>
+      <div className="relative min-h-0 w-full flex-1" onDragOver={onDragOver} onDrop={onDrop}>
         <ReactFlow
           nodes={dragNodes}
           edges={rfEdges}
@@ -1480,10 +1557,10 @@ function DfdCanvasInner(props: DfdCanvasProps) {
           nodesConnectable
           elementsSelectable
           connectionMode={ConnectionMode.Loose}
-          minZoom={0.2}
-          maxZoom={2}
+          minZoom={MIN_ZOOM}
+          maxZoom={MAX_ZOOM}
           fitView
-          fitViewOptions={{ padding: FIT_PADDING }}
+          fitViewOptions={FLOW_FIT}
           // 2本指スクロール=パン（移動）。ズームはピンチ（zoomOnPinch 既定true）と +/- コントロールで。
           panOnScroll
           zoomOnScroll={false}
@@ -1520,9 +1597,9 @@ function DfdCanvasInner(props: DfdCanvasProps) {
           className="bg-gray-50"
         >
           <Background color="#e2e8f0" gap={22} />
-          <Controls className="bg-white border border-gray-200 rounded-lg shadow-sm" />
+          <FlowZoomBar fullScreen={{ on: isFullscreen, toggle: () => setIsFullscreen((v) => !v) }} />
           <MiniMap
-            className="bg-white border border-gray-200 rounded-lg shadow-sm"
+            className="!mb-16 hidden rounded-lg border border-gray-200 bg-white shadow-sm lg:block"
             nodeColor={(n) => {
               if (n.type === 'function') return '#93c5fd';
               if (n.type === 'datastore') return '#6ee7b7';
@@ -1532,139 +1609,8 @@ function DfdCanvasInner(props: DfdCanvasProps) {
             maskColor="rgba(0,0,0,0.04)"
           />
 
-          {/* ツールバー（右上） */}
-          <Panel position="top-right" className="bg-white border border-gray-200 rounded-lg shadow-sm p-1.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {/* 操作モード（選択 / 移動）のトグル。SwimlaneCanvas と同挙動。 */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setInteractMode((m) => (m === 'select' ? 'move' : 'select'))}
-                className="text-gray-700"
-                title="選択: ドラッグで範囲選択・ノード移動／移動: ドラッグで画面移動。選択中も Space 押しながらで画面移動"
-              >
-                {interactMode === 'select' ? (
-                  <>
-                    <MousePointer2 className="w-4 h-4 mr-1" />
-                    選択
-                  </>
-                ) : (
-                  <>
-                    <Hand className="w-4 h-4 mr-1" />
-                    移動
-                  </>
-                )}
-              </Button>
-              <span className="mx-0.5 h-5 w-px bg-gray-200" />
-              <Button variant="outline" size="sm" onClick={handleAddExternal} disabled={!props.onAddNode} className="text-gray-700" title="外部実体（四角）を追加">
-                <Square className="w-4 h-4 mr-1" />外部実体
-              </Button>
-              {/* オブジェクト追加: 既存オブジェクトから選択 or 新規名入力。
-                  新規名は backend が同名オブジェクト（共通マスタ）を get-or-create して自動リンクする。 */}
-              <div className="relative">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setDataStorePickerOpen((v) => !v)}
-                  disabled={!props.onAddNode}
-                  className="text-gray-700"
-                  title="オブジェクトを追加。既存オブジェクトから選ぶか、新しい名前で作成"
-                >
-                  <Database className="w-4 h-4 mr-1" />オブジェクト
-                </Button>
-                {dataStorePickerOpen && (
-                  <>
-                    {/* 背景クリックでピッカーを閉じる透明オーバーレイ */}
-                    <div className="fixed inset-0 z-30" onClick={() => setDataStorePickerOpen(false)} />
-                    <div className="absolute right-0 top-full z-40 mt-1 w-72 space-y-2 rounded-lg border border-gray-200 bg-white p-3 shadow-lg">
-                      {dataObjects.length > 0 && (
-                        <div>
-                          <label className="block text-[10px] text-gray-400 mb-0.5">既存のオブジェクトから選択</label>
-                          {/* 非制御 Select（パネルは開閉ごとに再マウントされるため毎回プレースホルダに戻る） */}
-                          <Select onValueChange={handleAddDataStoreFromObject}>
-                            <SelectTrigger className="h-8 w-full bg-white border-gray-300 text-gray-900 text-sm">
-                              <SelectValue placeholder="オブジェクトを選ぶ…" />
-                            </SelectTrigger>
-                            <SelectContent className="bg-white">
-                              {dataObjects.map((obj) => (
-                                <SelectItem key={obj.id} value={obj.id}>
-                                  {obj.name}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
-                      )}
-                      <div>
-                        <label className="block text-[10px] text-gray-400 mb-0.5">新しい名前で追加</label>
-                        <div className="flex items-center gap-1.5">
-                          <input
-                            value={newDataStoreName}
-                            onChange={(e) => setNewDataStoreName(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleAddDataStoreByName();
-                              if (e.key === 'Escape') setDataStorePickerOpen(false);
-                            }}
-                            placeholder="例: 受注台帳"
-                            className="h-8 min-w-0 flex-1 rounded border border-gray-300 px-2 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
-                          />
-                          <Button size="sm" onClick={handleAddDataStoreByName} disabled={!newDataStoreName.trim()}>
-                            <Plus className="w-4 h-4 mr-0.5" />追加
-                          </Button>
-                        </div>
-                        <p className="mt-1 text-[10px] text-gray-400">
-                          同名のオブジェクト（共通マスタ）を自動作成・紐づけします。
-                        </p>
-                      </div>
-                    </div>
-                  </>
-                )}
-              </div>
-              {/* 注釈（付箋・メモ）。diagram.nodes/flows とは別系統で永続化（再生成の影響なし）。 */}
-              {props.onAddAnnotation && (
-                <>
-                  <span className="mx-0.5 h-5 w-px bg-gray-200" />
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleAddAnnotation('STICKY')}
-                    className="text-gray-700"
-                    title="付箋（黄色のメモ）を追加"
-                  >
-                    <StickyNote className="w-4 h-4 mr-1" />付箋
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleAddAnnotation('COMMENT')}
-                    className="text-gray-700"
-                    title="メモ（白い吹き出し）を追加"
-                  >
-                    <MessageSquarePlus className="w-4 h-4 mr-1" />メモ
-                  </Button>
-                  <span className="mx-0.5 h-5 w-px bg-gray-200" />
-                </>
-              )}
-              <Button variant="outline" size="sm" onClick={() => props.onRegenerate?.()} disabled={!props.onRegenerate} className="text-gray-700" title="業務フローからFUNCTIONを再生成（手動追加・位置は保持）">
-                <RotateCw className="w-4 h-4 mr-1" />再生成
-              </Button>
-              <Button variant="outline" size="sm" onClick={handleExportPng} className="text-gray-700" title="この図をPNG画像で保存">
-                <Download className="w-4 h-4 mr-1" />PNG出力
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setIsFullscreen((v) => !v)}
-                className="text-gray-700"
-                title={isFullscreen ? '全画面を終了（Esc）' : '全画面表示'}
-              >
-                {isFullscreen ? <Minimize2 className="w-4 h-4 mr-1" /> : <Maximize2 className="w-4 h-4 mr-1" />}
-                {isFullscreen ? '縮小' : '全画面'}
-              </Button>
-            </div>
-          </Panel>
-
-          {/* 凡例（左下） */}
+          {/* 凡例。図のページで編集できるときは、上の帯の「処理・外部実体・オブジェクト」が凡例を兼ねる */}
+          {!(inPage && props.onAddNode) && (
           <Panel position="bottom-left" className="bg-white/95 border border-gray-200 rounded-lg shadow-sm p-2">
             <div className="flex flex-col gap-1 text-[11px] text-gray-600">
               <div className="flex items-center gap-1.5">
@@ -1681,7 +1627,18 @@ function DfdCanvasInner(props: DfdCanvasProps) {
               </div>
             </div>
           </Panel>
+          )}
         </ReactFlow>
+
+        {/* 何も無い図の案内。下の図の操作（ダブルクリックなど）は邪魔しない */}
+        {diagram.nodes.length === 0 && !props.annotations?.length && imageElements.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+            <div className="max-w-sm space-y-1 text-center text-sm text-gray-600">
+              <p>この図には、まだ何もありません。</p>
+              {props.onAddNode && <p>上の「処理」や「外部実体」を押して置き、箱の端から端へ線を引くと、データの流れになります。</p>}
+            </div>
+          </div>
+        )}
 
         {/* 選択ノードの簡易編集 + 削除 */}
         {selectedNode && (
@@ -1713,28 +1670,18 @@ function DfdCanvasInner(props: DfdCanvasProps) {
                 className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-blue-400"
               />
             )}
-            {/* DATA_STORE: ノード＝オブジェクト（共通マスタ）。コントロールはこの select 一つ。
+            {/* DATA_STORE: ノード＝オブジェクト（共通マスタ）。コントロールはこの欄一つ。
                 選び替え＝別オブジェクトへの差し替え（backend がノード名も同期する）。 */}
             {selectedNode.kind === 'DATA_STORE' && props.dataObjects && (
               <div>
-                <Select
+                <PickField
+                  label="オブジェクト"
+                  options={objectOptions(dataObjects)}
                   value={selectedNode.dataObjectId ?? ''}
-                  onValueChange={(value) =>
-                    void props.onUpdateNode?.(selectedNode.id, { dataObjectId: value })
-                  }
+                  onChange={(value) => void props.onUpdateNode?.(selectedNode.id, { dataObjectId: value })}
+                  placeholder="オブジェクトを選択"
                   disabled={!props.onUpdateNode}
-                >
-                  <SelectTrigger className="h-8 w-full bg-white border-gray-300 text-gray-900 text-sm">
-                    <SelectValue placeholder="オブジェクトを選択" />
-                  </SelectTrigger>
-                  <SelectContent className="bg-white">
-                    {dataObjects.map((obj) => (
-                      <SelectItem key={obj.id} value={obj.id}>
-                        {obj.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
                 <p className="mt-1 text-[10px] text-gray-400">
                   名前はノードをダブルクリックで変更（関係性マップ/ER図のマスタにも反映）
                 </p>
@@ -1825,7 +1772,6 @@ function DfdCanvasInner(props: DfdCanvasProps) {
                 onChange={(id) => void props.onUpdateFlow?.(selectedFlow.id, { informationTypeId: id })}
                 onCreated={(created) => setInformationTypes((prev) => [...prev, created])}
                 disabled={!props.onUpdateFlow}
-                triggerClassName="h-8 w-full bg-white border-gray-300 text-gray-900 text-sm"
               />
             </div>
             {selectedFlow.informationTypeId && (
@@ -1855,11 +1801,12 @@ function DfdCanvasInner(props: DfdCanvasProps) {
         )}
       </div>
 
-      {/* 帳票フッタ */}
+      {/* 帳票フッタ（共有ページだけに出す） */}
+      {!inPage && (
       <div className="border-t-2 px-4 py-1 flex items-center justify-between text-[10px] text-gray-400" style={{ borderColor: NAVY }}>
         <span>処理 {numberedNodes.filter((n) => n.kind === 'FUNCTION').length} ／ 外部実体 {numberedNodes.filter((n) => n.kind === 'EXTERNAL_ENTITY').length} ／ オブジェクト {numberedNodes.filter((n) => n.kind === 'DATA_STORE').length} ／ データフロー {diagram.flows.length}</span>
-        <span>ノードはドラッグで配置（位置は保存されます）｜ 4辺のハンドルから接続でデータフロー追加 ｜ 矢印の端点をドラッグでノードへ付け替え／何もない所で削除 ｜ ラベル・情報チップはドラッグで矢印に沿って移動 ｜ 矢印をWクリックでデータ項目編集 ｜ 付箋・メモはドラッグで移動／選択でリサイズ・✕削除</span>
       </div>
+      )}
     </div>
   );
 }

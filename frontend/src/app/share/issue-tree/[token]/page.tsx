@@ -7,7 +7,7 @@
  * - 編集ページ（ReactFlowエディタ）は編集機能と密結合なため、閲覧は
  *   軽量な自前ツリービューア（左→右レイアウト＋SVG接続線）で描画する。
  *   ノード色・種別ラベルは編集ページと同じ KIND_CONFIG を共有し見た目を揃える。
- * - ホイールでズーム、背景ドラッグでパンできる（ベクタ描画なので拡大しても劣化しない）。
+ * - 拡大・縮小はほかの図と同じバー・同じ操作（2本指で移動、ピンチか⌘/Ctrl＋スクロールで拡大）。
  */
 
 import {
@@ -34,6 +34,8 @@ import {
   TREE_ROW_H as ROW_H,
   TREE_ROOT_ID as ROOT_ID,
 } from '@/lib/issue-tree-view-layout';
+import { ZoomBar } from '@/components/diagram/ZoomBar';
+import { FIT_MAX_ZOOM, MIN_ZOOM, useWheelView, zoomAt, type View } from '@/components/diagram/view-zoom';
 import { SharedViewShell } from '@/components/share/SharedViewShell';
 import { fetchSharedView, SharedViewError } from '@/lib/share-view';
 
@@ -82,10 +84,6 @@ export default function SharedIssueTreePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<SharedViewError | null>(null);
 
-  // ビュー変換（パン/ズーム）
-  const [view, setView] = useState({ x: 40, y: 40, k: 1 });
-  const dragRef = useRef<{ startX: number; startY: number; ox: number; oy: number } | null>(null);
-
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -113,18 +111,40 @@ export default function SharedIssueTreePage() {
     };
   }, [token]);
 
-  const layout = useMemo(
-    () => (data ? layoutTree(data.nodes) : null),
-    [data],
-  );
+  const patternLabel = data ? PATTERN_META[data.pattern]?.label ?? '' : '';
 
-  const onWheel = useCallback((e: React.WheelEvent) => {
-    e.preventDefault();
-    setView((v) => {
-      const k = Math.min(2.5, Math.max(0.2, v.k * (e.deltaY < 0 ? 1.1 : 0.9)));
-      return { ...v, k };
-    });
-  }, []);
+  return (
+    <SharedViewShell
+      title={data?.name ?? 'イシューツリー'}
+      subtitle={[data?.projectName, patternLabel].filter(Boolean).join(' / ')}
+      loading={loading}
+      error={error}
+    >
+      {data && <TreeCanvas data={data} patternLabel={patternLabel} />}
+    </SharedViewShell>
+  );
+}
+
+/** ツリーの図。データが届いてから出すので、開いた時に全体が入る大きさへ合わせられる。 */
+function TreeCanvas({ data, patternLabel }: { data: SharedIssueTreeResponse; patternLabel: string }) {
+  const layout = useMemo(() => layoutTree(data.nodes), [data]);
+  const ref = useRef<HTMLDivElement>(null);
+  const [view, setView] = useState<View>({ x: 40, y: 40, k: 1 });
+  const dragRef = useRef<{ startX: number; startY: number; ox: number; oy: number } | null>(null);
+  useWheelView(ref, setView);
+
+  const fit = useCallback((widthOnly = false) => {
+    const box = ref.current?.getBoundingClientRect();
+    if (!box?.width || !box.height) return;
+    const byWidth = (box.width - 48) / layout.width;
+    const k = Math.max(MIN_ZOOM, Math.min(FIT_MAX_ZOOM, byWidth, widthOnly ? Infinity : (box.height - 96) / layout.height));
+    setView({ k, x: (box.width - layout.width * k) / 2, y: Math.max(24, (box.height - 48 - layout.height * k) / 2) });
+  }, [layout]);
+  useEffect(() => fit(), [fit]);
+  const zoomTo = (k: number) => {
+    const box = ref.current?.getBoundingClientRect();
+    setView((v) => zoomAt(v, k, (box?.width ?? 0) / 2, (box?.height ?? 0) / 2));
+  };
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -142,19 +162,11 @@ export default function SharedIssueTreePage() {
     dragRef.current = null;
   }, []);
 
-  const patternLabel = data ? PATTERN_META[data.pattern]?.label ?? '' : '';
-
   return (
-    <SharedViewShell
-      title={data?.name ?? 'イシューツリー'}
-      subtitle={[data?.projectName, patternLabel].filter(Boolean).join(' / ')}
-      loading={loading}
-      error={error}
-    >
-      {data && layout && (
+    <div className="relative h-full w-full">
         <div
+          ref={ref}
           className="h-full w-full cursor-grab touch-none select-none overflow-hidden active:cursor-grabbing"
-          onWheel={onWheel}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -251,7 +263,9 @@ export default function SharedIssueTreePage() {
             })}
           </div>
         </div>
-      )}
-    </SharedViewShell>
+      <div className="absolute bottom-3 right-3">
+        <ZoomBar zoom={view.k} onZoom={zoomTo} onFit={() => fit()} onFitWidth={() => fit(true)} />
+      </div>
+    </div>
   );
 }

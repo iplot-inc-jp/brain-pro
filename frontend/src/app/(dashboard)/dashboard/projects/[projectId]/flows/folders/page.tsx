@@ -32,13 +32,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { PickField } from '@/components/ui/pick-field';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { useToast } from '@/components/ui/use-toast';
@@ -54,9 +48,7 @@ import {
   type FlowFolderNode,
   type FolderFlow,
 } from '@/lib/flow-folders';
-
-// 「未整理（フォルダ未設定）」を表す select 値。
-const UNFILED = '__unfiled__';
+import { treeOptions } from '@/lib/pick-options';
 
 export default function FlowFoldersPage() {
   const params = useParams();
@@ -139,12 +131,9 @@ export default function FlowFoldersPage() {
     [flows],
   );
 
-  // 移動先 select 用：現在フローを移せるフォルダ（全フォルダ）。
-  const allFoldersSorted = useMemo(
-    () =>
-      [...folders].sort(
-        (a, b) => a.name.localeCompare(b.name, 'ja') || a.order - b.order,
-      ),
+  // 移動先の候補（全フォルダ）。左のツリーと同じ順に並べる。
+  const folderOptions = useMemo(
+    () => treeOptions([...folders].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ja'))),
     [folders],
   );
 
@@ -230,9 +219,8 @@ export default function FlowFoldersPage() {
     }
   };
 
-  const handleMoveFlow = async (flowId: string, value: string) => {
+  const handleMoveFlow = async (flowId: string, folderId: string | null) => {
     if (!canEdit) return;
-    const folderId = value === UNFILED ? null : value;
     try {
       await flowFolderApi.moveFlow(flowId, folderId);
       toast({ title: 'フローを移動しました' });
@@ -520,23 +508,15 @@ export default function FlowFoldersPage() {
                       </span>
                     )}
                     {/* 所属フォルダの変更 */}
-                    <Select
-                      value={flow.folderId ?? UNFILED}
-                      onValueChange={(v) => void handleMoveFlow(flow.id, v)}
+                    <PickField
+                      label="フォルダ"
+                      options={folderOptions}
+                      value={flow.folderId ?? ''}
+                      onChange={(id) => void handleMoveFlow(flow.id, id || null)}
+                      emptyLabel="未整理（フォルダなし）"
                       disabled={!canEdit}
-                    >
-                      <SelectTrigger className="h-8 w-44 text-xs">
-                        <SelectValue placeholder="フォルダ" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={UNFILED}>未整理（フォルダなし）</SelectItem>
-                        {allFoldersSorted.map((f) => (
-                          <SelectItem key={f.id} value={f.id}>
-                            {f.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      className="w-44 text-xs"
+                    />
                   </div>
                 ))}
               </Card>

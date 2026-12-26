@@ -63,7 +63,7 @@ export function DocumentInfoDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-w-2xl bg-white text-gray-900">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle>資料の情報を直す</DialogTitle>
         </DialogHeader>

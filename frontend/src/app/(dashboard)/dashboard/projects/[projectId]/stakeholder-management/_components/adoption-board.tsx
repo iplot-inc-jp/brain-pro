@@ -14,7 +14,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Rocket, X } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { PickField } from '@/components/ui/pick-field';
 import { SortableTh } from '@/components/ui/sortable-th';
+import { systemOptions } from '@/lib/pick-options';
 import { useTableSort } from '@/lib/use-table-sort';
 import {
   ADOPTION_STAGES,
@@ -101,13 +103,9 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
     };
   }, [reload]);
 
-  // システム select（TARGET=対象システムを優先表示）
-  const targetSystems = useMemo(
-    () => systems.filter((s) => s.kind === 'TARGET'),
-    [systems],
-  );
-  const peripheralSystems = useMemo(
-    () => systems.filter((s) => s.kind !== 'TARGET'),
+  // システムの候補（TARGET=対象システムを先に並べる）
+  const sortedSystems = useMemo(
+    () => [...systems].sort((a, b) => Number(b.kind === 'TARGET') - Number(a.kind === 'TARGET')),
     [systems],
   );
 
@@ -274,31 +272,14 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
           {/* 対象システム select（'' = 全体 = systemId null） */}
           <label className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
             対象システム
-            <select
+            <PickField
+              label="対象システム"
+              options={systemOptions(sortedSystems)}
               value={systemId}
-              onChange={(e) => setSystemId(e.target.value)}
-              className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs text-gray-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            >
-              <option value="">全体（プロジェクト共通）</option>
-              {targetSystems.length > 0 && (
-                <optgroup label="対象システム">
-                  {targetSystems.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {peripheralSystems.length > 0 && (
-                <optgroup label="周辺システム">
-                  {peripheralSystems.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
+              onChange={setSystemId}
+              emptyLabel="全体（プロジェクト共通）"
+              className="w-56 text-xs"
+            />
           </label>
         </div>
       </div>

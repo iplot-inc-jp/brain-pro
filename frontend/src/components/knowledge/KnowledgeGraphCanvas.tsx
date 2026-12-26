@@ -24,14 +24,14 @@ import {
   type PointerEvent as ReactPointerEvent,
   type MouseEvent as ReactMouseEvent,
 } from 'react'
-import { Maximize2, ZoomIn, ZoomOut } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ZoomBar, type FullScreenState } from '@/components/diagram/ZoomBar'
+import { FIT_MAX_ZOOM, clampZoom, useWheelView, zoomAt } from '@/components/diagram/view-zoom'
 import type {
   KnowledgeNode,
   KnowledgeRelation,
   KnowledgeDocument,
 } from '@/lib/knowledge'
-import { nodeColor } from './knowledge-graph-colors'
+import { ENTITY_KIND_LABEL, nodeColor } from './knowledge-graph-colors'
 import type {
   KnowledgeGraphLayout,
   LayoutPosition,
@@ -57,10 +57,6 @@ interface Point {
 export interface CanvasMention {
   documentId: string
   nodeId: string
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, v))
 }
 
 /** 矩形 (x,y,w,h) 中心から (tx,ty) へ向かう線と矩形境界の交点。 */
@@ -108,8 +104,12 @@ export interface KnowledgeGraphCanvasProps {
   /** ドラッグ確定（左上座標）。親が PATCH /knowledge-documents/:id/position。 */
   onDocumentMoved: (id: string, x: number, y: number) => void
   readOnly?: boolean
+  /** 左下に出す凡例（表示の絞り込み）。ズームと並べて置き、重ならないようにする。 */
+  legend?: React.ReactNode
   /** fit を外部からも呼べるようにする（再レイアウト後など）。任意。 */
   fitSignal?: number
+  /** 渡すと、拡大のバーに全画面のボタンを出す */
+  fullScreen?: FullScreenState
 }
 
 export function KnowledgeGraphCanvas({
@@ -129,9 +129,13 @@ export function KnowledgeGraphCanvas({
   onNodeMoved,
   onDocumentMoved,
   readOnly = false,
+  legend,
   fitSignal,
+  fullScreen,
 }: KnowledgeGraphCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null)
+  /** 下に浮かぶ凡例とズーム。全体表示のとき、ノードがこの下に隠れないように避ける */
+  const dockRef = useRef<HTMLDivElement>(null)
 
   const [view, setView] = useState<ViewTransform>({ x: 60, y: 60, k: 0.8 })
   const viewRef = useRef(view)
@@ -210,42 +214,12 @@ export function KnowledgeGraphCanvas({
     }
   }, [])
 
-  // ===== wheel: ズーム（Ctrl/ピンチ）/ パン（2本指） =====
-  useEffect(() => {
-    const el = svgRef.current
-    if (!el) return
-    const onWheel = (e: WheelEvent) => {
-      e.preventDefault()
-      if (e.ctrlKey) {
-        const rect = el.getBoundingClientRect()
-        const px = e.clientX - rect.left
-        const py = e.clientY - rect.top
-        setView((v) => {
-          const k = clamp(v.k * Math.exp(-e.deltaY * 0.0015), 0.15, 2.5)
-          const wx = (px - v.x) / v.k
-          const wy = (py - v.y) / v.k
-          return { k, x: px - wx * k, y: py - wy * k }
-        })
-      } else {
-        setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }))
-      }
-    }
-    el.addEventListener('wheel', onWheel, { passive: false })
-    return () => el.removeEventListener('wheel', onWheel)
-  }, [])
+  useWheelView(svgRef, setView)
 
-  const zoomBy = useCallback((factor: number) => {
-    const el = svgRef.current
-    if (!el) return
-    const rect = el.getBoundingClientRect()
-    const px = rect.width / 2
-    const py = rect.height / 2
-    setView((v) => {
-      const k = clamp(v.k * factor, 0.15, 2.5)
-      const wx = (px - v.x) / v.k
-      const wy = (py - v.y) / v.k
-      return { k, x: px - wx * k, y: py - wy * k }
-    })
+  /** 見えている範囲の真ん中を動かさずに、倍率を変える */
+  const zoomTo = useCallback((zoom: number) => {
+    const rect = svgRef.current?.getBoundingClientRect()
+    if (rect) setView((v) => zoomAt(v, zoom, rect.width / 2, rect.height / 2))
   }, [])
 
   // ===== fit（全体表示） =====
@@ -285,11 +259,12 @@ export function KnowledgeGraphCanvas({
     maxY += 60
     const w = Math.max(maxX - minX, 1)
     const h = Math.max(maxY - minY, 1)
-    const k = clamp(Math.min(rect.width / w, rect.height / h), 0.15, 1.25)
+    const height = rect.height - (dockRef.current?.offsetHeight ?? 0)
+    const k = Math.min(FIT_MAX_ZOOM, clampZoom(Math.min(rect.width / w, height / h)))
     setView({
       k,
       x: (rect.width - w * k) / 2 - minX * k,
-      y: (rect.height - h * k) / 2 - minY * k,
+      y: (height - h * k) / 2 - minY * k,
     })
   }, [visibleNodes, documents, layout, showDocuments])
 
@@ -559,37 +534,6 @@ export function KnowledgeGraphCanvas({
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-slate-50">
-      {/* ツールバー（右上） */}
-      <div className="absolute right-3 top-3 z-10 flex gap-1.5">
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8 bg-white"
-          onClick={() => zoomBy(1.2)}
-          title="拡大"
-        >
-          <ZoomIn className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8 bg-white"
-          onClick={() => zoomBy(1 / 1.2)}
-          title="縮小"
-        >
-          <ZoomOut className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8 bg-white"
-          onClick={fitView}
-          title="全体表示"
-        >
-          <Maximize2 className="h-4 w-4" />
-        </Button>
-      </div>
-
       <svg
         ref={svgRef}
         className="h-full w-full touch-none select-none"
@@ -754,13 +698,19 @@ export function KnowledgeGraphCanvas({
                   fill="#94a3b8"
                   pointerEvents="none"
                 >
-                  {isTag ? 'タグ' : n.entityKind ?? 'OTHER'} · {n.mentionCount}
+                  {isTag ? 'タグ' : ENTITY_KIND_LABEL[n.entityKind ?? 'OTHER'] ?? n.entityKind} · {n.mentionCount}
                 </text>
               </g>
             )
           })}
         </g>
       </svg>
+
+      {/* 凡例（左下）とズーム（右下）。狭いときは上下に分かれ、重ならない */}
+      <div ref={dockRef} className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap-reverse items-end gap-2">
+        {legend}
+        <ZoomBar zoom={view.k} onZoom={zoomTo} onFit={fitView} fullScreen={fullScreen} className="ml-auto" />
+      </div>
     </div>
   )
 }

@@ -20,9 +20,9 @@ vi.mock('@xyflow/react', async (importOriginal) => {
     ...actual,
     ReactFlow: (props: Record<string, unknown>) => {
       flow.props = props;
-      // ツールバー（Panel）だけは描く
+      // 図の上に置く部品（Panel と拡大のバー）だけは描く
       return Children.toArray(props.children as ReactNode).filter(
-        (child) => isValidElement(child) && child.type === actual.Panel,
+        (child) => isValidElement(child) && (child.type === actual.Panel || (child.type as { name?: string }).name === 'FlowZoomBar'),
       );
     },
   };
@@ -76,6 +76,17 @@ describe('DfdCanvas', () => {
     vi.restoreAllMocks();
   });
 
+  it('空の図では、何から置くかを案内する。閲覧専用では「まだ何もない」とだけ伝える', async () => {
+    elements.list.mockResolvedValue([]);
+    const empty = { ...diagram, nodes: [], flows: [] };
+    const { unmount } = render(<DfdCanvas diagram={empty} onAddNode={vi.fn()} onSavePositions={vi.fn()} />);
+    expect(await screen.findByText(/「処理」や「外部実体」を押して置き/)).toBeInTheDocument();
+    unmount();
+    render(<DfdCanvas diagram={empty} />);
+    expect(await screen.findByText('この図には、まだ何もありません。')).toBeInTheDocument();
+    expect(screen.queryByText(/押して置き/)).toBeNull();
+  });
+
   it('接続側が未保存の矢印は、向かい合う辺につなぐ', async () => {
     await setup();
     expect(canvas().edges[0]).toMatchObject({ sourceHandle: 'right', targetHandle: 'left' });
@@ -83,8 +94,8 @@ describe('DfdCanvas', () => {
 
   it('全画面にすると、画面いっぱいに固定される（位置指定が重ならない）', async () => {
     await setup();
-    fireEvent.click(screen.getByTitle('全画面表示'));
-    const root = screen.getByTitle('全画面を終了（Esc）').closest('.bg-white.inset-0');
+    fireEvent.click(screen.getByRole('button', { name: '全画面' }));
+    const root = screen.getByRole('button', { name: '全画面を終了' }).closest('.bg-white.inset-0');
     expect(root?.classList.contains('fixed')).toBe(true);
     expect(root?.classList.contains('relative')).toBe(false);
   });

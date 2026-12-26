@@ -57,7 +57,7 @@ export function RiskFillDialog({
   const loading = remaining === null && !error;
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-w-3xl gap-4">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="text-base">空欄を AI で埋める</DialogTitle>
           <DialogDescription>

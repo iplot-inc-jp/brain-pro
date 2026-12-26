@@ -109,7 +109,7 @@ export function GuideMediaCard({ media }: { media: GuideMedia }) {
           </span>
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-5xl bg-white text-slate-900">
+      <DialogContent className="max-w-5xl">
         <DialogHeader>
           <DialogTitle style={{ color: '#050f3e' }}>{media.title}</DialogTitle>
           <DialogDescription>{media.purpose}</DialogDescription>

@@ -43,6 +43,8 @@ import {
 } from '@/lib/asis-tobe';
 // 領域（SubProject）は ASIS と共通の SubProject マスタから取得する（@/lib/masters に統一）。
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
+import { PickField } from '@/components/ui/pick-field';
+import { flowOptions } from '@/lib/pick-options';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -140,26 +142,20 @@ function FlowCard({
         <ChevronRight className="h-4 w-4 shrink-0 text-gray-300 group-hover:text-emerald-600" />
       </button>
       {/* 対応ASIS セレクタ。クリックがカード遷移へ波及しないよう stopPropagation。 */}
-      <label
+      <div
         className="flex items-center gap-2 text-xs text-muted-foreground"
         onClick={(e) => e.stopPropagation()}
       >
         <span className="shrink-0">対応ASIS</span>
-        <select
-          value={flow.asisFlowId ?? UNASSIGNED}
-          onChange={(e) =>
-            onChangeAsis(e.target.value === UNASSIGNED ? null : e.target.value)
-          }
-          className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-900 focus:outline-none focus:ring-1 focus:ring-emerald-400"
-        >
-          <option value={UNASSIGNED}>—</option>
-          {asisFlows.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
-        </select>
-      </label>
+        <PickField
+          label="対応ASIS"
+          options={flowOptions(asisFlows)}
+          value={flow.asisFlowId ?? ''}
+          onChange={(id) => onChangeAsis(id || null)}
+          emptyLabel="—"
+          className="min-w-0 flex-1 text-xs"
+        />
+      </div>
       {/* 対応ASIS が設定されている時だけ ASIS⇔TOBE 比較ビューへの導線を出す。
           カード本体のクリック（onOpen）へ波及しないよう stopPropagation。 */}
       {flow.asisFlowId && (
@@ -273,21 +269,14 @@ export default function TobeManagementPage() {
     return { groups, unassigned };
   }, [flatSubProjects, tobeFlows]);
 
-  // メモボードの select 列用：領域／サブ領域（全角スペースで入れ子インデント）。
+  // メモボードの select 列用：領域／サブ領域（depth で入れ子に字下げ）。
   const subProjectOptions = useMemo(
-    () =>
-      flatSubProjects.map(({ sub, depth }) => ({
-        value: sub.id,
-        label: `${'　'.repeat(depth)}${sub.name}`,
-      })),
+    () => flatSubProjects.map(({ sub, depth }) => ({ value: sub.id, label: sub.name, depth })),
     [flatSubProjects]
   );
 
   // あるべき姿・打ち手の「対応するASIS」select 用：ASIS フローを ID→名前で。
-  const asisFlowOptions = useMemo(
-    () => asisFlows.map((f) => ({ value: f.id, label: f.name })),
-    [asisFlows]
-  );
+  const asisFlowOptions = useMemo(() => flowOptions(asisFlows), [asisFlows]);
 
   // 段階設計の「打ち手」select 用：あるべき姿・打ち手（TobeVision）を ID→ラベルで。
   // ラベルは「打ち手」優先、無ければ「あるべき姿」、どちらも無ければ領域名で代替する。
@@ -630,7 +619,7 @@ export default function TobeManagementPage() {
 
       {/* ── あるべき姿（TOBEフロー）作成ダイアログ ───────────── */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
-        <DialogContent className="bg-white text-gray-900">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>あるべき姿（TOBE業務フロー）を追加</DialogTitle>
           </DialogHeader>

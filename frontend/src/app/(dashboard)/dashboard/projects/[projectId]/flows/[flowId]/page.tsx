@@ -25,10 +25,10 @@ import {
   Loader2,
   Eye,
   Users,
+  UserCheck,
   Wand2,
   Image as ImageIcon,
   AlertCircle,
-  GitBranch,
   ClipboardList,
   Grid3x3,
   Plus,
@@ -81,16 +81,13 @@ import {
   hasDerivableContent,
 } from '@/lib/derive-flow-definition';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
+import { CanvasPage, SEGMENTED, segmentClass } from '@/components/ui/canvas-page';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { PickField } from '@/components/ui/pick-field';
+import { roleOptions, textOptions } from '@/lib/pick-options';
 import { InformationTypePicker } from '@/components/masters/InformationTypePicker';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
 import { useFlowUndoRedo } from '@/hooks/use-flow-undo-redo';
@@ -168,9 +165,6 @@ const DEF_INPUT_FIELDS: { key: keyof FlowDefinition; label: string; placeholder?
   { key: 'frequency', label: '頻度' },
   { key: 'system', label: '使用システム' },
 ];
-
-// 次工程ロール select の「未設定」を表すセンチネル（Radix Select は空文字値を許さない）。
-const NEXT_PROCESS_NONE = '__none__';
 
 // 担当者ピッカー（portal + fixed）のサイズと、ビューポートからはみ出さないようクランプする補助。
 const ASSIGNEE_POPOVER_W = 240; // w-60
@@ -404,7 +398,6 @@ function FlowDefinitionPanel({
               valueMode="name"
               onChange={(v) => setField('input', v)}
               onCreated={onCreatedInformationType}
-              triggerClassName="h-9 bg-white border-gray-300 text-gray-900 text-sm"
             />
           </div>
 
@@ -421,7 +414,6 @@ function FlowDefinitionPanel({
               valueMode="name"
               onChange={(v) => setField('output', v)}
               onCreated={onCreatedInformationType}
-              triggerClassName="h-9 bg-white border-gray-300 text-gray-900 text-sm"
             />
           </div>
 
@@ -432,29 +424,14 @@ function FlowDefinitionPanel({
               <HelpTooltip text="この業務の OUTPUT を次に受け取るロールを選びます。一覧に無ければ「＋新規追加」で作成できます。選んだロール名が保存されます。" />
             </label>
             <div className="flex items-center gap-1">
-              <Select
-                value={(d.nextProcess as string | null) ?? NEXT_PROCESS_NONE}
-                onValueChange={(v) =>
-                  setField('nextProcess', v === NEXT_PROCESS_NONE ? null : v)
-                }
-              >
-                <SelectTrigger className="h-9 bg-white border-gray-300 text-gray-900 text-sm">
-                  <SelectValue placeholder="— 未設定 —" />
-                </SelectTrigger>
-                <SelectContent className="bg-white">
-                  <SelectItem value={NEXT_PROCESS_NONE}>— 未設定 —</SelectItem>
-                  {/* 一覧に無い既存値（ロール未登録の自由入力名など）も残す */}
-                  {d.nextProcess &&
-                    !roles.some((r) => r.name === d.nextProcess) && (
-                      <SelectItem value={d.nextProcess}>{d.nextProcess}</SelectItem>
-                    )}
-                  {roles.map((r) => (
-                    <SelectItem key={r.id} value={r.name}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <PickField
+                label="次工程"
+                options={textOptions(roles.map((r) => r.name), d.nextProcess as string | null)}
+                value={(d.nextProcess as string | null) ?? ''}
+                onChange={(v) => setField('nextProcess', v || null)}
+                emptyLabel="— 未設定 —"
+                className="min-h-9 flex-1"
+              />
               {!addingRole && (
                 <Button
                   type="button"
@@ -709,7 +686,7 @@ export default function ProjectFlowDetailPage() {
   const [assigneePickerPos, setAssigneePickerPos] = useState<{ top: number; left: number } | null>(null);
   // 担当者保存中フラグ（連打レース防止＝replace-all の取りこぼし防止）。
   const [assigneeSaving, setAssigneeSaving] = useState(false);
-  // 担当者保存エラー（ページ全体の error とは分離。失敗してもエディタは落とさず、チップ脇に小さく表示）。
+  // 担当者保存エラー（ページ全体の error とは分離。失敗してもエディタは落とさず、担当者の横に小さく表示）。
   const [assigneeError, setAssigneeError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -721,7 +698,6 @@ export default function ProjectFlowDetailPage() {
   const [showRolePanel, setShowRolePanel] = useState(false);
   // ロール選択モーダルの検索クエリ。
   const [roleQuery, setRoleQuery] = useState('');
-  const rolePanelRef = useRef<HTMLDivElement | null>(null);
 
   // ロールのチェックを外したとき、そのロールに属するノードを再割当するダイアログ
   const [reassign, setReassign] = useState<{
@@ -740,7 +716,7 @@ export default function ProjectFlowDetailPage() {
   // 'mermaid': Mermaid記法を解析 / 'text': 自然言語からAI生成（ipro-bot連携時はIPLoT頭脳が効く）
   const [mermaidImportMode, setMermaidImportMode] = useState<'mermaid' | 'text'>('mermaid');
 
-  const howToRef = useRef<HTMLDivElement | null>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
 
   const getHeaders = useCallback(() => {
     const token = localStorage.getItem('accessToken');
@@ -2391,7 +2367,7 @@ export default function ProjectFlowDetailPage() {
   useKeyboardShortcuts([
     {
       combo: 'shift+/',
-      handler: () => howToRef.current?.querySelector('button')?.click(),
+      handler: () => setHowToOpen(true),
     },
     {
       combo: 'mod+s',
@@ -2489,153 +2465,152 @@ export default function ProjectFlowDetailPage() {
     );
   }
 
+  const assigneeNames = (flowData.assignees ?? [])
+    .map((a) => a.name || stakeholderById.get(a.stakeholderId)?.name || '（不明）')
+    .join('、');
+
   return (
-    <div className="space-y-4 h-full">
-      {/* ヘッダー */}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex shrink-0 items-center gap-2">
-          <Link href={`/dashboard/projects/${projectId}/flows`}>
-            <Button variant="ghost" className="text-gray-600">
-              <ArrowLeft className="w-4 h-4 mr-2" />
-              フロー一覧
-            </Button>
-          </Link>
-          {/* 詳細フロー（parentId あり）なら親フローへ戻れる */}
-          {flowData.parentId && (
-            <Link href={`/dashboard/projects/${projectId}/flows/${flowData.parentId}`}>
-              <Button variant="outline" className="text-gray-600">
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                親フローへ戻る
-              </Button>
-            </Link>
-          )}
-          <span className="hidden items-center gap-1.5 whitespace-nowrap text-sm font-medium text-gray-700 sm:inline-flex">
-            {flowData.parentId ? '詳細フロー編集' : '業務フロー編集'}
-            <HelpTooltip text="役割（ロール）ごとのスイムレーン上で処理を並べ、矢印でつなぐ図です。ノードのドラッグでロール移動・並び替えができ、右クリックのメニューから子フロー（詳細フロー）を作ったり開いたりできます。" />
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {/* このフローの担当者（FlowStakeholder の多対多）。チップ＋複数選択ポップオーバ。
-              ポップオーバは portal + fixed でヘッダーの overflow クリップを回避。 */}
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="hidden items-center gap-1 text-xs font-medium text-gray-500 sm:inline-flex">
-              <Users className="h-3.5 w-3.5" />
-              担当者
+    <CanvasPage
+      backHref={`/dashboard/projects/${projectId}/flows`}
+      backLabel="フロー一覧"
+      title={
+        <>
+          {flowData.kind && (
+            <span
+              className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${
+                flowData.kind === 'TOBE' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
+              }`}
+            >
+              {flowData.kind}
             </span>
-            {(flowData.assignees ?? []).length === 0 && (
-              <span className="text-xs text-gray-400">未割当</span>
-            )}
-            {(flowData.assignees ?? []).map((a) => (
-              <span
-                key={a.stakeholderId}
-                className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] text-blue-800"
+          )}
+          {flowData.confidence === 'HYPOTHESIS' && (
+            <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] text-amber-700">仮説</span>
+          )}
+          {/* 詳細フロー（parentId あり）なら、題名の前の親フロー名で戻れる */}
+          {flowData.parentId && (
+            <>
+              <Link
+                href={`/dashboard/projects/${projectId}/flows/${flowData.parentId}`}
+                title="親フローへ戻る"
+                className="min-w-0 max-w-28 truncate font-medium text-blue-700 hover:underline"
               >
-                {a.name || stakeholderById.get(a.stakeholderId)?.name || '（不明）'}
-                {canEdit && (
-                  <button
-                    type="button"
-                    onClick={() => toggleAssignee(a.stakeholderId)}
-                    disabled={assigneeSaving}
-                    className="text-blue-500 hover:text-blue-800 disabled:opacity-50"
-                    aria-label="外す"
-                  >
-                    ×
-                  </button>
-                )}
-              </span>
-            ))}
-            {canEdit && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  if (assigneePickerOpen) {
-                    setAssigneePickerOpen(false);
-                    return;
-                  }
-                  setAssigneePickerPos(clampAssigneePopover(e.currentTarget.getBoundingClientRect()));
-                  setAssigneePickerOpen(true);
-                }}
-                disabled={stakeholders.length === 0 || assigneeSaving}
-                className="flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-1 text-[11px] text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Users className="h-3 w-3" />
-                担当者
-              </button>
+                {flowData.breadcrumbs.find((c) => c.id === flowData.parentId)?.name ?? '親フロー'}
+              </Link>
+              <span className="text-gray-400">/</span>
+            </>
+          )}
+          <span className="min-w-0 max-w-44 flex-1 truncate 2xl:max-w-80" title={flowData.name}>
+            {flowData.name}
+          </span>
+        </>
+      }
+      help="役割（ロール）ごとのスイムレーン上で処理を並べ、矢印でつなぐ図です。ノードのドラッグでロール移動・並び替えができ、右クリックのメニューから子フロー（詳細フロー）を作ったり開いたりできます。"
+      tabs={
+        <div className={SEGMENTED} role="tablist">
+          {([
+            { key: 'flow', label: 'フロー図' },
+            { key: 'definition', label: '個別定義' },
+            { key: 'cruoa', label: '情報の地図' },
+          ] as const).map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.key}
+              onClick={() => setActiveTab(t.key)}
+              className={segmentClass(activeTab === t.key)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      }
+      actions={
+        <>
+          {/* このフローの担当者（FlowStakeholder の多対多） */}
+          <HeaderMenuAction
+            label="担当者"
+            hint={assigneeNames || '未割当'}
+            icon={UserCheck}
+            disabled={!canEdit || stakeholders.length === 0 || assigneeSaving}
+            onSelect={() => {
+              setAssigneePickerPos({ top: 52, left: Math.max(8, window.innerWidth - 260) });
+              setAssigneePickerOpen(true);
+            }}
+          />
+          {assigneeError && <span className="text-[11px] text-red-600">{assigneeError}</span>}
+          {/* ポップオーバは portal + fixed でヘッダーの overflow クリップを回避 */}
+          {canEdit &&
+            assigneePickerOpen &&
+            stakeholders.length > 0 &&
+            assigneePickerPos &&
+            createPortal(
+              <>
+                <button
+                  type="button"
+                  aria-label="閉じる"
+                  onClick={() => setAssigneePickerOpen(false)}
+                  className="fixed inset-0 z-40 cursor-default"
+                />
+                <div
+                  style={{
+                    position: 'fixed',
+                    top: assigneePickerPos.top,
+                    left: assigneePickerPos.left,
+                  }}
+                  className="z-50 max-h-56 w-60 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-lg"
+                >
+                  {stakeholders.map((s) => {
+                    const checked = (flowData.assignees ?? []).some(
+                      (a) => a.stakeholderId === s.id,
+                    );
+                    return (
+                      <label
+                        key={s.id}
+                        className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-gray-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          disabled={assigneeSaving}
+                          onChange={() => toggleAssignee(s.id)}
+                          className="h-3.5 w-3.5"
+                        />
+                        <span className="flex-1 text-gray-800">{s.name}</span>
+                        {s.role && (
+                          <span className="rounded bg-gray-100 px-1 text-[10px] text-gray-500">
+                            {s.role}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
+                </div>
+              </>,
+              document.body,
             )}
-            {/* 担当者保存エラー（ページ全体は落とさず、ここに小さく赤字で表示） */}
-            {assigneeError && (
-              <span className="text-[11px] text-red-600">{assigneeError}</span>
-            )}
-            {/* ポップオーバは portal + fixed でヘッダーの overflow クリップを回避 */}
-            {canEdit &&
-              assigneePickerOpen &&
-              stakeholders.length > 0 &&
-              assigneePickerPos &&
-              createPortal(
-                <>
-                  <button
-                    type="button"
-                    aria-label="閉じる"
-                    onClick={() => setAssigneePickerOpen(false)}
-                    className="fixed inset-0 z-40 cursor-default"
-                  />
-                  <div
-                    style={{
-                      position: 'fixed',
-                      top: assigneePickerPos.top,
-                      left: assigneePickerPos.left,
-                    }}
-                    className="z-50 max-h-56 w-60 overflow-y-auto rounded-md border border-gray-200 bg-white p-1 shadow-lg"
-                  >
-                    {stakeholders.map((s) => {
-                      const checked = (flowData.assignees ?? []).some(
-                        (a) => a.stakeholderId === s.id,
-                      );
-                      return (
-                        <label
-                          key={s.id}
-                          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1 text-xs hover:bg-gray-50"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            disabled={assigneeSaving}
-                            onChange={() => toggleAssignee(s.id)}
-                            className="h-3.5 w-3.5"
-                          />
-                          <span className="flex-1 text-gray-800">{s.name}</span>
-                          {s.role && (
-                            <span className="rounded bg-gray-100 px-1 text-[10px] text-gray-500">
-                              {s.role}
-                            </span>
-                          )}
-                        </label>
-                      );
-                    })}
-                  </div>
-                </>,
-                document.body,
-              )}
-          </div>
-          {/* 操作ガイド */}
-          <div ref={howToRef}>
-            <HowToPanel
-              title="業務フロー編集の使い方"
-              steps={[
-                'ノードをドラッグすると、別のロール（スイムレーン）への移動や並び替えができます。',
-                'ノードのハンドルから別のノードへドラッグすると矢印（接続）を引けます。ノードを選ぶと右パネルでラベル・種別を編集できます。',
-                '右上のツールバーで縦／横の向きを切り替え、PNG出力で図を画像として保存できます。',
-                'ノードを選んで「画面を紐づける」で、使う画面を何枚でも選べます。ツールバーの「画面を表示」で、工程の横に画面の画像が並びます。',
-                '「AIで生成」で Mermaid 記法の解析または自然言語の業務説明からフローを一括作成、「Mermaid出力」で図を Mermaid コードとして書き出せます。',
-                '「ロール」で表示するスイムレーンを絞り込み。子フローへは、ノードの右クリックメニューの「詳細フローを開く」で移動します。',
-              ]}
-              shortcuts={[
-                { keys: '⌘/Ctrl+S', desc: 'Mermaid出力を開く（自動保存のため上書き保存は不要）' },
-                { keys: '⌘/Ctrl+I', desc: 'AIで生成ダイアログを開く' },
-                { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
-              ]}
-            />
-          </div>
+          <HowToPanel
+            title="業務フロー編集の使い方"
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
+            steps={[
+              'ノードをドラッグすると、自由に置けます。別のロール（スイムレーン）へ落とすと、担当のロールが変わります。',
+              'ノードの4辺の丸から別のノードへドラッグすると、矢印を引けます。矢印の「＋」で、途中に工程を挿入できます。',
+              'ノードをクリックすると、右のパネルで名前・種別を編集できます。右クリックで、追加・削除のメニューが開きます。',
+              '配置が乱れたら「整形」で自動整列します。「縦 / 横」で図の向きを切り替えられます。レーンの境界をドラッグすると高さが変わります。',
+              '「追加」から、メモ（付箋）・コメント・スコープの囲み・アイコンを図に置けます。',
+              'ノードを選んで「画面を紐づける」で、使う画面を何枚でも選べます。「画面を表示」で工程の横に画像が並び、画像を押すと全画面で見られます。',
+              '「AIで生成」で、業務の説明文や Mermaid 記法からフローを一括で作れます。',
+              '「…」から、表示するロールの絞り込み、共有、画像（PNG）や Mermaid での書き出しができます。',
+              '子フローへは、ノードの右クリックメニューの「詳細フローを開く」で移動します。戻るときは、題名の前の親フロー名を押します。',
+            ]}
+            shortcuts={[
+              { keys: '⌘/Ctrl+S', desc: 'Mermaid出力を開く（自動保存のため上書き保存は不要）' },
+              { keys: '⌘/Ctrl+I', desc: 'AIで生成ダイアログを開く' },
+              { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
+            ]}
+          />
           <ManualButton feature="flows" />
           {/* この業務フロー単体の JSON 入出力（entity-json：nodes/edges/定義/注釈/infoリンク丸ごと） */}
           <ExportImportButton
@@ -2659,227 +2634,179 @@ export default function ProjectFlowDetailPage() {
             viewerPath="/share/flow"
             canEdit={canEdit}
           />
-          {/* フロー図タブのときだけ表示するツールバー */}
           {activeTab === 'flow' && (
-          <>
-          {/* ロール表示選択 */}
-          <div className="relative" ref={rolePanelRef}>
-            <Button
-              variant="outline"
-              onClick={() => setShowRolePanel((v) => !v)}
-              className="text-gray-600"
-            >
-              <Users className="w-4 h-4 mr-2" />
-              ロール
-              {roles.length > 0 && (
-                <span className="ml-2 text-xs text-gray-500">
-                  {visibleRoles.length}/{roles.length}
-                </span>
-              )}
-            </Button>
-            {showRolePanel && (
-              <div
-                className="fixed inset-0 z-[70] flex items-start justify-center bg-black/30 p-4 pt-[10vh]"
-                onMouseDown={() => setShowRolePanel(false)}
-              >
-                <div
-                  className="w-full max-w-md overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl"
-                  onMouseDown={(e) => e.stopPropagation()}
-                  role="dialog"
-                  aria-label="表示するロールを選択"
+            <>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setMermaidImportError(null);
+                    setShowMermaidImport(true);
+                  }}
+                  className="h-8 bg-blue-600 px-2.5 text-xs hover:bg-blue-700"
                 >
-                  {/* ヘッダー */}
-                  <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
-                    <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
-                      <Users className="h-4 w-4 text-gray-500" />
-                      表示するロール
-                      <HelpTooltip text="ロールはスイムレーン（担当者・部署）です。最初は、この図で使っているロールだけを出します。チェックを付けると帯が出て、外すと隠れます（工程が入っているロールを外すときは、工程の移し先を選びます）。この選択は、このブラウザだけに残ります。" />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setShowRolePanel(false)}
-                      className="text-gray-400 hover:text-gray-600"
-                      aria-label="閉じる"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  </div>
-                  {/* 検索 */}
-                  <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5">
-                    <Search className="h-4 w-4 shrink-0 text-gray-400" />
-                    <input
-                      value={roleQuery}
-                      onChange={(e) => setRoleQuery(e.target.value)}
-                      placeholder="ロール名で検索"
-                      autoFocus
-                      className="w-full bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
-                    />
-                    {roleQuery && (
-                      <button
-                        type="button"
-                        onClick={() => setRoleQuery('')}
-                        aria-label="検索をクリア"
-                      >
-                        <X className="h-3.5 w-3.5 text-gray-400 hover:text-gray-600" />
-                      </button>
-                    )}
-                  </div>
-                  {/* ロール一覧 */}
-                  <div className="max-h-[50vh] overflow-y-auto p-2">
-                    {roles.length === 0 ? (
-                      <p className="px-2 py-6 text-center text-xs text-gray-400">
-                        ロールがありません
-                      </p>
-                    ) : (
-                      (() => {
-                        const q = roleQuery.trim().toLowerCase();
-                        const list = q
-                          ? roles.filter((r) =>
-                              r.name.toLowerCase().includes(q),
-                            )
-                          : roles;
-                        if (list.length === 0) {
-                          return (
-                            <p className="px-2 py-6 text-center text-xs text-gray-400">
-                              「{roleQuery}」に一致するロールがありません
-                            </p>
-                          );
-                        }
-                        return list.map((r) => {
-                          const checked = visibleRoles.includes(r);
-                          const typeLabel =
-                            r.type === 'SYSTEM'
-                              ? 'システム'
-                              : r.type === 'HUMAN'
-                                ? '人'
-                                : 'その他';
-                          return (
-                            <label
-                              key={r.id}
-                              className="flex cursor-pointer items-center gap-2.5 rounded px-2 py-2 hover:bg-gray-50"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={checked}
-                                onChange={(e) => {
-                                  // 割り当てノードのあるロールを外す → 再割当ダイアログを見せるため
-                                  // このモーダルは閉じる（ダイアログと重ならないように）。
-                                  if (!e.target.checked) {
-                                    const hasNodes = (
-                                      flowData?.nodes ?? []
-                                    ).some((n) => n.roleId === r.id);
-                                    if (hasNodes) setShowRolePanel(false);
-                                  }
-                                  toggleRole(r.id, e.target.checked);
-                                }}
-                                className="rounded border-gray-300"
-                              />
-                              <span
-                                className="inline-block h-3.5 w-3.5 shrink-0 rounded-sm"
-                                style={{ backgroundColor: r.color }}
-                              />
-                              <span className="min-w-0 flex-1 truncate text-sm text-gray-800">
-                                {r.name}
-                              </span>
-                              <span className="shrink-0 text-[10px] text-gray-400">
-                                {typeLabel}
-                              </span>
-                            </label>
-                          );
-                        });
-                      })()
-                    )}
-                  </div>
-                  {/* フッター */}
-                  <div className="flex items-center justify-between gap-2 border-t border-gray-100 px-4 py-3">
-                    <span className="text-xs text-gray-400">
-                      {visibleRoles.length}/{roles.length} 表示中
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        className="text-xs text-blue-600 hover:underline"
-                        onClick={() => updateHiddenRoles(null)}
-                      >
-                        図で使うロールだけ
-                      </button>
-                      <button
-                        type="button"
-                        className="text-xs text-blue-600 hover:underline"
-                        onClick={() => updateHiddenRoles([])}
-                      >
-                        すべて表示
-                      </button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setShowRolePanel(false)}
-                      >
-                        閉じる
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setMermaidImportError(null);
-              setShowMermaidImport(true);
-            }}
-            className="text-gray-600"
-          >
-            <Wand2 className="w-4 h-4 mr-2" />
-            AIで生成
-          </Button>
-          <Button variant="outline" onClick={fetchMermaid} className="text-gray-600">
-            <FileCode className="w-4 h-4 mr-2" />
-            Mermaid出力
-          </Button>
-          </>
+                  <Wand2 className="mr-1 h-4 w-4" />
+                  AIで生成
+                </Button>
+              )}
+              <HeaderMenuAction
+                label="表示するロール"
+                hint={roles.length > 0 ? `${visibleRoles.length} / ${roles.length} を表示中` : undefined}
+                icon={Users}
+                onSelect={() => setShowRolePanel(true)}
+              />
+              <HeaderMenuAction label="紐づけ画像を表示" icon={ImageIcon} onSelect={() => setGalleryOpen(true)} />
+              <HeaderMenuAction label="Mermaid出力" icon={FileCode} onSelect={fetchMermaid} order={22} />
+            </>
           )}
-        </div>
-      </div>
-
-      {/* 現状把握タブ（フロー図 / 業務定義 / 情報の地図 CRUOA） */}
-      <div className="flex flex-wrap gap-1 border-b border-gray-200">
-        {([
-          { key: 'flow', label: 'フロー図', icon: GitBranch },
-          { key: 'definition', label: '個別定義', icon: ClipboardList },
-          { key: 'cruoa', label: '情報の地図(CRUOA)', icon: Grid3x3 },
-        ] as const).map((t) => {
-          const Icon = t.icon;
-          const isActive = activeTab === t.key;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setActiveTab(t.key)}
-              className={`-mb-px flex items-center gap-1.5 rounded-t-lg border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'border-blue-600 text-blue-700 bg-blue-50'
-                  : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
-        {activeTab === 'flow' && flowData && (
-          <button
-            type="button"
-            onClick={() => setGalleryOpen(true)}
-            className="ml-auto -mb-px flex items-center gap-1.5 rounded-t-lg border-b-2 border-transparent px-3 py-2 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-50 hover:text-gray-800"
-            title="このフローのノード・矢印に紐づく画像/ファイルを一覧表示"
+        </>
+      }
+    >
+      {showRolePanel && (
+        <div
+          className="fixed inset-0 z-[70] flex items-start justify-center bg-black/30 p-4 pt-[10vh]"
+          onMouseDown={() => setShowRolePanel(false)}
+        >
+          <div
+            className="w-full max-w-md overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl"
+            onMouseDown={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-label="表示するロールを選択"
           >
-            <ImageIcon className="h-4 w-4" />
-            紐づけ画像を表示
-          </button>
-        )}
-      </div>
+            {/* ヘッダー */}
+            <div className="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-3">
+              <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
+                <Users className="h-4 w-4 text-gray-500" />
+                表示するロール
+                <HelpTooltip text="ロールはスイムレーン（担当者・部署）です。最初は、この図で使っているロールだけを出します。チェックを付けると帯が出て、外すと隠れます（工程が入っているロールを外すときは、工程の移し先を選びます）。この選択は、このブラウザだけに残ります。" />
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRolePanel(false)}
+                className="text-gray-400 hover:text-gray-600"
+                aria-label="閉じる"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            {/* 検索 */}
+            <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5">
+              <Search className="h-4 w-4 shrink-0 text-gray-400" />
+              <input
+                value={roleQuery}
+                onChange={(e) => setRoleQuery(e.target.value)}
+                placeholder="ロール名で検索"
+                autoFocus
+                className="w-full bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
+              />
+              {roleQuery && (
+                <button
+                  type="button"
+                  onClick={() => setRoleQuery('')}
+                  aria-label="検索をクリア"
+                >
+                  <X className="h-3.5 w-3.5 text-gray-400 hover:text-gray-600" />
+                </button>
+              )}
+            </div>
+            {/* ロール一覧 */}
+            <div className="max-h-[50vh] overflow-y-auto p-2">
+              {roles.length === 0 ? (
+                <p className="px-2 py-6 text-center text-xs text-gray-400">
+                  ロールがありません
+                </p>
+              ) : (
+                (() => {
+                  const q = roleQuery.trim().toLowerCase();
+                  const list = q
+                    ? roles.filter((r) =>
+                        r.name.toLowerCase().includes(q),
+                      )
+                    : roles;
+                  if (list.length === 0) {
+                    return (
+                      <p className="px-2 py-6 text-center text-xs text-gray-400">
+                        「{roleQuery}」に一致するロールがありません
+                      </p>
+                    );
+                  }
+                  return list.map((r) => {
+                    const checked = visibleRoles.includes(r);
+                    const typeLabel =
+                      r.type === 'SYSTEM'
+                        ? 'システム'
+                        : r.type === 'HUMAN'
+                          ? '人'
+                          : 'その他';
+                    return (
+                      <label
+                        key={r.id}
+                        className="flex cursor-pointer items-center gap-2.5 rounded px-2 py-2 hover:bg-gray-50"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            // 割り当てノードのあるロールを外す → 再割当ダイアログを見せるため
+                            // このモーダルは閉じる（ダイアログと重ならないように）。
+                            if (!e.target.checked) {
+                              const hasNodes = (
+                                flowData?.nodes ?? []
+                              ).some((n) => n.roleId === r.id);
+                              if (hasNodes) setShowRolePanel(false);
+                            }
+                            toggleRole(r.id, e.target.checked);
+                          }}
+                          className="rounded border-gray-300"
+                        />
+                        <span
+                          className="inline-block h-3.5 w-3.5 shrink-0 rounded-sm"
+                          style={{ backgroundColor: r.color }}
+                        />
+                        <span className="min-w-0 flex-1 truncate text-sm text-gray-800">
+                          {r.name}
+                        </span>
+                        <span className="shrink-0 text-[10px] text-gray-400">
+                          {typeLabel}
+                        </span>
+                      </label>
+                    );
+                  });
+                })()
+              )}
+            </div>
+            {/* フッター */}
+            <div className="flex items-center justify-between gap-2 border-t border-gray-100 px-4 py-3">
+              <span className="text-xs text-gray-400">
+                {visibleRoles.length}/{roles.length} 表示中
+              </span>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  className="text-xs text-blue-600 hover:underline"
+                  onClick={() => updateHiddenRoles(null)}
+                >
+                  図で使うロールだけ
+                </button>
+                <button
+                  type="button"
+                  className="text-xs text-blue-600 hover:underline"
+                  onClick={() => updateHiddenRoles([])}
+                >
+                  すべて表示
+                </button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowRolePanel(false)}
+                >
+                  閉じる
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {galleryOpen && flowData && (
         <FlowAttachmentsGallery
@@ -2893,11 +2820,7 @@ export default function ProjectFlowDetailPage() {
       )}
 
       {/* フロービューアー（フロー図タブ） */}
-      <div
-        className={`relative h-[calc(100vh-240px)] border border-gray-200 rounded-lg overflow-hidden ${
-          activeTab === 'flow' ? '' : 'hidden'
-        }`}
-      >
+      <div className={`h-full ${activeTab === 'flow' ? '' : 'hidden'}`}>
         <RoleOrderDialog
           projectId={projectId}
           roles={roles}
@@ -2958,11 +2881,6 @@ export default function ProjectFlowDetailPage() {
           onSaveNodeInformationLinks={ro(handleSaveNodeInformationLinks)}
           onSaveNodeScreens={ro(handleSaveNodeScreens)}
           onCreateInformationType={ro(handleCreateInformationType)}
-          onBack={
-            flowData.parentId
-              ? () => router.push(`/dashboard/projects/${projectId}/flows/${flowData.parentId}`)
-              : undefined
-          }
           onUpdateFlow={ro(handleFlowUpdate)}
           onCreateNode={ro(handleNodeCreate)}
           onConnectNodes={ro(handleEdgeCreate)}
@@ -3003,7 +2921,7 @@ export default function ProjectFlowDetailPage() {
 
       {/* 個別定義タブ（このフロー1本分の業務定義を編集） */}
       {activeTab === 'definition' && (
-        <div className="space-y-3">
+        <div className="h-full space-y-3 overflow-y-auto p-4 lg:p-6">
           <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3">
             <ClipboardList className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
             <p className="text-sm text-blue-800">
@@ -3034,7 +2952,7 @@ export default function ProjectFlowDetailPage() {
 
       {/* 情報の地図(CRUOA)タブ */}
       {activeTab === 'cruoa' && (
-        <div className="space-y-3">
+        <div className="h-full space-y-3 overflow-y-auto p-4 lg:p-6">
           <div className="flex items-start gap-2 rounded-lg border border-violet-200 bg-violet-50 p-3">
             <Grid3x3 className="mt-0.5 h-5 w-5 shrink-0 text-violet-600" />
             <p className="text-sm text-violet-800">
@@ -3113,7 +3031,7 @@ export default function ProjectFlowDetailPage() {
           if (!open && !reassignBusy) setReassign(null);
         }}
       >
-        <DialogContent className="bg-white max-w-lg">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="text-gray-900">ノードの再割当</DialogTitle>
             <DialogDescription className="text-gray-500">
@@ -3125,11 +3043,12 @@ export default function ProjectFlowDetailPage() {
             {reassign?.nodes.map((node, idx) => (
               <div key={node.id} className="flex items-center gap-3">
                 <span className="flex-1 text-sm text-gray-800 truncate">{node.label}</span>
-                <select
-                  className="text-sm border border-gray-300 rounded-md px-2 py-1.5 bg-white text-gray-800 min-w-[140px]"
+                <PickField
+                  label="割当先ロール"
+                  className="w-48 shrink-0"
+                  options={roleOptions(roles.filter((r) => r.id !== reassign?.roleId))}
                   value={node.targetRoleId}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  onChange={(val) => {
                     setReassign((prev) =>
                       prev
                         ? {
@@ -3141,15 +3060,7 @@ export default function ProjectFlowDetailPage() {
                         : prev
                     );
                   }}
-                >
-                  {roles
-                    .filter((r) => r.id !== reassign?.roleId)
-                    .map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                </select>
+                />
               </div>
             ))}
           </div>
@@ -3182,7 +3093,7 @@ export default function ProjectFlowDetailPage() {
           if (!open && !mermaidImporting) setShowMermaidImport(false);
         }}
       >
-        <DialogContent className="bg-white max-w-2xl">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-1.5 text-gray-900">
               AIで生成
@@ -3281,7 +3192,7 @@ export default function ProjectFlowDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </CanvasPage>
   );
 }
 

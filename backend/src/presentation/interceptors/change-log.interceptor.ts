@@ -24,7 +24,9 @@ const MAX_BODY_LEN = 4000;
  * password / token / secret / apiKey / anthropic / pat / credential / authorization 等。
  */
 const SENSITIVE_KEY_RE =
-  /pass|password|token|secret|apikey|api_key|anthropic|\bpat\b|credential|authorization|privatekey|private_key|accesskey|access_key|clientsecret|refresh/i;
+  /pass|password|token|secret|apikey|api_key|anthropic|\bpat\b|credential|authorization|privatekey|private_key|accesskey|access_key|clientsecret|refresh|keyjson|key_json/i;
+/** 鍵ファイルの中身。項目名を間違えて送られても残さないよう、値でも見分ける。 */
+const PRIVATE_KEY_RE = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
 
 /** オブジェクトを再帰的に走査し、秘匿キーの値を [REDACTED] にして返す（配列・ネスト対応） */
 function redactValue(value: unknown, depth = 0): unknown {
@@ -39,6 +41,7 @@ function redactValue(value: unknown, depth = 0): unknown {
     }
     return out;
   }
+  if (typeof value === 'string' && PRIVATE_KEY_RE.test(value)) return '[REDACTED]';
   return value;
 }
 
@@ -70,7 +73,9 @@ const METHOD_ACTION: Record<string, string> = {
 const EXCLUDED_PATTERNS: RegExp[] = [
   /^\/api\/auth\//, // 認証系（パスワード等を扱うため一切記録しない）
   /^\/api\/webhooks\/ipro-db\//, // ipro-db受信は receipt が監査台帳（公開受信の二重記録を避ける）
+  /^\/api\/webhooks\/crm\//, // CRM の受け口。URL の鍵と届いた会話を履歴に残さない（届いた中身は受信箱にある）
   /^\/api\/attachments\/[^/]+\/file$/, // 添付ファイル本体のアップロード/ダウンロード
+  /^\/api\/projects\/[^/]+\/google-check$/, // 読めるか確かめるだけで、何も変えない
   /^\/api\/projects\/[^/]+\/change-logs(\/|$)/, // ChangeLog 自身（自己記録の無限増殖防止）
 ];
 
@@ -92,10 +97,10 @@ function isIdLike(segment: string): boolean {
  * 履歴に操作名が対象として残らないよう、ひとつ前のリソース名を採用する。
  */
 const ACTION_SEGMENTS = new Set([
-  'accept', 'ai-suggest', 'analyze', 'analyze-schema', 'apply', 'apply-scope-links', 'approve',
-  'auto-layout', 'baseline', 'bulk', 'cancel', 'csv', 'data-object', 'disable', 'domain-assignments',
+  'accept', 'assign', 'ai-suggest', 'analyze', 'analyze-schema', 'apply', 'apply-scope-links', 'approve',
+  'auto-layout', 'baseline', 'bulk', 'cancel', 'companies', 'csv', 'data-object', 'disable', 'domain-assignments',
   'enable', 'extract', 'fetch', 'finalize', 'generate', 'generate-from-issue-tree', 'google-tabs',
-  'graph', 'import', 'import-backlog', 'import-excel-ai', 'import-from-dfd', 'import-jira',
+  'graph', 'ignore', 'import', 'import-backlog', 'import-excel-ai', 'import-from-dfd', 'import-jira',
   'initialize', 'introspect', 'items', 'json', 'lane-height', 'link', 'link-crud', 'link-flow',
   'merge', 'ops', 'order', 'parse', 'position', 'prepare', 'project', 'refine', 'regenerate',
   'register-blob', 'reopen', 'reset', 'resolve', 'resume', 'retry', 'rotate', 'skip', 'sub-project',
@@ -217,6 +222,9 @@ const PROJECT_ID_LOOKUPS: Record<string, ProjectIdLookup> = {
     null,
   'api-keys': async (p, id) =>
     (await p.apiKey.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ?? null,
+  'meeting-documents': async (p, id) =>
+    (await p.meetingDocument.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ??
+    null,
   'dfd-diagrams': async (p, id) =>
     (await p.dfdDiagram.findUnique({ where: { id }, select: { projectId: true } }))?.projectId ??
     null,
@@ -340,7 +348,7 @@ export class ChangeLogInterceptor implements NestInterceptor {
     let summary: string | null = null;
     for (const key of ['title', 'name', 'label', 'event'] as const) {
       const value = body[key];
-      if (typeof value === 'string' && value.trim()) {
+      if (typeof value === 'string' && value.trim() && !PRIVATE_KEY_RE.test(value)) {
         summary = value.slice(0, 80);
         break;
       }

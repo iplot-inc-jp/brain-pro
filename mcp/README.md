@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 217 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 229 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -212,7 +212,7 @@ AIDATAFLOW_API_KEY=sk_... node index.mjs
 | `rag_document` | 検索用の索引（RAG）の文書 | 一覧 |  |
 | `ingestion_batch` | 取り込みバッチ | 一覧 |  |
 | `ingestion_source_attachment` | 取り込みに使える資料ファイル | 一覧 |  |
-| `drive_file` | つないだ Google ドライブのファイル（外部へ通信する） | 一覧 |  |
+| `drive_file` | Google ドライブのファイル（外部へ通信する。個人のアカウントをつないでいなければフォルダの指定が必要） | 一覧 |  |
 | `external_material` | LINE・Slack から登録した資料の状態（projectId も必要） | 取得 |  |
 
 `record_action` の種類:
@@ -399,7 +399,7 @@ URLをチャットに貼るとOGPで図のプレビューが展開される（PU
 ### 会議・議事録・会議資料（tools/meeting_documents.mjs）
 
 Google のドキュメント・スプレッドシート・スライドの中身を読むには、次のどちらかが必要:
-- `google_share_accounts_get` が返すアカウントのどれか1つを、ファイルの共有設定で**閲覧者**に招待する（SERVICE_ACCOUNT=全プロジェクト共通のシステム用 / CONNECTED_ACCOUNT=プロジェクトに接続した Google アカウント）。
+- `google_share_accounts_get` が返すアカウントのどれか1つを、ファイルの共有設定で**閲覧者**に招待する（SERVICE_ACCOUNT=会社が登録したサービスアカウント。無ければシステム共通のもの / CONNECTED_ACCOUNT=プロジェクトに接続した Google アカウント）。
 - プロジェクトに接続した Google アカウントが、もともとそのファイルを開ける。
 
 招待したら `meeting_document_fetch` で読み込み、`meeting_document_get` の `fetchedContent` で本文を読む。
@@ -408,10 +408,11 @@ Google のドキュメント・スプレッドシート・スライドの中身�
 |---|---|
 | `meeting_list` / `meeting_create` | GET / POST /projects/:projectId/meetings（定例などの会議体） |
 | `meeting_occurrence_list` / `meeting_occurrence_create` | GET / POST /projects/:projectId/meeting-occurrences（開催した会議の議事録。キーワード・開催日で検索） |
-| `meeting_document_list` / `meeting_document_create` | GET / POST /projects/:projectId/meeting-documents（会議の資料。Google のリンクは `kind=GOOGLE_DOC`） |
+| `meeting_document_list` / `meeting_document_create` | GET / POST /projects/:projectId/meeting-documents（会議の資料。Google のリンクは `kind=GOOGLE_DOC`、PDF などのファイルは `file_upload` で登録してから `kind=FILE`＋`attachmentId`。`occurrenceId` で開催回に紐づく） |
 | `meeting_document_get` / `meeting_document_update` / `meeting_document_delete` | GET / PATCH / DELETE /meeting-documents/:id（本文は `fetchedContent`） |
 | `meeting_document_fetch` | POST /meeting-documents/:id/{fetch\|google-tabs}（Google から本文 / タブの一覧を読み込む） |
 | `google_share_accounts_get` | GET /projects/:projectId/google-share-accounts（Google のファイルに閲覧者として招待するアカウント） |
+| `google_url_check` | POST /projects/:projectId/google-check（Google の URL を読めるか確かめる。読めない理由も返る） |
 
 ### 確認事項・ご意見と決定の記録（tools/inquiries.mjs）
 
@@ -441,6 +442,8 @@ Chat/メール/Drive更新などの生ログを、その日の要約として1�
 | `dfd_level1_sync` | POST /projects/:projectId/dfd（冪等同期） |
 | `dfd_level2_get` | GET /business-flows/:flowId/dfd |
 | `dfd_level2_sync` | POST /business-flows/:flowId/dfd |
+| `dfd_diagram_list` / `dfd_diagram_create` | GET / POST /projects/:projectId/dfd-diagrams（全体の図・追加した図・フローの図の一覧 / 図の追加。`copyFromId` で写しを作る） |
+| `dfd_diagram_get` / `dfd_diagram_update` / `dfd_diagram_delete` | GET / PATCH / DELETE /dfd-diagrams/:id（題名と並び順の変更。削除できるのは追加した図だけ） |
 | `dfd_node_add` | POST /dfd-diagrams/:diagramId/nodes（kind: FUNCTION\|EXTERNAL_ENTITY\|DATA_STORE） |
 | `dfd_dataflow_add` | POST /dfd-diagrams/:diagramId/flows（矢印ラベルは `dataItem`） |
 | `data_object_list` | GET /projects/:projectId/data-objects（`includeTables` で ER 図 /er-graph） |
@@ -525,7 +528,7 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 | `entity_json_schema` | GET /entity-json/schema（形式の確認。最初に呼ぶ） |
 | `flow_get_json` / `flow_replace_json` | GET / PUT /business-flows/:id/json（フローをまるごと取得・置換） |
 | `flow_create_json` | POST /projects/:projectId/flows/json |
-| `dfd_get_json` / `dfd_replace_json` | GET / PUT /business-flows/:flowId/dfd/json, /projects/:projectId/dfd/json（level 2 / level 1） |
+| `dfd_get_json` / `dfd_replace_json` | GET / PUT /business-flows/:flowId/dfd/json, /projects/:projectId/dfd/json, /dfd-diagrams/:id/json（level 2 / level 1 / 追加した図） |
 | `issue_tree_get_json` / `issue_tree_replace_json` | GET / PUT /issue-trees/:id/json |
 | `issue_tree_create_json` | POST /projects/:projectId/issue-trees/json |
 
@@ -576,6 +579,20 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 | ツール | エンドポイント |
 |---|---|
 | `chat_history_search` | GET /projects/:projectId/chat-history[/facets\|/messages/:id/context]（`view`: MESSAGES=発言の一覧 / FACETS=部屋・発言者ごとの件数 / CONTEXT=前後の会話） |
+
+### CRM受信箱（tools/crm_inbox.mjs）
+
+CRM から届いたチャットと議事録を、プロジェクトへ割り当てる。会社の管理者のキーかトークンが必要。
+受け口を作る・URL と署名の鍵を作り直す・受け口を消すのは、鍵を AI に渡さないため画面で行う。
+
+| ツール | エンドポイント |
+|---|---|
+| `crm_inbox_list` | GET /organizations/:organizationId/crm-inbox（`state`: unassigned / all / ignored、`q`、`limit`・`offset`） |
+| `crm_inbox_preview` | GET /organizations/:organizationId/crm-inbox/threads/:threadId |
+| `crm_inbox_assign` | POST /organizations/:organizationId/crm-inbox/assign（写し終わるまで `/resume` を続けて呼ぶ。下の2つも同じ） |
+| `crm_company_default_set` | PUT /organizations/:organizationId/crm-inbox/companies/:companyId |
+| `crm_inbox_ignore` | POST /organizations/:organizationId/crm-inbox/ignore |
+| `crm_connection` | GET・PATCH /organizations/:organizationId/crm-connection（状態を見る・止める・再開する） |
 
 ## 汎用 `api_request` の使い方
 
@@ -640,6 +657,7 @@ mcp/
     ├── files.mjs              # ファイルの受け渡し・Excel からのタスク作成・外部資料の登録
     ├── connections.mjs        # 外部サービスとの連携（一覧・同期・テスト・解除）
     ├── chat_history.mjs       # チャットの履歴の検索
+    ├── crm_inbox.mjs          # CRM受信箱（チャットと議事録をプロジェクトへ割り当てる）
     └── jobs.mjs               # 非同期AIジョブ（enqueue → ai_job_get ポーリング）
 ```
 

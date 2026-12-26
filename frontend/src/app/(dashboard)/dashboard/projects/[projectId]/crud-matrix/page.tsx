@@ -1,20 +1,26 @@
 'use client';
 
 /**
- * CRUD表（3モード）— 俯瞰思考/要件定義 教材の手法を実装。
- *   ① 機能の洗い出し : エンティティ(テーブル) × ロール → CRUD。非空セルから機能一覧を自動生成。
- *   ② ロール×CRUD権限 : ロール × エンティティ → CRUD。設計バグ（誰も更新不可/外部ロールの削除権/権限過多）を自動警告。
- *   ③ 業務×CRUD(デバッグ) : エンティティ × 業務(フロー) → CRUD。「どの業務がどのデータを触るか」を追跡。
+ * CRUD表。上の帯で5つの見方を切り替え、表は画面いっぱいに出す。
+ *   機能の洗い出し : テーブル × ロール → CRUD。埋まったマスから機能の一覧を作る。
+ *   ロール×CRUD   : ロール × テーブル → CRUD。権限の見直しどころを自動で点検する。
+ *   業務×CRUD     : テーブル × 業務フロー → CRUD。どの業務がどのデータを触るかを追う。
+ *   API×ロール / ステータス×ロール : 呼び出しの許可、状態ごとに許可する操作。
  *
- * データは既存の Table(columns.crudMappings) / Role / BusinessFlow から集計（バックエンド変更なし）。
+ * データは既存の Table(columns.crudMappings) / Role / BusinessFlow から集計する。
  */
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, Fragment, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { HelpTooltip } from '@/components/ui/help-tooltip';
+import { CanvasPage, CanvasToolbar, SEGMENTED, segmentClass } from '@/components/ui/canvas-page';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { useReadOnly } from '@/components/read-only-context';
 import { ManualButton } from '@/components/ui/manual-dialog';
@@ -30,6 +36,7 @@ import {
   type CrudTable as Table,
 } from '@/lib/crud-matrix';
 import { responseMessage } from '@/lib/response-message';
+import { cn } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -37,19 +44,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
-import {
-  ChevronLeft,
-  Loader2,
-  Grid3X3,
-  AlertTriangle,
-  ListChecks,
-  ShieldCheck,
-  Bug,
-  Network,
-  GitBranch,
-  Plus,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, Loader2, Plus } from 'lucide-react';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
@@ -65,11 +60,18 @@ const OP_COLOR: Record<Op, string> = {
 type Role = { id: string; name: string; type: string; color?: string; order: number };
 type Flow = { id: string; name: string; kind?: string };
 
-type Mode = 'features' | 'permissions' | 'debug' | 'api-roles' | 'status-roles';
+const MODES = [
+  { key: 'features', label: '機能の洗い出し', hint: 'テーブル×ロール。埋めたマスから、機能の一覧を作ります' },
+  { key: 'permissions', label: 'ロール×CRUD', hint: 'ロール×テーブル。権限の見直しどころを自動で点検します' },
+  { key: 'debug', label: '業務×CRUD', hint: 'テーブル×業務フロー。どの業務がどのデータを触るかを追えます' },
+  { key: 'api-roles', label: 'API×ロール', hint: 'どのロールがどの API を呼び出してよいかを決めます' },
+  { key: 'status-roles', label: 'ステータス×ロール', hint: '申請中・承認済などの状態ごとに、許可する操作を決めます' },
+] as const;
+type Mode = (typeof MODES)[number]['key'];
 
 const UNASSIGNED_FLOW = '__none__';
 
-// ④ API×ロール
+// API×ロール
 type ApiRolePermission = { roleId: string; allowed: boolean; note?: string };
 type ApiEndpoint = {
   id: string;
@@ -79,7 +81,7 @@ type ApiEndpoint = {
   rolePermissions?: ApiRolePermission[];
 };
 
-// ⑤ ステータス×ロール
+// ステータス×ロール
 type StatusRolePermission = { roleId: string; operations: string[]; note?: string };
 type TableStatusItem = {
   id: string;
@@ -97,6 +99,13 @@ type TableWithStatuses = {
 
 // ステータス操作の選択肢（C/R/U/D/承認）
 const STATUS_OPS = ['C', 'R', 'U', 'D', '承認'] as const;
+const STATUS_OP_LABEL: Record<(typeof STATUS_OPS)[number], string> = {
+  C: 'C 作成',
+  R: 'R 参照',
+  U: 'U 更新',
+  D: 'D 削除',
+  承認: '承認',
+};
 const STATUS_OP_COLOR: Record<string, string> = {
   C: 'bg-emerald-100 text-emerald-700',
   R: 'bg-sky-100 text-sky-700',
@@ -112,6 +121,116 @@ const METHOD_COLOR: Record<string, string> = {
   PATCH: 'bg-amber-100 text-amber-700',
   DELETE: 'bg-rose-100 text-rose-700',
 };
+
+const BADGE = 'inline-flex h-5 min-w-5 items-center justify-center rounded px-1 text-[11px] font-bold';
+const HEAD = 'border-b border-r border-gray-200 px-2 py-2 text-xs font-semibold text-gray-700';
+const CELL = 'h-9 border-b border-r border-gray-200 p-0 text-center';
+const FILL = 'flex h-full min-h-9 w-full flex-wrap items-center justify-center gap-0.5 px-1';
+
+interface MatrixColumn {
+  id: string;
+  label: ReactNode;
+  color?: string;
+}
+
+/** 見出しの行と左端の列を固定した表。表の中だけがスクロールする。 */
+function Matrix({ corner, columns, children }: { corner: string; columns: MatrixColumn[]; children: ReactNode }) {
+  return (
+    <div className="h-full overflow-auto print:h-auto print:overflow-visible">
+      <table className="w-full border-separate border-spacing-0 text-sm">
+        <thead className="sticky top-0 z-20">
+          <tr>
+            <th className={cn(HEAD, 'sticky left-0 z-10 bg-gray-100 px-3 text-left')}>{corner}</th>
+            {columns.map((c) => (
+              <th
+                key={c.id}
+                className={cn(HEAD, 'min-w-28 bg-gray-50 text-center')}
+                // ロールの色は、下の行が透けないように白の上へ薄く重ねる
+                style={c.color ? { background: `linear-gradient(${c.color}20, ${c.color}20) white` } : undefined}
+              >
+                {c.label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+function RowHead({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
+  return (
+    <th
+      scope="row"
+      className="sticky left-0 z-10 border-b border-r border-gray-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-gray-900 group-hover/row:bg-gray-50"
+    >
+      <div className={cn('w-28 break-words', wide ? 'sm:w-72' : 'sm:w-48')}>{children}</div>
+    </th>
+  );
+}
+
+/** マス。押せるときだけボタンにする（閲覧だけの人には中身だけを見せる）。 */
+function Cell({
+  label,
+  pressed,
+  onClick,
+  children,
+}: {
+  label?: string;
+  pressed?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <td className={CELL}>
+      {onClick ? (
+        <button
+          type="button"
+          aria-label={label}
+          aria-pressed={pressed}
+          onClick={onClick}
+          className={cn(FILL, 'hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400')}
+        >
+          {children}
+        </button>
+      ) : (
+        <div className={FILL}>{children}</div>
+      )}
+    </td>
+  );
+}
+
+const NONE = <span className="text-gray-300">—</span>;
+
+/** 作成・参照・更新・削除の並び。無い操作は薄く出し、文字の位置をそろえる。 */
+function CrudBadges({ set }: { set?: Set<Op> }) {
+  if (!set?.size) return NONE;
+  return (
+    <>
+      {OPS.map((op) => (
+        <span key={op} title={set.has(op) ? OP_LABEL[op] : undefined} className={cn(BADGE, set.has(op) ? OP_COLOR[op] : 'font-normal text-gray-300')}>
+          {OP_LETTER[op]}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function Empty({ text, children }: { text: string; children?: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+      <p className="text-sm text-gray-600">{text}</p>
+      {children}
+    </div>
+  );
+}
+
+const SPINNER = (
+  <div className="flex h-full items-center justify-center">
+    <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+  </div>
+);
 
 export default function CrudMatrixPage() {
   const params = useParams();
@@ -132,7 +251,13 @@ export default function CrudMatrixPage() {
   const [aggs, setAggs] = useState<Agg[]>([]);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState<Mode>('features');
-  const [showFeatures, setShowFeatures] = useState(true);
+  // 機能の一覧・権限チェックは、表と切り替えて見る
+  const [showList, setShowList] = useState(false);
+  const [howToOpen, setHowToOpen] = useState(false);
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    setShowList(false);
+  };
 
   // セル編集（table × role の操作トグル）
   const [edit, setEdit] = useState<{
@@ -144,19 +269,15 @@ export default function CrudMatrixPage() {
   } | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // ④ API×ロール
+  // API×ロール
   const [apiEndpoints, setApiEndpoints] = useState<ApiEndpoint[]>([]);
   const [apiLoading, setApiLoading] = useState(false);
 
-  // ⑤ ステータス×ロール
+  // ステータス×ロール
   const [statusTables, setStatusTables] = useState<TableWithStatuses[]>([]);
   const [statusLoading, setStatusLoading] = useState(false);
-  // ステータス×ロールの編集ポップオーバー（statusId+roleId をキーに開閉）
-  const [statusEdit, setStatusEdit] = useState<{ statusId: string; roleId: string } | null>(null);
   // 新規ステータス追加中の入力（tableId → value）
   const [newStatus, setNewStatus] = useState<Record<string, string>>({});
-
-  const howToRef = useRef<HTMLSpanElement>(null);
 
   const getHeaders = useCallback(() => {
     const token = localStorage.getItem('accessToken');
@@ -195,7 +316,7 @@ export default function CrudMatrixPage() {
     fetchData();
   }, [fetchData]);
 
-  // ④ API×ロール データ取得
+  // API×ロール データ取得
   const fetchApiEndpoints = useCallback(async () => {
     setApiLoading(true);
     try {
@@ -211,7 +332,7 @@ export default function CrudMatrixPage() {
     }
   }, [projectId, getHeaders, showError]);
 
-  // ⑤ ステータス×ロール データ取得
+  // ステータス×ロール データ取得
   const fetchStatusTables = useCallback(async () => {
     setStatusLoading(true);
     try {
@@ -242,7 +363,7 @@ export default function CrudMatrixPage() {
     if (mode === 'status-roles') fetchStatusTables();
   }, [mode, fetchApiEndpoints, fetchStatusTables]);
 
-  // ④ API×ロールの allowed トグル
+  // API×ロールの allowed トグル
   const toggleApiRole = async (endpoint: ApiEndpoint, roleId: string) => {
     if (!canEdit) return;
     const current = endpoint.rolePermissions?.find((p) => p.roleId === roleId)?.allowed ?? false;
@@ -265,7 +386,7 @@ export default function CrudMatrixPage() {
     }
   };
 
-  // ⑤ ステータス×ロールの operations を保存
+  // ステータス×ロールの operations を保存
   const saveStatusRoleOps = async (statusId: string, roleId: string, operations: string[]) => {
     if (!canEdit) return;
     // 楽観的更新
@@ -290,7 +411,7 @@ export default function CrudMatrixPage() {
     }
   };
 
-  // ⑤ テーブルにステータスを追加
+  // テーブルにステータスを追加
   const addStatus = async (tableId: string) => {
     if (!canEdit) return;
     const value = (newStatus[tableId] || '').trim();
@@ -329,7 +450,7 @@ export default function CrudMatrixPage() {
 
   const tableName = (t: Table) => t.displayName || t.name;
 
-  // 機能一覧（① 非空セル → 「{ロール}が{エンティティ}を{操作}する」）
+  // 機能一覧（埋まったマス → 「{ロール}が{エンティティ}を{操作}する」）
   const featureList = useMemo(() => {
     const out: { role: string; table: string; op: Op }[] = [];
     for (const t of tables) {
@@ -342,7 +463,7 @@ export default function CrudMatrixPage() {
     return out;
   }, [tables, roles, opsByTableRole]);
 
-  // ② 設計バグ警告
+  // 権限チェック（見直しどころ）
   const warnings = useMemo(() => {
     const w: { level: 'error' | 'warn'; text: string }[] = [];
     for (const t of tables) {
@@ -355,15 +476,15 @@ export default function CrudMatrixPage() {
         if (set.has('DELETE')) deleteRoles.push(r);
         // 外部ロール(OTHER)の書込/削除
         if (r.type === 'OTHER' && (set.has('CREATE') || set.has('UPDATE') || set.has('DELETE'))) {
-          w.push({ level: 'warn', text: `「${tableName(t)}」を外部ロール「${r.name}」が書き換え可能。スコープ（自社分のみ等）の制限を要件化していますか？` });
+          w.push({ level: 'warn', text: `「${tableName(t)}」を、外部ロール「${r.name}」が書き換えられます。自社の分だけなど、触れる範囲を決めていますか？` });
         }
       }
       const hasAnyMapping = roles.some((r) => opsByTableRole.has(`${t.id}:${r.id}`));
       if (hasAnyMapping && !anyWrite) {
-        w.push({ level: 'error', text: `「${tableName(t)}」は誰も作成/更新できません（参照のみ）。データの発生源が未定義の設計バグの可能性。` });
+        w.push({ level: 'error', text: `「${tableName(t)}」は、誰も作成・更新できません（参照のみ）。データがどこで作られるかを確かめてください。` });
       }
       if (deleteRoles.length > 1) {
-        w.push({ level: 'warn', text: `「${tableName(t)}」の削除権を ${deleteRoles.length} ロール（${deleteRoles.map((r) => r.name).join('・')}）が保持。削除は管理者のみに絞れませんか？（権限過多）` });
+        w.push({ level: 'warn', text: `「${tableName(t)}」を ${deleteRoles.length} つのロール（${deleteRoles.map((r) => r.name).join('・')}）が削除できます。管理者だけに絞れませんか？` });
       }
     }
     return w;
@@ -413,102 +534,283 @@ export default function CrudMatrixPage() {
 
   // キーボードショートカット
   useKeyboardShortcuts([
-    { combo: '1', handler: () => setMode('features') },
-    { combo: '2', handler: () => setMode('permissions') },
-    { combo: '3', handler: () => setMode('debug') },
-    { combo: '4', handler: () => setMode('api-roles') },
-    { combo: '5', handler: () => setMode('status-roles') },
+    ...MODES.map((m, i) => ({ combo: String(i + 1), handler: () => changeMode(m.key) })),
     {
-      // セル編集ダイアログが開いていれば保存（ブラウザ保存を抑止）
+      // マスの編集を開いていれば保存（ブラウザの保存を抑止）
       combo: 'mod+s',
       handler: () => {
         if (edit && !saving) handleSave();
       },
     },
-    {
-      combo: 'escape',
-      handler: () => {
-        setEdit(null);
-        setStatusEdit(null);
-      },
-    },
-    {
-      combo: 'shift+/',
-      handler: () => howToRef.current?.querySelector('button')?.click(),
-    },
+    { combo: 'shift+/', handler: () => setHowToOpen(true) },
   ]);
 
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center h-[400px]">
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
-
   const canShow = tables.length > 0 && roles.length > 0;
+  const catalogLink = (id: string, name: string) => (
+    <Link href={`/dashboard/projects/${projectId}/catalog/${id}`} className="hover:text-blue-600 hover:underline">
+      {name}
+    </Link>
+  );
+  const outside = (r: Role) => r.type === 'OTHER' && <span className="ml-1 text-[10px] font-normal text-rose-600">外部</span>;
+  const roleColumns: MatrixColumn[] = roles.map((r) => ({ id: r.id, color: r.color, label: <>{r.name}{outside(r)}</> }));
 
-  // CRUDセル（操作集合 → C R U D バッジ）
-  const CrudCell = ({ set, onClick }: { set?: Set<Op>; onClick?: () => void }) => (
-    <td
-      className={`border border-gray-200 px-2 py-1.5 text-center ${onClick ? 'cursor-pointer hover:bg-blue-50' : ''}`}
-      onClick={onClick}
-    >
-      {set && set.size > 0 ? (
-        <div className="flex items-center justify-center gap-0.5">
-          {OPS.map((op) =>
-            set.has(op) ? (
-              <span key={op} className={`inline-flex w-5 h-5 items-center justify-center rounded text-[11px] font-bold ${OP_COLOR[op]}`} title={OP_LABEL[op]}>
-                {OP_LETTER[op]}
-              </span>
-            ) : (
-              <span key={op} className="inline-flex w-5 h-5 items-center justify-center text-[11px] text-gray-200">
-                {OP_LETTER[op]}
-              </span>
-            ),
-          )}
-        </div>
-      ) : (
-        <span className="text-gray-300 text-sm">—</span>
-      )}
-    </td>
+  const crudCell = (t: Table, r: Role) => (
+    <Cell key={`${t.id}:${r.id}`} label={`${tableName(t)}：${r.name}`} onClick={canEdit ? () => openEdit(t, r) : undefined}>
+      <CrudBadges set={opsByTableRole.get(`${t.id}:${r.id}`)} />
+    </Cell>
   );
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />戻る
+  // 表の代わりに見る一覧（あるのは最初の2つの見方だけ）
+  const listTab =
+    mode === 'features'
+      ? { label: '機能一覧', count: featureList.length }
+      : mode === 'permissions'
+        ? { label: '権限チェック', count: warnings.length }
+        : null;
+
+  const renderView = () => {
+    if (mode === 'features' && showList) {
+      return featureList.length > 0 ? (
+        <ul className="grid h-full auto-rows-min grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-x-6 gap-y-1 overflow-y-auto p-4 text-sm text-gray-700">
+          {featureList.map((f, idx) => (
+            <li key={idx} className="flex items-center gap-2">
+              <span className={cn(BADGE, 'shrink-0', OP_COLOR[f.op])}>{OP_LETTER[f.op]}</span>
+              <span><b>{f.role}</b>が<b>{f.table}</b>を{OP_LABEL[f.op]}する</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty text="表のマスを埋めると、ここに機能の一覧ができます。" />
+      );
+    }
+    if (mode === 'permissions' && showList) {
+      return warnings.length > 0 ? (
+        <ul className="h-full space-y-2 overflow-y-auto p-4 text-sm text-gray-800">
+          {warnings.map((wn, idx) => (
+            <li key={idx} className="flex items-start gap-2">
+              <AlertTriangle
+                aria-label={wn.level === 'error' ? '要対応' : '確認'}
+                className={cn('mt-0.5 h-4 w-4 shrink-0', wn.level === 'error' ? 'text-rose-600' : 'text-amber-500')}
+              />
+              <span>{wn.text}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty text="見直しが必要な権限は見つかりませんでした。" />
+      );
+    }
+    if (mode === 'features') {
+      return (
+        <Matrix corner="テーブル ＼ ロール" columns={roleColumns}>
+          {tables.map((t) => (
+            <tr key={t.id} className="group/row">
+              <RowHead>{catalogLink(t.id, tableName(t))}</RowHead>
+              {roles.map((r) => crudCell(t, r))}
+            </tr>
+          ))}
+        </Matrix>
+      );
+    }
+    if (mode === 'permissions') {
+      return (
+        <Matrix corner="ロール ＼ テーブル" columns={tables.map((t) => ({ id: t.id, label: tableName(t) }))}>
+          {roles.map((r) => (
+            <tr key={r.id} className="group/row">
+              <RowHead>{r.name}{outside(r)}</RowHead>
+              {tables.map((t) => crudCell(t, r))}
+            </tr>
+          ))}
+        </Matrix>
+      );
+    }
+    if (mode === 'debug') {
+      const columns: MatrixColumn[] = [
+        ...flows.map((f) => ({
+          id: f.id,
+          label: <>{f.name}{f.kind === 'TOBE' && <span className="ml-1 text-[10px] text-emerald-700">TOBE</span>}</>,
+        })),
+        { id: UNASSIGNED_FLOW, label: <span className="font-normal text-gray-500">未割当</span> },
+      ];
+      return (
+        <Matrix corner="テーブル ＼ 業務" columns={columns}>
+          {tables.map((t) => (
+            <tr key={t.id} className="group/row">
+              <RowHead>{catalogLink(t.id, tableName(t))}</RowHead>
+              {columns.map((c) => (
+                <Cell key={c.id}>
+                  <CrudBadges set={opsByTableFlow.get(`${t.id}:${c.id}`)} />
+                </Cell>
+              ))}
+            </tr>
+          ))}
+        </Matrix>
+      );
+    }
+    if (mode === 'api-roles') {
+      if (apiLoading && apiEndpoints.length === 0) return SPINNER;
+      if (apiEndpoints.length === 0) {
+        return (
+          <Empty text="API がまだありません。GitHub 連携や AI 抽出で取り込めます。">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/dashboard/projects/${projectId}/integrations`}>連携・抽出へ</Link>
             </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
-              CRUD表
-              <HelpTooltip text="CRUD＝C(作成)/R(参照)/U(更新)/D(削除)。データ(エンティティ)に対して各ロール・各業務がどの操作をできるかを一覧化する表で、「機能の洗い出し」「権限設計のバグ検出」「変更時の影響範囲調査」に使う俯瞰思考のツールです。" />
-            </h1>
-            <p className="text-gray-500 mt-1">エンティティ × ロール / 業務 の操作マトリクス（俯瞰思考）</p>
-          </div>
+          </Empty>
+        );
+      }
+      return (
+        <Matrix corner="API ＼ ロール" columns={roleColumns}>
+          {apiEndpoints.map((e) => (
+            <tr key={e.id} className="group/row">
+              <RowHead wide>
+                <span className="flex items-start gap-2">
+                  <span className={cn(BADGE, 'shrink-0 text-[10px]', METHOD_COLOR[e.method.toUpperCase()] || 'bg-gray-100 text-gray-600')}>
+                    {e.method.toUpperCase()}
+                  </span>
+                  <span className="break-all pt-0.5 font-mono">{e.path}</span>
+                </span>
+                {e.summary && <span className="mt-0.5 block text-[11px] font-normal text-gray-500">{e.summary}</span>}
+              </RowHead>
+              {roles.map((r) => {
+                const allowed = e.rolePermissions?.find((p) => p.roleId === r.id)?.allowed ?? false;
+                return (
+                  <Cell
+                    key={r.id}
+                    label={`${e.path}：${r.name}`}
+                    pressed={allowed}
+                    onClick={canEdit ? () => void toggleApiRole(e, r.id) : undefined}
+                  >
+                    {allowed ? <span title="許可" className="text-emerald-600">●</span> : NONE}
+                  </Cell>
+                );
+              })}
+            </tr>
+          ))}
+        </Matrix>
+      );
+    }
+    if (statusLoading && statusTables.length === 0) return SPINNER;
+    return (
+      <Matrix corner="ステータス ＼ ロール" columns={roleColumns}>
+        {statusTables.map((t) => {
+          const name = t.displayName || t.name;
+          const statuses = [...(t.statuses || [])].sort((a, b) => a.order - b.order);
+          return (
+            <Fragment key={t.id}>
+              {/* テーブルごとの見出し。ステータスはここから足す */}
+              <tr>
+                <th scope="rowgroup" colSpan={roles.length + 1} className="border-b border-r border-gray-200 bg-gray-50 p-0 text-left text-xs font-semibold text-gray-900">
+                  <div className="sticky left-0 flex w-fit max-w-[100vw] flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1">
+                    <span className="break-words sm:w-48">{catalogLink(t.id, name)}</span>
+                    {canEdit ? (
+                      <span className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          aria-label={`${name}にステータスを追加`}
+                          value={newStatus[t.id] || ''}
+                          onChange={(ev) => setNewStatus((prev) => ({ ...prev, [t.id]: ev.target.value }))}
+                          // 日本語の変換を確定する Enter では足さない
+                          onKeyDown={(ev) => { if (ev.key === 'Enter' && !ev.nativeEvent.isComposing) void addStatus(t.id); }}
+                          placeholder="＋ ステータスを追加"
+                          className="h-7 w-44 rounded border border-transparent bg-transparent px-2 text-xs font-normal placeholder:text-gray-500 hover:border-gray-300 hover:bg-white focus:border-blue-400 focus:bg-white focus:outline-none"
+                        />
+                        {(newStatus[t.id] || '').trim() && (
+                          <Button size="sm" variant="outline" onClick={() => void addStatus(t.id)} className="h-7 px-2 text-xs">
+                            <Plus className="mr-1 h-3.5 w-3.5" />追加
+                          </Button>
+                        )}
+                      </span>
+                    ) : (
+                      statuses.length === 0 && <span className="font-normal text-gray-500">ステータスはありません</span>
+                    )}
+                  </div>
+                </th>
+              </tr>
+              {statuses.map((s) => (
+                <tr key={s.id} className="group/row">
+                  <RowHead>{s.label || s.value}</RowHead>
+                  {roles.map((r) => {
+                    const ops = s.rolePermissions?.find((p) => p.roleId === r.id)?.operations ?? [];
+                    const badges = ops.length > 0
+                      ? ops.map((op) => <span key={op} className={cn(BADGE, STATUS_OP_COLOR[op] || 'bg-gray-100 text-gray-600')}>{op}</span>)
+                      : NONE;
+                    if (!canEdit) return <Cell key={r.id}>{badges}</Cell>;
+                    return (
+                      <td key={r.id} className={CELL}>
+                        <DropdownMenu modal={false}>
+                          <DropdownMenuTrigger aria-label={`${s.label || s.value}：${r.name}`} className={cn(FILL, 'hover:bg-blue-50 data-[state=open]:bg-blue-50')}>
+                            {badges}
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="center" className="bg-white">
+                            {STATUS_OPS.map((op) => (
+                              <DropdownMenuCheckboxItem
+                                key={op}
+                                checked={ops.includes(op)}
+                                // 続けて選べるよう、メニューは開いたままにする
+                                onSelect={(ev) => ev.preventDefault()}
+                                onCheckedChange={(on) => void saveStatusRoleOps(s.id, r.id, on ? [...ops, op] : ops.filter((o) => o !== op))}
+                              >
+                                {STATUS_OP_LABEL[op]}
+                              </DropdownMenuCheckboxItem>
+                            ))}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </Fragment>
+          );
+        })}
+      </Matrix>
+    );
+  };
+
+  return (
+    <CanvasPage
+      title="CRUD表"
+      help="データ（テーブル）を、どのロール・どの業務が作成(C)・参照(R)・更新(U)・削除(D)できるかをまとめる表です。機能の抜けや、権限の決め忘れを見つけるのに使います。"
+      backHref={`/dashboard/projects/${projectId}`}
+      backLabel="プロジェクトへ戻る"
+      tabs={
+        <div role="group" aria-label="見方の切り替え" className={cn(SEGMENTED, 'order-last max-w-full overflow-x-auto lg:order-none')}>
+          {MODES.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              aria-pressed={mode === m.key}
+              title={m.hint}
+              onClick={() => changeMode(m.key)}
+              className={segmentClass(mode === m.key)}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span ref={howToRef} className="inline-flex">
-            <HowToPanel
-              steps={[
-                '上部のタブで5つの見方を切り替えます。①機能の洗い出し（テーブル×ロール→非空セルから機能一覧を自動生成）、②ロール×CRUD権限（設計バグを自動警告）、③業務×CRUD（どの業務がどのデータを触るかを追跡）、④API×ロール、⑤ステータス×ロール。',
-                '①②では表のセルをクリックすると、そのテーブル×ロールに対するC/R/U/Dをチェックして保存できます。',
-                '④はセルをクリックでAPI呼び出し許可(●)をトグル。⑤は各テーブルにステータスを追加し、セルをクリックして許可操作を編集します。',
-                '②の警告（誰も作成/更新できない・外部ロールの書込/削除・削除権の過多）は設計の見直しポイントです。',
-              ]}
-              shortcuts={[
-                { keys: '1〜5', desc: '表示モード①〜⑤を切り替え' },
-                { keys: '⌘/Ctrl+S', desc: 'セル編集中なら保存' },
-                { keys: 'Esc', desc: '編集ダイアログ/ポップオーバーを閉じる' },
-                { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
-              ]}
-            />
-          </span>
+      }
+      actions={
+        <>
+          <HowToPanel
+            title="CRUD表の使い方"
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
+            steps={[
+              '上の帯で5つの見方を切り替えます。',
+              '「機能の洗い出し」と「ロール×CRUD」では、マスを押して、できる操作を選んで保存します。',
+              '「機能の洗い出し」の「機能一覧」には、埋めたマスから作った機能の一覧が出ます。要件の抜けを確かめるのに使います。',
+              '「ロール×CRUD」の「権限チェック」には、誰も作れないデータ、外部の人が書き換えられるデータ、削除できる人が多いデータが出ます。',
+              '「業務×CRUD」では、テーブルを変えたときに影響する業務が分かります。',
+              '「API×ロール」では、マスを押すたびに、呼び出しの許可（●）が切り替わります。API は GitHub 連携や AI 抽出で入ります。',
+              '「ステータス×ロール」では、テーブルごとに申請中・承認済などの状態を足し、マスを押して許可する操作を選びます。',
+            ]}
+            shortcuts={[
+              { keys: '1〜5', desc: '見方を左から順に切り替え' },
+              { keys: '⌘/Ctrl+S', desc: 'マスの編集中なら保存' },
+              { keys: 'Esc', desc: '編集を閉じる' },
+              { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
+            ]}
+          />
           <ManualButton feature="crud-matrix" />
           <FeatureSectionIo
             projectId={projectId}
@@ -521,447 +823,59 @@ export default function CrudMatrixPage() {
               void fetchStatusTables();
             }}
           />
-        </div>
-      </div>
-
-      {/* モード切替 */}
-      <div className="inline-flex flex-wrap rounded-lg border border-gray-200 bg-white p-1 text-sm">
-        {([
-          { m: 'features', icon: ListChecks, label: '① 機能の洗い出し' },
-          { m: 'permissions', icon: ShieldCheck, label: '② ロール×CRUD権限' },
-          { m: 'debug', icon: Bug, label: '③ 業務×CRUD（デバッグ）' },
-          { m: 'api-roles', icon: Network, label: '④ API×ロール' },
-          { m: 'status-roles', icon: GitBranch, label: '⑤ ステータス×ロール' },
-        ] as const).map(({ m, icon: Icon, label }) => (
-          <button
-            key={m}
-            onClick={() => setMode(m)}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md transition-colors ${
-              mode === m ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'
-            }`}
-          >
-            <Icon className="w-4 h-4" />
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* 各モードの説明（? ヘルパー） */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-gray-600">
-        <span className="flex items-center gap-1">
-          ① 機能の洗い出し
-          <HelpTooltip text="テーブル(エンティティ)×ロールの表。各セルに付けたC/R/U/Dから「{ロール}が{エンティティ}を{操作}する」という機能の一覧を自動生成します。要件の抜け漏れチェックに使います。" />
-        </span>
-        <span className="flex items-center gap-1">
-          ② ロール×CRUD権限
-          <HelpTooltip text="ロール×エンティティの表で権限を設計します。誰も作成/更新できない（データの発生源が無い）、外部ロールが書込/削除できる、削除権を持つロールが多すぎる、といった設計バグを自動で警告します。" />
-        </span>
-        <span className="flex items-center gap-1">
-          ③ 業務×CRUD
-          <HelpTooltip text="エンティティ×業務フローの表。「どの業務がどのデータをC/R/U/Dするか」を追跡します。あるテーブルを変更した時の影響範囲＝そのテーブルに印が付いた業務、という形でデバッグに使えます。" />
-        </span>
-        <span className="flex items-center gap-1">
-          ④ API×ロール
-          <HelpTooltip text="APIエンドポイント×ロールの表。各APIをどのロールが呼び出して良いか（許可＝●）を定義します。APIはGitHub連携やAI抽出で登録され、認可設計の俯瞰に使います。" />
-        </span>
-        <span className="flex items-center gap-1">
-          ⑤ ステータス×ロール
-          <HelpTooltip text="テーブルのステータス(申請中・承認済など)×ロールの表。各ステータスの行に対し、どのロールがC/R/U/D/承認を行えるかを定義します。ワークフロー（状態遷移）の権限設計に使います。" />
-        </span>
-      </div>
-
-      {!canShow ? (
-        <Card className="bg-white border-gray-200">
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-              <Grid3X3 className="h-8 w-8 text-gray-400" />
-            </div>
-            <p className="text-gray-500 mb-2">CRUD表を表示するには</p>
-            <p className="text-sm text-gray-400 mb-4">テーブルとロールを先に作成してください</p>
-            <div className="flex gap-2">
-              <Link href={`/dashboard/projects/${projectId}/catalog`}><Button variant="outline">データカタログへ</Button></Link>
-              <Link href={`/dashboard/projects/${projectId}/roles`}><Button variant="outline">ロール管理へ</Button></Link>
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          {/* 凡例（①②③のCRUD系のみ） */}
-          {(mode === 'features' || mode === 'permissions' || mode === 'debug') && (
-          <div className="flex items-center gap-3 text-xs text-gray-500">
-            {OPS.map((op) => (
-              <span key={op} className="flex items-center gap-1">
-                <span className={`inline-flex w-5 h-5 items-center justify-center rounded text-[11px] font-bold ${OP_COLOR[op]}`}>{OP_LETTER[op]}</span>
-                {OP_LABEL[op]}
-              </span>
-            ))}
-            <span className="text-gray-400">｜ セルをクリックで編集</span>
-          </div>
-          )}
-
-          {/* ① 機能の洗い出し: テーブル × ロール */}
-          {mode === 'features' && (
-            <>
-              <Card className="bg-white border-gray-200 overflow-hidden">
-                <CardContent className="p-0 overflow-x-auto">
-                  <table className="w-full border-collapse">
-                    <thead>
-                      <tr className="bg-gray-50">
-                        <th className="border border-gray-200 px-4 py-3 text-left font-semibold text-gray-700 sticky left-0 bg-gray-50 z-10 min-w-[140px]">エンティティ ＼ ロール</th>
-                        {roles.map((r) => (
-                          <th key={r.id} className="border border-gray-200 px-3 py-3 text-center font-semibold text-gray-700 min-w-[140px]" style={{ backgroundColor: r.color ? `${r.color}20` : undefined }}>
-                            {r.name}
-                            {r.type === 'OTHER' && <span className="ml-1 text-[10px] text-rose-500">外部</span>}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {tables.map((t, i) => (
-                        <tr key={t.id} className={i % 2 ? 'bg-gray-50/50' : 'bg-white'}>
-                          <td className="border border-gray-200 px-4 py-2 font-medium text-gray-900 sticky left-0 z-10" style={{ backgroundColor: i % 2 ? '#fafafa' : 'white' }}>
-                            <Link href={`/dashboard/projects/${projectId}/catalog/${t.id}`} className="hover:text-blue-600 hover:underline">{tableName(t)}</Link>
-                          </td>
-                          {roles.map((r) => (
-                            <CrudCell key={r.id} set={opsByTableRole.get(`${t.id}:${r.id}`)} onClick={() => openEdit(t, r)} />
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardContent>
-              </Card>
-
-              {/* 機能一覧 自動生成 */}
-              <Card className="bg-white border-gray-200">
-                <CardContent className="py-4">
-                  <button onClick={() => setShowFeatures((v) => !v)} className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-                    <ListChecks className="w-4 h-4 text-blue-600" />
-                    機能一覧（自動生成）<span className="text-gray-400 font-normal">{featureList.length}件</span>
-                  </button>
-                  {showFeatures && (
-                    featureList.length > 0 ? (
-                      <ul className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-1 text-sm text-gray-700">
-                        {featureList.map((f, idx) => (
-                          <li key={idx} className="flex items-center gap-2">
-                            <span className={`inline-flex w-5 h-5 items-center justify-center rounded text-[11px] font-bold shrink-0 ${OP_COLOR[f.op]}`}>{OP_LETTER[f.op]}</span>
-                            <span><b>{f.role}</b>が<b>{f.table}</b>を{OP_LABEL[f.op]}する</span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-3 text-sm text-gray-400">セルを埋めると機能一覧がここに生成されます。</p>
-                    )
-                  )}
-                </CardContent>
-              </Card>
-            </>
-          )}
-
-          {/* ② ロール×CRUD権限: ロール × テーブル + 警告 */}
-          {mode === 'permissions' && (
-            <>
-              <Card className="bg-white border-gray-200 overflow-hidden">
-                <CardContent className="p-0 overflow-x-auto">
-                  <table className="w-full border-collapse">
-                    <thead>
-                      <tr className="bg-gray-50">
-                        <th className="border border-gray-200 px-4 py-3 text-left font-semibold text-gray-700 sticky left-0 bg-gray-50 z-10 min-w-[140px]">ロール ＼ エンティティ</th>
-                        {tables.map((t) => (
-                          <th key={t.id} className="border border-gray-200 px-3 py-3 text-center font-semibold text-gray-700 min-w-[140px]">{tableName(t)}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {roles.map((r, i) => (
-                        <tr key={r.id} className={i % 2 ? 'bg-gray-50/50' : 'bg-white'}>
-                          <td className="border border-gray-200 px-4 py-2 font-medium text-gray-900 sticky left-0 z-10" style={{ backgroundColor: i % 2 ? '#fafafa' : 'white' }}>
-                            {r.name}{r.type === 'OTHER' && <span className="ml-1 text-[10px] text-rose-500">外部</span>}
-                          </td>
-                          {tables.map((t) => (
-                            <CrudCell key={t.id} set={opsByTableRole.get(`${t.id}:${r.id}`)} onClick={() => openEdit(t, r)} />
-                          ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-white border-gray-200">
-                <CardContent className="py-4">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-gray-800 mb-2">
-                    <AlertTriangle className="w-4 h-4 text-amber-500" />設計バグ・権限チェック<span className="text-gray-400 font-normal">{warnings.length}件</span>
-                  </div>
-                  {warnings.length > 0 ? (
-                    <ul className="space-y-1.5 text-sm">
-                      {warnings.map((wn, idx) => (
-                        <li key={idx} className={`flex items-start gap-2 ${wn.level === 'error' ? 'text-rose-700' : 'text-amber-700'}`}>
-                          <span className="mt-0.5">{wn.level === 'error' ? '🛑' : '⚠️'}</span>
-                          <span>{wn.text}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-emerald-600">検出された設計バグはありません。</p>
-                  )}
-                </CardContent>
-              </Card>
-            </>
-          )}
-
-          {/* ③ 業務×CRUD（デバッグ）: テーブル × 業務(フロー) */}
-          {mode === 'debug' && (
-            <Card className="bg-white border-gray-200 overflow-hidden">
-              <CardContent className="p-0 overflow-x-auto">
-                <p className="px-4 py-2 text-xs text-gray-500 border-b border-gray-100">「どの業務がどのデータを C/R/U/D するか」を追跡。テーブルを変更した時の影響範囲＝そのテーブルに印が付いた業務。</p>
-                <table className="w-full border-collapse">
-                  <thead>
-                    <tr className="bg-gray-50">
-                      <th className="border border-gray-200 px-4 py-3 text-left font-semibold text-gray-700 sticky left-0 bg-gray-50 z-10 min-w-[140px]">エンティティ ＼ 業務</th>
-                      {flows.map((f) => (
-                        <th key={f.id} className="border border-gray-200 px-3 py-3 text-center font-semibold text-gray-700 min-w-[130px]">
-                          {f.name}{f.kind === 'TOBE' && <span className="ml-1 text-[10px] text-emerald-600">TOBE</span>}
-                        </th>
-                      ))}
-                      <th className="border border-gray-200 px-3 py-3 text-center font-medium text-gray-400 min-w-[110px]">未割当</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tables.map((t, i) => (
-                      <tr key={t.id} className={i % 2 ? 'bg-gray-50/50' : 'bg-white'}>
-                        <td className="border border-gray-200 px-4 py-2 font-medium text-gray-900 sticky left-0 z-10" style={{ backgroundColor: i % 2 ? '#fafafa' : 'white' }}>{tableName(t)}</td>
-                        {flows.map((f) => (
-                          <CrudCell key={f.id} set={opsByTableFlow.get(`${t.id}:${f.id}`)} />
-                        ))}
-                        <CrudCell set={opsByTableFlow.get(`${t.id}:${UNASSIGNED_FLOW}`)} />
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* ④ API×ロール: APIエンドポイント × ロール（allowed ●/空 トグル） */}
-          {mode === 'api-roles' && (
-            <Card className="bg-white border-gray-200 overflow-hidden">
-              <CardContent className="p-0 overflow-x-auto">
-                <p className="px-4 py-2 text-xs text-gray-500 border-b border-gray-100">
-                  各APIエンドポイントを、どのロールが呼び出して良いか（許可＝●）。セルをクリックでトグル。APIはGitHub連携やAI抽出で登録されます。
-                </p>
-                {apiLoading ? (
-                  <div className="flex items-center justify-center py-12">
-                    <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-                  </div>
-                ) : apiEndpoints.length === 0 ? (
-                  <div className="flex flex-col items-center justify-center py-12">
-                    <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
-                      <Network className="h-7 w-7 text-gray-400" />
-                    </div>
-                    <p className="text-gray-500 mb-1">APIエンドポイントがまだありません</p>
-                    <p className="text-sm text-gray-400 mb-4">GitHub連携やAI抽出でAPIを取り込んでください</p>
-                    <Link href={`/dashboard/projects/${projectId}/integrations`}>
-                      <Button variant="outline">連携・抽出へ</Button>
-                    </Link>
-                  </div>
-                ) : (
-                  <table className="w-full border-collapse">
-                    <thead>
-                      <tr className="bg-gray-50">
-                        <th className="border border-gray-200 px-4 py-3 text-left font-semibold text-gray-700 sticky left-0 bg-gray-50 z-10 min-w-[260px]">API ＼ ロール</th>
-                        {roles.map((r) => (
-                          <th key={r.id} className="border border-gray-200 px-3 py-3 text-center font-semibold text-gray-700 min-w-[110px]" style={{ backgroundColor: r.color ? `${r.color}20` : undefined }}>
-                            {r.name}
-                            {r.type === 'OTHER' && <span className="ml-1 text-[10px] text-rose-500">外部</span>}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {apiEndpoints.map((e, i) => (
-                        <tr key={e.id} className={i % 2 ? 'bg-gray-50/50' : 'bg-white'}>
-                          <td className="border border-gray-200 px-4 py-2 sticky left-0 z-10" style={{ backgroundColor: i % 2 ? '#fafafa' : 'white' }}>
-                            <div className="flex items-center gap-2">
-                              <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${METHOD_COLOR[e.method.toUpperCase()] || 'bg-gray-100 text-gray-600'}`}>
-                                {e.method.toUpperCase()}
-                              </span>
-                              <span className="font-mono text-xs text-gray-900 break-all">{e.path}</span>
-                            </div>
-                            {e.summary && <div className="text-[11px] text-gray-400 mt-0.5">{e.summary}</div>}
-                          </td>
-                          {roles.map((r) => {
-                            const allowed = e.rolePermissions?.find((p) => p.roleId === r.id)?.allowed ?? false;
-                            return (
-                              <td
-                                key={r.id}
-                                className="border border-gray-200 px-2 py-1.5 text-center cursor-pointer hover:bg-blue-50"
-                                onClick={() => toggleApiRole(e, r.id)}
-                              >
-                                {allowed ? (
-                                  <span className="inline-flex w-5 h-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700 text-sm font-bold" title="許可">●</span>
-                                ) : (
-                                  <span className="text-gray-300 text-sm" title="不許可">空</span>
-                                )}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {/* ⑤ ステータス×ロール: テーブルごとのサブマトリクス（ステータス × ロール、operations編集） */}
-          {mode === 'status-roles' && (
-            <>
-              {/* 凡例 */}
-              <div className="flex items-center gap-3 text-xs text-gray-500">
-                {STATUS_OPS.map((op) => (
-                  <span key={op} className="flex items-center gap-1">
-                    <span className={`inline-flex min-w-5 h-5 px-1 items-center justify-center rounded text-[11px] font-bold ${STATUS_OP_COLOR[op]}`}>{op}</span>
-                  </span>
-                ))}
-                <span className="text-gray-400">｜ セルをクリックで許可操作を編集（対象テーブルは複数ステータス対応）</span>
-              </div>
-
-              {statusLoading ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="w-6 h-6 animate-spin text-blue-600" />
-                </div>
-              ) : statusTables.length === 0 ? (
-                <Card className="bg-white border-gray-200">
-                  <CardContent className="flex flex-col items-center justify-center py-12">
-                    <div className="w-14 h-14 rounded-full bg-gray-100 flex items-center justify-center mb-3">
-                      <GitBranch className="h-7 w-7 text-gray-400" />
-                    </div>
-                    <p className="text-gray-500 mb-1">テーブルがありません</p>
-                    <Link href={`/dashboard/projects/${projectId}/catalog`}><Button variant="outline">データカタログへ</Button></Link>
-                  </CardContent>
-                </Card>
-              ) : (
-                <div className="space-y-6">
-                  {statusTables.map((t) => {
-                    const statuses = [...(t.statuses || [])].sort((a, b) => a.order - b.order);
-                    return (
-                      <Card key={t.id} className="bg-white border-gray-200 overflow-hidden">
-                        <CardContent className="p-0">
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between px-4 py-3 border-b border-gray-100 bg-gray-50">
-                            <Link href={`/dashboard/projects/${projectId}/catalog/${t.id}`} className="font-semibold text-gray-900 hover:text-blue-600 hover:underline">
-                              {t.displayName || t.name}
-                            </Link>
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="text"
-                                value={newStatus[t.id] || ''}
-                                onChange={(ev) => setNewStatus((prev) => ({ ...prev, [t.id]: ev.target.value }))}
-                                onKeyDown={(ev) => { if (ev.key === 'Enter') addStatus(t.id); }}
-                                placeholder="新ステータス（例: 申請中）"
-                                className="border border-gray-200 rounded px-2 py-1 text-xs w-full sm:w-40 focus:outline-none focus:ring-1 focus:ring-blue-400"
-                              />
-                              <Button size="sm" variant="outline" onClick={() => addStatus(t.id)} disabled={!(newStatus[t.id] || '').trim()}>
-                                <Plus className="w-3.5 h-3.5 mr-1" />追加
-                              </Button>
-                            </div>
-                          </div>
-                          {statuses.length === 0 ? (
-                            <p className="px-4 py-6 text-sm text-gray-400 text-center">ステータス未定義。右上から追加してください。</p>
-                          ) : (
-                            <div className="overflow-x-auto">
-                              <table className="w-full border-collapse">
-                                <thead>
-                                  <tr className="bg-gray-50">
-                                    <th className="border border-gray-200 px-4 py-2 text-left font-semibold text-gray-700 sticky left-0 bg-gray-50 z-10 min-w-[140px]">ステータス ＼ ロール</th>
-                                    {roles.map((r) => (
-                                      <th key={r.id} className="border border-gray-200 px-3 py-2 text-center font-semibold text-gray-700 min-w-[130px]" style={{ backgroundColor: r.color ? `${r.color}20` : undefined }}>
-                                        {r.name}
-                                        {r.type === 'OTHER' && <span className="ml-1 text-[10px] text-rose-500">外部</span>}
-                                      </th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {statuses.map((s, i) => (
-                                    <tr key={s.id} className={i % 2 ? 'bg-gray-50/50' : 'bg-white'}>
-                                      <td className="border border-gray-200 px-4 py-2 font-medium text-gray-900 sticky left-0 z-10" style={{ backgroundColor: i % 2 ? '#fafafa' : 'white' }}>
-                                        {s.label || s.value}
-                                      </td>
-                                      {roles.map((r) => {
-                                        const ops = s.rolePermissions?.find((p) => p.roleId === r.id)?.operations ?? [];
-                                        const isOpen = statusEdit?.statusId === s.id && statusEdit?.roleId === r.id;
-                                        return (
-                                          <td key={r.id} className="border border-gray-200 px-2 py-1.5 text-center align-top relative">
-                                            <button
-                                              type="button"
-                                              className="w-full min-h-[28px] flex items-center justify-center flex-wrap gap-0.5 rounded hover:bg-blue-50 px-1 py-0.5"
-                                              onClick={() => setStatusEdit(isOpen ? null : { statusId: s.id, roleId: r.id })}
-                                            >
-                                              {ops.length > 0 ? (
-                                                ops.map((op) => (
-                                                  <span key={op} className={`inline-flex min-w-5 h-5 px-1 items-center justify-center rounded text-[11px] font-bold ${STATUS_OP_COLOR[op] || 'bg-gray-100 text-gray-600'}`}>
-                                                    {op}
-                                                  </span>
-                                                ))
-                                              ) : (
-                                                <span className="text-gray-300 text-sm">—</span>
-                                              )}
-                                            </button>
-                                            {isOpen && (
-                                              <div className="absolute z-30 mt-1 left-1/2 -translate-x-1/2 w-44 bg-white border border-gray-200 rounded-lg shadow-lg p-2 text-left">
-                                                <div className="flex items-center justify-between mb-1.5">
-                                                  <span className="text-[11px] font-semibold text-gray-700">許可操作</span>
-                                                  <button type="button" onClick={() => setStatusEdit(null)} className="text-gray-400 hover:text-gray-600">
-                                                    <X className="w-3.5 h-3.5" />
-                                                  </button>
-                                                </div>
-                                                <div className="space-y-1">
-                                                  {STATUS_OPS.map((op) => {
-                                                    const checked = ops.includes(op);
-                                                    return (
-                                                      <label key={op} className="flex items-center gap-2 px-1.5 py-1 rounded cursor-pointer hover:bg-gray-50">
-                                                        <input
-                                                          type="checkbox"
-                                                          checked={checked}
-                                                          onChange={() => {
-                                                            const next = checked
-                                                              ? ops.filter((o) => o !== op)
-                                                              : [...ops, op];
-                                                            saveStatusRoleOps(s.id, r.id, next);
-                                                          }}
-                                                        />
-                                                        <span className={`inline-flex min-w-5 h-5 px-1 items-center justify-center rounded text-[11px] font-bold ${STATUS_OP_COLOR[op]}`}>{op}</span>
-                                                      </label>
-                                                    );
-                                                  })}
-                                                </div>
-                                              </div>
-                                            )}
-                                          </td>
-                                        );
-                                      })}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
-                          )}
-                        </CardContent>
-                      </Card>
-                    );
-                  })}
-                </div>
-              )}
-            </>
-          )}
         </>
+      }
+    >
+      {canShow && (
+        <CanvasToolbar>
+          {listTab && (
+            <div role="group" aria-label="表と一覧の切り替え" className={SEGMENTED}>
+              <button type="button" aria-pressed={!showList} onClick={() => setShowList(false)} className={segmentClass(!showList)}>
+                表
+              </button>
+              <button type="button" aria-label={`${listTab.label} ${listTab.count}件`} aria-pressed={showList} onClick={() => setShowList(true)} className={segmentClass(showList)}>
+                {listTab.label}
+                <span className="tabular-nums text-gray-500">{listTab.count}</span>
+              </button>
+            </div>
+          )}
+          {!(mode === 'permissions' && showList) && (
+            <span className="flex items-center gap-2 whitespace-nowrap px-1.5 text-xs text-gray-600">
+              {mode === 'api-roles' ? (
+                <span><span className="mr-1 text-emerald-600">●</span>許可</span>
+              ) : (
+                OPS.map((op) => (
+                  <span key={op}>
+                    <span className={cn('mr-0.5 rounded px-1 font-bold', OP_COLOR[op])}>{OP_LETTER[op]}</span>
+                    {OP_LABEL[op]}
+                  </span>
+                ))
+              )}
+            </span>
+          )}
+        </CanvasToolbar>
       )}
 
-      {/* セル編集ダイアログ */}
+      {loading ? (
+        SPINNER
+      ) : canShow ? (
+        renderView()
+      ) : (
+        <Empty text="CRUD表を出すには、先にテーブルとロールを作ってください。">
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/dashboard/projects/${projectId}/catalog`}>データカタログへ</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/dashboard/projects/${projectId}/roles`}>ロール管理へ</Link>
+            </Button>
+          </div>
+        </Empty>
+      )}
+
+      {/* マスの編集 */}
       <Dialog open={!!edit} onOpenChange={(o) => !o && setEdit(null)}>
-        <DialogContent className="bg-white">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-gray-900">CRUD権限を編集</DialogTitle>
           </DialogHeader>
@@ -983,7 +897,7 @@ export default function CrudMatrixPage() {
                   </label>
                 ))}
               </div>
-              <p className="text-xs text-gray-400">※ テーブル単位の権限として保存します（先頭カラムに紐付け）。</p>
+              <p className="text-xs text-gray-500">テーブル全体の権限として保存します。</p>
             </div>
           )}
           <DialogFooter>
@@ -994,6 +908,6 @@ export default function CrudMatrixPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </CanvasPage>
   );
 }

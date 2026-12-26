@@ -21,13 +21,7 @@ import { ManualButton } from '@/components/ui/manual-dialog';
 import { FileDropZone } from '@/components/ui/file-drop-zone';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { PickField } from '@/components/ui/pick-field';
 import {
   Loader2,
   ClipboardList,
@@ -51,6 +45,7 @@ import { SortableTh } from '@/components/ui/sortable-th';
 import { informationTypeApi, type InformationType } from '@/lib/dfd';
 import { InformationTypePicker } from '@/components/masters/InformationTypePicker';
 import { systemApi, type SystemMaster } from '@/lib/masters';
+import { textOptions } from '@/lib/pick-options';
 import { listRoles, type Role } from '@/lib/stakeholders';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -63,15 +58,7 @@ function jsonAuthHeaders(): Record<string, string> {
   return h;
 }
 
-// INPUT/OUTPUT で扱う「物体・情報・帳票」は情報種別マスタ（InformationType）から引く。
-const INFO_CATEGORY_LABEL: Record<string, string> = {
-  INFORMATION: '情報',
-  OBJECT: '物体',
-  DOCUMENT: '帳票',
-};
-// 入出力候補に使う列キー（情報種別マスタの datalist を付ける）
-// INPUT/OUTPUT のフリーテキストはモーダルでの手動補足のみ（一覧では情報リンク集計をチップ表示）。
-const INFO_DATALIST_ID = 'bd-information-types';
+// 情報種別マスタ（物体・情報・帳票）から選ぶ列キー。モーダルでの手動補足のみ（一覧では情報リンク集計をチップ表示）。
 const INFO_KEYS = new Set<keyof FlowDefinition>(['input', 'output']);
 
 // モーダルでロール（Role マスタ）の選択式にする列キー（担当・次工程）
@@ -264,17 +251,14 @@ function InfoLinkCell({
   );
 }
 
-// Radix Select は value="" を許可しない（過去に空文字 SelectItem でクラッシュした前例あり）ため、
-// 「未設定」はセンチネル値で表し、onChange 時に空文字へ変換する。
-const NONE_VALUE = '__none__';
-
 /**
- * マスタ（ロール・システム等）の「名前」を選ぶ汎用セレクト＋「＋新規追加」。
+ * マスタ（ロール・システム等）の「名前」を選ぶ欄＋「＋新規追加」。
  * - 値は従来どおり文字列カラムに保存する（後方互換）。
  * - 一覧に無い既存フリーテキスト値は補助 option として残す。
  * - 「＋」からその場で新規追加（onCreate）→ 成功したら作成名を即選択。
  */
 function MasterSelectField({
+  label,
   value,
   options,
   onChange,
@@ -284,9 +268,10 @@ function MasterSelectField({
   createTitle,
   createPlaceholder,
 }: {
+  label: string;
   /** 現在値（空文字 = 未設定） */
   value: string;
-  /** 選択候補の名前一覧（重複・空は内部で除去） */
+  /** 選択候補の名前一覧（重複・空は内部で除去。一覧に無い今の値も選べるまま残す） */
   options: string[];
   onChange: (value: string) => void;
   /** 「追加して選択」確定時。マスタ作成＋呼び出し側一覧への反映まで行う（throw でエラー表示） */
@@ -300,10 +285,6 @@ function MasterSelectField({
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
-
-  // 空・重複を除いた候補名
-  const names = options.filter((n, i) => n && options.indexOf(n) === i);
-  const currentInList = value === '' || names.includes(value);
 
   const submit = async () => {
     const trimmed = name.trim();
@@ -326,26 +307,15 @@ function MasterSelectField({
 
   return (
     <div className="flex items-center gap-1">
-      <Select
-        value={value === '' ? NONE_VALUE : value}
-        onValueChange={(v) => onChange(v === NONE_VALUE ? '' : v)}
+      <PickField
+        label={label}
+        options={textOptions(options, value)}
+        value={value}
+        onChange={onChange}
+        emptyLabel={placeholder}
         disabled={disabled}
-      >
-        <SelectTrigger className="h-9 w-full border-gray-300 bg-white text-sm text-gray-900">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent className="bg-white">
-          <SelectItem value={NONE_VALUE}>{placeholder}</SelectItem>
-          {/* マスタ未登録の既存フリーテキスト値も選択肢として残す（後方互換）。
-              Radix Select は value="" を許可しないため、空文字の補助 option は出さない。 */}
-          {!currentInList && <SelectItem value={value}>{value}</SelectItem>}
-          {names.map((n) => (
-            <SelectItem key={n} value={n}>
-              {n}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        className="min-h-9 flex-1"
+      />
 
       <Button
         type="button"
@@ -675,14 +645,6 @@ export default function BusinessDefinitionPage() {
 
   return (
     <div className="space-y-5">
-      {/* INPUT/OUTPUT 入力の候補（情報種別マスタ＝物体・情報・帳票）。表・モーダル双方の input が list で参照 */}
-      <datalist id={INFO_DATALIST_ID}>
-        {infoTypes.map((it) => (
-          <option key={it.id} value={it.name}>
-            {INFO_CATEGORY_LABEL[it.category] ?? it.category}
-          </option>
-        ))}
-      </datalist>
       <PageHeader
         title={
           <span className="inline-flex items-center gap-2">
@@ -862,7 +824,6 @@ export default function BusinessDefinitionPage() {
                             onChange={(e) => setCell(row.flowId, c.key, e.target.value)}
                             onBlur={(e) => commitCell(row.flowId, c.key, e.target.value)}
                             disabled={savingKey === `${row.flowId}:${c.key}`}
-                            list={INFO_KEYS.has(c.key) ? INFO_DATALIST_ID : undefined}
                             className="w-full min-w-[120px] rounded border border-transparent bg-transparent px-2 py-1 text-gray-900 hover:border-gray-200 focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:opacity-50"
                             placeholder="—"
                           />
@@ -904,7 +865,6 @@ export default function BusinessDefinitionPage() {
                             onChange={(e) => setCell(row.flowId, c.key, e.target.value)}
                             onBlur={(e) => commitCell(row.flowId, c.key, e.target.value)}
                             disabled={savingKey === `${row.flowId}:${c.key}`}
-                            list={INFO_KEYS.has(c.key) ? INFO_DATALIST_ID : undefined}
                             className="w-full min-w-[100px] rounded border border-transparent bg-transparent px-2 py-1 text-gray-900 hover:border-gray-200 focus:border-blue-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-blue-300 disabled:opacity-50"
                             placeholder="—"
                           />
@@ -937,7 +897,7 @@ export default function BusinessDefinitionPage() {
 
       {/* 編集モーダル */}
       <Dialog open={editingRow !== null} onOpenChange={(open) => !open && closeEdit()}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent size="lg">
           {editingRow && form && (
             <>
               <DialogHeader>
@@ -983,11 +943,11 @@ export default function BusinessDefinitionPage() {
                             onChange={(v) => setFormField(key, v ?? '')}
                             onCreated={(created) => setInfoTypes((prev) => [...prev, created])}
                             disabled={modalSaving}
-                            triggerClassName="h-9 w-full border-gray-300 bg-white text-sm text-gray-900"
                           />
                         ) : ROLE_FIELD_KEYS.has(f.key) ? (
                           // 担当・次工程: ロールマスタから選択（＋新規追加 → 再取得して即選択）
                           <MasterSelectField
+                            label={f.label}
                             value={form[key]}
                             options={roles.map((r) => r.name)}
                             onChange={(v) => setFormField(key, v)}
@@ -999,6 +959,7 @@ export default function BusinessDefinitionPage() {
                         ) : f.key === 'system' ? (
                           // システム: System マスタから選択（＋新規追加は周辺システムとして登録 → 即選択）
                           <MasterSelectField
+                            label={f.label}
                             value={form.system}
                             options={systems.map((s) => s.name)}
                             onChange={(v) => setFormField('system', v)}

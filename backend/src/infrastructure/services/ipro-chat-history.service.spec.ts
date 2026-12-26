@@ -18,6 +18,7 @@ function documentRow(id: string, occurredAt: string) {
     eventId: `evt-${id}`,
     metadata: {},
     messageId: `message-row-${id}`,
+    origin: null,
   };
 }
 

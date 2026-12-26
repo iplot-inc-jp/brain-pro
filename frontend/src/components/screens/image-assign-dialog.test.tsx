@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { pick, pickField } from '@/components/ui/pick-field.fixture'
 import { ImageAssignDialog } from './image-assign-dialog'
 import { screenApi, type ScreenSpec } from '@/lib/screens'
 
@@ -33,11 +34,11 @@ describe('ImageAssignDialog', () => {
     const { choose, onChanged } = open()
     choose([png('S-02_登録.png'), png('メモ.png')])
 
-    expect(screen.getByLabelText('S-02_登録.png の画面')).toHaveValue('b')
-    expect(screen.getByLabelText('メモ.png の画面')).toHaveValue('')
+    expect(pickField('S-02_登録.png の画面')).toHaveTextContent('S-02 画面S-02')
+    expect(pickField('メモ.png の画面')).toHaveTextContent('画面を選んでください')
     expect(screen.getByRole('button', { name: '1 枚を登録' })).toBeEnabled()
 
-    fireEvent.change(screen.getByLabelText('メモ.png の画面'), { target: { value: 'a' } })
+    await pick('メモ.png の画面', /S-01/)
     fireEvent.click(screen.getByRole('button', { name: '2 枚を登録' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(upload.mock.calls.map(([, id, file]) => [id, file.name]).sort()).toEqual([

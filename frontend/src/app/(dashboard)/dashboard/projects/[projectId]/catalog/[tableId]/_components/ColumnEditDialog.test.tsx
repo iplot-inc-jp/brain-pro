@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pick } from '@/components/ui/pick-field.fixture';
 import { ColumnEditDialog, type EditableColumn } from './ColumnEditDialog';
 
 const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
@@ -48,8 +49,8 @@ describe('ColumnEditDialog', () => {
     fetchMock.mockResolvedValue({ ok: true, json: async () => ({}) });
     const { onSaved, onClose } = setup();
     fireEvent.change(screen.getByLabelText('データ型'), { target: { value: 'UUID' } });
-    fireEvent.change(screen.getByLabelText('参照先テーブル'), { target: { value: 'customers' } });
-    fireEvent.change(screen.getByLabelText('参照先カラム'), { target: { value: 'id' } });
+    await pick('参照先テーブル', 'customers');
+    await pick('参照先カラム', 'id');
     fireEvent.click(save());
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(onSaved).toHaveBeenCalled();
@@ -63,9 +64,9 @@ describe('ColumnEditDialog', () => {
     });
   });
 
-  it('外部キーの参照先がテーブルだけのうちは保存できない', () => {
+  it('外部キーの参照先がテーブルだけのうちは保存できない', async () => {
     setup();
-    fireEvent.change(screen.getByLabelText('参照先テーブル'), { target: { value: 'customers' } });
+    await pick('参照先テーブル', 'customers');
     expect(save().disabled).toBe(true);
   });
 

@@ -44,7 +44,7 @@ export function RiskQuestionDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
-      <DialogContent className="max-w-3xl gap-4">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="text-base">質問に答えてリスクを見つける</DialogTitle>
           <DialogDescription>

@@ -2,15 +2,20 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
-import { IDfdRepository, DfdGraph, SourceFlowGraph, SourceFlowLink } from '../../../domain/repositories/dfd.repository';
+import {
+  IDfdRepository, DfdDiagramSummary, DfdGraph, SourceFlowGraph, SourceFlowLink,
+} from '../../../domain/repositories/dfd.repository';
 import { DfdDiagram } from '../../../domain/entities/dfd-diagram.entity';
 import { DfdNode, DfdNodeKindValue } from '../../../domain/entities/dfd-node.entity';
 import { DfdFlow } from '../../../domain/entities/dfd-flow.entity';
+import { findOrInsertMainDfd, insertExtraDfd } from '../dfd-diagram-index';
 
 interface DiagramRow {
   id: string;
   projectId: string;
   flowId: string | null;
+  isExtra: boolean;
+  order: number;
   title: string | null;
   docId: string | null;
   authorName: string | null;
@@ -62,6 +67,8 @@ export class DfdRepositoryImpl implements IDfdRepository {
       id: r.id,
       projectId: r.projectId,
       flowId: r.flowId,
+      isExtra: r.isExtra,
+      order: r.order,
       title: r.title,
       docId: r.docId,
       authorName: r.authorName,
@@ -129,9 +136,9 @@ export class DfdRepositoryImpl implements IDfdRepository {
     projectId: string,
     flowId: string | null,
   ): Promise<DfdGraph | null> {
-    // flowId=null も findFirst で扱える（第1レベル）
     const diagram = await this.prisma.dfdDiagram.findFirst({
-      where: { projectId, flowId },
+      where: flowId ? { projectId, flowId } : { projectId, flowId: null, isExtra: false },
+      orderBy: { createdAt: 'asc' },
       include: {
         nodes: {
           orderBy: { createdAt: 'asc' },
@@ -164,58 +171,116 @@ export class DfdRepositoryImpl implements IDfdRepository {
     return r ? this.toDiagram(r) : null;
   }
 
+  private diagramData(d: DfdDiagram) {
+    return { id: d.id, projectId: d.projectId, flowId: d.flowId, isExtra: d.isExtra, ...d.fields };
+  }
+
   async createDiagram(d: DfdDiagram): Promise<void> {
-    const f = d.fields;
-    await this.prisma.dfdDiagram.create({
-      data: {
-        id: d.id,
-        projectId: d.projectId,
-        flowId: d.flowId,
-        title: f.title,
-        docId: f.docId,
-        authorName: f.authorName,
-        approverName: f.approverName,
+    await this.prisma.dfdDiagram.create({ data: this.diagramData(d) });
+  }
+
+  async findOrCreateMainDiagram(d: DfdDiagram): Promise<DfdGraph> {
+    return findOrInsertMainDfd(
+      this.prisma,
+      () => this.findGraphByProjectFlow(d.projectId, null),
+      async () => {
+        await this.createDiagram(d);
+        return { diagram: d, nodes: [], flows: [] };
       },
+    );
+  }
+
+  async listDiagrams(projectId: string): Promise<DfdDiagramSummary[]> {
+    const rows = await this.prisma.dfdDiagram.findMany({
+      where: { projectId },
+      include: { flow: { select: { name: true } }, _count: { select: { nodes: true } } },
+      orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+    });
+    const list = rows.map((r) => ({
+      diagram: this.toDiagram(r),
+      flowName: r.flow?.name ?? null,
+      nodeCount: r._count.nodes,
+    }));
+    const of = (kind: string) => list.filter((x) => x.diagram.kind === kind);
+    return [
+      ...of('MAIN'),
+      ...of('EXTRA'),
+      ...of('FLOW').sort((a, b) => (a.flowName ?? '').localeCompare(b.flowName ?? '', 'ja')),
+    ];
+  }
+
+  async createExtraDiagram(d: DfdDiagram, copyFromId?: string | null): Promise<DfdGraph> {
+    await insertExtraDfd(this.prisma, () =>
+      this.prisma.$transaction(async (tx) => {
+        const last = await tx.dfdDiagram.findFirst({
+          where: { projectId: d.projectId, isExtra: true },
+          orderBy: { order: 'desc' },
+          select: { order: true },
+        });
+        await tx.dfdDiagram.create({
+          data: { ...this.diagramData(d), isExtra: true, order: last ? last.order + 1 : 0 },
+        });
+        if (copyFromId) await this.copyContents(tx, copyFromId, d.id);
+      }),
+    );
+    return (await this.findGraphByDiagramId(d.id))!;
+  }
+
+  private async copyContents(tx: Prisma.TransactionClient, fromId: string, toId: string): Promise<void> {
+    const byCreated = { where: { diagramId: fromId }, orderBy: { createdAt: 'asc' as const } };
+    const [nodes, flows, annotations, elements] = [
+      await tx.dfdNode.findMany(byCreated),
+      await tx.dfdFlow.findMany(byCreated),
+      await tx.dfdAnnotation.findMany(byCreated),
+      await tx.diagramElement.findMany({
+        where: { diagramKind: 'DFD', diagramId: fromId },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ];
+    const nodeIds = new Map(nodes.map((n) => [n.id, randomUUID()]));
+    // 並び（作成順）も写しどおりにする
+    const now = Date.now();
+    const fresh = (i: number) => ({ diagramId: toId, createdAt: new Date(now + i), updatedAt: new Date(now) });
+
+    await tx.dfdNode.createMany({
+      data: nodes.map((n, i) => ({ ...n, id: nodeIds.get(n.id)!, ...fresh(i) })),
+    });
+    await tx.dfdFlow.createMany({
+      data: flows
+        .filter((f) => nodeIds.has(f.sourceNodeId) && nodeIds.has(f.targetNodeId))
+        .map((f, i) => ({
+          ...f,
+          id: randomUUID(),
+          sourceNodeId: nodeIds.get(f.sourceNodeId)!,
+          targetNodeId: nodeIds.get(f.targetNodeId)!,
+          ...fresh(i),
+        })),
+    });
+    await tx.dfdAnnotation.createMany({
+      data: annotations.map((a, i) => ({ ...a, id: randomUUID(), ...fresh(i) })),
+    });
+    await tx.diagramElement.createMany({
+      data: elements.map((e, i) => ({ ...e, style: e.style ?? undefined, id: randomUUID(), ...fresh(i) })),
     });
   }
 
-  async findOrCreateL1Diagram(d: DfdDiagram): Promise<DfdGraph> {
-    const existing = await this.findGraphByProjectFlow(d.projectId, null);
-    if (existing) return existing;
+  async updateDiagram(d: DfdDiagram): Promise<void> {
+    await this.prisma.dfdDiagram.update({ where: { id: d.id }, data: d.fields });
+  }
 
-    // Postgres は NULL を distinct 扱いするため @@unique([projectId, flowId]) は
-    // flowId IS NULL を守れない。partial unique index を冪等に張って並行 create を
-    // 単一に絞る（db push 運用でも schema を汚さず担保できる）。
-    await this.prisma.$executeRawUnsafe(
-      `CREATE UNIQUE INDEX IF NOT EXISTS "dfd_diagrams_project_l1_unique" ` +
-        `ON "dfd_diagrams" ("project_id") WHERE "flow_id" IS NULL`,
-    );
-
-    const f = d.fields;
-    try {
-      await this.prisma.dfdDiagram.create({
-        data: {
-          id: d.id,
-          projectId: d.projectId,
-          flowId: null,
-          title: f.title,
-          docId: f.docId,
-          authorName: f.authorName,
-          approverName: f.approverName,
-        },
+  async deleteDiagram(id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const nodeIds = (
+        await tx.dfdNode.findMany({ where: { diagramId: id }, select: { id: true } })
+      ).map((n) => n.id);
+      await tx.nodeAttachment.deleteMany({ where: { nodeKind: 'DFD_NODE', nodeId: { in: nodeIds } } });
+      await tx.knowledgeNodeLink.deleteMany({
+        where: { diagramKind: 'DFD', diagramNodeId: { in: nodeIds } },
       });
-    } catch (e) {
-      // 競合で別リクエストが先に作成 → 既存を読み直す
-      if (
-        e instanceof Prisma.PrismaClientKnownRequestError &&
-        e.code === 'P2002'
-      ) {
-        const winner = await this.findGraphByProjectFlow(d.projectId, null);
-        if (winner) return winner;
-      }
-      throw e;
-    }
-    return { diagram: d, nodes: [], flows: [] };
+      await tx.diagramElement.deleteMany({ where: { diagramKind: 'DFD', diagramId: id } });
+      await tx.shareLink.deleteMany({ where: { kind: 'DFD', targetId: id } });
+      await tx.dfdDiagram.delete({ where: { id } });
+    });
   }
 
   async saveNode(n: DfdNode): Promise<void> {

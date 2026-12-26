@@ -6,3 +6,4 @@ export * from './generate-project-dfd.use-case';
 export * from './dfd-node.use-cases';
 export * from './dfd-flow.use-cases';
 export * from './save-dfd-positions.use-case';
+export * from './dfd-diagram.use-cases';

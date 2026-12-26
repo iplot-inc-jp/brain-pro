@@ -3,23 +3,24 @@
 /**
  * ASIS⇔TOBE 比較ビュー。
  *
- * ASIS フローと、それに対応する TOBE フローを「1つのコンテナを上下50/50に分けた
- * 閲覧用ビューア」で比較する。コンテナ全体で1つの全画面トグルを持つ。
+ * ASIS フローと、それに対応する TOBE フローを、画面いっぱいの上下50/50に並べて見比べる。
  * 対応付けは BusinessFlow.asisFlowId（TOBEフロー → 対応ASISフロー）で解決する。
  *
  *  - useSearchParams で asis(=ASISフローID) / tobe(=TOBEフローID) を受ける。
- *    片方/両方欠ける場合は上部にセレクタを出し、ASIS を選ぶと対応 TOBE
+ *    比べるフローは上の帯でいつでも替えられ、ASIS を選ぶと対応 TOBE
  *    （tobeFlows.find(t => t.asisFlowId === asisId)）を自動選択する。
  *  - 各ペインは既存 SwimlaneCanvas を embedded（閲覧用埋め込み）で流用する。
  *    embedded のとき SwimlaneCanvas 自前のツールバー/全画面/IO候補パネル/パンくず
  *    バッジは描画されない。編集系コールバック（onXxx）も一切渡さない。
- *  - 全画面はこのページの1つのトグル（isCompareFullscreen）のみ。
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePathname, useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Loader2, GitCompare, Maximize2, Minimize2 } from 'lucide-react';
-import { PageHeader } from '@/components/ui/page-header';
+import { Loader2, Maximize2, Minimize2 } from 'lucide-react';
+import { CanvasPage, CanvasToolbar, ToolButton } from '@/components/ui/canvas-page';
+import { FULL_SCREEN_CLASS, useFullScreen } from '@/components/ui/full-screen';
+import { PickField } from '@/components/ui/pick-field';
+import { treeOptions } from '@/lib/pick-options';
 import { SwimlaneCanvas } from '@/components/flow-editor/SwimlaneCanvas';
 import { unusedRoleIds } from '@/components/flow-editor/flow-lane-visibility';
 import type { FlowData, FlowSummary, Role } from '@/components/flow-editor/flow-types';
@@ -34,41 +35,59 @@ function getHeaders(): Record<string, string> {
   return headers;
 }
 
+const BADGE = { ASIS: 'bg-blue-100 text-blue-700', TOBE: 'bg-emerald-100 text-emerald-700' };
+
+/** 比べる業務フローを選ぶ欄。 */
+function FlowSelect({
+  kind,
+  value,
+  flows,
+  onChange,
+}: {
+  kind: 'ASIS' | 'TOBE';
+  value: string | null;
+  flows: FlowSummary[];
+  onChange: (id: string | null) => void;
+}) {
+  return (
+    <div className="flex w-[calc(100%-2.5rem)] min-w-0 items-center gap-1.5 sm:mr-2 sm:w-auto">
+      <span className={`shrink-0 rounded px-1.5 py-0.5 text-[11px] font-bold ${BADGE[kind]}`}>{kind}</span>
+      <PickField
+        label={`${kind}フロー`}
+        options={treeOptions(flows)}
+        value={value ?? ''}
+        onChange={(id) => onChange(id || null)}
+        emptyLabel="選んでください"
+        className="min-h-8 flex-1 py-1 text-xs sm:w-72 sm:flex-none"
+      />
+    </div>
+  );
+}
+
 /**
- * 比較コンテナ内の1ペイン（上=ASIS / 下=TOBE）。relative で SwimlaneCanvas を満たし、
- * 左上に小さなラベル（色バッジ + フロー名）をオーバーレイ表示する。
+ * 図の1面（上=ASIS / 下=TOBE）。relative で SwimlaneCanvas を満たし、
+ * 左上に ASIS / TOBE の印だけを重ねる（フロー名は上の帯にある）。
  * 未選択/未取得ならプレースホルダを表示する。
  */
 function ComparePane({
-  label,
-  badgeClass,
+  kind,
   flowData,
   roles,
   projectId,
   loading,
-  emptyLabel,
 }: {
-  label: string;
-  badgeClass: string;
+  kind: 'ASIS' | 'TOBE';
   flowData: FlowData | null;
   roles: Role[];
   projectId: string;
   loading: boolean;
-  emptyLabel: string;
 }) {
   return (
-    <div className="relative h-full w-full overflow-hidden bg-white">
-      {/* 左上ラベル（オーバーレイ）。SwimlaneCanvas 自前のパンくずは embedded で消えている。 */}
-      <div className="pointer-events-none absolute left-2 top-2 z-10 flex items-center gap-2">
-        <span className={`rounded px-1.5 py-0.5 text-[11px] font-bold ${badgeClass}`}>
-          {label}
-        </span>
-        {flowData && (
-          <span className="max-w-[40vw] truncate rounded bg-white/80 px-1.5 py-0.5 text-xs font-medium text-gray-700 shadow-sm">
-            {flowData.name}
-          </span>
-        )}
-      </div>
+    // 高さが半分なので、ミニマップも半分にして図の端を隠さない
+    <div className="relative h-full w-full overflow-hidden bg-white [&_.react-flow\_\_minimap]:origin-bottom-right [&_.react-flow\_\_minimap]:scale-50">
+      <span className={`pointer-events-none absolute left-2 top-2 z-10 rounded px-1.5 py-0.5 text-[11px] font-bold ${BADGE[kind]}`}>
+        {kind}
+      </span>
       {loading && !flowData ? (
         // 初回ロードのみスピナー。再取得中（flowData あり）はキャンバスを差し替えない。
         <div className="flex h-full items-center justify-center">
@@ -84,8 +103,8 @@ function ComparePane({
           embedded
         />
       ) : (
-        <div className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
-          {emptyLabel}
+        <div className="flex h-full items-center justify-center px-6 text-center text-sm text-gray-600">
+          上の「{kind}」から業務フローを選んでください
         </div>
       )}
     </div>
@@ -110,8 +129,8 @@ export default function FlowComparePage() {
   const [asisId, setAsisId] = useState<string | null>(asisParam);
   const [tobeId, setTobeId] = useState<string | null>(tobeParam);
 
-  // コンテナ全体の全画面トグル（SwimlaneCanvas 自前の全画面は embedded で消えている）。
-  const [isCompareFullscreen, setIsCompareFullscreen] = useState(false);
+  // 2つの図をまとめて全画面にする（SwimlaneCanvas 自前の全画面は embedded で消えている）。
+  const fullScreen = useFullScreen();
 
   // URL → state 同期。同一ルートのままクエリだけ変わる遷移（クライアントナビ・
   // ブラウザ戻る/進む・URL手編集）でも表示中フローを追従させる。
@@ -273,148 +292,40 @@ export default function FlowComparePage() {
     };
   }, [tobeId]);
 
-  // Esc で全画面解除（入力欄フォーカス中は無視）。
-  useEffect(() => {
-    if (!isCompareFullscreen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      const t = e.target as HTMLElement | null;
-      const tag = t?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t?.isContentEditable) {
-        return;
-      }
-      setIsCompareFullscreen(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isCompareFullscreen]);
-
-  // 戻る導線（ASIS 管理へ）。
-  const backHref = `/dashboard/projects/${projectId}/asis`;
-
-  // 対になっているフロー名（あれば）をヘッダー説明に出す。
-  const pairLabel = useMemo(() => {
-    const a = asisFlow?.name ?? asisFlows.find((f) => f.id === asisId)?.name;
-    const t = tobeFlow?.name ?? tobeFlows.find((f) => f.id === tobeId)?.name;
-    if (a && t) return `${a} ⇔ ${t}`;
-    if (a) return `${a}（対応TOBE未選択）`;
-    if (t) return `${t}（対応ASIS未選択）`;
-    return '比較するフローを選択してください';
-  }, [asisFlow, tobeFlow, asisFlows, tobeFlows, asisId, tobeId]);
-
-  // 片方でも欠けていればセレクタを出す。
-  const showSelectors = !asisId || !tobeId;
-
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            <GitCompare className="h-6 w-6 text-indigo-600" />
-            ASIS⇔TOBE 比較
-          </span>
-        }
-        description={pairLabel}
-        help="現状（ASIS）とあるべき姿（TOBE）の業務フローを上下に並べて比較します。対応付けはTOBEフローの「対応ASIS」で設定します。"
-        backHref={backHref}
-      />
-
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      {/* どちらか欠ける場合はセレクタを出す。 */}
-      {showSelectors && (
-        <div className="flex flex-wrap items-end gap-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>ASISフロー</span>
-            <select
-              value={asisId ?? ''}
-              onChange={(e) => handleSelectAsis(e.target.value || null)}
-              className="min-w-[16rem] rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-indigo-400"
-            >
-              <option value="">選択してください</option>
-              {asisFlows.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-            <span>TOBEフロー</span>
-            <select
-              value={tobeId ?? ''}
-              onChange={(e) => handleSelectTobe(e.target.value || null)}
-              className="min-w-[16rem] rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-indigo-400"
-            >
-              <option value="">選択してください</option>
-              {tobeFlows.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
-
-      {/* 1つのコンテナを縦に2分割（上=ASIS / 下=TOBE）。全体で1つの全画面トグル。
-          全画面時は fixed inset-0 で前面に出るためヘッダー/セレクタは自然に隠れる。 */}
-      <div
-        className={
-          isCompareFullscreen
-            ? 'fixed inset-0 z-50 flex flex-col bg-white'
-            : 'relative flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white'
-        }
-        style={isCompareFullscreen ? undefined : { height: 'calc(100vh - 220px)', minHeight: '480px' }}
-      >
-        {/* 全体で1つの全画面ボタン（右上オーバーレイ）。 */}
-        <button
-          type="button"
-          onClick={() => setIsCompareFullscreen((v) => !v)}
-          className="absolute right-2 top-2 z-20 flex items-center gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs font-medium text-gray-700 shadow-sm hover:bg-gray-50"
-          title={isCompareFullscreen ? '全画面を解除（Esc）' : '全画面表示'}
-        >
-          {isCompareFullscreen ? (
-            <Minimize2 className="h-4 w-4" />
-          ) : (
-            <Maximize2 className="h-4 w-4" />
-          )}
-          {isCompareFullscreen ? '縮小' : '全画面'}
-        </button>
-
-        {/* 上半分（50%）= ASIS */}
-        <div className="min-h-0 flex-1">
-          <ComparePane
-            label="ASIS"
-            badgeClass="bg-blue-100 text-blue-700"
-            flowData={asisFlow}
-            roles={roles}
-            projectId={projectId}
-            loading={listLoading || asisLoading}
-            emptyLabel="対応するフローがありません / ASISフローを選択してください"
+    <CanvasPage
+      title="ASIS⇔TOBE 比較"
+      help="現状（ASIS）とあるべき姿（TOBE）の業務フローを、上下に並べて見比べます。ASIS を選ぶと、対応する TOBE が自動で選ばれます。対応は、TOBE の業務フローの「対応ASIS」で決めます。"
+      backHref={`/dashboard/projects/${projectId}/asis`}
+      backLabel="ASIS 管理へ戻る"
+      notice={
+        error ? (
+          <p role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
+            {error}
+          </p>
+        ) : null
+      }
+    >
+      {/* 上半分 = ASIS / 下半分 = TOBE */}
+      <div className={`flex flex-col ${fullScreen.on ? FULL_SCREEN_CLASS : 'h-full'}`}>
+        <CanvasToolbar inline={fullScreen.on}>
+          <FlowSelect kind="ASIS" value={asisId} flows={asisFlows} onChange={handleSelectAsis} />
+          <FlowSelect kind="TOBE" value={tobeId} flows={tobeFlows} onChange={handleSelectTobe} />
+          <ToolButton
+            icon={fullScreen.on ? Minimize2 : Maximize2}
+            label={fullScreen.on ? '縮小' : '全画面'}
+            showLabel={fullScreen.on ? 'always' : 'never'}
+            onClick={fullScreen.toggle}
+            title={fullScreen.on ? '全画面を解除（Esc）' : '全画面表示'}
           />
-        </div>
-
-        {/* 区切り線 */}
-        <div className="h-px shrink-0 bg-gray-300" />
-
-        {/* 下半分（50%）= TOBE */}
+        </CanvasToolbar>
         <div className="min-h-0 flex-1">
-          <ComparePane
-            label="TOBE"
-            badgeClass="bg-emerald-100 text-emerald-700"
-            flowData={tobeFlow}
-            roles={roles}
-            projectId={projectId}
-            loading={listLoading || tobeLoading}
-            emptyLabel="対応するフローがありません / TOBEフローを選択してください"
-          />
+          <ComparePane kind="ASIS" flowData={asisFlow} roles={roles} projectId={projectId} loading={listLoading || asisLoading} />
+        </div>
+        <div className="min-h-0 flex-1 border-t border-gray-300">
+          <ComparePane kind="TOBE" flowData={tobeFlow} roles={roles} projectId={projectId} loading={listLoading || tobeLoading} />
         </div>
       </div>
-    </div>
+    </CanvasPage>
   );
 }

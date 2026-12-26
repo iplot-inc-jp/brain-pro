@@ -79,6 +79,7 @@ function makePrisma() {
     meetingDocument: {
       findMany: jest.fn(async () => [
         { id: 'md1', meetingId: 'm1', title: '移行計画', kind: 'GOOGLE_DOC', googleDocUrl: 'https://example.com', fetchedContent: '移行手順', fetchedTitle: '移行計画', fetchedAt: at, updatedAt: at, meeting: { name: '週次会' } },
+        { id: 'md2', meetingId: 'm1', title: '提案書', kind: 'FILE', googleDocUrl: null, fetchedContent: null, fetchedTitle: null, fetchedAt: null, updatedAt: at, meeting: { name: '週次会' }, attachment: { id: 'ma1', filename: 'teian.pdf', displayName: null, mimeType: 'application/pdf' } },
       ]),
     },
   };
@@ -94,7 +95,7 @@ const cases: Array<[RagFeatureType, number, string]> = [
   ['KPI', 1, '/business-kpi'],
   ['SYSTEM', 1, '/systems'],
   ['DATA_CATALOG', 2, '/catalog'],
-  ['MEETING', 3, '/meetings'],
+  ['MEETING', 4, '/meetings'],
 ];
 
 describe('RagSourceService', () => {
@@ -146,6 +147,11 @@ describe('RagSourceService', () => {
       .toContainEqual(expect.objectContaining({
         kind: 'EXTERNAL', url: 'https://example.com', label: '移行計画',
       }));
+    const file = meeting.components.find((item) => item.sourceKey === 'document:md2');
+    expect(file?.sourceFiles).toEqual([expect.objectContaining({
+      kind: 'FILE', url: '/api/attachments/ma1/file', filename: 'teian.pdf',
+    })]);
+    expect(file?.facts).toMatchObject({ filename: 'teian.pdf' });
     expect(task.overview.sourceFiles).toHaveLength(1);
   });
 

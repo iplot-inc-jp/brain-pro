@@ -14,7 +14,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Server, GitBranch, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
 import { AiModelSelect } from '@/components/prompts/ai-model-select';
 import { Button } from '@/components/ui/button';
+import { PickField } from '@/components/ui/pick-field';
 import { Textarea } from '@/components/ui/textarea';
+import { systemOptions } from '@/lib/pick-options';
 import type { SystemMaster } from '@/lib/masters';
 import { kpiApi, type IoSummaryItemDto, type KpiDto } from '@/lib/kpis';
 import type { BusinessFlowItem } from './types';
@@ -140,21 +142,14 @@ export function AiQualityKpiTab({
             <Server className="h-3.5 w-3.5 text-indigo-600" />
             対象システム
           </label>
-          <select
+          <PickField
+            label="対象システム"
+            options={systemOptions(systems)}
             value={systemId}
-            onChange={(e) => setSystemId(e.target.value)}
-            className="w-64 rounded border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
-          >
-            <option value="" disabled>
-              システムを選択…
-            </option>
-            {systems.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-                {s.kind === 'TARGET' ? '（対象）' : '（周辺）'}
-              </option>
-            ))}
-          </select>
+            onChange={setSystemId}
+            placeholder="システムを選択…"
+            className="w-64"
+          />
         </div>
         <div className="space-y-1.5">
           <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600">
@@ -165,9 +160,8 @@ export function AiQualityKpiTab({
             flows={flows}
             value={flowId}
             onChange={setFlowId}
-            allowEmpty
             emptyLabel="指定なし"
-            className="w-64 rounded border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
+            className="w-64"
           />
         </div>
       </div>

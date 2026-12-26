@@ -51,6 +51,15 @@ export const EXCLUDED_ROUTES = [
     ],
   },
   {
+    reason:
+      '会社の Google サービスアカウントの登録。鍵ファイルを渡すので画面で行う（招待するアドレスは google_share_accounts_get で分かる）',
+    routes: [
+      'GET /organizations/:organizationId/google-service-account',
+      'PUT /organizations/:organizationId/google-service-account',
+      'DELETE /organizations/:organizationId/google-service-account',
+    ],
+  },
+  {
     reason: '個人の設定と AI の鍵の保存。本人が画面で行う',
     routes: [
       'GET /user-settings',
@@ -86,15 +95,22 @@ export const EXCLUDED_ROUTES = [
     routes: [
       'POST /projects/:projectId/ipro-webhook-sources',
       'POST /projects/:projectId/ipro-webhook-sources/:id/rotate',
+      'POST /organizations/:organizationId/crm-connection',
+      'POST /organizations/:organizationId/crm-connection/rotate',
       'POST /tracker-connections/:id/webhook/enable',
       'POST /tracker-connections/:id/webhook/regenerate',
       'GET /tracker-connections/:id/webhook/url',
     ],
   },
   {
+    reason: 'CRM受信箱を中身ごと消す。元に戻せないので画面で行う（止めるだけなら crm_connection）',
+    routes: ['DELETE /organizations/:organizationId/crm-connection'],
+  },
+  {
     reason: '外部のサービスや定期実行から呼ばれる受け口',
     routes: [
       'POST /webhooks/ipro-db/:projectId',
+      'POST /webhooks/crm/:token',
       'POST /trackers/webhook/:provider/:connectionId/:secret',
       'POST /jobs/run',
       'GET /cron/auto-sync',

@@ -8,7 +8,7 @@ import {
   ObjectTableRef,
   ObjectDfdNodeRef,
   ErTableRow,
-  L1DataStoreNode,
+  ProjectDataStoreNode,
   TableProjectRef,
 } from '../../../domain/repositories/data-object.repository';
 import { DataObject } from '../../../domain/entities/data-object.entity';
@@ -322,7 +322,7 @@ export class DataObjectRepositoryImpl implements IDataObjectRepository {
     );
   }
 
-  async findL1DataStoreNodes(projectId: string): Promise<L1DataStoreNode[]> {
+  async findProjectDataStoreNodes(projectId: string): Promise<ProjectDataStoreNode[]> {
     const nodes = await this.prisma.dfdNode.findMany({
       where: { kind: 'DATA_STORE', diagram: { projectId, flowId: null } },
       orderBy: { createdAt: 'asc' },

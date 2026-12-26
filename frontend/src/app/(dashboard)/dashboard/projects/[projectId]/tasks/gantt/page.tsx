@@ -2,27 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { GanttChartSquare, ListTodo, Loader2, Network } from 'lucide-react';
+import { AlertTriangle, Flag, Loader2, Network, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { HelpTooltip } from '@/components/ui/help-tooltip';
+import { CanvasPage } from '@/components/ui/canvas-page';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
-import { PageHeader } from '@/components/ui/page-header';
 import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/components/ui/use-toast';
 import { useReadOnly } from '@/components/read-only-context';
 import { GanttBoard } from '@/components/gantt/GanttBoard';
 import { GanttSelectionBar } from '@/components/gantt/GanttSelectionBar';
 import { GanttTaskPanel } from '@/components/gantt/GanttTaskPanel';
-import { GanttToolbar } from '@/components/gantt/GanttToolbar';
+import { GanttCreateMenu, GanttToolbar, GanttViewTabs } from '@/components/gantt/GanttToolbar';
 import {
   PICKER_FIELDS,
   type PickerField,
@@ -105,6 +99,7 @@ export default function GanttPage() {
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [newTaskId, setNewTaskId] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [choosingTree, setChoosingTree] = useState(false);
   const [generating, setGenerating] = useState(false);
   const today = useMemo(localToday, []);
 
@@ -415,8 +410,8 @@ export default function GanttPage() {
     }, 'ベースラインを保存できませんでした').catch(() => undefined);
   };
 
-  const generateFromTree = async (treeId: string, treeTitle: string) => {
-    if (!window.confirm(`「${treeTitle}」の打ち手・行動ノードからタスクを生成します。よろしいですか？`)) return;
+  const generateFromTree = async (treeId: string) => {
+    setChoosingTree(false);
     setGenerating(true);
     try {
       const res = await tasksApi.generateFromIssueTree(projectId, treeId);
@@ -459,210 +454,229 @@ export default function GanttPage() {
   );
   const openTask = tasks.find((t) => t.id === openTaskId);
 
-  if (loading) {
-    return (
-      <div className="flex h-[400px] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
+  const hasBaseline = tasks.some((t) => t.baselineStartDate || t.baselineDueDate);
+  // 上の帯に出すもの。全画面の間は帯が隠れるので、図の側のツールバーに並べる
+  const viewTabs = <GanttViewTabs state={viewState} view={view} onUpdate={updateViews} />;
+  const mainActions = (
+    <>
+      {generating && <Loader2 className="h-4 w-4 animate-spin text-blue-600" aria-label="タスクを生成中" />}
+      <PlanStatus
+        tasks={tasks}
+        violations={analysis.violations.size}
+        projectEnd={analysis.projectEnd}
+        today={today}
+        onShowOverdue={() => patchView({ filters: { ...view.filters, overdueOnly: true } })}
+      />
+      {canEdit && (
+        <GanttCreateMenu
+          onCreate={(type) =>
+            void createAndOpen({
+              ...filterDefaults(),
+              title: `無題の${taskIssueTypeLabels[type].label}`,
+              issueType: type,
+              ...(type === 'EPIC' ? { epicId: null } : {}),
+            })
+          }
+        />
+      )}
+    </>
+  );
+  const ready = !loading && !loadError;
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title={
-          <span className="flex items-center gap-2">
-            <GanttChartSquare className="h-5 w-5 text-blue-600" />
-            WBS / ガントチャート
-          </span>
-        }
-        description="表とタイムラインで計画を編集します。変更はその場で保存されます。"
-        help="左の表の値はクリックでその場で変更でき、バーはドラッグで日程を動かせます。エピック別・スプリント別などのビューを切り替えたり、絞り込み・グループ・列を変えて自分用のビューを追加したりできます（ビューは自分だけに保存されます）。"
-        backHref={`/dashboard/projects/${projectId}/tasks`}
-        backLabel="タスク管理に戻る"
-        actions={
-          <>
-            <HowToPanel
-              steps={[
-                '表のセル（ステータス・担当者・エピック・スプリントなど）はクリックでその場で変更できます。',
-                'バーをドラッグすると日程が動き、両端をつかむと期間が伸び縮みします。バー下の丸で進捗を変えられます。',
-                '日程の無いタスクは、行のタイムラインをクリック（ドラッグ）すると日程が入ります。',
-                'バー右の丸を別のタスクへドラッグすると依存（矢印）ができます。矢印をクリックすると、種類・ラグの変更や削除ができます。',
-                '行の左のつまみをドラッグすると、並べ替え・サブタスク化・別グループへの移動ができます。',
-                '行のチェックで複数選択し、ステータスやスプリントをまとめて変更できます。',
-                '間違えたら Ctrl / ⌘ + Z で元に戻せます（追加・削除・依存の変更は対象外）。',
-              ]}
-            />
-            <ManualButton feature="tasks-gantt" />
-            {canEdit && issueTrees.length > 0 && (
-              <div className="flex items-center gap-1">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="gap-1.5" disabled={generating}>
-                      {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Network className="h-4 w-4" />}
-                      イシューツリーから生成
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="max-h-72 w-64 overflow-y-auto bg-white">
-                    {issueTrees.map(([id, title]) => (
-                      <DropdownMenuItem key={id} onSelect={() => void generateFromTree(id, title)}>
-                        <span className="truncate">{title}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <HelpTooltip text="課題 / 調査 / 打ち手ツリーの「打ち手・行動ノード」を、タスクとして一括生成します。ノードは各タスクの『論点』に紐づき、ツリーの親子関係も引き継がれます。日程は空のままなので、あとから入れてください。タスク化済みのノードは飛ばすので、何度押しても重複しません。" />
-              </div>
-            )}
-            <Link href={`/dashboard/projects/${projectId}/tasks`}>
-              <Button variant="outline" className="gap-1.5">
-                <ListTodo className="h-4 w-4" />
-                タスク一覧
-              </Button>
-            </Link>
-          </>
-        }
-      />
-
-      {loadError ? (
-        <Card className="flex flex-col items-center gap-3 border-gray-200 bg-white py-16">
+    <CanvasPage
+      title="WBS / ガント"
+      help="左の表と右のタイムラインで計画を編集します。変更はその場で保存されます。絞り込みや列などの設定は、ビューごとに自分だけに保存されます。"
+      backHref={`/dashboard/projects/${projectId}/tasks`}
+      backLabel="タスク一覧へ戻る"
+      tabs={ready && !fullscreen && viewTabs}
+      actions={
+        <>
+          {ready && !fullscreen && mainActions}
+          {ready && canEdit && (
+            <>
+              {issueTrees.length > 0 && (
+                <HeaderMenuAction
+                  label="イシューツリーから生成"
+                  icon={Network}
+                  order={1}
+                  disabled={generating}
+                  onSelect={() => setChoosingTree(true)}
+                />
+              )}
+              <HeaderMenuAction
+                label={hasBaseline ? '今の日程でベースラインを更新' : '今の日程をベースラインに記録'}
+                icon={Flag}
+                order={2}
+                onSelect={() => setBaseline(false)}
+              />
+              {hasBaseline && (
+                <HeaderMenuAction label="ベースラインを消去" icon={Trash2} order={90} onSelect={() => setBaseline(true)} />
+              )}
+            </>
+          )}
+          <HowToPanel
+            title="WBS / ガントの使い方"
+            steps={[
+              '左上のタブがビューです。「＋」で追加し、名前の横の「⌄」で名前の変更・複製・削除ができます。',
+              '表のセル（ステータス・担当者など）を押すと、その場で変えられます。出す列・グループ・並べ替えは「表示」で選びます。',
+              'バーをドラッグすると日程が動き、両端をつかむと期間が伸び縮みします。バーの下の丸で進捗を変えられます。',
+              '日程の無いタスクは、行のタイムラインを押す（ドラッグする）と日程が入ります。',
+              'バー右の丸を別のタスクへドラッグすると、前後のつながり（矢印）ができます。矢印を押すと、種類の変更や削除ができます。',
+              '行の左のつまみをドラッグすると、並べ替えや、サブタスク・別グループへの移動ができます。',
+              '行にチェックを付けると、ステータスやスプリントをまとめて変えられます。',
+              '「進捗」を押すと、終了予定や期限切れなど、計画全体の状況が見られます。',
+              '間違えたら Ctrl / ⌘ + Z で元に戻せます（追加・削除・矢印の変更は対象外です）。',
+            ]}
+          />
+          <ManualButton feature="tasks-gantt" />
+        </>
+      }
+    >
+      {loading ? (
+        <div className="flex h-full items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
+        </div>
+      ) : loadError ? (
+        <div className="flex h-full flex-col items-center justify-center gap-3">
           <p className="text-sm text-gray-600">タスクを読み込めませんでした</p>
           <Button variant="outline" onClick={load}>
             再読み込み
           </Button>
-        </Card>
+        </div>
       ) : (
-        <Card
-          className={
-            fullscreen
-              ? 'fixed inset-0 z-50 !m-0 flex flex-col overflow-hidden rounded-none border-0 bg-white'
-              : 'relative flex h-[calc(100vh-190px)] min-h-[480px] flex-col overflow-hidden border-gray-200 bg-white'
-          }
-        >
-          <GanttToolbar
-            state={viewState}
-            view={view}
-            options={options}
-            canEdit={canEdit}
-            fullscreen={fullscreen}
-            hasBaseline={tasks.some((t) => t.baselineStartDate || t.baselineDueDate)}
-            onUpdate={updateViews}
-            onPatch={patchView}
-            onCreate={(type) =>
-              void createAndOpen({
-                ...filterDefaults(),
-                title: `無題の${taskIssueTypeLabels[type].label}`,
-                issueType: type,
-                ...(type === 'EPIC' ? { epicId: null } : {}),
-              })
-            }
-            onSetBaseline={setBaseline}
-            onToggleFullscreen={() => setFullscreen((v) => !v)}
-          />
-          <Summary
-            tasks={tasks}
-            violations={analysis.violations.size}
-            projectEnd={analysis.projectEnd}
-            today={today}
-            onShowOverdue={() => patchView({ filters: { ...view.filters, overdueOnly: true } })}
-          />
-          <GanttBoard
-            tasks={tasks}
-            dependencies={dependencies}
-            rows={rows}
-            view={view}
-            analysis={analysis}
-            progress={progress}
-            wbs={wbs}
-            today={today}
-            canEdit={canEdit}
-            options={options}
-            selection={selection}
-            openTaskId={openTaskId}
-            onSelectionChange={setSelection}
-            onToggle={toggleRow}
-            onOpen={(id) => {
-              setNewTaskId(null);
-              setOpenTaskId(id);
-            }}
-            onSort={(key: GanttSortKey) =>
-              patchView(
-                view.sortKey !== key
-                  ? { sortKey: key, sortDir: 'asc' }
-                  : view.sortDir === 'asc'
-                    ? { sortDir: 'desc' }
-                    : { sortKey: 'manual', sortDir: 'asc' },
-              )
-            }
-            onPatch={(id, patch) => applyUpdates([{ id, ...patch }])}
-            onSchedule={reschedule}
-            onConnect={connect}
-            onUpdateDependency={(dep) => saveDependency(dep.successorId, dep.predecessorId, dep)}
-            onRemoveDependency={removeDependency}
-            onDropRow={(id: string, target: GanttRowItem, zone: RowDropZone) =>
-              applyUpdates(planRowDrop(latest.current, rows, view, id, target, zone) ?? [])
-            }
-            onCreate={createInGroup}
-            onCreateChild={createChild}
-          />
-          {selection.size > 0 && canEdit && (
-            <GanttSelectionBar
-              count={selection.size}
+        <div className={fullscreen ? 'fixed inset-0 z-50 flex bg-white' : 'flex h-full'}>
+          <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
+            <GanttToolbar
+              view={view}
               options={options}
-              onApply={(field, patch) =>
-                applyUpdates(
-                  tasks
-                    // エピックは他のエピックに属せないので、エピックの割り当てからは外す。
-                    .filter((t) => selection.has(t.id) && !(field === 'epic' && taskIssueTypeOf(t) === 'EPIC'))
-                    .map((t) => ({ id: t.id, ...patch })),
+              fullscreen={fullscreen}
+              onPatch={patchView}
+              onToggleFullscreen={() => setFullscreen((v) => !v)}
+              start={fullscreen && viewTabs}
+              end={fullscreen && <div className="ml-auto flex items-center gap-1">{mainActions}</div>}
+            />
+            <GanttBoard
+              tasks={tasks}
+              dependencies={dependencies}
+              rows={rows}
+              view={view}
+              analysis={analysis}
+              progress={progress}
+              wbs={wbs}
+              today={today}
+              canEdit={canEdit}
+              options={options}
+              selection={selection}
+              openTaskId={openTaskId}
+              onSelectionChange={setSelection}
+              onToggle={toggleRow}
+              onOpen={(id) => {
+                setNewTaskId(null);
+                setOpenTaskId(id);
+              }}
+              onSort={(key: GanttSortKey) =>
+                patchView(
+                  view.sortKey !== key
+                    ? { sortKey: key, sortDir: 'asc' }
+                    : view.sortDir === 'asc'
+                      ? { sortDir: 'desc' }
+                      : { sortKey: 'manual', sortDir: 'asc' },
                 )
               }
-              onDelete={() =>
-                removeTasks(
-                  Array.from(selection),
-                  `選択した ${selection.size} 件のタスクを削除しますか？\nサブタスクも一緒に削除されます。`,
-                )
+              onPatch={(id, patch) => applyUpdates([{ id, ...patch }])}
+              onSchedule={reschedule}
+              onConnect={connect}
+              onUpdateDependency={(dep) => saveDependency(dep.successorId, dep.predecessorId, dep)}
+              onRemoveDependency={removeDependency}
+              onDropRow={(id: string, target: GanttRowItem, zone: RowDropZone) =>
+                applyUpdates(planRowDrop(latest.current, rows, view, id, target, zone) ?? [])
               }
-              onClear={() => setSelection(new Set())}
+              onCreate={createInGroup}
+              onCreateChild={createChild}
+            />
+            {selection.size > 0 && canEdit && (
+              <GanttSelectionBar
+                count={selection.size}
+                options={options}
+                onApply={(field, patch) =>
+                  applyUpdates(
+                    tasks
+                      // エピックは他のエピックに属せないので、エピックの割り当てからは外す。
+                      .filter((t) => selection.has(t.id) && !(field === 'epic' && taskIssueTypeOf(t) === 'EPIC'))
+                      .map((t) => ({ id: t.id, ...patch })),
+                  )
+                }
+                onDelete={() =>
+                  removeTasks(
+                    Array.from(selection),
+                    `選択した ${selection.size} 件のタスクを削除しますか？\nサブタスクも一緒に削除されます。`,
+                  )
+                }
+                onClear={() => setSelection(new Set())}
+              />
+            )}
+          </div>
+          {openTask && (
+            <GanttTaskPanel
+              task={openTask}
+              tasks={tasks}
+              dependencies={dependencies}
+              analysis={analysis}
+              progress={progress}
+              projectId={projectId}
+              options={options}
+              issueNodes={issueNodes}
+              canEdit={canEdit}
+              isNew={newTaskId === openTask.id}
+              onPatch={(id, patch) => applyUpdates([{ id, ...patch }])}
+              onSchedule={reschedule}
+              onConnect={connect}
+              onUpdateDependency={(dep) => saveDependency(dep.successorId, dep.predecessorId, dep)}
+              onRemoveDependency={removeDependency}
+              onCreateChild={createChild}
+              onDelete={(t) =>
+                removeTasks([t.id], `「${t.title}」を削除しますか？\nサブタスクも一緒に削除されます。`)
+              }
+              onOpen={(id) => {
+                setNewTaskId(null);
+                setOpenTaskId(id);
+              }}
+              onClose={() => setOpenTaskId(null)}
             />
           )}
-        </Card>
+        </div>
       )}
 
-      {openTask && (
-        <GanttTaskPanel
-          task={openTask}
-          tasks={tasks}
-          dependencies={dependencies}
-          analysis={analysis}
-          progress={progress}
-          projectId={projectId}
-          options={options}
-          issueNodes={issueNodes}
-          canEdit={canEdit}
-          isNew={newTaskId === openTask.id}
-          onPatch={(id, patch) => applyUpdates([{ id, ...patch }])}
-          onSchedule={reschedule}
-          onConnect={connect}
-          onUpdateDependency={(dep) => saveDependency(dep.successorId, dep.predecessorId, dep)}
-          onRemoveDependency={removeDependency}
-          onCreateChild={createChild}
-          onDelete={(t) =>
-            removeTasks([t.id], `「${t.title}」を削除しますか？\nサブタスクも一緒に削除されます。`)
-          }
-          onOpen={(id) => {
-            setNewTaskId(null);
-            setOpenTaskId(id);
-          }}
-          onClose={() => setOpenTaskId(null)}
-        />
-      )}
-    </div>
+      <Dialog open={choosingTree} onOpenChange={setChoosingTree}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>イシューツリーから生成</DialogTitle>
+            <DialogDescription>
+              選んだツリーの「打ち手・行動ノード」を、親子関係ごとタスクにします。日程は空のままなので、あとから入れてください。すでにタスクにしたノードは飛ばすので、何度行っても重複しません。
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="max-h-[50vh] overflow-y-auto">
+            {issueTrees.map(([id, title]) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => void generateFromTree(id)}
+                  className="w-full rounded px-3 py-2 text-left text-sm text-gray-900 hover:bg-gray-100"
+                >
+                  {title}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
+    </CanvasPage>
   );
 }
 
-/** 計画全体の状況（進捗・遅れ・終了見込み・EVM）。 */
-function Summary({
+/** 計画全体の状況。帯には進捗だけを出し、押すと遅れ・終了見込み・工数まで見せる。 */
+function PlanStatus({
   tasks,
   violations,
   projectEnd,
@@ -695,73 +709,69 @@ function Summary({
     };
   }, [tasks, projectEnd, today]);
   if (tasks.length === 0) return null;
-  const { evm } = stats;
+  const { evm, overdue, slip } = stats;
+  const late = (slip ?? 0) > 0;
+  const needsLook = overdue > 0 || violations > 0 || late;
 
   return (
-    <dl className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-gray-200 px-3 py-1.5 text-xs text-gray-600">
-      <Stat label="進捗" value={`${stats.progress}%`} />
-      {projectEnd && (
-        <Stat
-          label="終了予定"
-          value={`${projectEnd.getUTCFullYear()}/${projectEnd.getUTCMonth() + 1}/${projectEnd.getUTCDate()}`}
-          note={stats.slip ? `計画より ${Math.abs(stats.slip)} 日${stats.slip > 0 ? '遅れ' : '前倒し'}` : undefined}
-          warn={(stats.slip ?? 0) > 0}
-        />
-      )}
-      {stats.overdue > 0 && (
-        <button type="button" onClick={onShowOverdue} title="期限切れだけを表示" className="hover:underline">
-          <Stat label="期限切れ" value={`${stats.overdue} 件`} warn />
-        </button>
-      )}
-      {violations > 0 && (
-        <Stat label="日程の矛盾" value={`${violations} 件`} warn title="依存の順番に日程が合っていない箇所（赤い点線の矢印）" />
-      )}
-      {evm?.spi != null && (
-        <Stat
-          label="SPI"
-          value={evm.spi.toFixed(2)}
-          warn={evm.spi < 0.95}
-          title={`スケジュール効率。1 未満は計画より遅れ。\n出来高 ${evm.ev.toFixed(1)}h / 計画 ${evm.pv.toFixed(1)}h（予定工数と日程のあるタスクから計算）`}
-        />
-      )}
-      {evm?.cpi != null && (
-        <Stat
-          label="CPI"
-          value={evm.cpi.toFixed(2)}
-          warn={evm.cpi < 0.95}
-          title={`工数効率。1 未満は予定より工数がかかっている。\n出来高 ${evm.ev.toFixed(1)}h / 実績 ${evm.ac.toFixed(1)}h`}
-        />
-      )}
-      {evm?.eac != null && (
-        <Stat
-          label="完成時の工数見込み"
-          value={`${Math.round(evm.eac)}h`}
-          note={`予定 ${Math.round(evm.bac)}h`}
-          title="今の工数効率のまま進んだ場合の合計工数（EAC）"
-        />
-      )}
-    </dl>
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        aria-label={`進捗 ${stats.progress}%${overdue > 0 ? `・期限切れ ${overdue}件` : ''}`}
+        title="計画全体の状況"
+        className="flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100 data-[state=open]:bg-gray-100"
+      >
+        進捗 <span className="font-semibold tabular-nums text-gray-900">{stats.progress}%</span>
+        {needsLook && <AlertTriangle className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)] bg-white">
+        {overdue > 0 && (
+          <DropdownMenuItem onSelect={onShowOverdue} className="block p-0">
+            <Stat label="期限切れ" value={`${overdue} 件`} warn note="押すと、期限切れだけを表示します" />
+          </DropdownMenuItem>
+        )}
+        {projectEnd && (
+          <Stat
+            label="終了予定"
+            value={`${projectEnd.getUTCFullYear()}/${projectEnd.getUTCMonth() + 1}/${projectEnd.getUTCDate()}`}
+            note={slip ? `計画より ${Math.abs(slip)} 日${late ? '遅れ' : '前倒し'}` : undefined}
+            warn={late}
+          />
+        )}
+        {violations > 0 && (
+          <Stat label="日程の矛盾" value={`${violations} 件`} warn note="前後の順番と日程が合っていません（赤い点線の矢印）" />
+        )}
+        {evm?.spi != null && (
+          <Stat
+            label="計画に対する進み（SPI）"
+            value={evm.spi.toFixed(2)}
+            warn={evm.spi < 0.95}
+            note={`1 未満は計画より遅れ。出来高 ${evm.ev.toFixed(1)}h / 計画 ${evm.pv.toFixed(1)}h`}
+          />
+        )}
+        {evm?.cpi != null && (
+          <Stat
+            label="工数の効率（CPI）"
+            value={evm.cpi.toFixed(2)}
+            warn={evm.cpi < 0.95}
+            note={`1 未満は予定より工数がかかっている。出来高 ${evm.ev.toFixed(1)}h / 実績 ${evm.ac.toFixed(1)}h`}
+          />
+        )}
+        {evm?.eac != null && (
+          <Stat label="完成時の工数見込み" value={`${Math.round(evm.eac)}h`} note={`今の効率のまま進んだ場合。予定は ${Math.round(evm.bac)}h`} />
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function Stat({
-  label,
-  value,
-  note,
-  warn = false,
-  title,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-  warn?: boolean;
-  title?: string;
-}) {
+function Stat({ label, value, note, warn = false }: { label: string; value: string; note?: string; warn?: boolean }) {
   return (
-    <div className="flex items-baseline gap-1.5" title={title}>
-      <dt className="text-gray-500">{label}</dt>
-      <dd className={`font-semibold tabular-nums ${warn ? 'text-red-600' : 'text-gray-900'}`}>{value}</dd>
-      {note && <dd className="text-[11px] text-gray-500">{note}</dd>}
+    <div className="px-2 py-1.5 text-xs">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-gray-600">{label}</span>
+        <span className={`text-sm font-semibold tabular-nums ${warn ? 'text-red-600' : 'text-gray-900'}`}>{value}</span>
+      </div>
+      {note && <p className="mt-0.5 text-gray-500">{note}</p>}
     </div>
   );
 }

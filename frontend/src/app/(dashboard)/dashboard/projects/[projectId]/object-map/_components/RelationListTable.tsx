@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * RelationListTable — リレーション一覧テーブル（キャンバス下の一覧ビュー）。
+ * RelationListTable — 関係線の一覧（「関係線」タブ）。
  *
- * source/target/カーディナリティは select で即保存、ラベルは blur/Enter で保存。
+ * source/target/カーディナリティは選ぶと即保存、ラベルは blur/Enter で保存。
  * 最下行は追加行（source・target を選んで「追加」）。
  */
 
@@ -16,6 +16,8 @@ import {
   type ObjectRelationDto,
   type RelationCardinality,
 } from '@/lib/data-objects';
+import { PickField } from '@/components/ui/pick-field';
+import { objectOptions } from '@/lib/pick-options';
 import { useTableSort } from '@/lib/use-table-sort';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { CARDINALITY_STYLES } from './object-map-shared';
@@ -49,6 +51,10 @@ export interface RelationListTableProps {
   onDelete: (id: string) => void | Promise<void>;
 }
 
+/** 反対側のオブジェクトは選べないようにする（自己参照は不可）。 */
+const objectsExcept = (objects: DataObjectDto[], other: string) =>
+  objectOptions(objects).map((o) => ({ ...o, disabled: o.value === other }));
+
 const selectClass =
   'h-8 w-full rounded-md border border-input bg-background px-2 text-sm text-gray-800 focus:outline-none focus:ring-2 focus:ring-ring';
 const labelInputClass =
@@ -79,39 +85,23 @@ function RelationRow({
   return (
     <tr className="border-b border-gray-100 last:border-0 hover:bg-blue-50/30">
       <td className="px-3 py-1.5">
-        <select
-          className={selectClass}
+        <PickField
+          label="元のオブジェクト"
+          options={objectsExcept(objects, rel.targetObjectId)}
           value={rel.sourceObjectId}
-          onChange={(e) => {
-            if (e.target.value === rel.targetObjectId) return; // 自己参照は不可
-            void onUpdate(rel.id, { sourceObjectId: e.target.value });
-          }}
-        >
-          {objects.map((o) => (
-            <option key={o.id} value={o.id} disabled={o.id === rel.targetObjectId}>
-              {o.name}
-            </option>
-          ))}
-        </select>
+          onChange={(id) => void onUpdate(rel.id, { sourceObjectId: id })}
+        />
       </td>
       <td className="w-8 px-1 py-1.5 text-center">
         <ArrowRight className="mx-auto h-4 w-4 text-gray-300" />
       </td>
       <td className="px-3 py-1.5">
-        <select
-          className={selectClass}
+        <PickField
+          label="先のオブジェクト"
+          options={objectsExcept(objects, rel.sourceObjectId)}
           value={rel.targetObjectId}
-          onChange={(e) => {
-            if (e.target.value === rel.sourceObjectId) return;
-            void onUpdate(rel.id, { targetObjectId: e.target.value });
-          }}
-        >
-          {objects.map((o) => (
-            <option key={o.id} value={o.id} disabled={o.id === rel.sourceObjectId}>
-              {o.name}
-            </option>
-          ))}
-        </select>
+          onChange={(id) => void onUpdate(rel.id, { targetObjectId: id })}
+        />
       </td>
       <td className="px-3 py-1.5">
         <div className="flex items-center gap-1.5">
@@ -208,14 +198,13 @@ export function RelationListTable({
   };
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-      <table className="w-full text-sm">
-        <thead>
+      <table className="w-full min-w-[52rem] text-sm">
+        <thead className="sticky top-0 z-10">
           <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600">
-            <SortableTh label="source" sortKey="source" current={sortKey} dir={sortDir} onToggle={toggleSort} className="w-48" />
+            <SortableTh label="元" sortKey="source" current={sortKey} dir={sortDir} onToggle={toggleSort} className="w-56" />
             <th className="w-8 px-1 py-2" />
-            <SortableTh label="target" sortKey="target" current={sortKey} dir={sortDir} onToggle={toggleSort} className="w-48" />
-            <SortableTh label="カーディナリティ" sortKey="cardinality" current={sortKey} dir={sortDir} onToggle={toggleSort} className="w-44" />
+            <SortableTh label="先" sortKey="target" current={sortKey} dir={sortDir} onToggle={toggleSort} className="w-56" />
+            <SortableTh label="件数の対応" sortKey="cardinality" current={sortKey} dir={sortDir} onToggle={toggleSort} className="w-44" />
             <SortableTh label="ラベル" sortKey="label" current={sortKey} dir={sortDir} onToggle={toggleSort} />
             <th className="w-12 px-3 py-2" />
           </tr>
@@ -224,7 +213,7 @@ export function RelationListTable({
           {relations.length === 0 && (
             <tr className="border-b border-gray-100">
               <td colSpan={6} className="px-3 py-6 text-center text-sm text-gray-400">
-                関係線がありません。下の追加行か、キャンバスの「関係線を追加」（2クリック接続）で追加できます。
+                関係線がありません。下の行か、図の「関係線を追加」で足せます。
               </td>
             </tr>
           )}
@@ -240,35 +229,25 @@ export function RelationListTable({
           {/* 追加行 */}
           <tr className="bg-gray-50/50">
             <td className="px-3 py-1.5">
-              <select
-                className={selectClass}
+              <PickField
+                label="足す関係線の元"
+                options={objectsExcept(objects, newTargetId)}
                 value={newSourceId}
-                onChange={(e) => setNewSourceId(e.target.value)}
-              >
-                <option value="">source を選択...</option>
-                {objects.map((o) => (
-                  <option key={o.id} value={o.id} disabled={o.id === newTargetId}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setNewSourceId}
+                emptyLabel="元を選ぶ"
+              />
             </td>
             <td className="w-8 px-1 py-1.5 text-center">
               <ArrowRight className="mx-auto h-4 w-4 text-gray-300" />
             </td>
             <td className="px-3 py-1.5">
-              <select
-                className={selectClass}
+              <PickField
+                label="足す関係線の先"
+                options={objectsExcept(objects, newSourceId)}
                 value={newTargetId}
-                onChange={(e) => setNewTargetId(e.target.value)}
-              >
-                <option value="">target を選択...</option>
-                {objects.map((o) => (
-                  <option key={o.id} value={o.id} disabled={o.id === newSourceId}>
-                    {o.name}
-                  </option>
-                ))}
-              </select>
+                onChange={setNewTargetId}
+                emptyLabel="先を選ぶ"
+              />
             </td>
             <td className="px-3 py-1.5">
               <select
@@ -309,6 +288,5 @@ export function RelationListTable({
           </tr>
         </tbody>
       </table>
-    </div>
   );
 }

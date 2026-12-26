@@ -13,7 +13,9 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PickField } from '@/components/ui/pick-field';
 import { useNotifyingRequest } from '@/hooks/use-notifying-request';
+import { textOptions } from '@/lib/pick-options';
 
 /** データ型の選択肢（サーバの ColumnDataType と同じ） */
 const DATA_TYPES = [
@@ -44,10 +46,6 @@ export type EditableColumn = {
 
 const SELECT_CLASS =
   'h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-400 disabled:opacity-50';
-
-/** 今の値が候補に無くても（カタログに無いテーブルへの参照など）選択肢から消さない */
-const withCurrent = (options: string[], current: string) =>
-  current && !options.includes(current) ? [current, ...options] : options;
 
 export function ColumnEditDialog({
   tableId,
@@ -105,7 +103,7 @@ export function ColumnEditDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto bg-white border-gray-200">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle className="text-gray-900">カラムを編集</DialogTitle>
           <DialogDescription className="text-gray-500">
@@ -183,32 +181,28 @@ export function ColumnEditDialog({
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2">
               <Label htmlFor="column-fk-table" className="text-gray-700">参照先テーブル</Label>
-              <select
+              <PickField
                 id="column-fk-table"
+                label="参照先テーブル"
+                options={textOptions(tables.map((t) => t.name), form.foreignKeyTable)}
                 value={form.foreignKeyTable}
-                onChange={(e) => change({ foreignKeyTable: e.target.value, foreignKeyColumn: '' })}
-                className={SELECT_CLASS}
-              >
-                <option value="">なし（外部キーではない）</option>
-                {withCurrent(tables.map((t) => t.name), form.foreignKeyTable).map((name) => (
-                  <option key={name} value={name}>{name}</option>
-                ))}
-              </select>
+                onChange={(name) => change({ foreignKeyTable: name, foreignKeyColumn: '' })}
+                emptyLabel="なし（外部キーではない）"
+                className="min-h-10"
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="column-fk-column" className="text-gray-700">参照先カラム</Label>
-              <select
+              <PickField
                 id="column-fk-column"
+                label="参照先カラム"
+                options={textOptions(fkColumns, form.foreignKeyColumn)}
                 value={form.foreignKeyColumn}
                 disabled={!form.foreignKeyTable}
-                onChange={(e) => change({ foreignKeyColumn: e.target.value })}
-                className={SELECT_CLASS}
-              >
-                <option value="">選択してください</option>
-                {withCurrent(fkColumns, form.foreignKeyColumn).map((name) => (
-                  <option key={name} value={name}>{name}</option>
-                ))}
-              </select>
+                onChange={(name) => change({ foreignKeyColumn: name })}
+                emptyLabel="選択してください"
+                className="min-h-10"
+              />
             </div>
           </div>
           {fkIncomplete && (

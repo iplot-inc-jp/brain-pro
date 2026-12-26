@@ -48,6 +48,11 @@ describe('会社設定', () => {
     expect(screen.getByText('A社')).toBeInTheDocument()
   })
 
+  it('CRM受信箱への入口がある', async () => {
+    render(<CompanySettingsPage />)
+    expect(await screen.findByRole('link', { name: 'CRM受信箱' })).toHaveAttribute('href', '/dashboard/companies/o1/crm-inbox')
+  })
+
   it('登録済みの人のパスワードは変更できず、招待中の人だけ設定できる', async () => {
     render(<CompanySettingsPage />)
     const buttons = await screen.findAllByRole('button', { name: 'パスワードを設定' })

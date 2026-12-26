@@ -241,7 +241,7 @@ export class MeetingOccurrenceByIdController {
   async patch(@CurrentUser() user: CurrentUserPayload, @Param('id') id: string, @Body() dto: PatchMeetingOccurrenceDto) {
     const { projectId } = await this.assertAccess(id, user, 'edit');
     if (dto.meetingId) await this.assertMeetingInProject(dto.meetingId, projectId);
-    const row = await this.prisma.meetingOccurrence.update({
+    const update = this.prisma.meetingOccurrence.update({
       where: { id },
       data: {
         ...(dto.title !== undefined ? { title: dto.title } : {}),
@@ -255,6 +255,15 @@ export class MeetingOccurrenceByIdController {
         ...(dto.order !== undefined ? { order: dto.order } : {}),
       },
     });
+    if (dto.meetingId === undefined) return toResponse((await update) as OccRow);
+    // この回の資料は同じ会議のものでなければならないので、会議を変えたら一緒に移す（会議から外したら回との紐づけを外す）
+    const [row] = await this.prisma.$transaction([
+      update,
+      this.prisma.meetingDocument.updateMany({
+        where: { occurrenceId: id },
+        data: dto.meetingId ? { meetingId: dto.meetingId } : { occurrenceId: null },
+      }),
+    ]);
     return toResponse(row as OccRow);
   }
 

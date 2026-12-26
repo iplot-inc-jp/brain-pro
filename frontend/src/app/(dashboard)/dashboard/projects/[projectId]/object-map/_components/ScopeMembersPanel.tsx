@@ -31,7 +31,8 @@ export function ScopeMembersPanel({
   selectedObjectId,
   onFocusObject,
 }: ScopeMembersPanelProps) {
-  const [open, setOpen] = useState(true);
+  // 幅の狭い画面では、図を先に見せるため畳んで始める
+  const [open, setOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1024);
   // グループ折りたたみ状態（key 単位。未登録は開いている扱い）
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
@@ -58,10 +59,10 @@ export function ScopeMembersPanel({
         type="button"
         onClick={() => setOpen(true)}
         title="領域一覧を開く"
-        className="flex w-8 shrink-0 flex-col items-center gap-2 rounded-lg border border-gray-200 bg-white py-2 text-gray-500 hover:bg-gray-50"
+        className="flex h-8 w-full shrink-0 items-center justify-center gap-2 border-b border-gray-200 bg-white text-gray-500 hover:bg-gray-50 lg:h-full lg:w-8 lg:flex-col lg:justify-start lg:border-b-0 lg:border-r lg:py-2"
       >
         <PanelLeftOpen className="h-4 w-4" />
-        <span className="[writing-mode:vertical-rl] text-[11px] font-medium tracking-wide text-gray-600">
+        <span className="text-[11px] lg:[writing-mode:vertical-rl] font-medium tracking-wide text-gray-600">
           領域一覧
         </span>
       </button>
@@ -69,15 +70,16 @@ export function ScopeMembersPanel({
   }
 
   return (
-    <div className="flex w-56 shrink-0 flex-col overflow-hidden rounded-lg border border-gray-200 bg-white">
+    <div className="flex max-h-56 w-full shrink-0 flex-col overflow-hidden border-b border-gray-200 bg-white lg:h-full lg:max-h-none lg:w-56 lg:border-b-0 lg:border-r">
       <div className="flex items-center justify-between gap-1 border-b border-gray-200 bg-gray-50 px-2 py-1.5">
         <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
           <Layers className="h-3.5 w-3.5 text-indigo-400" />
-          領域 × 内包オブジェクト
+          領域ごとのオブジェクト
         </span>
         <button
           type="button"
           onClick={() => setOpen(false)}
+          aria-label="領域一覧を閉じる"
           title="閉じる"
           className="rounded p-0.5 text-gray-400 hover:bg-gray-200 hover:text-gray-600"
         >
@@ -122,7 +124,10 @@ export function ScopeMembersPanel({
                         <button
                           key={obj.id}
                           type="button"
-                          onClick={() => onFocusObject(obj.id)}
+                          onClick={() => {
+                            onFocusObject(obj.id);
+                            if (window.innerWidth < 1024) setOpen(false);
+                          }}
                           title={obj.name}
                           className={`flex w-full items-center gap-1.5 px-2 py-1 text-left text-[12px] hover:bg-indigo-50 ${
                             selected ? 'bg-indigo-100 font-medium text-indigo-900' : 'text-gray-700'

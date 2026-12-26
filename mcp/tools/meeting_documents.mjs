@@ -8,6 +8,7 @@
  * ドキュメント種別:
  *   - INTERNAL   : アプリ内のリアルタイム共同編集本文（Liveblocks）。本文はAPIでは保存しない。
  *   - GOOGLE_DOC : 外部 Google ドキュメント等の URL（googleDocUrl）。← Google関係の保存はこちら。
+ *   - FILE       : アップロードしたファイル（attachmentId）。PDF・PowerPoint・Excel などはこちら。
  */
 
 import { z } from 'zod';
@@ -107,20 +108,31 @@ export function registerTools(server, call) {
       'Google関係のもの（Googleドキュメント/スプレッドシート/スライド/Driveファイルのリンク）を保存するときは',
       "kind='GOOGLE_DOC' とし googleDocUrl に共有URL（https://docs.google.com/... もしくは https://drive.google.com/...）を渡す。",
       '中身を読むには、google_share_accounts_get が返すアカウントのどれか1つを、ファイルの共有設定で閲覧者に招待しておく。',
+      "PDF・PowerPoint・Word・Excel・画像などのファイルは kind='FILE' とし、先に file_upload（target=PROJECT）で登録して、",
+      '戻り値の id を attachmentId に渡す（ファイルの名前が題名になる。title で変えられる）。',
       "アプリ内で編集する本文を作るときは kind='INTERNAL'（本文は別途アプリ上で編集）。",
+      '定例の何回目の資料かを残すときは occurrenceId に開催した会議のIDを渡す（どの種類でも使える）。',
     ].join(' '),
     {
       projectId: z.string().describe('プロジェクトID'),
       meetingId: z.string().describe('保存先の会議ID（meeting_list で取得）'),
       kind: z
-        .enum(['INTERNAL', 'GOOGLE_DOC'])
+        .enum(['INTERNAL', 'GOOGLE_DOC', 'FILE'])
         .optional()
-        .describe('種別（既定 INTERNAL）。Googleリンク保存は GOOGLE_DOC'),
+        .describe('種別（既定 INTERNAL）。Googleリンク保存は GOOGLE_DOC、ファイルは FILE'),
       title: z.string().optional().describe('ドキュメントのタイトル'),
       googleDocUrl: z
         .string()
         .optional()
         .describe('GOOGLE_DOC のとき: Googleドキュメント/シート/スライド/Drive の共有URL'),
+      attachmentId: z
+        .string()
+        .optional()
+        .describe('FILE のとき: 登録済みファイルのID（file_upload target=PROJECT の戻り値の id。同じプロジェクトのもの）'),
+      occurrenceId: z
+        .string()
+        .optional()
+        .describe('どの開催回の資料か（meeting_occurrence_list で取得。meetingId と同じ会議の回だけ）'),
     },
     wrap(({ projectId, ...body }) =>
       call('POST', `/projects/${projectId}/meeting-documents`, { body }),
@@ -129,7 +141,7 @@ export function registerTools(server, call) {
 
   server.tool(
     'meeting_document_update',
-    '既存の会議別ドキュメントを更新する（タイトル / GoogleURL / 所属会議 / 並び順）。',
+    '既存の会議別ドキュメントを更新する（タイトル / GoogleURL / 所属会議 / 開催回 / 並び順）。別の会議へ移すと、開催回との紐づけは外れる。',
     {
       id: z.string().describe('会議別ドキュメントID'),
       title: z.string().optional().describe('タイトル'),
@@ -139,6 +151,11 @@ export function registerTools(server, call) {
         .optional()
         .describe('Google URL（null で解除）。GOOGLE_DOC のリンク差し替えに使う'),
       meetingId: z.string().optional().describe('別の会議へ移動する場合の会議ID'),
+      occurrenceId: z
+        .string()
+        .nullable()
+        .optional()
+        .describe('どの開催回の資料か（同じ会議の回だけ。null で外す）'),
       order: z.number().optional().describe('並び順'),
     },
     wrap(({ id, ...body }) => call('PATCH', `/meeting-documents/${id}`, { body })),
@@ -146,7 +163,7 @@ export function registerTools(server, call) {
 
   server.tool(
     'meeting_document_delete',
-    '会議別ドキュメントを削除する。',
+    '会議別ドキュメントを削除する。FILE のときは、ほかで使っていなければファイルも消える（元に戻せない）。',
     {
       id: z.string().describe('会議別ドキュメントID'),
     },
@@ -156,7 +173,7 @@ export function registerTools(server, call) {
   server.tool(
     'meeting_document_get',
     '会議別ドキュメントを1件取得する。GOOGLE_DOC は、取得済みの本文が fetchedContent に入る。' +
-      '空なら meeting_document_fetch で読み込む。',
+      '空なら meeting_document_fetch で読み込む。FILE は file にファイル名と attachmentId が入る（保存は file_download）。',
     {
       id: z.string().describe('会議別ドキュメントID'),
     },
@@ -185,11 +202,24 @@ export function registerTools(server, call) {
   server.tool(
     'google_share_accounts_get',
     'Google のドキュメント・スプレッドシート・スライドを読めるように、共有設定で閲覧者に招待するアカウントを取得する。' +
-      'どれか1つを招待すればよい。SERVICE_ACCOUNT=全プロジェクト共通のシステム用 / ' +
-      'CONNECTED_ACCOUNT=このプロジェクトに接続した Google アカウント。空なら、どちらも設定されていない。',
+      'どれか1つを招待すればよい。SERVICE_ACCOUNT=会社が登録したサービスアカウント（無ければシステム共通のもの） / ' +
+      'CONNECTED_ACCOUNT=このプロジェクトに接続した Google アカウント。' +
+      '空なら、どちらも無い（会社の管理者が、画面でサービスアカウントを登録する）。',
     {
       projectId: z.string().describe('プロジェクトID'),
     },
     wrap(({ projectId }) => call('GET', `/projects/${projectId}/google-share-accounts`)),
+  );
+
+  server.tool(
+    'google_url_check',
+    'Google のファイルかフォルダの URL を読めるか確かめる（外部へ通信する。何も保存しない）。' +
+      '読めなければ reason と、次にすることを返す: BAD_URL=Google の URL ではない / NO_ACCOUNT=読むアカウントが無い / ' +
+      'NOT_SHARED=共有されていない / API_DISABLED=Google Cloud で API が無効 / ERROR=そのほか。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+      url: z.string().describe('Google のファイルかフォルダの URL'),
+    },
+    wrap(({ projectId, url }) => call('POST', `/projects/${projectId}/google-check`, { body: { url } })),
   );
 }

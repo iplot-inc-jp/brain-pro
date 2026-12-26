@@ -10,6 +10,8 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { AlarmClock, ClipboardPaste, FileSpreadsheet, Loader2, Mail, Plus, Search, X } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
+import { PickField } from '@/components/ui/pick-field';
+import { textOptions } from '@/lib/pick-options';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
 import { useReadOnly } from '@/components/read-only-context';
@@ -235,10 +237,7 @@ export default function InquiriesPage() {
               className={cn(selectClass, 'w-full pl-8')}
             />
           </div>
-          <select value={filter.person ?? ''} onChange={(e) => setFilter({ person: e.target.value || null })} aria-label="相手で絞る" className={selectClass}>
-            <option value="">相手：すべて</option>
-            {people.map((p) => <option key={p} value={p}>{p}</option>)}
-          </select>
+          <PickField label="絞り込む相手" options={textOptions(people)} value={filter.person ?? ''} onChange={(person) => setFilter({ person: person || null })} emptyLabel="相手：すべて" className="w-auto max-w-[14rem]" />
           <select value={filter.priority} onChange={(e) => setFilter({ priority: e.target.value as InquiryPriority | '' })} aria-label="優先度で絞る" className={selectClass}>
             <option value="">優先度：すべて</option>
             {(Object.keys(PRIORITY_META) as InquiryPriority[]).map((p) => <option key={p} value={p}>{PRIORITY_META[p].label}</option>)}
@@ -347,10 +346,6 @@ export default function InquiriesPage() {
         </div>
       )}
 
-      <datalist id="inquiry-departments">{uniq(rows.map((r) => r.department)).map((v) => <option key={v} value={v} />)}</datalist>
-      <datalist id="inquiry-people">{uniq([...rows.map((r) => r.person), ...stakeholders.map((s) => s.name)]).map((v) => <option key={v} value={v} />)}</datalist>
-      <datalist id="inquiry-categories">{uniq(rows.map((r) => r.category)).map((v) => <option key={v} value={v} />)}</datalist>
-
       {dialog?.type === 'edit' && (
         <InquiryDialog
           projectId={projectId}
@@ -358,6 +353,11 @@ export default function InquiriesPage() {
           defaultKind={filter.kind || 'QUESTION'}
           meetings={meetings}
           stakeholders={stakeholders}
+          words={{
+            department: uniq(rows.map((r) => r.department)),
+            person: uniq([...rows.map((r) => r.person), ...stakeholders.map((s) => s.name)]),
+            category: uniq(rows.map((r) => r.category)),
+          }}
           onSaved={(row) => { replaceRow(row); setDialog(null); }}
           onDelete={(row) => void remove(row)}
           onClose={() => setDialog(null)}

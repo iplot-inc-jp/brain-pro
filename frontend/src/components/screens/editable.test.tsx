@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
+import { openPicker } from '@/components/ui/pick-field.fixture'
 import { EditableLines, EditableRows, EditableText, LinkedNames } from './editable'
 
 const columns = [
@@ -92,13 +93,14 @@ describe('LinkedNames', () => {
   it('足す・外すで保存し、同じ名前は二重に足さない', () => {
     const onSave = vi.fn()
     render(<LinkedNames {...props} canEdit onSave={onSave} />)
-    const add = (name: string) => {
-      fireEvent.change(screen.getByLabelText('業務フローを足す'), { target: { value: name } })
-      fireEvent.click(screen.getByRole('button', { name: '足す' }))
-    }
-    add('受注登録')
+    const picker = openPicker('足す業務フロー')
+    expect(picker.getByRole('option', { name: '受注登録' })).toBeDisabled()
+    const search = picker.getByRole('combobox')
+    fireEvent.change(search, { target: { value: '未作成の流れ' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
     expect(onSave).not.toHaveBeenCalled()
-    add('出荷')
+    fireEvent.change(openPicker('足す業務フロー').getByRole('combobox'), { target: { value: '出荷' } })
+    fireEvent.click(screen.getByRole('option', { name: /出荷/ }))
     expect(onSave).toHaveBeenCalledWith(['受注登録', '未作成の流れ', '出荷'])
     fireEvent.click(screen.getByLabelText('業務フローから「未作成の流れ」を外す'))
     expect(onSave).toHaveBeenLastCalledWith(['受注登録'])

@@ -22,7 +22,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { TaskViewNav } from '@/components/tasks/TaskViewNav';
 import { PageHeader } from '@/components/ui/page-header';
+import { PickField } from '@/components/ui/pick-field';
+import { textOptions } from '@/lib/pick-options';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import {
   Loader2,
@@ -208,8 +211,8 @@ export default function AgileBoardPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="アジャイル（エピックボード）"
-        description="エピックごとに配下のストーリー／タスクをツリーで俯瞰し、ストーリーポイント合計と進捗を確認します"
+        title="アジャイル（エピック別）"
+        description="エピックごとに、ストーリーとタスクの進み具合を見ます。"
         help="issueType=EPIC のタスクをグループにし、配下（同じエピックに属する）のストーリー・タスク・サブタスク・バグをツリー表示します。スプリント・種別でフィルタでき、エピックごとに SP 合計と状態別の進捗を集計します。エピック未割当のタスクは「エピック未割当」にまとまります。"
         backHref={`/dashboard/projects/${projectId}`}
         actions={
@@ -223,12 +226,7 @@ export default function AgileBoardPage() {
                 'エピック未割当のタスクは「エピック未割当」グループにまとまります。',
               ]}
             />
-            <Link href="../tasks">
-              <Button variant="outline" className="gap-1.5">
-                <ListChecks className="h-4 w-4" />
-                タスク一覧
-              </Button>
-            </Link>
+            <TaskViewNav projectId={projectId} current="agile" />
           </>
         }
       />
@@ -237,19 +235,14 @@ export default function AgileBoardPage() {
       <Card className="bg-white border-gray-200">
         <CardContent className="p-3">
           <div className="flex flex-wrap items-center gap-2">
-            <Select value={filterSprint} onValueChange={setFilterSprint}>
-              <SelectTrigger className="w-[200px] bg-white border-gray-300 h-10">
-                <SelectValue placeholder="スプリント" />
-              </SelectTrigger>
-              <SelectContent className="bg-white">
-                <SelectItem value={ALL}>すべてのスプリント</SelectItem>
-                {sprintOptions.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <PickField
+              label="絞り込むスプリント"
+              options={textOptions(sprintOptions)}
+              value={filterSprint === ALL ? '' : filterSprint}
+              onChange={(v) => setFilterSprint(v || ALL)}
+              emptyLabel="すべてのスプリント"
+              className="h-10 w-[200px]"
+            />
 
             <Select value={filterIssueType} onValueChange={setFilterIssueType}>
               <SelectTrigger className="w-[170px] bg-white border-gray-300 h-10">

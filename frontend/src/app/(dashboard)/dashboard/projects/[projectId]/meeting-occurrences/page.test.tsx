@@ -19,6 +19,10 @@ vi.mock('@/components/risks/risk-suggest-dialog', () => ({
   RiskSuggestDialog: ({ meeting }: { meeting: { id: string; title: string } }) => <p>{`リスク/${meeting.id}/${meeting.title}`}</p>,
 }));
 
+vi.mock('@/components/meetings/OccurrenceDocuments', () => ({
+  OccurrenceDocuments: ({ occurrenceId, meetingId }: { occurrenceId: string; meetingId: string | null }) => <p>{`資料/${occurrenceId}/${meetingId}`}</p>,
+}));
+
 const openMeeting = async (canEdit: boolean) => {
   render(
     <ReadOnlyProvider value={{ canEdit, level: canEdit ? 'EDIT' : 'VIEW', loading: false }}>
@@ -50,5 +54,23 @@ describe('実会議から決定の記録・タスクを作る', () => {
     await openMeeting(false);
     expect(screen.getByDisplayValue('・締め時間は16時')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /決定の記録にする|タスクにする|リスクを拾う/ })).toBeNull();
+  });
+
+  it('開いた会議の中に、その回の資料を出す', async () => {
+    await openMeeting(true);
+    expect(screen.getByText('資料/m1/null')).toBeTruthy();
+  });
+
+  it('書きかけのまま閉じようとしたら、確かめてから閉じる', async () => {
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await openMeeting(true);
+    fireEvent.change(screen.getByDisplayValue('担当が足りない'), { target: { value: '書きかけ' } });
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(screen.getByDisplayValue('書きかけ')).toBeTruthy();
+    ask.mockReturnValue(true);
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    ask.mockRestore();
   });
 });

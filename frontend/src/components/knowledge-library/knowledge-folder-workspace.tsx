@@ -16,6 +16,8 @@ import { FolderTemplateMenu } from './folder-template-menu'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PickField } from '@/components/ui/pick-field'
+import { treeOptions } from '@/lib/pick-options'
 import {
   collectDescendantFolderIds,
   knowledgeLibraryApi,
@@ -28,6 +30,8 @@ interface KnowledgeFolderWorkspaceProps {
 }
 
 type FolderFilter = 'ALL' | 'UNCLASSIFIED' | string
+
+const ROOT = { value: 'ROOT', label: 'ルート' }
 
 const typeLabels: Record<KnowledgeLibraryResultItem['itemType'], string> = {
   RAG: 'RAG',
@@ -252,7 +256,7 @@ export function KnowledgeFolderWorkspace({ projectId }: KnowledgeFolderWorkspace
   return (
     <div aria-label="フォルダワークスペース" data-layout="three-pane" className="grid min-h-[42rem] border-y border-slate-300 bg-white lg:grid-cols-[15rem_minmax(0,1fr)_19rem]">
       <aside className="hidden border-r border-slate-200 bg-slate-50/80 p-3 lg:block" aria-label="フォルダツリー">
-        <div className="mb-3 px-2 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">Library folders</div>
+        <div className="mb-3 px-2 text-xs font-semibold text-slate-600">棚</div>
         <FolderTree folders={folders} selected={selectedFolder} onSelect={setSelectedFolder} onDropItem={(folderId, item) => void addItemToFolder(folderId, item)} suffix="desktop" />
       </aside>
 
@@ -375,10 +379,7 @@ export function KnowledgeFolderWorkspace({ projectId }: KnowledgeFolderWorkspace
             </div>
             <div>
               <label htmlFor="new-folder-parent" className="mb-1.5 block text-xs font-semibold text-slate-600">作成先</label>
-              <select id="new-folder-parent" value={newFolderParentId} onChange={(event) => setNewFolderParentId(event.target.value)} className="h-9 w-full border border-slate-300 bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
-                <option value="ROOT">ルート</option>
-                {allFolders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
-              </select>
+              <PickField id="new-folder-parent" label="作成先" options={[ROOT, ...treeOptions(allFolders)]} value={newFolderParentId} onChange={setNewFolderParentId} />
             </div>
             <Button type="button" variant="outline" size="sm" className="h-9 w-full" disabled={busy || !newFolderName.trim()} onClick={() => void runMutation(async () => {
               await knowledgeLibraryApi.createFolder(projectId, { name: newFolderName.trim(), parentId: newFolderParentId === 'ROOT' ? null : newFolderParentId })
@@ -395,10 +396,7 @@ export function KnowledgeFolderWorkspace({ projectId }: KnowledgeFolderWorkspace
               </div>
               <div>
                 <label htmlFor="move-folder-parent" className="mb-1.5 block text-xs font-semibold text-slate-600">移動先</label>
-                <select id="move-folder-parent" value={moveParentId} onChange={(event) => setMoveParentId(event.target.value)} className="h-9 w-full border border-slate-300 bg-white px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500">
-                  <option value="ROOT">ルート</option>
-                  {moveTargets.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
-                </select>
+                <PickField id="move-folder-parent" label="移動先" options={[ROOT, ...treeOptions(moveTargets)]} value={moveParentId} onChange={setMoveParentId} />
                 <Button type="button" variant="outline" size="sm" className="mt-2 h-9 w-full" disabled={busy} onClick={() => void runMutation(() => knowledgeLibraryApi.updateFolder(projectId, activeFolder.id, { parentId: moveParentId === 'ROOT' ? null : moveParentId }))}>フォルダを移動</Button>
               </div>
               <Button type="button" variant="ghost" size="sm" className="h-9 w-full text-red-700 hover:bg-red-50 hover:text-red-800" disabled={busy} onClick={() => void runMutation(async () => setDeletePreview(await knowledgeLibraryApi.deletePreview(projectId, activeFolder.id)), 'items')}>

@@ -56,6 +56,53 @@ describe('業務フローの工程の形', () => {
   });
 });
 
+describe('印の多い工程', () => {
+  it('画面・詳細フロー・連携の印があっても、名前の場所をゆずらない', () => {
+    render(
+      <ReactFlowProvider>
+        <ContentNode
+          id="n1"
+          data={
+            {
+              label: '見積を作る',
+              ntype: 'PROCESS',
+              hasChildFlow: true,
+              hasLinks: true,
+              screens: [{ slug: '/quotes', label: '見積の作成と確認', imageUrl: null }],
+            } as never
+          }
+        />
+      </ReactFlowProvider>,
+    );
+    // 縦に並ぶ箱の中で、縮んで消えない
+    expect(screen.getByText('見積を作る')).toHaveClass('shrink-0');
+    // 印は折り返さない（折り返すと高くなり、名前を押し出す）
+    expect(screen.getByText('詳細フロー')).toHaveClass('whitespace-nowrap');
+    expect(screen.getByText('連携')).toHaveClass('whitespace-nowrap');
+  });
+});
+
+describe('印のある工程の長い名前', () => {
+  const show = (label: string, hasChildFlow: boolean) =>
+    render(
+      <ReactFlowProvider>
+        <ContentNode id="n1" data={{ label, ntype: 'PROCESS', hasChildFlow } as never} />
+      </ReactFlowProvider>,
+    );
+
+  it('2行になる名前は、印と合わせて枠に収まるように小さくする', () => {
+    show('STEP5 品質管理・KIKANへの登録', true);
+    expect(screen.getByText('STEP5 品質管理・KIKANへの登録')).toHaveClass('text-xs');
+  });
+
+  it('1行の名前や、印の無い工程は、もとの大きさのまま', () => {
+    show('見積を作る', true);
+    show('STEP5 品質管理・KIKANへの登録', false);
+    expect(screen.getByText('見積を作る')).toHaveClass('text-sm');
+    expect(screen.getByText('STEP5 品質管理・KIKANへの登録')).toHaveClass('text-sm');
+  });
+});
+
 describe('画面の画像を横に並べた工程', () => {
   const shots = [
     { id: 'a', url: 'https://blob/a.png', title: 'S-01 注文一覧' },

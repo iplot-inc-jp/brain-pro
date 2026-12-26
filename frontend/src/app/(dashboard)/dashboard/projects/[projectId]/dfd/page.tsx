@@ -3,20 +3,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
-import { Boxes, ChevronRight, GitBranch, Loader2, Network, Table2, Share2 } from 'lucide-react';
+import { Boxes, GitBranch, Loader2, Network, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { PageHeader } from '@/components/ui/page-header';
+import { CanvasPage, SEGMENTED, segmentClass } from '@/components/ui/canvas-page';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { ShareLinkDialog } from '@/components/share/ShareLinkDialog';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { DfdCanvas } from '@/components/dfd/DfdCanvas';
+import { DfdDeleteDialog, DfdNameDialog, DfdPicker, dfdName } from '@/components/dfd/DfdPicker';
 import { DataFlowTable } from '@/components/dfd/DataFlowTable';
 import { InformationTypeRegistry } from '@/components/dfd/InformationTypeRegistry';
 import {
   dfdApi,
   type DfdDiagram,
+  type DfdSummary,
   type DfdNode as DfdNodeModel,
   type DfdFlow as DfdFlowModel,
   type DfdNodeKind,
@@ -31,21 +33,29 @@ import { ExportImportButton } from '@/components/io/ExportImportButton';
 import { entityJsonIo, type EntityBundle } from '@/lib/io';
 
 /**
- * DFD。?flow= が無ければ第1レベル（プロジェクト全体）、あればその業務フローの第2レベル。
- * - 第1レベル: FUNCTION ノード = 業務フロー群、データフロー = フロー間連携(FlowNodeLink)。
- *   FUNCTION ノードを開くと、同じ画面の第2レベル（?flow=refFlowId）へドリルダウンする。
- * - 第2レベル: FUNCTION ノード = その業務フローのノード。
+ * DFD。1プロジェクトに何枚でも持てる。
+ * - 指定なし: プロジェクト全体。処理 = 業務フロー、矢印 = フロー間の連携。処理を開くと、その業務フローの図へ移る。
+ * - ?flow=: その業務フローの図。処理 = 業務フローの工程。
+ * - ?diagram=: 追加した図。業務フローとは結び付かず、手で描く。
  */
 export default function ProjectDfdPage() {
   const projectId = useParams().projectId as string;
-  const flowId = useSearchParams().get('flow');
+  const query = useSearchParams();
+  const flowId = query.get('flow');
+  const extraId = flowId ? null : query.get('diagram');
   // 図が変わったら状態（図・付箋・表示位置）を作り直す
-  return <DfdView key={flowId ?? 'project'} projectId={projectId} flowId={flowId} />;
+  return <DfdView key={flowId ?? extraId ?? 'project'} projectId={projectId} flowId={flowId} extraId={extraId} />;
 }
 
-function DfdView({ projectId, flowId }: { projectId: string; flowId: string | null }) {
+const TABS = [
+  { key: 'diagram', label: '図' },
+  { key: 'table', label: '一覧表' },
+  { key: 'types', label: '情報種別' },
+] as const;
+
+function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: string | null; extraId: string | null }) {
   const router = useRouter();
-  const levelLabel = flowId ? 'DFD（第2レベル）' : 'DFD（第1レベル）';
+  const base = `/dashboard/projects/${projectId}/dfd`;
   const { toast } = useToast();
   const { canEdit } = useReadOnly();
   // 閲覧専用時に編集系コールバックを無効化（DfdCanvas は全て ?. 呼び）。
@@ -55,7 +65,9 @@ function DfdView({ projectId, flowId }: { projectId: string; flowId: string | nu
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [view, setView] = useState<'diagram' | 'table'>('diagram');
+  const [view, setView] = useState<(typeof TABS)[number]['key']>('diagram')
+  const [diagrams, setDiagrams] = useState<DfdSummary[]>([]);
+  const [dialog, setDialog] = useState<'create' | 'rename' | 'delete' | null>(null);
   const [informationTypes, setInformationTypes] = useState<InformationType[]>([]);
   // オブジェクト（共通マスタ）一覧。DATA_STORE ノードの紐づけセレクタ・バッジに使う。
   const [dataObjects, setDataObjects] = useState<DataObjectDto[]>([]);
@@ -65,9 +77,19 @@ function DfdView({ projectId, flowId }: { projectId: string; flowId: string | nu
   const [integrating, setIntegrating] = useState(false);
 
   const fetchDiagram = useCallback(
-    () => (flowId ? dfdApi.getByFlow(flowId) : dfdApi.getByProject(projectId)),
-    [flowId, projectId],
+    () =>
+      flowId ? dfdApi.getByFlow(flowId) : extraId ? dfdApi.getById(extraId) : dfdApi.getByProject(projectId),
+    [flowId, extraId, projectId],
   );
+
+  // 図の一覧。取れなくても、いまの図は表示できる
+  const loadDiagrams = useCallback(async () => {
+    try {
+      setDiagrams(await dfdApi.list(projectId));
+    } catch (err) {
+      console.error('Failed to fetch DFD list:', err);
+    }
+  }, [projectId]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,9 +114,10 @@ function DfdView({ projectId, flowId }: { projectId: string; flowId: string | nu
   }, [projectId]);
 
   useEffect(() => {
-    void load();
+    // 全体の図は、開いたときに無ければ作られる。一覧はそのあとに読む
+    void load().then(loadDiagrams);
     void loadDataObjects();
-  }, [load, loadDataObjects]);
+  }, [load, loadDiagrams, loadDataObjects]);
 
   // 注釈（付箋・メモ）一覧を取得（GET /dfd-diagrams/:diagramId/annotations）。
   // 取得失敗はDFD描画の致命ではない（付箋が出ないだけ）。
@@ -371,233 +394,250 @@ function DfdView({ projectId, flowId }: { projectId: string; flowId: string | nu
   // FUNCTION ノード → 第2レベル（その業務フローのDFD）へドリルダウン
   const handleFunctionOpen = useCallback(
     (refFlowId: string) => {
-      router.push(`/dashboard/projects/${projectId}/dfd?flow=${encodeURIComponent(refFlowId)}`);
+      router.push(`${base}?flow=${encodeURIComponent(refFlowId)}`);
     },
-    [projectId, router],
+    [base, router],
   );
 
   const isEmpty = !diagram || diagram.nodes.length === 0;
+  const summary = diagrams.find((d) => d.id === diagram?.id);
+  const name = diagram ? dfdName(summary ?? diagram) : flowId || extraId ? 'DFD' : 'プロジェクト全体';
+  // 全体の図と業務フローの図は、中身が空なら「業務フローから作る」を先に見せる
+  const needsGenerate = isEmpty && !extraId;
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title={levelLabel}
-        description={
-          flowId
-            ? '1つの業務フローのデータフロー図。フローの作業を「処理（FUNCTION）」として、データの受け渡しと置き場所を可視化します。'
-            : 'プロジェクト全体のデータフロー図。業務フローを「処理（FUNCTION）」として、フロー間の連携をデータフローで可視化します。'
-        }
-        help={
-          flowId
-            ? '第2レベルDFDは、1つの業務フローの作業を処理として描き、外部実体・オブジェクトとのデータの受け渡しを示します。「プロジェクト全体のDFD」で第1レベルへ戻ります。'
-            : '第1レベルDFDは、プロジェクトの各業務フローを1つの処理として描き、フロー間の入出力連携（FlowNodeLink）をデータフローとして示します。FUNCTIONノードを開くと、その業務フロー単体のDFD（第2レベル）へドリルダウンできます。'
-        }
-        backHref={`/dashboard/projects/${projectId}`}
-        backLabel="プロジェクトへ戻る"
-        actions={
-          <>
-            <HowToPanel
-              title={flowId ? '第2レベルDFDの使い方' : '第1レベルDFDの使い方'}
-              steps={
-                flowId
-                  ? [
-                      '「再生成」で、この業務フローのノードをFUNCTIONノードとして自動生成します（手動追加・位置は保持）。',
-                      '「外部実体」「オブジェクト」を追加し、4辺の点をドラッグしてデータの流れをつなぎます。',
-                      '矢印をダブルクリックすると、流れるデータの名前を書けます。矢印を選ぶと、情報種別を選べます。',
-                      '「プロジェクト全体のDFD」で第1レベルへ、「業務フローを開く」で元の業務フローへ移ります。',
-                    ]
-                  : [
-                      '「再生成」で、プロジェクトの業務フローをFUNCTIONノードとして自動生成します（手動追加・位置は保持）。',
-                      'フロー間のデータ連携（クロスフローリンク）は、源泉フロー → 宛先フローのデータフローとして描かれます。',
-                      'FUNCTIONノードをダブルクリック（または選んで「このフローを開く」）すると、その業務フロー単体のDFD（第2レベル）を同じ画面で開きます。',
-                      '「図 / 一覧表」を切り替えて、データフロー一覧表でも確認できます。PNG出力で図を画像として保存できます。',
-                    ]
-              }
+    <CanvasPage
+      title={
+        <>
+          <span className="shrink-0 text-gray-500">DFD</span>
+          <DfdPicker
+            current={name}
+            currentId={diagram?.id ?? null}
+            diagrams={diagrams}
+            onSelect={(d) =>
+              router.push(
+                d.kind === 'MAIN' ? base : d.kind === 'FLOW' ? `${base}?flow=${d.flowId}` : `${base}?diagram=${d.id}`,
+              )
+            }
+          />
+        </>
+      }
+      help={
+        flowId
+          ? '1つの業務フローの作業を「処理」として描き、社外・他部署やオブジェクトとのデータの受け渡しを表します。'
+          : extraId
+            ? '自由に描けるDFDです。業務の範囲やシステムごとに分けて、何枚でも作れます。'
+            : 'プロジェクトの業務フローを「処理」として並べ、フロー間のデータの受け渡しを1枚で見渡す図です。処理をダブルクリックすると、その業務フローの図へ移ります。'
+      }
+      backHref={flowId || extraId ? base : `/dashboard/projects/${projectId}`}
+      backLabel={flowId || extraId ? 'プロジェクト全体のDFD' : 'プロジェクトへ戻る'}
+      tabs={
+        <div role="group" aria-label="表示の切り替え" className={SEGMENTED}>
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={view === tab.key}
+              onClick={() => setView(tab.key)}
+              className={segmentClass(view === tab.key)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      }
+      actions={
+        <>
+          {flowId && (
+            <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-xs text-gray-600">
+              <Link href={`/dashboard/projects/${projectId}/flows/${flowId}`} aria-label="業務フローを開く" title="業務フローを開く">
+                <GitBranch className="h-4 w-4" />
+                <span className="ml-1 hidden sm:inline">業務フローを開く</span>
+              </Link>
+            </Button>
+          )}
+          {canEdit && (
+            <Button size="sm" onClick={() => setDialog('create')} className="h-8 bg-blue-600 px-2.5 text-xs hover:bg-blue-700">
+              <Plus className="mr-1 h-4 w-4" />
+              新しいDFD
+            </Button>
+          )}
+          {canEdit && !extraId && (
+            <HeaderMenuAction
+              label="業務フローから作り直す"
+              hint="手で足したものと位置は残ります"
+              icon={RotateCw}
+              disabled={busy || loading}
+              onSelect={() => void handleRegenerate()}
             />
-            <ManualButton feature="dfd" />
-            {diagram && (
-              <ShareLinkDialog
-                projectId={projectId}
-                kind="DFD"
-                targetId={diagram.id}
-                viewerPath="/share/dfd"
-                canEdit={canEdit}
-                buttonSize="sm"
-              />
-            )}
-            <ExportImportButton
-              label={levelLabel}
-              fileBaseName={flowId ? 'dfd-level2' : 'dfd-level1'}
-              size="sm"
+          )}
+          {canEdit && extraId && diagram && (
+            <>
+              <HeaderMenuAction label="図の名前を変える" icon={Pencil} onSelect={() => setDialog('rename')} />
+              <HeaderMenuAction label="この図を削除" icon={Trash2} order={90} onSelect={() => setDialog('delete')} />
+            </>
+          )}
+          <HowToPanel
+            title="DFDの使い方"
+            steps={[
+              '左上の図の名前を押すと、このプロジェクトのDFDを切り替えられます。「新しいDFD」で何枚でも増やせます。',
+              '上の帯の「処理」「外部実体」「オブジェクト」で要素を足し、4辺の点をドラッグしてデータの流れをつなぎます。',
+              '矢印をダブルクリックすると、流れるデータの名前を書けます。矢印を選ぶと、情報種別を選べます。',
+              '全体の図では、処理をダブルクリックすると、その業務フローの図へ移ります。',
+              '業務フローを直したあとは、「…」の「業務フローから作り直す」で図に反映します。',
+              '「一覧表」でデータの流れを表で確認できます。情報種別は「情報種別」で編集します。',
+              '「…」から、画像での保存・共有・書き出しができます。',
+            ]}
+          />
+          <ManualButton feature="dfd" />
+          {diagram && (
+            <ShareLinkDialog
+              projectId={projectId}
+              kind="DFD"
+              targetId={diagram.id}
+              viewerPath="/share/dfd"
               canEdit={canEdit}
-              withModeChoice={false}
-              importHint={`選択した JSON でこの${flowId ? '第2' : '第1'}レベルDFDの中身（ノード・データフロー）を丸ごと置き換えます。JSON に無いノードは、手動で追加したものも自動生成したものも削除されます。機能ノードの ${flowId ? 'refNodeId（業務フローのノードへのリンク）' : 'refFlowId（業務フローへのリンク）'}は自動生成で同じノードを見つけるために使うので、書き換えないでください。このプロジェクトに無い業務フローへのリンクは外して取り込みます。`}
-              getExport={() =>
-                flowId ? entityJsonIo.exportFlowDfd(flowId) : entityJsonIo.exportProjectDfd(projectId)
-              }
-              onImport={(parsed) =>
-                flowId
-                  ? entityJsonIo.importFlowDfd(flowId, parsed as EntityBundle)
-                  : entityJsonIo.importProjectDfd(projectId, parsed as EntityBundle)
-              }
-              onDone={() => void load()}
+              buttonSize="sm"
             />
-          </>
-        }
-      />
-
-      {flowId && (
-        <nav aria-label="DFDの階層" className="flex flex-wrap items-center gap-1.5 text-sm text-gray-500">
-          <Link
-            href={`/dashboard/projects/${projectId}/dfd`}
-            className="inline-flex items-center gap-1 text-blue-600 hover:underline"
-          >
-            <Share2 className="h-4 w-4" />
-            プロジェクト全体のDFD
-          </Link>
-          <ChevronRight className="h-4 w-4 text-gray-400" />
-          <span className="font-medium text-gray-700">{diagram?.title}</span>
-          <Link
-            href={`/dashboard/projects/${projectId}/flows/${flowId}`}
-            className="ml-2 inline-flex items-center gap-1 text-blue-600 hover:underline"
-          >
-            <GitBranch className="h-4 w-4" />
-            業務フローを開く
-          </Link>
-        </nav>
-      )}
-
-      <div className="flex items-start gap-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3">
-        <Share2 className="mt-0.5 h-5 w-5 shrink-0 text-indigo-600" />
-        <p className="text-sm text-indigo-800">
-          {flowId
-            ? 'この業務フローの作業を「処理（FUNCTION）」として並べ、外部実体やオブジェクトとのデータの受け渡しを表します。'
-            : 'プロジェクトの業務フロー群を「処理（FUNCTION）」として並べ、フロー間の連携をデータフローとして俯瞰します。各FUNCTIONをダブルクリックすると、その業務フロー単体のDFD（第2レベル）に潜れます。'}
-        </p>
-      </div>
-
-      {loading && !diagram ? (
-        // スピナーは初回ロード（diagram 未取得）のみ。リフェッチ(loading=true でも diagram あり)
-        // では DfdCanvas をアンマウントしない＝再マウント時の fitView で拡大率が戻るのを防ぐ。
-        <div className="flex items-center justify-center py-16">
+          )}
+          <ExportImportButton
+            label={`DFD（${name}）`}
+            fileBaseName={flowId ? 'dfd-flow' : extraId ? 'dfd-extra' : 'dfd-project'}
+            size="sm"
+            canEdit={canEdit}
+            withModeChoice={false}
+            importHint={`選択した JSON でこの図の中身（ノード・データフロー）を丸ごと置き換えます。JSON に無いノードは、手動で追加したものも自動生成したものも削除されます。機能ノードの ${flowId ? 'refNodeId（業務フローのノードへのリンク）' : 'refFlowId（業務フローへのリンク）'}は自動生成で同じノードを見つけるために使うので、書き換えないでください。このプロジェクトに無い業務フローへのリンクは外して取り込みます。`}
+            getExport={() =>
+              flowId
+                ? entityJsonIo.exportFlowDfd(flowId)
+                : extraId
+                  ? entityJsonIo.exportDfdDiagram(extraId)
+                  : entityJsonIo.exportProjectDfd(projectId)
+            }
+            onImport={(parsed) =>
+              flowId
+                ? entityJsonIo.importFlowDfd(flowId, parsed as EntityBundle)
+                : extraId
+                  ? entityJsonIo.importDfdDiagram(extraId, parsed as EntityBundle)
+                  : entityJsonIo.importProjectDfd(projectId, parsed as EntityBundle)
+            }
+            onDone={() => void load()}
+          />
+        </>
+      }
+      notice={
+        // 未統合データストア: オブジェクト（共通マスタ）に統合して名前を一元管理する
+        canEdit && diagram && diagram.unlinkedDataStoreCount > 0 ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
+            <Boxes className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              データストア {diagram.unlinkedDataStoreCount}件が、オブジェクトに登録されていません。統合すると、オブジェクトマップ・ER図と名前がそろいます。
+            </span>
+            <Button
+              size="sm"
+              onClick={handleIntegrateDataStores}
+              disabled={integrating}
+              className="h-7 bg-amber-600 px-2 text-xs text-white hover:bg-amber-700"
+            >
+              {integrating && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+              オブジェクトに統合
+            </Button>
+          </div>
+        ) : null
+      }
+    >
+      {view === 'types' ? (
+        <div className="h-full overflow-y-auto p-4">
+          <EditGate dim={false}>
+            <InformationTypeRegistry projectId={projectId} onInformationTypesChange={setInformationTypes} />
+          </EditGate>
+        </div>
+      ) : loading && !diagram ? (
+        // スピナーは初回ロード（diagram 未取得）のみ。リフェッチでは DfdCanvas を残し、拡大率を保つ
+        <div className="flex h-full items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
         </div>
       ) : error ? (
-        <Card className="bg-white border-red-200">
-          <CardContent className="py-8 text-center space-y-3">
-            <p className="text-red-600">{error}</p>
-            <Button variant="outline" onClick={() => void load()}>
-              再読み込み
-            </Button>
-          </CardContent>
-        </Card>
-      ) : isEmpty ? (
-        <Card className="bg-white border-gray-200">
-          <CardContent className="py-12 text-center space-y-3">
-            <p className="text-gray-500">
-              {levelLabel}はまだ生成されていません。{canEdit ? `「DFDを生成」で${flowId ? 'この業務フローのノード' : 'プロジェクトの業務フロー'}から自動生成します。` : '編集権限がないため生成できません。'}
-            </p>
-            {canEdit && (
+        <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <p className="text-red-600">{error}</p>
+          <Button variant="outline" onClick={() => void load()}>
+            再読み込み
+          </Button>
+        </div>
+      ) : needsGenerate ? (
+        <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+          <p className="text-gray-600">
+            {flowId ? 'この業務フロー' : 'プロジェクト全体'}のDFDは、まだありません。
+            {!canEdit && '編集できる人に作成を依頼してください。'}
+          </p>
+          {canEdit && (
             <Button onClick={handleRegenerate} disabled={busy}>
-              {busy ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Network className="mr-2 h-4 w-4" />
-              )}
-              DFDを生成
+              {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Network className="mr-2 h-4 w-4" />}
+              業務フローから作る
             </Button>
-            )}
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          {/* 未統合データストアのバナー: オブジェクト（共通マスタ）に統合して名前を一元管理する */}
-          {diagram && diagram.unlinkedDataStoreCount > 0 && (
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
-              <Boxes className="h-5 w-5 shrink-0 text-amber-600" />
-              <p className="min-w-[200px] flex-1 text-sm text-amber-800">
-                未統合のデータストアが {diagram.unlinkedDataStoreCount} 件あります。
-                オブジェクト（共通マスタ）に統合すると、オブジェクトマップ・ER図と名前が同期されます。
-              </p>
-              {canEdit && (
-              <Button
-                size="sm"
-                onClick={handleIntegrateDataStores}
-                disabled={integrating}
-                className="bg-amber-600 text-white hover:bg-amber-700"
-              >
-                {integrating ? (
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                ) : (
-                  <Boxes className="mr-1.5 h-4 w-4" />
-                )}
-                オブジェクトに統合
-              </Button>
-              )}
-            </div>
           )}
+        </div>
+      ) : view === 'diagram' && diagram ? (
+        <DfdCanvas
+          diagram={diagram}
+          projectId={projectId}
+          informationTypes={informationTypes}
+          dataObjects={dataObjects}
+          onAddNode={ro(handleAddNode)}
+          onUpdateNode={ro(handleUpdateNode)}
+          onDeleteNode={ro(handleDeleteNode)}
+          onAddFlow={ro(handleAddFlow)}
+          onUpdateFlow={ro(handleUpdateFlow)}
+          onReconnectFlow={ro(handleReconnectFlow)}
+          onDeleteFlow={ro(handleDeleteFlow)}
+          onSavePositions={ro(handleSavePositions)}
+          onRegenerate={extraId ? undefined : ro(handleRegenerate)}
+          onFunctionOpen={flowId ? undefined : handleFunctionOpen}
+          annotations={annotations}
+          onAddAnnotation={ro(handleAddAnnotation)}
+          onUpdateAnnotation={ro(handleUpdateAnnotation)}
+          onDeleteAnnotation={ro(handleDeleteAnnotation)}
+        />
+      ) : diagram ? (
+        <div className="h-full overflow-y-auto p-4">
+          <DataFlowTable diagram={diagram} informationTypes={informationTypes} />
+        </div>
+      ) : null}
 
-          {/* 図 / 一覧表 サブ切替 */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setView('diagram')}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                view === 'diagram'
-                  ? 'border-blue-600 bg-blue-50 text-blue-700'
-                  : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-              }`}
-            >
-              <Network className="h-4 w-4" />図
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('table')}
-              className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition-colors ${
-                view === 'table'
-                  ? 'border-blue-600 bg-blue-50 text-blue-700'
-                  : 'border-gray-200 text-gray-500 hover:bg-gray-50'
-              }`}
-            >
-              <Table2 className="h-4 w-4" />一覧表
-            </button>
-          </div>
-
-          {view === 'diagram' && diagram ? (
-            <div className="h-[calc(100vh-320px)] overflow-hidden rounded-lg border border-gray-200">
-              <DfdCanvas
-                diagram={diagram}
-                projectId={projectId}
-                informationTypes={informationTypes}
-                dataObjects={dataObjects}
-                onAddNode={ro(handleAddNode)}
-                onUpdateNode={ro(handleUpdateNode)}
-                onDeleteNode={ro(handleDeleteNode)}
-                onAddFlow={ro(handleAddFlow)}
-                onUpdateFlow={ro(handleUpdateFlow)}
-                onReconnectFlow={ro(handleReconnectFlow)}
-                onDeleteFlow={ro(handleDeleteFlow)}
-                onSavePositions={ro(handleSavePositions)}
-                onRegenerate={ro(handleRegenerate)}
-                onFunctionOpen={flowId ? undefined : handleFunctionOpen}
-                annotations={annotations}
-                onAddAnnotation={ro(handleAddAnnotation)}
-                onUpdateAnnotation={ro(handleUpdateAnnotation)}
-                onDeleteAnnotation={ro(handleDeleteAnnotation)}
-              />
-            </div>
-          ) : diagram ? (
-            <DataFlowTable diagram={diagram} informationTypes={informationTypes} />
-          ) : null}
-        </>
+      {dialog === 'create' && (
+        <DfdNameDialog
+          mode="create"
+          copyable={!isEmpty}
+          onClose={() => setDialog(null)}
+          onSubmit={async (title, copy) => {
+            const created = await dfdApi.create(projectId, { title, ...(copy && diagram ? { copyFromId: diagram.id } : {}) });
+            router.push(`${base}?diagram=${created.id}`);
+          }}
+        />
       )}
-
-      {/* 情報種別レジストリ（プロジェクト単位。DFDの有無に関わらず常時表示） */}
-      {!loading && !error && (
-        <EditGate dim={false}>
-          <InformationTypeRegistry projectId={projectId} onInformationTypesChange={setInformationTypes} />
-        </EditGate>
+      {dialog === 'rename' && diagram && (
+        <DfdNameDialog
+          mode="rename"
+          initialTitle={diagram.title ?? ''}
+          onClose={() => setDialog(null)}
+          onSubmit={async (title) => {
+            await dfdApi.rename(diagram.id, title);
+            setDiagram((prev) => (prev ? { ...prev, title } : prev));
+            await loadDiagrams();
+          }}
+        />
       )}
-    </div>
+      {dialog === 'delete' && diagram && (
+        <DfdDeleteDialog
+          name={name}
+          nodeCount={diagram.nodes.length}
+          onClose={() => setDialog(null)}
+          onSubmit={async () => {
+            await dfdApi.remove(diagram.id);
+            router.push(base);
+          }}
+        />
+      )}
+    </CanvasPage>
   );
 }

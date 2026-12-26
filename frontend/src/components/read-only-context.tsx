@@ -37,7 +37,7 @@ export function ReadOnlyBanner() {
   const { canEdit, loading } = useReadOnly()
   if (loading || canEdit) return null
   return (
-    <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+    <div data-read-only-banner className="mb-4 flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
       <Lock className="h-4 w-4 flex-shrink-0" />
       <span>
         閲覧専用（このプロジェクトの編集権限がありません。管理者に編集権限を依頼してください）

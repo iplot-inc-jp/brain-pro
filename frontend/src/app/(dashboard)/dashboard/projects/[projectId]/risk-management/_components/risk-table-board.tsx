@@ -15,8 +15,10 @@ import { RiskQuestionDialog } from '@/components/risks/risk-question-dialog';
 import { RiskReviewDialog } from '@/components/risks/risk-review-dialog';
 import { RiskSize } from '@/components/risks/risk-size';
 import { RiskSuggestDialog } from '@/components/risks/risk-suggest-dialog';
+import { PickField, type PickOption } from '@/components/ui/pick-field';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { SubProjectPicker, collectSubProjectDescendants } from '@/components/ui/sub-project-picker';
+import { namedOptions, stakeholderOptions } from '@/lib/pick-options';
 import { riskAttention, deadlineSortValue, deadlineUrgency, hasBlank, needsReview, riskPlan, type RiskAttention } from '@/lib/risk-view';
 import {
   RISK_LIFECYCLES,
@@ -214,7 +216,7 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
   const failed = data.error ?? error;
   const filtered = JSON.stringify(filter) !== JSON.stringify(NO_FILTER);
   const pick = (
-    key: 'lifecycle' | 'category' | 'type' | 'riskType' | 'owner',
+    key: 'lifecycle' | 'type' | 'riskType',
     label: string,
     options: { value: string; label: string }[],
     none?: string,
@@ -236,6 +238,20 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
           </option>
         ))}
       </select>
+    </label>
+  );
+  /** プロジェクトの資料から選ぶ絞り込み。検索できる */
+  const search = (key: 'category' | 'owner', label: string, options: PickOption[], none: string) => (
+    <label className="block text-xs text-gray-500">
+      {label}
+      <PickField
+        label={label}
+        options={[{ value: NONE, label: none }, ...options]}
+        value={filter[key]}
+        onChange={(value) => setFilter({ ...filter, [key]: value })}
+        emptyLabel="すべて"
+        className={`mt-0.5 h-9 w-auto max-w-[14rem] ${filter[key] ? 'border-blue-300 bg-blue-50 text-blue-800' : ''}`}
+      />
     </label>
   );
 
@@ -337,13 +353,13 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
               />
             </label>
             {pick('lifecycle', '状態', RISK_LIFECYCLES.map((v) => ({ value: v, label: riskLifecycleMeta[v].label })))}
-            {pick('category', '種別', categories.map((c) => ({ value: c.id, label: c.name })), '（未分類）')}
+            {search('category', '種別', namedOptions(categories), '（未分類）')}
             <details className="group">
               <summary className="flex h-9 cursor-pointer items-center rounded-md px-2 text-sm text-blue-700 hover:bg-blue-50">
                 くわしく絞り込む
               </summary>
               <div className="mt-1 flex flex-wrap items-end gap-2">
-                {pick('owner', '担当', stakeholders.map((s) => ({ value: s.id, label: s.name })), '（まだ決めていない）')}
+                {search('owner', '担当', stakeholderOptions(stakeholders), '（まだ決めていない）')}
                 <label className="block text-xs text-gray-500">
                   領域（親を選ぶと、その下も含む）
                   <SubProjectPicker

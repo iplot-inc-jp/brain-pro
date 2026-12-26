@@ -5,7 +5,7 @@
  *
  * - 名前/説明（blurで保存）・色（クリックで保存）の詳細編集
  * - 所属テーブル: 紐づくテーブル一覧（外す= dataObjectId:null）＋
- *   プロジェクトの全テーブルから select で追加（= LinkTableToObject）
+ *   プロジェクトの全テーブルから選んで追加（= LinkTableToObject）
  * - 紐づくDFDデータストア（読み取り専用チップ）
  * - ER図ページへのリンク
  * - オブジェクト削除
@@ -16,11 +16,19 @@ import Link from 'next/link';
 import { X, Table2, Trash2, Database, Share2, ExternalLink, Paperclip } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PickField } from '@/components/ui/pick-field';
 import { Textarea } from '@/components/ui/textarea';
 import type { Table } from '@/lib/api';
 import type { DataObjectDto } from '@/lib/data-objects';
 import { OBJECT_COLORS, objectColor } from './object-map-shared';
 import { NodeInspectorPanel } from '@/components/diagram/NodeInspectorPanel';
+import { EditGate } from '@/components/edit-gate';
+import { PanelResizer } from '@/components/ui/panel-resizer';
+import { useReadOnly } from '@/components/read-only-context';
+
+/** 広い画面では図の右、狭い画面では図の下に並べる（図のズームなどに重ねない） */
+const PANEL =
+  'relative flex h-1/2 w-full shrink-0 flex-col overflow-hidden border-t border-gray-200 bg-white lg:h-full lg:w-[var(--panel-w,20rem)] lg:border-l lg:border-t-0';
 
 export interface ObjectDetailPanelProps {
   object: DataObjectDto;
@@ -46,6 +54,7 @@ export function ObjectDetailPanel({
   onDelete,
   onLinkTable,
 }: ObjectDetailPanelProps) {
+  const { canEdit } = useReadOnly();
   const [name, setName] = useState(object.name);
   const [description, setDescription] = useState(object.description ?? '');
   const [showInspector, setShowInspector] = useState(false);
@@ -79,7 +88,8 @@ export function ObjectDetailPanel({
   // NodeInspectorPanel を表示中はそちらを優先表示（同一エリアで衝突しないようにトグル）
   if (showInspector) {
     return (
-      <div className="flex h-full w-80 shrink-0 flex-col rounded-lg border border-gray-200 bg-white overflow-hidden">
+      <aside aria-label="オブジェクトの詳細" className={PANEL}>
+      <PanelResizer />
         <NodeInspectorPanel
           projectId={projectId}
           nodeKind="DATA_OBJECT"
@@ -87,12 +97,13 @@ export function ObjectDetailPanel({
           nodeLabel={object.name}
           onClose={() => setShowInspector(false)}
         />
-      </div>
+      </aside>
     );
   }
 
   return (
-    <div className="flex h-full w-80 shrink-0 flex-col overflow-y-auto rounded-lg border border-gray-200 bg-white">
+    <aside aria-label="オブジェクトの詳細" className={PANEL}>
+      <PanelResizer />
       {/* ヘッダー */}
       <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -103,18 +114,21 @@ export function ObjectDetailPanel({
           <button
             type="button"
             className="rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+            aria-label="添付・ナレッジグラフを開く"
             title="添付・ナレッジグラフを開く"
             onClick={() => setShowInspector(true)}
           >
             <Paperclip className="h-4 w-4" />
           </button>
-          <button type="button" className="text-gray-400 hover:text-gray-600" onClick={onClose}>
+          <button type="button" aria-label="詳細を閉じる" title="閉じる" className="text-gray-400 hover:text-gray-600" onClick={onClose}>
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      <div className="flex-1 space-y-4 px-4 py-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <EditGate dim={false}>
+      <div className="space-y-4">
         {/* 名前 */}
         <div>
           <label className="mb-1 block text-xs font-medium text-gray-500">名前</label>
@@ -193,27 +207,23 @@ export function ObjectDetailPanel({
               ))}
             </ul>
           )}
-          {/* 追加セレクト */}
+          {/* テーブルを足す */}
           {candidates.length > 0 && (
-            <select
-              className="mt-2 h-8 w-full rounded-md border border-input bg-background px-2 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-ring"
-              value=""
-              onChange={(e) => {
-                if (e.target.value) void onLinkTable(e.target.value, object.id);
-              }}
-            >
-              <option value="">＋ テーブルを追加...</option>
-              {candidates.map((t) => {
+            <PickField
+              label="足すテーブル"
+              options={candidates.map((t) => {
                 const other = tableLinkMap.get(t.id);
-                const label = t.displayName ? `${t.displayName}（${t.name}）` : t.name;
-                return (
-                  <option key={t.id} value={t.id}>
-                    {label}
-                    {other ? `（現在: ${other.objectName}）` : ''}
-                  </option>
-                );
+                return {
+                  value: t.id,
+                  label: t.displayName ? `${t.displayName}（${t.name}）` : t.name,
+                  sub: other && `現在: ${other.objectName}`,
+                };
               })}
-            </select>
+              value=""
+              onChange={(id) => void onLinkTable(id, object.id)}
+              placeholder="＋ テーブルを追加..."
+              className="mt-2 text-xs"
+            />
           )}
         </div>
 
@@ -225,7 +235,7 @@ export function ObjectDetailPanel({
           </label>
           {object.dfdNodes.length === 0 ? (
             <p className="rounded-md bg-gray-50 px-2 py-2 text-xs text-gray-400">
-              紐づくDFDデータストアはありません。「DFDのデータストアから取り込み」で紐づけできます。
+              紐づくDFDデータストアはありません。「…」の「DFDのデータストアから取り込む」で紐づけできます。
             </p>
           ) : (
             <div className="flex flex-wrap gap-1">
@@ -253,8 +263,11 @@ export function ObjectDetailPanel({
           <ExternalLink className="h-3.5 w-3.5" />
         </Link>
       </div>
+      </EditGate>
+      </div>
 
       {/* フッター: 削除 */}
+      {canEdit && (
       <div className="border-t border-gray-100 px-4 py-3">
         <Button
           size="sm"
@@ -269,6 +282,7 @@ export function ObjectDetailPanel({
           オブジェクトを削除
         </Button>
       </div>
-    </div>
+      )}
+    </aside>
   );
 }

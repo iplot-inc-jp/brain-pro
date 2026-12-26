@@ -1,10 +1,11 @@
 'use client'
 
-import { useId, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from 'react'
 import Link from 'next/link'
 import { ArrowUp, Plus, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PickField } from '@/components/ui/pick-field'
 import { FieldLabel } from '@/components/provenance/provenance'
 import { useSyncedDraft } from '@/hooks/use-synced-draft'
 import type { ScreenLinkOption } from '@/lib/screens'
@@ -252,14 +253,6 @@ export function LinkedNames({
   canEdit: boolean
   placeholder: string
 }) {
-  const [input, setInput] = useState('')
-  const listId = useId()
-  const add = () => {
-    const name = input.trim()
-    if (!name) return
-    if (!values.includes(name)) onSave([...values, name])
-    setInput('')
-  }
   return (
     <div className="space-y-1.5">
       <p className="text-xs font-medium text-gray-500">{label}</p>
@@ -298,32 +291,20 @@ export function LinkedNames({
         {values.length === 0 && <li className="text-sm text-gray-400">なし</li>}
       </ul>
       {canEdit && (
-        <div className="flex max-w-sm gap-1.5">
-          <Input
-            list={listId}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                e.preventDefault()
-                add()
-              }
-            }}
-            placeholder={placeholder}
-            aria-label={`${label}を足す`}
-            className="h-8"
-          />
-          <Button type="button" variant="outline" size="sm" className="h-8" onClick={add} disabled={!input.trim()}>
-            足す
-          </Button>
-          <datalist id={listId}>
-            {options
-              .filter((o) => !values.includes(o.name))
-              .map((o) => (
-                <option key={o.id} value={o.name}>{o.label}</option>
-              ))}
-          </datalist>
-        </div>
+        <PickField
+          label={`足す${label}`}
+          options={options.map((o) => ({
+            value: o.name,
+            label: o.name,
+            sub: o.label !== o.name ? o.label : null,
+            disabled: values.includes(o.name),
+          }))}
+          value=""
+          onChange={(name) => !values.includes(name) && onSave([...values, name])}
+          placeholder={`＋ ${placeholder}`}
+          allowNew
+          className="max-w-sm"
+        />
       )}
     </div>
   )

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ExternalLink, Plus, Trash2, X } from 'lucide-react';
 import { parseDay, daysBetween } from '@/lib/gantt';
+import { PanelResizer } from '@/components/ui/panel-resizer';
 import { isDone, ownSpan, type ScheduleAnalysis, type Span } from '@/lib/schedule';
 import {
   collectDescendantIds,
@@ -140,8 +141,10 @@ export function GanttTaskPanel({
     <aside
       role="dialog"
       aria-label={`${task.title}の詳細`}
-      className="fixed inset-y-0 right-0 z-[60] !m-0 flex w-[440px] max-w-full flex-col border-l border-gray-200 bg-white shadow-2xl"
+      // 広い画面では図の横に並べ、狭い画面では上に重ねる
+      className="fixed inset-y-0 right-0 z-[60] flex w-[440px] max-w-full flex-col border-l border-gray-200 bg-white shadow-2xl lg:relative lg:z-auto lg:w-[max(var(--panel-w,20rem),360px)] lg:shrink-0 lg:shadow-none"
     >
+      <PanelResizer />
       <div className="flex shrink-0 items-center gap-2 border-b border-gray-200 px-4 py-2">
         <Link
           href={`/dashboard/projects/${projectId}/tasks/${task.id}`}

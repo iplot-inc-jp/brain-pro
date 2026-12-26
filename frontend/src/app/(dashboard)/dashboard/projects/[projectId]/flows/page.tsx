@@ -6,6 +6,8 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
+import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
@@ -32,7 +34,6 @@ import {
   Clock,
   Play,
   Loader2,
-  ChevronLeft,
   ChevronRight,
   ChevronDown,
   Layers,
@@ -125,13 +126,13 @@ export default function ProjectFlowsPage() {
   const [collapsedDomains, setCollapsedDomains] = useState<Record<string, boolean>>({});
 
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const howToRef = useRef<HTMLDivElement>(null);
+  const [howToOpen, setHowToOpen] = useState(false);
 
   // ? でHowToPanelを開く / n・⌘Enterで作成 / / で検索フォーカス
   useKeyboardShortcuts([
     {
       combo: 'shift+/',
-      handler: () => howToRef.current?.querySelector('button')?.click(),
+      handler: () => setHowToOpen(true),
     },
     {
       combo: 'n',
@@ -482,27 +483,18 @@ export default function ProjectFlowsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-3xl font-bold text-gray-900">業務フロー</h1>
-              <HelpTooltip text="業務プロセスを誰が・何を・どの順で行うかをスイムレーン図で可視化します。現状（ASIS）とあるべき姿（TOBE）を作り分け、その差分が改善対象になります。" />
-            </div>
-            <p className="text-gray-500 mt-1">業務プロセスを可視化して管理</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        title="業務フロー"
+        description="だれが・何を・どの順で行うかを図にします。"
+        help="業務プロセスを誰が・何を・どの順で行うかをスイムレーン図で可視化します。現状（ASIS）とあるべき姿（TOBE）を作り分け、その差分が改善対象になります。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+        actions={
+          <>
           {/* 操作ガイド */}
-          <div ref={howToRef}>
-            <HowToPanel
+          <HowToPanel
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
               title="業務フロー一覧の使い方"
               steps={[
                 'カードをクリックすると、そのフローのスイムレーン図を開けます。',
@@ -518,29 +510,10 @@ export default function ProjectFlowsPage() {
                 { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
               ]}
             />
-          </div>
           <ManualButton feature="flows" />
-          {/* フォルダ階層で整理（クリックで潜れるフォルダ画面） */}
-          <Link href={`/dashboard/projects/${projectId}/flows/folders`}>
-            <Button variant="outline" className="border-gray-300 text-gray-700">
-              <FolderTree className="h-4 w-4 mr-2" />
-              フォルダ
-            </Button>
-          </Link>
-          {/* Parent-child hierarchy map */}
-          <Link href={`/dashboard/projects/${projectId}/flows/hierarchy`}>
-            <Button variant="outline" className="border-gray-300 text-gray-700">
-              <GitFork className="h-4 w-4 mr-2" />
-              親子マップ
-            </Button>
-          </Link>
-          {/* Manage domains (領域は「領域」メニューで管理) */}
-          <Link href={`/dashboard/projects/${projectId}/domains`}>
-            <Button variant="outline" className="border-gray-300 text-gray-700">
-              <Settings2 className="h-4 w-4 mr-2" />
-              領域を管理
-            </Button>
-          </Link>
+          <HeaderMenuAction label="フォルダで見る" icon={FolderTree} href={`/dashboard/projects/${projectId}/flows/folders`} />
+          <HeaderMenuAction label="親子マップ" icon={GitFork} href={`/dashboard/projects/${projectId}/flows/hierarchy`} />
+          <HeaderMenuAction label="領域を管理" icon={Settings2} href={`/dashboard/projects/${projectId}/domains`} />
 
           {/* Create flow（編集権限がある場合のみ） */}
           {canEdit && (
@@ -551,7 +524,7 @@ export default function ProjectFlowsPage() {
                 フロー作成
               </Button>
             </DialogTrigger>
-            <DialogContent className="bg-white border-gray-200">
+            <DialogContent>
               <DialogHeader>
                 <DialogTitle className="text-gray-900">新規フロー作成</DialogTitle>
                 <DialogDescription className="text-gray-500">
@@ -636,8 +609,9 @@ export default function ProjectFlowsPage() {
             </DialogContent>
           </Dialog>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Search + Kind filter */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -896,7 +870,7 @@ export default function ProjectFlowsPage() {
                         )}
 
                         {/* Flow cards */}
-                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))]">
                           {group.flows.map((flow) => (
                             <Card
                               key={flow.id}
@@ -1005,7 +979,7 @@ export default function ProjectFlowsPage() {
                                       <button
                                         type="button"
                                         onClick={() => startRenameFlow(flow)}
-                                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100"
+                                        className="inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100"
                                         title="フロー名を変更"
                                       >
                                         <Pencil className="h-3.5 w-3.5" />
@@ -1016,7 +990,7 @@ export default function ProjectFlowsPage() {
                                         onClick={() =>
                                           handleDeleteFlow(flow.id, flow.name)
                                         }
-                                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50"
+                                        className="inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-1 text-xs text-red-500 hover:bg-red-50"
                                         title="この業務フローを削除"
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />

@@ -1,14 +1,14 @@
 'use client';
 
 /**
- * ObjectListTable — オブジェクト一覧テーブル（キャンバス下の一覧ビュー）。
+ * ObjectListTable — オブジェクト一覧テーブル（「オブジェクト」タブ）。
  *
  * 名前/説明はインライン編集（blur/Enterで保存）、色はスウォッチクリックで保存。
  * 紐づくテーブル・DFDデータストアはチップ表示（title に名称一覧）。行クリックで選択。
  * 名前/説明/紐づき（件数）はヘッダークリックでソート（昇順 → 降順 → 解除で元の並び）。
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { DataObjectDto } from '@/lib/data-objects';
 import { useTableSort } from '@/lib/use-table-sort';
@@ -73,12 +73,19 @@ function ObjectRow({
     void onUpdate(obj.id, { description: v === '' ? null : v });
   };
 
+  // 追加した直後など、選ばれた行が画面の外にあれば見える所まで送る
+  const rowRef = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    if (selected) rowRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selected]);
+
   const color = objectColor(obj.color);
   const tableNames = obj.tables.map((t) => t.displayName ?? t.name).join('、');
   const dfdLabels = obj.dfdNodes.map((n) => n.label).join('、');
 
   return (
     <tr
+      ref={rowRef}
       className={`border-b border-gray-100 last:border-0 ${
         selected ? 'bg-blue-50/60' : 'hover:bg-blue-50/30'
       }`}
@@ -175,16 +182,13 @@ export function ObjectListTable({
 
   if (objects.length === 0) {
     return (
-      <div className="rounded-lg border border-gray-200 bg-white py-10 text-center text-sm text-gray-400">
-        オブジェクトがありません。
-      </div>
+      <p className="py-10 text-center text-sm text-gray-500">オブジェクトがありません。</p>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-      <table className="w-full text-sm">
-        <thead>
+      <table className="w-full min-w-[52rem] text-sm">
+        <thead className="sticky top-0 z-10">
           <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600">
             <SortableTh
               label="名前"
@@ -226,6 +230,5 @@ export function ObjectListTable({
           ))}
         </tbody>
       </table>
-    </div>
   );
 }

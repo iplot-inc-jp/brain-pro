@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
+import { PageHeader } from '@/components/ui/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -415,11 +416,7 @@ export default function AccountSettingsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-900">アカウント設定</h1>
-        <p className="text-gray-500 mt-1">アカウントの設定を管理</p>
-      </div>
+      <PageHeader title="アカウント設定" />
 
       {/* メッセージ表示 */}
       {message && (

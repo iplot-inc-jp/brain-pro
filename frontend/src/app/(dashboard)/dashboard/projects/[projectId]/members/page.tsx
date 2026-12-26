@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { HelpTooltip } from '@/components/ui/help-tooltip'
+import { PageHeader } from '@/components/ui/page-header'
 import {
   ArrowLeft,
   Loader2,
@@ -195,32 +195,13 @@ export default function ProjectMembersPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ArrowLeft className="w-4 h-4 mr-1" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-gray-900">メンバー権限</h1>
-              <HelpTooltip text="このプロジェクトに対する会社メンバーごとの権限（閲覧／編集）を設定します。" />
-            </div>
-            <p className="text-gray-500 mt-1 text-sm">
-              プロジェクト単位のアクセス権限を管理
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* 既定の挙動の説明 */}
-      <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-        メンバーを1人も設定しないプロジェクトは会社メンバー全員が編集できます（既定）。
-        設定すると、設定したユーザーのみ指定の権限になります。
-      </div>
+      <PageHeader
+        title="メンバー権限"
+        description="1人も設定しなければ、会社のメンバー全員が編集できます。設定すると、選んだ人だけが指定の権限になります。"
+        help="このプロジェクトに対する会社メンバーごとの権限（閲覧／編集）を設定します。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+      />
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-700">
@@ -244,8 +225,8 @@ export default function ProjectMembersPage() {
               <thead>
                 <tr className="border-b border-gray-200 text-left text-gray-500">
                   <th className="px-4 py-2.5 font-medium">名前 / メール</th>
-                  <th className="px-4 py-2.5 font-medium">会社ロール</th>
-                  <th className="px-4 py-2.5 font-medium">このプロジェクトの権限</th>
+                  <th className="whitespace-nowrap px-4 py-2.5 font-medium">会社ロール</th>
+                  <th className="whitespace-nowrap px-4 py-2.5 font-medium">このプロジェクトの権限</th>
                 </tr>
               </thead>
               <tbody>
@@ -268,8 +249,8 @@ export default function ProjectMembersPage() {
                         </div>
                         <div className="text-xs text-gray-500">{row.email}</div>
                       </td>
-                      <td className="px-4 py-3">{orgRoleBadge(row.orgRole)}</td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">{orgRoleBadge(row.orgRole)}</td>
+                      <td className="whitespace-nowrap px-4 py-3">
                         {admin ? (
                           <div className="flex items-center gap-1.5 text-sm text-gray-600">
                             <Crown className="h-4 w-4 text-amber-500" />

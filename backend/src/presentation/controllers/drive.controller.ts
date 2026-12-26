@@ -1,8 +1,12 @@
 import {
+  BadRequestException,
+  Body,
   Controller,
   Get,
   Delete,
+  HttpCode,
   Param,
+  Post,
   Query,
   Res,
   UseGuards,
@@ -16,14 +20,38 @@ import {
   ApiBearerAuth,
   ApiParam,
   ApiQuery,
+  ApiProperty,
   ApiResponse,
 } from '@nestjs/swagger';
-import { DriveService, GoogleShareAccount } from '../../infrastructure/knowledge/drive.service';
+import { IsString, MaxLength } from 'class-validator';
+import {
+  DriveAccountKind,
+  DriveFileRef,
+  DriveService,
+  GoogleCheckResult,
+  GoogleShareAccount,
+  NotAFolderError,
+} from '../../infrastructure/knowledge/drive.service';
+import {
+  NO_GOOGLE_ACCOUNT_MESSAGE,
+  classifyDriveFetchError,
+} from '../../infrastructure/knowledge/lib/drive-error';
+import { parseGoogleFileUrl } from '../../infrastructure/knowledge/lib/google-file-url';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
 import { CurrentUser, CurrentUserPayload } from '../decorators/current-user.decorator';
 import { Public } from '../decorators/public.decorator';
 import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorator';
 import { ProjectAccessGuard } from '../guards/project-access.guard';
+
+const NOT_A_FOLDER_MESSAGE =
+  'Google ドライブのフォルダの URL を貼ってください（https://drive.google.com/drive/folders/… の形）';
+
+class GoogleCheckDto {
+  @ApiProperty({ description: 'Google のファイルかフォルダの URL' })
+  @IsString({ message: 'Google のファイルかフォルダの URL を入れてください' })
+  @MaxLength(2000, { message: 'URL が長すぎます' })
+  url!: string;
+}
 
 /**
  * Google Drive 連携（バッチ取り込みの DRIVE ソース）。
@@ -64,7 +92,7 @@ export class DriveController {
     await this.projectAccess.assertPrincipalAccess(user, projectId, 'edit');
     if (!this.drive.driveEnabled) {
       throw new HttpException(
-        'Google Drive 連携が未構成です（管理者が GOOGLE_CLIENT_ID 等を設定する必要があります）',
+        '個人の Google アカウントをつなぐ機能は、この環境ではまだ使えません。会社の管理者がサービスアカウントを登録すると、共有されたファイルを読めます',
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }
@@ -127,11 +155,15 @@ export class DriveController {
   @ApiOperation({ summary: 'Drive ファイル/フォルダ一覧（バッチ作成の選択肢）' })
   @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
   @ApiQuery({ name: 'folderId', required: false, description: 'フォルダID（未指定はルート）' })
+  @ApiQuery({ name: 'folderUrl', required: false, description: 'folderId の代わりに、共有フォルダの URL' })
   @ApiQuery({ name: 'q', required: false, description: 'ファイル名の部分一致検索' })
   @ApiResponse({
     status: 200,
-    description: '{ connected: boolean, email: string|null, files: DriveFileRef[] }',
+    description:
+      '{ connected, email, files, via, serviceAccountEmail }。via は一覧を読んだアカウント（読んでいなければ null）。' +
+      '個人のアカウントをつないでいないときは、会社のサービスアカウントで読むのでフォルダの指定が必要',
   })
+  @ApiResponse({ status: 400, description: 'フォルダの URL ではない / フォルダが共有されていない' })
   @ApiResponse({ status: 403, description: '権限がありません' })
   @ApiResponse({ status: 503, description: 'Drive 連携が未構成' })
   async files(
@@ -139,32 +171,67 @@ export class DriveController {
     @Param('projectId') projectId: string,
     @Query('folderId') folderId?: string,
     @Query('q') q?: string,
+    @Query('folderUrl') folderUrl?: string,
   ): Promise<{
     connected: boolean;
     email: string | null;
-    files: Awaited<ReturnType<DriveService['listFiles']>>;
+    files: DriveFileRef[];
+    via: DriveAccountKind | null;
+    serviceAccountEmail: string | null;
   }> {
     await this.projectAccess.assertPrincipalAccess(user, projectId, 'view');
-    if (!this.drive.driveEnabled) {
-      throw new HttpException(
-        'Google Drive 連携が未構成です',
-        HttpStatus.SERVICE_UNAVAILABLE,
-      );
+    const serviceAccountEmail = await this.drive.folderServiceAccountEmail(projectId);
+    if (!this.drive.driveEnabled && !serviceAccountEmail) {
+      throw new HttpException(NO_GOOGLE_ACCOUNT_MESSAGE, HttpStatus.SERVICE_UNAVAILABLE);
     }
-    // フロント契約: { connected, email, files }。未接続なら files=[] で connected=false を返す。
-    const connection = await this.drive.getConnection(projectId);
-    if (!connection.connected) {
-      return { connected: false, email: null, files: [] };
+    const target = folderId || (folderUrl ? this.folderIdFrom(folderUrl) : undefined);
+    const connection = this.drive.driveEnabled
+      ? await this.drive.getConnection(projectId)
+      : { connected: false, email: null };
+    // フロント契約: { connected, email, files }。読めるアカウントが無ければ files=[] で返す。
+    if (!connection.connected && !(serviceAccountEmail && target)) {
+      return { connected: false, email: null, files: [], via: null, serviceAccountEmail };
     }
     try {
-      const files = await this.drive.listFiles(projectId, { folderId, q });
-      return { connected: true, email: connection.email, files };
+      const listing = await this.drive.listFiles(projectId, { folderId: target, q });
+      return { ...connection, ...listing, serviceAccountEmail };
     } catch (err) {
-      throw new HttpException(
-        (err as Error)?.message ?? 'Drive 一覧の取得に失敗しました',
-        HttpStatus.BAD_GATEWAY,
+      if (err instanceof NotAFolderError) throw new BadRequestException(NOT_A_FOLDER_MESSAGE);
+      const info = classifyDriveFetchError(
+        (err as Error)?.message,
+        [serviceAccountEmail, connection.email].filter((email): email is string => !!email),
       );
+      throw info.kind === 'forbidden'
+        ? new BadRequestException(info.userMessage)
+        : new HttpException(info.userMessage, HttpStatus.BAD_GATEWAY);
     }
+  }
+
+  private folderIdFrom(folderUrl: string): string {
+    const parsed = parseGoogleFileUrl(folderUrl);
+    if (!parsed || parsed.type === 'file') throw new BadRequestException(NOT_A_FOLDER_MESSAGE);
+    return parsed.id;
+  }
+
+  @Post('projects/:projectId/google-check')
+  @HttpCode(HttpStatus.OK)
+  @ApiBearerAuth()
+  @ProjectScopedAccess()
+  @UseGuards(ProjectAccessGuard)
+  @ApiOperation({ summary: 'Google のファイル・フォルダの URL を読めるか確かめる（中身は取らない）' })
+  @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
+  @ApiResponse({
+    status: 200,
+    description:
+      '{ ok: true, name, mimeType, kind, via } / { ok: false, reason: BAD_URL|NO_ACCOUNT|NOT_SHARED|API_DISABLED|ERROR, message }',
+  })
+  async check(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('projectId') projectId: string,
+    @Body() dto: GoogleCheckDto,
+  ): Promise<GoogleCheckResult> {
+    await this.projectAccess.assertPrincipalAccess(user, projectId, 'edit');
+    return this.drive.checkUrl(projectId, dto.url);
   }
 
   @Get('projects/:projectId/google-share-accounts')

@@ -54,7 +54,7 @@ export function RiskReviewDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-w-xl gap-4">
+      <DialogContent className="max-w-xl">
         <DialogHeader>
           <DialogTitle className="text-base">週1回の見直し</DialogTitle>
           <DialogDescription>

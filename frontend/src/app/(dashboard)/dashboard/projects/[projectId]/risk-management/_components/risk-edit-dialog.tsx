@@ -4,7 +4,9 @@ import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ExternalLink, Loader2, Plus } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { PickField, type PickOption } from '@/components/ui/pick-field';
 import type { SubProjectMaster } from '@/lib/masters';
+import { namedOptions, stakeholderOptions, treeOptions } from '@/lib/pick-options';
 import {
   CAUSE_CATEGORIES,
   LEVELS,
@@ -26,7 +28,6 @@ import { IMPACT_OPTIONS, PROBABILITY_OPTIONS, SIZE_LABELS, STRATEGY_HINTS } from
 import type { Meeting, Stakeholder } from '@/lib/stakeholders';
 import { taskStatusLabels, type Task } from '@/lib/tasks';
 import { draftToInput, riskToDraft, type Draft } from './risk-draft';
-import { subProjectOptions } from './sub-project-options';
 
 const FIELD =
   'w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm text-gray-800 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:bg-gray-50';
@@ -87,6 +88,7 @@ export function RiskEditDialog({
 
   const score = riskScore(Number(draft.probabilityScore) || null, Number(draft.impactScore) || null);
   const strategies = strategiesForRiskType(draft.riskType);
+  const subProjects = [...masters.subProjects].sort((a, b) => a.order - b.order || a.name.localeCompare(b.name));
   const old = oldValues(draft, risk);
 
   const select = (
@@ -105,6 +107,20 @@ export function RiskEditDialog({
           </option>
         ))}
       </select>
+    </label>
+  );
+  /** プロジェクトの資料（人・会議・領域など）から選ぶ欄。検索できる */
+  const pick = (key: keyof Draft, label: string, options: PickOption[], empty = '（まだ決めていない）') => (
+    <label className="block text-xs font-medium text-gray-600">
+      {label}
+      <PickField
+        label={label}
+        options={options}
+        value={draft[key]}
+        onChange={(value) => set(key, value)}
+        emptyLabel={empty}
+        className="mt-1 font-normal"
+      />
     </label>
   );
   const text = (key: keyof Draft, label: string, placeholder: string, rows = 0) => (
@@ -132,7 +148,7 @@ export function RiskEditDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && busy === null && onClose()}>
-      <DialogContent className="max-w-2xl gap-4">
+      <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="text-base">
             {!canEdit ? 'リスクの内容' : risk ? 'リスクを編集' : 'リスクを追加'}
@@ -153,7 +169,7 @@ export function RiskEditDialog({
                 ]}
                 onChange={(v) => setRiskType(v as RiskType)}
               />
-              {select('categoryId', '種別', masters.categories.map((c) => ({ value: c.id, label: c.name })), '（未分類）')}
+              {pick('categoryId', '種別', namedOptions(masters.categories), '（未分類）')}
             </div>
           </Step>
 
@@ -194,10 +210,10 @@ export function RiskEditDialog({
 
           <Step number={4} title="だれが、いつまでに">
             <div className="grid gap-3 sm:grid-cols-3">
-              {select(
+              {pick(
                 'ownerStakeholderId',
                 '担当',
-                masters.stakeholders.map((s) => ({ value: s.id, label: s.affiliation ? `${s.name}（${s.affiliation}）` : s.name })),
+                stakeholderOptions(masters.stakeholders),
                 draft.owner.trim() ? `${draft.owner.trim()}（名前だけ）` : undefined,
               )}
               {text('deadline', '期限', '例：2027/1/15')}
@@ -249,8 +265,8 @@ export function RiskEditDialog({
             <div className="mt-3 space-y-3">
               {text('note', '備考（根拠・経緯など）', '', 4)}
               <div className="grid gap-3 sm:grid-cols-2">
-                {select('subProjectId', '領域', subProjectOptions(masters.subProjects).map((o) => ({ value: o.id, label: o.label })))}
-                {select('reviewMeetingId', '見直す会議', masters.meetings.map((m) => ({ value: m.id, label: m.name || '（無題）' })))}
+                {pick('subProjectId', '領域', treeOptions(subProjects))}
+                {pick('reviewMeetingId', '見直す会議', namedOptions(masters.meetings))}
                 {select('type', '区分', same(RISK_TYPES))}
                 {select('causeCategory', '原因の区分', same(CAUSE_CATEGORIES))}
                 {select('priority', '優先度', same(LEVELS))}

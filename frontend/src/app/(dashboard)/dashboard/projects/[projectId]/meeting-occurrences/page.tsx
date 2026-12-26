@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { CheckCheck, ListTodo, Loader2, Plus, Trash2, X, Save, FileText, Search, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
+import { OccurrenceDocuments } from '@/components/meetings/OccurrenceDocuments';
 import { GoogleShareGuide } from '@/components/google/GoogleShareGuide';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { EditGate } from '@/components/edit-gate';
@@ -29,6 +30,9 @@ import {
   updateMeetingOccurrence,
   deleteMeetingOccurrence,
 } from '@/lib/meeting-occurrences';
+import { Field, RecordModal, inputClass, primaryButton, subtleButton, useGuardedClose } from '@/components/records/record-modal';
+import { PickField } from '@/components/ui/pick-field';
+import { namedOptions } from '@/lib/pick-options';
 
 interface Draft {
   title: string;
@@ -164,6 +168,7 @@ export default function MeetingOccurrencesPage() {
     setModalOpen(false);
     setEditId(null);
   };
+  const tryClose = useGuardedClose(modalOpen, draft, closeModal);
 
   const handleSave = async () => {
     const input = draftToInput(draft);
@@ -245,17 +250,14 @@ export default function MeetingOccurrencesPage() {
               aria-label="実会議をキーワードで検索"
             />
           </div>
-          <select
+          <PickField
+            label="絞り込む会議帯"
+            options={namedOptions(meetings)}
             value={filterMeetingId}
-            onChange={(e) => setFilterMeetingId(e.target.value)}
-            className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            aria-label="会議帯で絞り込み"
-          >
-            <option value="">会議帯：すべて</option>
-            {meetings.map((m) => (
-              <option key={m.id} value={m.id}>{m.name}</option>
-            ))}
-          </select>
+            onChange={setFilterMeetingId}
+            emptyLabel="会議帯：すべて"
+            className="w-auto max-w-[16rem]"
+          />
           <input
             type="date"
             value={from}
@@ -391,80 +393,73 @@ export default function MeetingOccurrencesPage() {
         </Card>
 
         {modalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={closeModal}>
-            <div
-              className="max-h-[88vh] w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-xl"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3">
-                <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#050f3e]">
-                  <FileText className="h-4 w-4 text-blue-600" />
-                  {editId ? `${draft.title || '（無題）'} を編集` : '実会議を追加'}
-                </h3>
-                <button type="button" onClick={closeModal} className="rounded p-1 text-gray-500 hover:bg-gray-100" aria-label="閉じる">
-                  <X className="h-4 w-4" />
+          <RecordModal
+            wide
+            title={editId ? `${draft.title || '（無題）'} を編集` : '実会議を追加'}
+            icon={<FileText className="h-4 w-4 flex-shrink-0 text-blue-600" />}
+            onClose={tryClose}
+            footer={
+              <>
+                {modalError && <p role="alert" className="mr-auto text-sm text-rose-600">{modalError}</p>}
+                <button type="button" onClick={tryClose} className={subtleButton}>キャンセル</button>
+                <button type="button" onClick={handleSave} disabled={saving} className={primaryButton}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  保存
                 </button>
-              </div>
-
-              <div className="max-h-[66vh] space-y-3 overflow-auto px-5 py-4">
-                <Field label="タイトル" required>
-                  <input
-                    type="text"
-                    value={draft.title}
-                    onChange={(e) => setF('title', e.target.value)}
-                    placeholder="例：第3回 定例MTG"
-                    className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+              </>
+            }
+          >
+            <Field label="タイトル" required>
+              <input
+                type="text"
+                value={draft.title}
+                onChange={(e) => setF('title', e.target.value)}
+                placeholder="例：第3回 定例MTG"
+                className={inputClass}
+              />
+            </Field>
+            {/* 左 = いつ・だれと・資料、右 = 話した中身。狭い画面では縦に並ぶ */}
+            <div className="grid gap-x-6 gap-y-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <div className="min-w-0 space-y-3">
+                <Field label="会議帯">
+                  <PickField
+                    label="会議帯"
+                    options={meetings.map((m) => ({ value: m.id, label: m.name }))}
+                    value={draft.meetingId}
+                    onChange={(v) => setF('meetingId', v)}
+                    emptyLabel="（単発／例外会議）"
                   />
                 </Field>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="会議帯（未選択＝単発／例外会議）">
-                    <select
-                      value={draft.meetingId}
-                      onChange={(e) => setF('meetingId', e.target.value)}
-                      className="w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                    >
-                      <option value="">（単発／例外会議）</option>
-                      {meetings.map((m) => (
-                        <option key={m.id} value={m.id}>{m.name}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  <Field label="開催日時">
-                    <input
-                      type="datetime-local"
-                      value={draft.heldAt}
-                      onChange={(e) => setF('heldAt', e.target.value)}
-                      className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                    />
-                  </Field>
-                </div>
-
+                <Field label="開催日時">
+                  <input type="datetime-local" value={draft.heldAt} onChange={(e) => setF('heldAt', e.target.value)} className={inputClass} />
+                </Field>
                 <Field label="出席者">
-                  <input
-                    type="text"
+                  <textarea
                     value={draft.attendees}
                     onChange={(e) => setF('attendees', e.target.value)}
+                    rows={1}
                     placeholder="例：山田、佐藤、鈴木"
-                    className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    className={`${inputClass} resize-y`}
                   />
                 </Field>
                 <Field label="アジェンダ">
-                  <textarea
-                    value={draft.agenda}
-                    onChange={(e) => setF('agenda', e.target.value)}
-                    rows={2}
-                    className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+                  <textarea value={draft.agenda} onChange={(e) => setF('agenda', e.target.value)} rows={3} className={`${inputClass} resize-y`} />
                 </Field>
-                <Field label="議事録本文">
-                  <textarea
-                    value={draft.minutes}
-                    onChange={(e) => setF('minutes', e.target.value)}
-                    rows={6}
-                    placeholder="議論の内容・経緯"
-                    className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+                {editId && saved && (
+                  <OccurrenceDocuments projectId={projectId} occurrenceId={editId} meetingId={saved.meetingId || null} />
+                )}
+              </div>
+              <div className="min-w-0 space-y-3">
+                <div>
+                  <Field label="議事録本文">
+                    <textarea
+                      value={draft.minutes}
+                      onChange={(e) => setF('minutes', e.target.value)}
+                      rows={10}
+                      placeholder="議論の内容・経緯"
+                      className={`${inputClass} resize-y`}
+                    />
+                  </Field>
                   {/* 保存した文を AI が読むので、直している途中は使えない */}
                   <ConvertButton text={draft.minutes} saved={!!saved && saved.minutes === draft.minutes} onClick={() => setConverting('risk')}>
                     <ShieldAlert className="h-3.5 w-3.5" />
@@ -475,52 +470,34 @@ export default function MeetingOccurrencesPage() {
                       {picked.count}件を「リスクマネジメント」に登録しました。
                     </p>
                   )}
-                </Field>
-                <Field label="決定事項">
-                  <textarea
-                    value={draft.decisions}
-                    onChange={(e) => setF('decisions', e.target.value)}
-                    rows={3}
-                    className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+                </div>
+                <div>
+                  <Field label="決定事項">
+                    <textarea value={draft.decisions} onChange={(e) => setF('decisions', e.target.value)} rows={3} className={`${inputClass} resize-y`} />
+                  </Field>
                   <ConvertButton text={draft.decisions} saved={!!editId} onClick={() => setConverting('decision')}>
                     <CheckCheck className="h-3.5 w-3.5" />
                     決定の記録にする
                   </ConvertButton>
-                </Field>
-                <Field label="ネクストアクション（タスク化の元）">
-                  <textarea
-                    value={draft.nextActions}
-                    onChange={(e) => setF('nextActions', e.target.value)}
-                    rows={3}
-                    placeholder="担当・期限つきで箇条書き"
-                    className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
+                </div>
+                <div>
+                  <Field label="ネクストアクション（タスク化の元）">
+                    <textarea
+                      value={draft.nextActions}
+                      onChange={(e) => setF('nextActions', e.target.value)}
+                      rows={3}
+                      placeholder="担当・期限つきで箇条書き"
+                      className={`${inputClass} resize-y`}
+                    />
+                  </Field>
                   <ConvertButton text={draft.nextActions} saved={!!editId} onClick={() => setConverting('task')}>
                     <ListTodo className="h-3.5 w-3.5" />
                     タスクにする
                   </ConvertButton>
-                </Field>
-
-                {modalError && <p className="text-xs text-rose-600">{modalError}</p>}
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-gray-200 px-5 py-3">
-                <button type="button" onClick={closeModal} className="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100">
-                  キャンセル
-                </button>
-                <button
-                  type="button"
-                  onClick={handleSave}
-                  disabled={saving}
-                  className="flex items-center gap-1.5 rounded-md bg-[#050f3e] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  保存
-                </button>
+                </div>
               </div>
             </div>
-          </div>
+          </RecordModal>
         )}
         {converting === 'risk' && editId && (
           <RiskSuggestDialog
@@ -558,17 +535,5 @@ function ConvertButton({ text, saved, onClick, children }: { text: string; saved
     >
       {children}
     </button>
-  );
-}
-
-function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <label className="block text-[11px] font-medium text-gray-500">
-        {label}
-        {required && <span className="ml-1 text-rose-500">*</span>}
-      </label>
-      {children}
-    </div>
   );
 }

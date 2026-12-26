@@ -4,7 +4,7 @@
  * - 表示モード（全カラム / キーのみ / テーブル名のみ）ごとのカードサイズ
  * - オブジェクト点線囲み（メンバーテーブル群のバウンディングボックス＋余白）
  * - FKエッジ・オブジェクト関係線のアンカー計算
- * - 「自動整列」のグリッド配置（オブジェクト横並び、未分類は右端）
+ * - 「自動整列」のグリッド配置（オブジェクト順に並べて折り返す。未分類は最後）
  *
  * React に依存しない純関数のみ（SwimlaneCanvas / flow-layout のパターンを踏襲）。
  */
@@ -148,12 +148,14 @@ export function groupRect(
 const ARRANGE_GAP_X = 56; // 同一オブジェクト内のカード間（横）
 const ARRANGE_GAP_Y = 44; // 同一オブジェクト内のカード間（縦）
 const ARRANGE_GROUP_GAP = 110; // オブジェクト囲み同士の間隔
+const ARRANGE_MIN_ROW_W = 1600; // これより狭い幅では折り返さない
+const ARRANGE_ASPECT = 1.8; // 全体の横:縦の目安
 const ARRANGE_ORIGIN_X = 60;
 const ARRANGE_ORIGIN_Y = 80;
 
 /**
  * 自動整列: オブジェクトごとにテーブルをグリッド配置。
- * オブジェクトは order 順に横並び、どのオブジェクトにも属さないテーブル（未分類）は右端。
+ * オブジェクトは order 順に左から並べ、横幅が足りなくなったら折り返す。未分類のテーブルは最後。
  * 高さは「全カラム」モード基準で計算する（最も背が高いモードでも重ならない位置を保存するため）。
  */
 export function computeAutoArrange(
@@ -173,33 +175,40 @@ export function computeAutoArrange(
     }
   }
 
+  // オブジェクトごとに、左上を原点にした配置と大きさを求める（未分類は最後）
+  const groups = [...sortedObjects.map((o) => byObject.get(o.id) ?? []), unassigned]
+    .filter((members) => members.length > 0)
+    .map((members) => {
+      const cols = Math.max(1, Math.ceil(Math.sqrt(members.length)));
+      const at = new Map<string, Point>();
+      let y = 0;
+      for (let row = 0; row * cols < members.length; row++) {
+        const rowMembers = members.slice(row * cols, (row + 1) * cols);
+        rowMembers.forEach((t, i) => at.set(t.id, { x: i * (CARD_W + ARRANGE_GAP_X), y }));
+        y += Math.max(...rowMembers.map((t) => cardHeight(t, 'all'))) + ARRANGE_GAP_Y;
+      }
+      const columns = Math.min(cols, members.length);
+      return { at, w: columns * (CARD_W + ARRANGE_GAP_X) - ARRANGE_GAP_X, h: y - ARRANGE_GAP_Y };
+    });
+
+  // 横1列だと数が増えるほど細長くなり、全体表示で読めなくなるので、画面に近い比で折り返す
+  const area = groups.reduce((sum, g) => sum + (g.w + ARRANGE_GROUP_GAP) * (g.h + ARRANGE_GROUP_GAP), 0);
+  const maxRowW = Math.max(ARRANGE_MIN_ROW_W, Math.sqrt(area * ARRANGE_ASPECT));
+
   const result = new Map<string, Point>();
-  let cursorX = ARRANGE_ORIGIN_X;
-
-  const placeGroup = (members: ErTableDto[]) => {
-    if (members.length === 0) return;
-    const cols = Math.max(1, Math.ceil(Math.sqrt(members.length)));
-    let y = ARRANGE_ORIGIN_Y;
-    let groupW = 0;
-    for (let row = 0; row * cols < members.length; row++) {
-      const rowMembers = members.slice(row * cols, (row + 1) * cols);
-      let rowH = 0;
-      rowMembers.forEach((t, i) => {
-        result.set(t.id, { x: cursorX + i * (CARD_W + ARRANGE_GAP_X), y });
-        rowH = Math.max(rowH, cardHeight(t, 'all'));
-      });
-      groupW = Math.max(groupW, rowMembers.length * (CARD_W + ARRANGE_GAP_X) - ARRANGE_GAP_X);
-      y += rowH + ARRANGE_GAP_Y;
+  let x = 0;
+  let y = 0;
+  let rowH = 0;
+  for (const g of groups) {
+    if (x > 0 && x + g.w > maxRowW) {
+      x = 0;
+      y += rowH + ARRANGE_GROUP_GAP;
+      rowH = 0;
     }
-    cursorX += groupW + ARRANGE_GROUP_GAP;
-  };
-
-  for (const obj of sortedObjects) {
-    placeGroup(byObject.get(obj.id) ?? []);
+    g.at.forEach((p, id) => result.set(id, { x: ARRANGE_ORIGIN_X + x + p.x, y: ARRANGE_ORIGIN_Y + y + p.y }));
+    x += g.w + ARRANGE_GROUP_GAP;
+    rowH = Math.max(rowH, g.h);
   }
-  // 未分類は右端
-  placeGroup(unassigned);
-
   return result;
 }
 

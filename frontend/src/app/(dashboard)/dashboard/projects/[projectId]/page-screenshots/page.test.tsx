@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { pickField } from '@/components/ui/pick-field.fixture';
 import { pageScreenshotApi } from '@/lib/page-screenshots';
 import PageScreenshotsPage from './page';
 
@@ -58,7 +59,7 @@ describe('ページ別スクリーンショット', () => {
   it('URL の「画像を足す」から、複数の画像をまとめて登録する', async () => {
     render(<PageScreenshotsPage />);
     fireEvent.click((await groupOf('/stock')).getByRole('button', { name: '画像を足す' }));
-    expect(screen.getByLabelText(/画面の URL/)).toHaveValue('/stock');
+    expect(pickField('画面の URL')).toHaveTextContent('/stock');
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file('10_絞り込み.png'), file('2_一覧.png')] } });
     fireEvent.change(screen.getByLabelText('2_一覧.png の説明'), { target: { value: '一覧（空）' } });
     fireEvent.click(screen.getByRole('button', { name: '2枚を登録' }));

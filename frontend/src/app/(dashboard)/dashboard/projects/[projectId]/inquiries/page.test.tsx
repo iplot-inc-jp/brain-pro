@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
+import { openPicker, pickField } from '@/components/ui/pick-field.fixture';
 import { inquiry } from '@/lib/inquiries.fixture';
 import type { Inquiry } from '@/lib/inquiries';
 import InquiriesPage from './page';
@@ -108,7 +109,9 @@ describe('確認事項・ご意見のページ', () => {
     query.id = 'q2';
     await show();
     const dialog = within(await screen.findByRole('dialog'));
-    fireEvent.change(dialog.getByDisplayValue('倉庫'), { target: { value: '物流部' } });
+    expect(pickField('部署')).toHaveTextContent('倉庫');
+    fireEvent.change(openPicker('部署').getByRole('combobox'), { target: { value: '物流部' } });
+    fireEvent.click(screen.getByRole('option', { name: /物流部/ }));
     fireEvent.click(dialog.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(api.update).toHaveBeenCalledWith('q2', { department: '物流部' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

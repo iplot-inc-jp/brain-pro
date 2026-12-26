@@ -5,6 +5,7 @@ import { ClientSideSuspense } from '@liveblocks/react'
 import { useProjectAccess } from '@/hooks/use-project-access'
 import { ReadOnlyProvider, ReadOnlyBanner } from '@/components/read-only-context'
 import { RoomProvider, roomIdForProject } from '@/lib/liveblocks.config'
+import { PageStrip } from '@/components/presence/PageStrip'
 import { WhoIsOnline } from '@/components/presence/WhoIsOnline'
 import { LiveCursors } from '@/components/presence/LiveCursors'
 import { PresencePageSync } from '@/components/presence/PresencePageSync'
@@ -33,7 +34,6 @@ export default function ProjectScopedLayout({
     <>
       <ReadOnlyBanner />
       {children}
-      {projectId ? <RagSummaryAction projectId={projectId} pathname={pathname} /> : null}
     </>
   )
 
@@ -52,15 +52,15 @@ export default function ProjectScopedLayout({
         <ClientSideSuspense fallback={null}>
           {() => (
             <>
-              {/* 本文の上の余白（PC は 2rem）に収め、右上のボタンに重ねない */}
-              <div className="fixed right-2 top-[calc(3.5rem+var(--safe-top))] z-40 lg:top-0.5">
-                <WhoIsOnline />
-              </div>
               <PresencePageSync />
               <LiveCursors />
             </>
           )}
         </ClientSideSuspense>
+        <PageStrip>
+          <RagSummaryAction projectId={projectId} pathname={pathname} />
+          <ClientSideSuspense fallback={null}>{() => <WhoIsOnline />}</ClientSideSuspense>
+        </PageStrip>
         {body}
       </RoomProvider>
     </ReadOnlyProvider>

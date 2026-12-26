@@ -4,9 +4,9 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation, ApiProperty } from '@nestjs/swagger';
 import {
-  IsArray, IsIn, IsNumber, IsOptional, IsString, Max, Min, ValidateNested,
+  IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min, ValidateIf, ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   GetFlowDfdUseCase,
   GenerateFlowDfdUseCase,
@@ -19,6 +19,11 @@ import {
   UpdateDfdFlowUseCase,
   DeleteDfdFlowUseCase,
   SaveDfdPositionsUseCase,
+  ListDfdDiagramsUseCase,
+  CreateExtraDfdUseCase,
+  GetDfdDiagramUseCase,
+  UpdateDfdDiagramUseCase,
+  DeleteDfdDiagramUseCase,
 } from '../../application';
 import {
   DFD_REPOSITORY, IDfdRepository,
@@ -34,6 +39,31 @@ import { ProjectAccessGuard } from '../guards/project-access.guard';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
 
 const KINDS = ['FUNCTION', 'EXTERNAL_ENTITY', 'DATA_STORE'];
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const TITLE_MESSAGE = { message: '図の題名を1〜200文字で入力してください。' };
+
+class CreateDfdDiagramDto {
+  @ApiProperty({ description: '図の題名（1〜200文字）' })
+  @Transform(trim) @Length(1, 200, TITLE_MESSAGE)
+  title!: string;
+
+  @ApiProperty({ description: '中身を写す元の図（同じプロジェクトの図）', required: false, nullable: true })
+  @IsOptional() @IsString()
+  copyFromId?: string | null;
+}
+
+class UpdateDfdDiagramDto {
+  @ApiProperty({ description: '図の題名（1〜200文字）', required: false })
+  @ValidateIf((o) => o.title !== undefined) @Transform(trim) @Length(1, 200, TITLE_MESSAGE)
+  title?: string;
+
+  @ApiProperty({ description: '追加の図の並び順（0以上）', required: false })
+  @ValidateIf((o) => o.order !== undefined)
+  @IsInt({ message: '並び順は0以上の整数で指定してください。' })
+  @Min(0, { message: '並び順は0以上の整数で指定してください。' })
+  order?: number;
+}
 
 class AddNodeDto {
   @IsIn(KINDS) kind!: DfdNodeKindValue;
@@ -193,6 +223,11 @@ export class DfdController {
     private readonly updateFlow: UpdateDfdFlowUseCase,
     private readonly deleteFlow: DeleteDfdFlowUseCase,
     private readonly savePositions: SaveDfdPositionsUseCase,
+    private readonly listDiagrams: ListDfdDiagramsUseCase,
+    private readonly createExtra: CreateExtraDfdUseCase,
+    private readonly getDiagram: GetDfdDiagramUseCase,
+    private readonly updateDiagram: UpdateDfdDiagramUseCase,
+    private readonly deleteDiagram: DeleteDfdDiagramUseCase,
     @Inject(DFD_REPOSITORY) private readonly dfdRepo: IDfdRepository,
     @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(ORGANIZATION_REPOSITORY) private readonly orgRepo: OrganizationRepository,
@@ -226,6 +261,47 @@ export class DfdController {
   @ApiOperation({ summary: '第1レベルDFD生成（フロー＋FlowNodeLink, 冪等同期）' })
   async generateByProject(@CurrentUser() user: CurrentUserPayload, @Param('projectId') projectId: string) {
     return this.generateProjectDfd.execute({ userId: user.id, projectId });
+  }
+
+  // ========== 図の一覧・追加・変更・削除 ==========
+
+  @Get('projects/:projectId/dfd-diagrams')
+  @ApiOperation({ summary: 'DFDの一覧（全体の図・追加の図・業務フローの図。何も作らない）' })
+  async listByProject(@CurrentUser() user: CurrentUserPayload, @Param('projectId') projectId: string) {
+    return this.listDiagrams.execute({ principal: user, projectId });
+  }
+
+  @Post('projects/:projectId/dfd-diagrams')
+  @ApiOperation({ summary: 'DFDを追加（空の図、または既存の図の写し）' })
+  async createExtraDiagram(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('projectId') projectId: string,
+    @Body() dto: CreateDfdDiagramDto,
+  ) {
+    return this.createExtra.execute({ principal: user, projectId, ...dto });
+  }
+
+  @Get('dfd-diagrams/:id')
+  @ApiOperation({ summary: 'DFD1枚を取得' })
+  async getOne(@CurrentUser() user: CurrentUserPayload, @Param('id') id: string) {
+    return this.getDiagram.execute({ principal: user, id });
+  }
+
+  @Patch('dfd-diagrams/:id')
+  @ApiOperation({ summary: 'DFDの題名・並び順を変更' })
+  async patchDiagram(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id') id: string,
+    @Body() dto: UpdateDfdDiagramDto,
+  ) {
+    return this.updateDiagram.execute({ principal: user, id, title: dto.title, order: dto.order });
+  }
+
+  @Delete('dfd-diagrams/:id')
+  @HttpCode(204)
+  @ApiOperation({ summary: '追加したDFDを削除（全体の図・業務フローの図は消せない）' })
+  async removeDiagram(@CurrentUser() user: CurrentUserPayload, @Param('id') id: string) {
+    await this.deleteDiagram.execute({ principal: user, id });
   }
 
   // ========== ノード ==========

@@ -1,0 +1,111 @@
+'use client'
+
+/** CRM受信箱の受け口。作る前の案内、URL と鍵を一度だけ見せる画面、状態の1行。 */
+
+import { useState } from 'react'
+import { AlertCircle, Check, Copy, Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { fullReceiverUrl, shortDate, type CrmConnectionStatus, type IssuedCrmConnection } from '@/lib/crm-inbox'
+
+const STEPS = [
+  '「受け口を作る」を押すと、URL と署名の鍵が出ます。',
+  'CRM の「設定」→「Brain Pro 連携」に、その2つを貼って保存します。',
+  '「テスト送信」を押すと、この画面に「届いた時刻」が出ます。',
+]
+
+export function SetupPanel({ busy, onCreate }: { busy: boolean; onCreate: () => void }) {
+  return (
+    <section className="max-w-2xl rounded-lg border border-gray-200 bg-white p-5">
+      <h2 className="text-base font-semibold text-gray-900">CRM とつなぐ</h2>
+      <p className="mt-1 text-sm text-gray-600">CRM のチャットと議事録がここに届き、プロジェクトへ割り当てられるようになります。</p>
+      <ol className="mt-4 list-decimal space-y-1.5 pl-5 text-sm text-gray-800">
+        {STEPS.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+      <Button className="mt-5" onClick={onCreate} disabled={busy}>
+        {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />}
+        受け口を作る
+      </Button>
+    </section>
+  )
+}
+
+function CopyRow({ label, value, hint }: { label: string; value: string; hint: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+      setState('copied')
+      setTimeout(() => setState('idle'), 1500)
+    } catch {
+      setState('failed')
+    }
+  }
+  return (
+    <div>
+      <p className="text-sm font-medium text-gray-900">
+        {label}
+        <span className="ml-2 text-xs font-normal text-gray-500">{hint}</span>
+      </p>
+      <div className="mt-1 flex items-start gap-2">
+        <code className="min-w-0 flex-1 select-all break-all rounded border border-gray-200 bg-gray-50 px-2.5 py-1.5 text-sm">{value}</code>
+        <Button type="button" variant="outline" size="sm" onClick={() => void copy()} aria-label={`${label}をコピー`}>
+          {state === 'copied' ? <Check className="mr-1 h-4 w-4" aria-hidden="true" /> : <Copy className="mr-1 h-4 w-4" aria-hidden="true" />}
+          {state === 'copied' ? 'コピーしました' : 'コピー'}
+        </Button>
+      </div>
+      {state === 'failed' && <p className="mt-1 text-xs text-red-700">コピーできませんでした。文字を選んでコピーしてください。</p>}
+    </div>
+  )
+}
+
+export function IssuedKeysDialog({ issued, onClose }: { issued: IssuedCrmConnection | null; onClose: () => void }) {
+  return (
+    <Dialog open={issued !== null} onOpenChange={(open) => !open && onClose()}>
+      {/* 外側を押しただけで閉じて、鍵を見失わないようにする */}
+      <DialogContent onInteractOutside={(event) => event.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle>CRM に貼る URL と鍵</DialogTitle>
+          <DialogDescription>この画面を閉じると、もう表示できません。先に CRM の「設定」→「Brain Pro 連携」に貼って保存してください。</DialogDescription>
+        </DialogHeader>
+        {issued && (
+          <div className="space-y-4">
+            <CopyRow label="URL" value={fullReceiverUrl(issued.receiverUrl)} hint="CRM の「URL」の欄へ" />
+            <CopyRow label="署名の鍵" value={issued.secret} hint="CRM の「署名の秘密」の欄へ" />
+          </div>
+        )}
+        <DialogFooter>
+          <Button onClick={onClose}>貼りました</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function StatusLine({ status, busy, onRestart }: { status: CrmConnectionStatus; busy: boolean; onRestart: () => void }) {
+  return (
+    <div className="space-y-1 text-sm">
+      <p className="text-gray-600">
+        {status.lastReceivedAt
+          ? `最後に届いた時刻：${shortDate(status.lastReceivedAt)}`
+          : 'まだ何も届いていません。CRM の「設定」→「Brain Pro 連携」で「テスト送信」を押してください。'}
+      </p>
+      {!status.active && (
+        <p className="flex flex-wrap items-center gap-2 text-amber-800">
+          受け取りを止めています。
+          <Button variant="outline" size="sm" onClick={onRestart} disabled={busy}>
+            再開する
+          </Button>
+        </p>
+      )}
+      {status.active && status.lastError && (
+        <p className="flex items-start gap-1.5 text-amber-800">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          受け取れなかったものがあります：{status.lastError}
+        </p>
+      )}
+    </div>
+  )
+}

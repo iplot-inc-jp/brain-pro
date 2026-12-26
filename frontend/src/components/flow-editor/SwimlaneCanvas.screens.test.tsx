@@ -95,7 +95,7 @@ describe('業務フローの「画面を表示」', () => {
     vi.mocked(toPng).mockRejectedValue(new Event('error'));
     render(<Toaster />);
     draw(withImages);
-    fireEvent.click(screen.getByRole('button', { name: /画像出力/ }));
+    fireEvent.click(screen.getByRole('button', { name: /画像で保存/ }));
     expect(vi.mocked(toPng).mock.calls[0][1]?.imagePlaceholder).toMatch(/^data:image\/svg/);
     expect((await screen.findAllByText('画像を出力できませんでした')).length).toBeGreaterThan(0);
   });

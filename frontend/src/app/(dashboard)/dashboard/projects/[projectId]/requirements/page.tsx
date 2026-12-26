@@ -25,7 +25,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import {
-  ChevronLeft,
   Plus,
   Loader2,
   FileText,
@@ -39,6 +38,7 @@ import {
   Brain,
   Paperclip,
 } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
@@ -400,12 +400,8 @@ export default function RequirementsPage() {
   };
 
   // キーボードショートカット
-  const openHowTo = useCallback(() => {
-    document
-      .getElementById('howto-trigger-requirements')
-      ?.querySelector<HTMLButtonElement>('button')
-      ?.click();
-  }, []);
+  const [howToOpen, setHowToOpen] = useState(false);
+  const openHowTo = useCallback(() => setHowToOpen(true), []);
 
   // ダイアログを開いている間のショートカットは無視する
   // （開き直すと parentId が消え、子要求のつもりが最上位に追加されてしまう）
@@ -435,7 +431,7 @@ export default function RequirementsPage() {
       return (
         <div key={req.id} className="group">
           <div
-            className={`flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors ${
+            className={`flex flex-wrap items-start gap-x-3 gap-y-1 rounded-lg p-3 transition-colors hover:bg-gray-50 sm:flex-nowrap ${
               depth > 0 ? 'ml-6 border-l-2 border-gray-200 pl-4' : ''
             }`}
           >
@@ -455,7 +451,7 @@ export default function RequirementsPage() {
 
             {/* メインコンテンツ */}
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
+              <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 [&>span]:whitespace-nowrap">
                 <span className="text-xs font-mono text-gray-400">{req.code}</span>
                 <span className={`text-xs px-2 py-0.5 rounded border ${priority.color}`}>
                   {priority.label}
@@ -492,7 +488,7 @@ export default function RequirementsPage() {
 
             {/* アクション（閲覧専用時は出さない） */}
             {canEdit && (
-            <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
+            <div className="flex gap-1 max-sm:w-full max-sm:justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity">
               <Button
                 variant="ghost"
                 size="sm"
@@ -544,26 +540,17 @@ export default function RequirementsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/projects/${projectId}`}>
-            <Button variant="ghost" size="sm" className="text-gray-600">
-              <ChevronLeft className="w-4 h-4 mr-1" />
-              戻る
-            </Button>
-          </Link>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-3xl font-bold text-gray-900">要求定義</h1>
-              <HelpTooltip text="要求定義は「システムが満たすべきこと」を構造化したものです。機能要求・非機能要求・制約などを親子ツリーで整理し、優先度と状態を付けて、何をどの順に実現するかを明確にします。" />
-            </div>
-            <p className="text-gray-500 mt-1">システム要求を定義・管理</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <span id="howto-trigger-requirements" className="contents">
-            <HowToPanel
+      <PageHeader
+        title="要求定義"
+        description="システムが満たすべきことを、親子にして整理します。"
+        help="要求定義は「システムが満たすべきこと」を構造化したものです。機能要求・非機能要求・制約などを親子ツリーで整理し、優先度と状態を付けて、何をどの順に実現するかを明確にします。"
+        backHref={`/dashboard/projects/${projectId}`}
+        backLabel="プロジェクトへ戻る"
+        actions={
+          <>
+          <HowToPanel
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
               steps={[
                 '「AIで生成」を押し、システムの要望を自然言語で入力すると、AIが要求ツリーに変換します。',
                 '手動で追加する場合は「要求を追加」からタイトル・説明・タイプ・優先度を入力します。',
@@ -577,7 +564,6 @@ export default function RequirementsPage() {
                 { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
               ]}
             />
-          </span>
           <ManualButton feature="requirements" />
           <FeatureSectionIo
             projectId={projectId}
@@ -605,8 +591,9 @@ export default function RequirementsPage() {
               </Button>
             </>
           )}
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {listError && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -781,7 +768,7 @@ export default function RequirementsPage() {
 
       {/* AI生成ダイアログ */}
       <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
-        <DialogContent className="bg-white border-gray-200 max-w-2xl">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle className="text-gray-900 flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-purple-600" />
@@ -842,7 +829,7 @@ export default function RequirementsPage() {
 
       {/* 手動追加・編集ダイアログ */}
       <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-        <DialogContent className="bg-white border-gray-200">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-gray-900">{editing ? '要求を編集' : '要求を追加'}</DialogTitle>
             <DialogDescription className="text-gray-500">

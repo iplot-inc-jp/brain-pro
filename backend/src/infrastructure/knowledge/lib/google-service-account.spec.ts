@@ -1,5 +1,5 @@
 import { createVerify, generateKeyPairSync } from 'node:crypto';
-import { loadServiceAccount, signServiceAccountAssertion } from './google-service-account';
+import { loadServiceAccount, parseServiceAccountKey, signServiceAccountAssertion } from './google-service-account';
 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
@@ -40,5 +40,35 @@ describe('signServiceAccountAssertion', () => {
     expect(
       createVerify('RSA-SHA256').update(`${header}.${payload}`).verify(publicKey, signature, 'base64url'),
     ).toBe(true);
+  });
+});
+
+describe('parseServiceAccountKey', () => {
+  const key = (over: object = {}) => JSON.stringify({ type: 'service_account', ...account, ...over });
+  const ecKey = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' });
+
+  it('Google Cloud でダウンロードした鍵の中身を読む（前後の空白と BOM は無視する）', () => {
+    expect(parseServiceAccountKey(`\uFEFF\n${key()}\n`)).toEqual({ email: account.client_email, privateKey });
+  });
+
+  it.each([
+    ['JSON ではない', 'SECRET-TEXT', '読み取れません'],
+    ['オブジェクトではない', '["SECRET-TEXT"]', '読み取れません'],
+    ['null', 'null', '読み取れません'],
+    ['OAuth クライアントの JSON', JSON.stringify({ web: { client_secret: 'SECRET-TEXT' } }), 'サービスアカウントの鍵ではありません'],
+    ['アドレスが無い', key({ client_email: undefined }), 'サービスアカウントの鍵ではありません'],
+    ['サービスアカウントではないアドレス', key({ client_email: 'SECRET-TEXT@example.com' }), 'サービスアカウントの鍵ではありません'],
+    ['秘密鍵が壊れている', key({ private_key: '-----BEGIN PRIVATE KEY-----\nSECRET-TEXT\n-----END PRIVATE KEY-----' }), '秘密鍵'],
+    ['秘密鍵が RSA ではない', key({ private_key: ecKey }), '秘密鍵'],
+  ])('%s → 次にすることが分かる文で断り、入力は文に含めない', (_name, input, expected) => {
+    let message = '';
+    try {
+      parseServiceAccountKey(input);
+    } catch (e) {
+      message = (e as Error).message;
+    }
+    expect(message).toContain(expected);
+    expect(message).not.toContain('SECRET-TEXT');
+    expect(message).not.toContain('BEGIN');
   });
 });

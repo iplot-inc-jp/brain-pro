@@ -4,6 +4,8 @@ import test from 'node:test';
 import { only, run } from '../lib/test-tools.mjs';
 import * as aiSettings from './ai_settings.mjs';
 import * as catalog from './catalog.mjs';
+import * as dfd from './data_objects_dfd.mjs';
+import * as entityJson from './entity_json.mjs';
 import * as flows from './flows.mjs';
 import * as issuesGaps from './issues_gaps.mjs';
 import * as jobs from './jobs.mjs';
@@ -27,6 +29,10 @@ test('会議: 本文の取得とタブの更新、議事録の作成', async () 
   assert.deepEqual(await only(meetingDocuments, 'meeting_document_fetch', { id: 'd1' }), [
     'POST', '/meeting-documents/d1/fetch',
   ]);
+  assert.deepEqual(
+    await only(meetingDocuments, 'google_url_check', { projectId: 'p1', url: 'https://docs.google.com/document/d/x' }),
+    ['POST', '/projects/p1/google-check', { body: { url: 'https://docs.google.com/document/d/x' } }],
+  );
   assert.deepEqual(await only(meetingDocuments, 'meeting_document_fetch', { id: 'd1', target: 'TABS' }), [
     'POST', '/meeting-documents/d1/google-tabs',
   ]);
@@ -34,6 +40,41 @@ test('会議: 本文の取得とタブの更新、議事録の作成', async () 
     await only(meetingDocuments, 'meeting_occurrence_create', { projectId: 'p1', title: '第3回定例', meetingId: 'm1' }),
     ['POST', '/projects/p1/meeting-occurrences', { body: { title: '第3回定例', meetingId: 'm1' } }],
   );
+});
+
+test('会議の資料: ファイルと開催回', async () => {
+  assert.deepEqual(
+    await only(meetingDocuments, 'meeting_document_create', {
+      projectId: 'p1', meetingId: 'm1', kind: 'FILE', attachmentId: 'a1', occurrenceId: 'o1',
+    }),
+    ['POST', '/projects/p1/meeting-documents', { body: { meetingId: 'm1', kind: 'FILE', attachmentId: 'a1', occurrenceId: 'o1' } }],
+  );
+  assert.deepEqual(await only(meetingDocuments, 'meeting_document_update', { id: 'd1', occurrenceId: null }), [
+    'PATCH', '/meeting-documents/d1', { body: { occurrenceId: null } },
+  ]);
+});
+
+test('DFD: 図の一覧・追加・取得・変更・削除', async () => {
+  assert.deepEqual(await only(dfd, 'dfd_diagram_list', { projectId: 'p1' }), ['GET', '/projects/p1/dfd-diagrams']);
+  assert.deepEqual(await only(dfd, 'dfd_diagram_create', { projectId: 'p1', title: '出荷まわり', copyFromId: 'd1' }), [
+    'POST', '/projects/p1/dfd-diagrams', { body: { title: '出荷まわり', copyFromId: 'd1' } },
+  ]);
+  assert.deepEqual(await only(dfd, 'dfd_diagram_get', { diagramId: 'd1' }), ['GET', '/dfd-diagrams/d1']);
+  assert.deepEqual(await only(dfd, 'dfd_diagram_update', { diagramId: 'd1', order: 2 }), [
+    'PATCH', '/dfd-diagrams/d1', { body: { order: 2 } },
+  ]);
+  assert.deepEqual(await only(dfd, 'dfd_diagram_delete', { diagramId: 'd1' }), ['DELETE', '/dfd-diagrams/d1']);
+});
+
+test('DFD の JSON: 図のID・フロー・プロジェクトのどれか1つで選ぶ', async () => {
+  assert.deepEqual(await only(entityJson, 'dfd_get_json', { diagramId: 'd1' }), ['GET', '/dfd-diagrams/d1/json']);
+  assert.deepEqual(await only(entityJson, 'dfd_get_json', { flowId: 'f1' }), ['GET', '/business-flows/f1/dfd/json']);
+  assert.deepEqual(await only(entityJson, 'dfd_replace_json', { diagramId: 'd1', bundle: { version: 1 } }), [
+    'PUT', '/dfd-diagrams/d1/json', { body: { version: 1 } },
+  ]);
+  const { calls, text } = await run(entityJson, 'dfd_replace_json', { diagramId: 'd1', projectId: 'p1', bundle: {} });
+  assert.deepEqual(calls, []);
+  assert.match(text, /どれか1つ/);
 });
 
 test('GAP: 解決と再オープン、分析表の種類ごとの列', async () => {

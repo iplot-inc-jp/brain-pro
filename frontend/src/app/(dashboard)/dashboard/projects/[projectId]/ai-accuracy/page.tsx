@@ -35,6 +35,8 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { PickField } from '@/components/ui/pick-field';
+import { systemOptions } from '@/lib/pick-options';
 import { useReadOnly } from '@/components/read-only-context';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
 import { EditGate } from '@/components/edit-gate';
@@ -312,21 +314,14 @@ export default function AiAccuracyPage() {
                 <Server className="h-3.5 w-3.5 text-indigo-600" />
                 対象システム
               </label>
-              <select
+              <PickField
+                label="対象システム"
+                options={systemOptions(systems)}
                 value={systemId}
-                onChange={(e) => setSystemId(e.target.value)}
-                className="w-64 rounded border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
-              >
-                <option value="" disabled>
-                  システムを選択…
-                </option>
-                {systems.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                    {s.kind === 'TARGET' ? '（対象）' : '（周辺）'}
-                  </option>
-                ))}
-              </select>
+                onChange={setSystemId}
+                placeholder="システムを選択…"
+                className="w-64"
+              />
             </div>
             <div className="space-y-1.5">
               <label className="flex items-center gap-1.5 text-xs font-medium text-gray-600">
@@ -337,9 +332,8 @@ export default function AiAccuracyPage() {
                 flows={flows}
                 value={flowId}
                 onChange={setFlowId}
-                allowEmpty
                 emptyLabel="指定なし"
-                className="w-64 rounded border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
+                className="w-64"
               />
             </div>
           </div>
@@ -440,7 +434,7 @@ export default function AiAccuracyPage() {
 
       {/* AI生成ダイアログ（対象システム → AI精度指標下書き生成） */}
       <Dialog open={aiOpen} onOpenChange={setAiOpen}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-1.5">
               <Sparkles className="h-4 w-4 text-violet-600" />

@@ -19,6 +19,8 @@ export interface ChatHistoryItem {
   eventId: string;
   metadata: Prisma.JsonValue | null;
   messageId: string | null;
+  /** 'crm' = 会社の CRM受信箱から割り当てられたもの / null = このプロジェクトの受信元から */
+  origin: string | null;
 }
 
 export interface ChatHistoryPage {
@@ -89,6 +91,7 @@ export class IproChatHistoryService {
         d.occurred_at AS "occurredAt",
         d.event_id AS "eventId",
         d.metadata,
+        d.origin,
         m.id AS "messageId"
       FROM ipro_activity_documents d
       LEFT JOIN ipro_activity_messages m

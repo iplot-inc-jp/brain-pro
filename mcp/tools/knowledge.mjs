@@ -30,7 +30,7 @@ const sourceFileSchema = z.object({
   sourceType: z
     .enum(['UPLOAD', 'ATTACHMENT', 'DRIVE'])
     .describe(
-      'ソース種別。UPLOAD=アップロード済（blobUrl 必須） / ATTACHMENT=既存添付（sourceRef=attachmentId） / DRIVE=Google Drive（sourceRef=driveFileId）',
+      'ソース種別。UPLOAD=アップロード済（blobUrl 必須） / ATTACHMENT=既存添付（sourceRef=attachmentId） / DRIVE=Google Drive（sourceRef=driveFileId。record_list の type=drive_file で調べる）',
     ),
   filename: z.string().describe('ファイル名（拡張子で型判定に使われる）'),
   sourceRef: z
