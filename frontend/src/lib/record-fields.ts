@@ -1,5 +1,7 @@
 // 確認事項・ご意見と決定の記録に共通の項目（出どころ・確かさ・番号）と、API の呼び出し。
 
+import { localDateString } from '@/lib/local-date';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
 export type Confidence = 'CONFIRMED' | 'HYPOTHESIS' | 'UNCONFIRMED';
@@ -33,8 +35,10 @@ export function parseCodes(text: string): string[] {
   return Array.from(new Set(text.split(/[,、，;\s]+/).filter(Boolean)));
 }
 
-/** 2026-04-20 → 2026/4/20。未設定は空。 */
-export function shortDate(day: string | null | undefined): string {
+/** 2026-04-20 → 2026/4/20。時刻のある値は手元の時計での日付にする。未設定は空。 */
+export function shortDate(value: string | null | undefined): string {
+  const at = value && /T(?!00:00:00(\.0+)?Z$)/.test(value) ? new Date(value) : null;
+  const day = at && !Number.isNaN(at.getTime()) ? localDateString(at) : value;
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day ?? '');
   return m ? `${m[1]}/${Number(m[2])}/${Number(m[3])}` : '';
 }

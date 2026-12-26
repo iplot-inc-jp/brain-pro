@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { CheckCheck, ListTodo, Loader2, Plus, Trash2, X, Save, FileText, Search, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { OccurrenceDocuments } from '@/components/meetings/OccurrenceDocuments';
@@ -74,6 +74,9 @@ function draftToInput(d: Draft): MeetingOccurrenceInput {
     nextActions: t(d.nextActions),
   };
 }
+
+/** サイドメニューの「会議別ドキュメント」に、会議が変わったことを知らせる。 */
+const tellSidebar = () => window.dispatchEvent(new Event('meeting-docs-changed'));
 
 export default function MeetingOccurrencesPage() {
   const params = useParams();
@@ -164,6 +167,16 @@ export default function MeetingOccurrencesPage() {
     setModalError(null);
     setModalOpen(true);
   };
+  // ミーティングドキュメントなどから ?id=<実会議> で来たら、その会議を開く（1度だけ）
+  const linkedId = useSearchParams().get('id');
+  const openedLink = useRef<string | null>(null);
+  useEffect(() => {
+    const linked = linkedId !== openedLink.current && occurrences.find((o) => o.id === linkedId);
+    if (!linked) return;
+    openedLink.current = linkedId;
+    openEdit(linked);
+  }, [linkedId, occurrences]);
+
   const closeModal = () => {
     setModalOpen(false);
     setEditId(null);
@@ -181,6 +194,7 @@ export default function MeetingOccurrencesPage() {
     try {
       if (editId) await updateMeetingOccurrence(editId, input);
       else await createMeetingOccurrence(projectId, input);
+      tellSidebar();
       await reloadOccurrences();
       closeModal();
     } catch (e) {
@@ -195,6 +209,7 @@ export default function MeetingOccurrencesPage() {
     setError(null);
     try {
       await deleteMeetingOccurrence(o.id);
+      tellSidebar();
       await reloadOccurrences();
     } catch (e) {
       setError(e instanceof Error ? e.message : '削除に失敗しました');

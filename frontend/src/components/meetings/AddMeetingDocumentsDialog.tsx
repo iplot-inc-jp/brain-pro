@@ -1,6 +1,6 @@
 'use client';
 
-/** 会議の資料を足す。ファイル・Google の URL・メモを、同じ所から選んだ会議へ入れる。 */
+/** 会議の資料を足す。ファイル・Google（新規・URL）・メモを、同じ所から選んだ会議へ入れる。 */
 
 import { useState } from 'react';
 import { Loader2, Upload } from 'lucide-react';
@@ -13,43 +13,43 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PickField } from '@/components/ui/pick-field';
 import { Textarea } from '@/components/ui/textarea';
+import { isGoogleEnabled } from '@/components/auth/GoogleSignInButton';
+import { GoogleDocForm } from '@/components/google/GoogleDocForm';
 import { GoogleShareGuide } from '@/components/google/GoogleShareGuide';
 import { isGoogleUrl } from '@/lib/google-share';
 import { meetingDocumentApi, uploadMeetingFiles, type MeetingDocument, type UploadOutcome } from '@/lib/meeting-documents';
 import type { MeetingOccurrence } from '@/lib/meeting-occurrences';
+import { occurrenceLabel } from '@/lib/meeting-tree';
 import { namedOptions, occurrenceOptions } from '@/lib/pick-options';
 import type { Meeting } from '@/lib/stakeholders';
 
-type Source = 'FILE' | 'GOOGLE_DOC' | 'INTERNAL';
+type Source = 'FILE' | 'GOOGLE_NEW' | 'GOOGLE_DOC' | 'INTERNAL';
 const SOURCES: { key: Source; label: string }[] = [
   { key: 'FILE', label: 'ファイル' },
-  { key: 'GOOGLE_DOC', label: 'Google' },
+  ...(isGoogleEnabled ? [{ key: 'GOOGLE_NEW' as const, label: 'Googleで新規' }] : []),
+  { key: 'GOOGLE_DOC', label: 'GoogleのURL' },
   { key: 'INTERNAL', label: 'メモを書く' },
 ];
-
-export const occurrenceLabel = (o: Pick<MeetingOccurrence, 'title' | 'heldAt'>) => {
-  const day = o.heldAt ? new Date(o.heldAt).toLocaleDateString('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric' }) : null;
-  return [day, o.title || '（無題）'].filter(Boolean).join(' ');
-};
 
 export function AddMeetingDocumentsDialog({
   projectId,
   meetings,
   occurrences,
-  initialMeetingId,
+  initial,
   onAdded,
   onClose,
 }: {
   projectId: string;
   meetings: Meeting[];
   occurrences: MeetingOccurrence[];
-  initialMeetingId?: string;
+  /** はじめに選んでおくもの。 */
+  initial?: { meetingId?: string; occurrenceId?: string; source?: Source };
   onAdded: (documents: MeetingDocument[]) => void;
   onClose: () => void;
 }) {
-  const [meetingId, setMeetingId] = useState(initialMeetingId ?? meetings[0]?.id ?? '');
-  const [occurrenceId, setOccurrenceId] = useState('');
-  const [source, setSource] = useState<Source>('FILE');
+  const [meetingId, setMeetingId] = useState(initial?.meetingId ?? meetings[0]?.id ?? '');
+  const [occurrenceId, setOccurrenceId] = useState(initial?.occurrenceId ?? '');
+  const [source, setSource] = useState<Source>(initial?.source ?? 'FILE');
   const [urls, setUrls] = useState('');
   const [title, setTitle] = useState('');
   /** 入れている途中の「何件目か」。null = 何もしていない。 */
@@ -133,7 +133,7 @@ export function AddMeetingDocumentsDialog({
           </div>
         </div>
 
-        <div role="group" aria-label="資料の種類" className={`${SEGMENTED} justify-self-start`}>
+        <div role="group" aria-label="資料の種類" className={`${SEGMENTED} max-w-full flex-wrap justify-self-start`}>
           {SOURCES.map(({ key, label }) => (
             <button
               key={key}
@@ -159,6 +159,19 @@ export function AddMeetingDocumentsDialog({
             </FileDropZone>
             <p className="text-xs text-gray-500">入れたファイルは、URLを知っている人ならログインしなくても開けます。</p>
           </div>
+        )}
+
+        {source === 'GOOGLE_NEW' && (
+          <GoogleDocForm
+            // 会議を選び直したら、名前と中身もその会議のものにする
+            key={`${meetingId}/${occurrenceId}`}
+            occurrence={choices.find((o) => o.id === occurrenceId) ?? null}
+            meetingName={meetings.find((m) => m.id === meetingId)?.name ?? ''}
+            disabled={busy || !meetingId}
+            onCreated={({ title: name, url }) =>
+              addRecords([{ name: url, body: { kind: 'GOOGLE_DOC', title: name, googleDocUrl: url } }])
+            }
+          />
         )}
 
         {source === 'GOOGLE_DOC' && (

@@ -1,12 +1,14 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
 import MeetingOccurrencesPage from './page';
 
-vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }) }));
+const { nav } = vi.hoisted(() => ({ nav: { query: '' } }));
+vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }), useSearchParams: () => new URLSearchParams(nav.query) }));
 vi.mock('@/components/google/GoogleShareGuide', () => ({ GoogleShareGuide: () => null }));
 vi.mock('@/lib/stakeholders', () => ({ listMeetings: async () => [] }));
 vi.mock('@/lib/meeting-occurrences', () => ({
+  updateMeetingOccurrence: vi.fn(async () => ({})),
   listMeetingOccurrences: async () => [
     { id: 'm1', title: '第3回 定例会', heldAt: '2026-04-10T01:00:00.000Z', decisions: '・締め時間は16時', nextActions: '・見本を送る', minutes: '担当が足りない' },
   ],
@@ -31,7 +33,10 @@ const openMeeting = async (canEdit: boolean) => {
   );
   fireEvent.click(await screen.findByText('第3回 定例会'));
 };
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  nav.query = '';
+});
 
 describe('実会議から決定の記録・タスクを作る', () => {
   it('決定事項とネクストアクションの文を、その会議の行として渡す', async () => {
@@ -72,5 +77,31 @@ describe('実会議から決定の記録・タスクを作る', () => {
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     ask.mockRestore();
+  });
+});
+
+describe('ほかの画面とのつながり', () => {
+  it('ミーティングドキュメントから来たら、その会議を開く。閉じたら、また開き直さない', async () => {
+    nav.query = 'id=m1';
+    render(
+      <ReadOnlyProvider value={{ canEdit: true, level: 'EDIT', loading: false }}>
+        <MeetingOccurrencesPage />
+      </ReadOnlyProvider>,
+    );
+    expect(await screen.findByDisplayValue('担当が足りない')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
+    fireEvent.change(screen.getByLabelText('実会議をキーワードで検索'), { target: { value: '定例' } });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('会議を保存したら、サイドメニューの一覧にも知らせる', async () => {
+    const changed = vi.fn();
+    window.addEventListener('meeting-docs-changed', changed);
+    await openMeeting(true);
+    fireEvent.change(screen.getByDisplayValue('担当が足りない'), { target: { value: '直した' } });
+    fireEvent.click(screen.getByRole('button', { name: /保存/ }));
+    await waitFor(() => expect(changed).toHaveBeenCalled());
+    window.removeEventListener('meeting-docs-changed', changed);
   });
 });

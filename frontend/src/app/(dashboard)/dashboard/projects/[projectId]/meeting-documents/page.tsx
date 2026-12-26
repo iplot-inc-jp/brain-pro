@@ -5,10 +5,11 @@
  * FILE       = アップロードしたファイル（PDF・PowerPoint・Excel など）。
  * GOOGLE_DOC = Google の URL。
  * INTERNAL   = アプリの中で書くメモ（Liveblocks(Yjs)+Tiptap のリアルタイム共同編集）。
- * 左 = 会議のフォルダと資料の一覧。右 = 選んだ資料（window 依存の MeetingDocPane は ssr:false で動的読込）。
+ * 左 = 会議体 → 開いた会議 → その回の資料。右 = 選んだ会議の議事録か、選んだ資料
+ * （window 依存の MeetingDocPane は ssr:false で動的読込）。
  */
 
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, type ComponentProps, type DragEvent } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
@@ -32,8 +33,9 @@ import {
   HardDrive,
   Search,
 } from 'lucide-react';
-import { AddMeetingDocumentsDialog, occurrenceLabel } from '@/components/meetings/AddMeetingDocumentsDialog';
+import { AddMeetingDocumentsDialog } from '@/components/meetings/AddMeetingDocumentsDialog';
 import { MeetingFilePane } from '@/components/meetings/MeetingFilePane';
+import { MeetingRecordPane } from '@/components/meetings/MeetingRecordPane';
 import {
   meetingDocumentApi,
   uploadMeetingFiles,
@@ -42,6 +44,7 @@ import {
   type GoogleTabs,
 } from '@/lib/meeting-documents';
 import { listMeetingOccurrences, type MeetingOccurrence } from '@/lib/meeting-occurrences';
+import { SINGLE_MEETINGS, byNewest, heldOn, meetingTree, occurrenceLabel } from '@/lib/meeting-tree';
 import { listMeetings, type Meeting } from '@/lib/stakeholders';
 
 // MeetingDocPane は window 依存（Liveblocks/Tiptap）なので ssr:false で動的読込（このページ専用）。
@@ -146,7 +149,6 @@ function DocTabList({
  */
 function DocRow({
   doc,
-  heldOn,
   selectedId,
   activeGtab,
   canEdit,
@@ -155,8 +157,6 @@ function DocRow({
   onDelete,
 }: {
   doc: MeetingDocument;
-  /** 開催回の日付（「12/10」など）。 */
-  heldOn: string | null;
   selectedId: string | null;
   activeGtab: string | null;
   canEdit: boolean;
@@ -226,7 +226,6 @@ function DocRow({
         >
           {doc.title || '無題のドキュメント'}
         </button>
-        {heldOn && <span className="flex-shrink-0 text-[11px] tabular-nums text-gray-500">{heldOn}</span>}
         {showChevron && (
           <button
             onClick={() => setOpen((v) => !v)}
@@ -265,6 +264,10 @@ function DocRow({
   );
 }
 
+/** 右に開いているもの。開いた会議（その回の議事録）か、資料。 */
+type Selection = { kind: 'occ' | 'doc'; id: string };
+type AddDialog = ComponentProps<typeof AddMeetingDocumentsDialog>['initial'];
+
 export default function MeetingDocumentsPage() {
   const params = useParams();
   const projectId = params.projectId as string;
@@ -280,12 +283,13 @@ export default function MeetingDocumentsPage() {
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const selectedId = selection?.kind === 'doc' ? selection.id : null;
 
-  // 資料を足す画面。meetingId = はじめに選んでおく会議
-  const [adding, setAdding] = useState<{ meetingId?: string } | null>(null);
+  // 資料を足す画面と、はじめに選んでおくもの
+  const [adding, setAdding] = useState<AddDialog | null>(null);
   const [occurrences, setOccurrences] = useState<MeetingOccurrence[]>([]);
-  // フォルダへ直接落としたファイルを入れている会議
+  // 直接落としたファイルを入れている会議体・会議
   const [dropping, setDropping] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
   // スマホでは、一覧と資料を切り替えて見せる
@@ -299,23 +303,25 @@ export default function MeetingDocumentsPage() {
 
   // 会議一覧 + ドキュメント一覧をまとめて取得。
   const loadList = useCallback(
-    async (selectAfter?: string) => {
+    async (selectAfter?: Selection) => {
       setLoadingList(true);
       setListError(null);
       try {
         const [mtgs, docs, occs] = await Promise.all([
           listMeetings(projectId),
           meetingDocumentApi.list(projectId),
-          // 開催日は、取れなくても資料は見られる
+          // 開いた会議が読めなくても、資料は見られる
           listMeetingOccurrences(projectId).catch(() => []),
         ]);
         setMeetings(mtgs);
         setOccurrences(occs);
         setDocuments(docs);
-        setSelectedId((prev) => {
-          if (selectAfter) return selectAfter;
-          if (prev && docs.some((d) => d.id === prev)) return prev;
-          return docs[0]?.id ?? null;
+        setSelection((prev) => {
+          const next = selectAfter ?? prev;
+          if (next && (next.kind === 'doc' ? docs : occs).some((x) => x.id === next.id)) return next;
+          if (docs[0]) return { kind: 'doc', id: docs[0].id };
+          const newest = [...occs].sort(byNewest)[0];
+          return newest ? { kind: 'occ', id: newest.id } : null;
         });
       } catch (e) {
         setListError(e instanceof Error ? e.message : '読み込みに失敗しました');
@@ -338,19 +344,36 @@ export default function MeetingDocumentsPage() {
     void loadList();
   }, [loadList]);
 
-  // 左サイドメニューの「会議別ドキュメント」からの遷移（?doc=<id>）で該当ドキュメントを選択。
   const searchParams = useSearchParams();
   const router = useRouter();
   const docParam = searchParams.get('doc');
-  useEffect(() => {
-    if (docParam && documents.some((d) => d.id === docParam)) {
-      setSelectedId(docParam);
+  const occParam = searchParams.get('occ');
+
+  // 選んだものを URL にも書く。サイドメニューの印が付き、URL を送れば同じ所が開く。
+  const select = useCallback(
+    (next: Selection) => {
+      setSelection(next);
       setReadingOnPhone(true);
-    }
-  }, [docParam, documents]);
+      router.replace(`/dashboard/projects/${projectId}/meeting-documents?${next.kind}=${next.id}`, { scroll: false });
+    },
+    [router, projectId],
+  );
+
+  // サイドメニューなどからの遷移（?doc=<id> / ?occ=<id>）。同じ URL は1度だけ反映する
+  // （一覧を読み直すたびに反映すると、足したばかりの資料から引き戻してしまう）。
+  const appliedParam = useRef<string | null>(null);
+  useEffect(() => {
+    const target: Selection | null = docParam ? { kind: 'doc', id: docParam } : occParam ? { kind: 'occ', id: occParam } : null;
+    const key = target && `${target.kind}=${target.id}`;
+    if (!target || key === appliedParam.current) return;
+    if (!(target.kind === 'doc' ? documents : occurrences).some((x) => x.id === target.id)) return;
+    appliedParam.current = key;
+    setSelection(target);
+    setReadingOnPhone(true);
+  }, [docParam, occParam, documents, occurrences]);
 
   // Google タブ（?gtab=<tabId|gid>）。URL の doc と選択中ドキュメントが一致するときだけ有効
-  // （ページ内リストでの選択切替は URL を書き換えないため、他ドキュメントの gtab を誤適用しない）。
+  // （URL が追いつくまでのあいだ、ほかの資料の gtab を当てない）。
   const gtabParam = searchParams.get('gtab');
   const gtab = docParam && docParam === selectedId ? gtabParam : null;
 
@@ -370,7 +393,7 @@ export default function MeetingDocumentsPage() {
   // selectedId 更新のタイミングに依存しないよう docId を直接 URL に載せる。
   const handleSelectDocTab = useCallback(
     (docId: string, tabId: string) => {
-      setSelectedId(docId);
+      setSelection({ kind: 'doc', id: docId });
       router.replace(
         `/dashboard/projects/${projectId}/meeting-documents?doc=${docId}&gtab=${encodeURIComponent(tabId)}`,
         { scroll: false },
@@ -379,37 +402,12 @@ export default function MeetingDocumentsPage() {
     [router, projectId],
   );
 
-  // 会議を order→name でソート。
-  const sortedMeetings = useMemo(
-    () =>
-      [...meetings].sort(
-        (a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ja'),
-      ),
-    [meetings],
-  );
-
+  const tree = useMemo(() => meetingTree(meetings, occurrences, documents), [meetings, occurrences, documents]);
+  const sortedMeetings = useMemo(() => tree.flatMap((b) => b.meeting ?? []), [tree]);
   const occurrenceById = useMemo(
     () => Object.fromEntries(occurrences.map((o) => [o.id, o])) as Record<string, MeetingOccurrence | undefined>,
     [occurrences],
   );
-
-  // 会議ID → ドキュメント配列。開催回の新しい順、開催回の無いものはその下。
-  const docsByMeeting = useMemo(() => {
-    const map = new Map<string, MeetingDocument[]>();
-    const heldAt = (d: MeetingDocument) => (d.occurrenceId && occurrenceById[d.occurrenceId]?.heldAt) || '';
-    for (const d of documents) {
-      const arr = map.get(d.meetingId);
-      if (arr) arr.push(d);
-      else map.set(d.meetingId, [d]);
-    }
-    map.forEach((arr) =>
-      arr.sort(
-        (a, b) =>
-          heldAt(b).localeCompare(heldAt(a)) || a.order - b.order || a.title.localeCompare(b.title, 'ja'),
-      ),
-    );
-    return map;
-  }, [documents, occurrenceById]);
 
   // 選択中のドキュメント（一覧アイテムをそのまま使う。roomId 等フル情報を持つ）。
   const selectedDoc = useMemo(
@@ -425,18 +423,20 @@ export default function MeetingDocumentsPage() {
   const handleAdded = useCallback(
     async (added: MeetingDocument[]) => {
       setCollapsed((c) => ({ ...c, [added[0].meetingId]: false }));
-      await loadList(added[0].id);
-      setReadingOnPhone(true);
+      const first: Selection = { kind: 'doc', id: added[0].id };
+      await loadList(first);
+      select(first);
       broadcastDocsChanged();
     },
-    [loadList, broadcastDocsChanged],
+    [loadList, select, broadcastDocsChanged],
   );
 
   const handleDropFiles = useCallback(
-    async (meetingId: string, files: File[]) => {
+    async (files: File[], meetingId: string, occurrenceId?: string) => {
       if (files.length === 0 || dropping) return;
-      setDropping(meetingId);
-      const { created, failed } = await uploadMeetingFiles(projectId, { meetingId }, files);
+      setDropping(occurrenceId ?? meetingId);
+      const target = { meetingId, ...(occurrenceId ? { occurrenceId } : {}) };
+      const { created, failed } = await uploadMeetingFiles(projectId, target, files);
       if (created.length > 0) await handleAdded(created);
       setDropping(null);
       if (failed.length > 0) {
@@ -450,15 +450,16 @@ export default function MeetingDocumentsPage() {
     async (id: string) => {
       if (!window.confirm('この資料を削除しますか？ファイルも消え、元に戻せません。')) return;
       try {
+        const meetingOf = documents.find((d) => d.id === id)?.occurrenceId;
         await meetingDocumentApi.remove(id);
-        if (selectedId === id) setSelectedId(null);
-        await loadList();
+        // 開いていた資料を消したら、その資料のあった会議へ戻る
+        await loadList(selectedId === id && meetingOf ? { kind: 'occ', id: meetingOf } : undefined);
         broadcastDocsChanged();
       } catch {
         showError('ドキュメントを削除できませんでした');
       }
     },
-    [selectedId, loadList, broadcastDocsChanged, showError],
+    [selectedId, documents, loadList, broadcastDocsChanged, showError],
   );
 
   const toggleFolder = useCallback((key: string) => {
@@ -502,10 +503,43 @@ export default function MeetingDocumentsPage() {
 
   const hasMeetings = sortedMeetings.length > 0;
   const selectedOccurrence = selectedDoc?.occurrenceId ? occurrenceById[selectedDoc.occurrenceId] : undefined;
-  const heldOn = (d: MeetingDocument) => {
-    const at = d.occurrenceId ? occurrenceById[d.occurrenceId]?.heldAt : null;
-    return at ? new Date(at).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' }) : null;
+  const record = selection?.kind === 'occ' ? occurrenceById[selection.id] : undefined;
+  const reading = !!selectedDoc || !!record;
+
+  /** ファイルを直接落とせる場所。会議の行に落とすとその回の、会議体の名前に落とすと回を決めない資料になる。 */
+  const dropTarget = (meetingId: string | null, occurrenceId?: string) => {
+    const key = occurrenceId ?? meetingId;
+    if (!canEdit || !meetingId) return {};
+    return {
+      onDragOver: (e: DragEvent) => {
+        if (!Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setDragOver(key);
+      },
+      onDragLeave: () => setDragOver((id) => (id === key ? null : id)),
+      onDrop: (e: DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setDragOver(null);
+        void handleDropFiles(Array.from(e.dataTransfer.files), meetingId, occurrenceId);
+      },
+    };
   };
+  const dropClass = (key: string) => cn('rounded-md', dragOver === key && 'bg-blue-50 ring-2 ring-blue-400');
+
+  const docRow = (d: MeetingDocument) => (
+    <DocRow
+      key={d.id}
+      doc={d}
+      selectedId={selectedId}
+      activeGtab={gtab}
+      canEdit={canEdit}
+      onSelectDoc={(id) => select({ kind: 'doc', id })}
+      onSelectTab={handleSelectDocTab}
+      onDelete={handleDelete}
+    />
+  );
 
   return (
     <CanvasPage
@@ -525,9 +559,10 @@ export default function MeetingDocumentsPage() {
           <HowToPanel
             title="ミーティングドキュメントの使い方"
             steps={[
-              '「資料を追加」で、PDF・PowerPoint・Excel などのファイル、GoogleのURL、メモを会議ごとに入れます。',
-              '左の会議の名前にファイルを直接落としても、その会議の資料になります。',
-              '開催回を選んでおくと、日付が付き、実会議の画面からも開けます。',
+              '左に、会議体ごとに開いた会議が新しい順に並びます。押すと、その回の議事録と決定事項を読めます。',
+              '「資料を追加」で、PDF・PowerPoint・Excel などのファイル、Googleのファイル、メモを会議ごとに入れます。',
+              '左の会議にファイルを直接落としても、その回の資料になります。',
+              '「Googleドキュメントを作る」で、議事録を入れたドキュメントをあなたのGoogleドライブに作り、その回の資料にします。',
               'PDFと画像はこの画面で読めます。PowerPoint や Excel はダウンロードして開きます。',
               'GoogleのファイルはURLを貼るだけで表示します。「本文を取り込む」を押すと、検索の対象になります。',
               'メモは、何人かで同時に書けます。',
@@ -541,16 +576,16 @@ export default function MeetingDocumentsPage() {
         <div
           className={cn(
             'w-full flex-shrink-0 flex-col overflow-y-auto border-r border-gray-200 p-2 lg:flex lg:w-80',
-            readingOnPhone && selectedDoc ? 'hidden' : 'flex',
+            readingOnPhone && reading ? 'hidden' : 'flex',
           )}
         >
-          {loadingList && documents.length === 0 && !hasMeetings ? (
+          {loadingList && tree.length === 0 ? (
             <div className="flex items-center justify-center py-8">
               <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
             </div>
           ) : listError ? (
             <p className="px-2 py-4 text-sm text-red-700">{listError}</p>
-          ) : !hasMeetings ? (
+          ) : tree.length === 0 ? (
             <div className="px-2 py-8 text-center text-sm text-gray-600">
               <p>資料は会議ごとに置きます。先に会議を作ってください。</p>
               <Link
@@ -562,47 +597,32 @@ export default function MeetingDocumentsPage() {
               </Link>
             </div>
           ) : (
-            sortedMeetings.map((meeting) => {
-              const meetingDocs = docsByMeeting.get(meeting.id) ?? [];
-              const isCollapsed = collapsed[meeting.id] ?? false;
+            tree.map(({ meeting, held, loose }) => {
+              const key = meeting?.id ?? 'single';
+              const name = meeting ? meeting.name || '（無題）' : SINGLE_MEETINGS;
+              const isCollapsed = collapsed[key] ?? false;
               return (
-                <div
-                  key={meeting.id}
-                  data-meeting={meeting.id}
-                  onDragOver={(e) => {
-                    if (!canEdit || !Array.from(e.dataTransfer.types).includes('Files')) return;
-                    e.preventDefault();
-                    setDragOver(meeting.id);
-                  }}
-                  onDragLeave={() => setDragOver((id) => (id === meeting.id ? null : id))}
-                  onDrop={(e) => {
-                    if (!canEdit) return;
-                    e.preventDefault();
-                    setDragOver(null);
-                    void handleDropFiles(meeting.id, Array.from(e.dataTransfer.files));
-                  }}
-                  className={cn('rounded-md', dragOver === meeting.id && 'bg-blue-50 ring-2 ring-blue-400')}
-                >
+                <div key={key} data-meeting={key} {...dropTarget(meeting?.id ?? null)} className={dropClass(key)}>
                   <div className="flex items-center gap-1 rounded-md px-1 py-1 hover:bg-gray-50">
                     <button
                       className="flex min-w-0 flex-1 items-center gap-1 text-left"
-                      onClick={() => toggleFolder(meeting.id)}
+                      onClick={() => toggleFolder(key)}
                       aria-expanded={!isCollapsed}
-                      title={meeting.name}
+                      title={name}
                     >
                       {isCollapsed ? (
-                        <ChevronRight className="h-4 w-4 flex-shrink-0 text-gray-400" />
+                        <ChevronRight className="h-4 w-4 flex-shrink-0 text-gray-500" />
                       ) : (
-                        <ChevronDown className="h-4 w-4 flex-shrink-0 text-gray-400" />
+                        <ChevronDown className="h-4 w-4 flex-shrink-0 text-gray-500" />
                       )}
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{meeting.name || '（無題）'}</span>
-                      {dropping === meeting.id ? (
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-gray-900">{name}</span>
+                      {dropping === key ? (
                         <Loader2 className="h-3.5 w-3.5 flex-shrink-0 animate-spin text-blue-600" />
                       ) : (
-                        <span className="flex-shrink-0 text-xs text-gray-500">{meetingDocs.length}</span>
+                        <span className="flex-shrink-0 text-xs tabular-nums text-gray-600">{held.length}回</span>
                       )}
                     </button>
-                    {canEdit && (
+                    {canEdit && meeting && (
                       <button
                         className="flex-shrink-0 rounded p-1 text-gray-500 hover:bg-blue-50 hover:text-blue-700"
                         onClick={() => setAdding({ meetingId: meeting.id })}
@@ -613,25 +633,39 @@ export default function MeetingDocumentsPage() {
                       </button>
                     )}
                   </div>
-                  {!isCollapsed && meetingDocs.length > 0 && (
-                    <ul className="mb-2 ml-3 space-y-0.5 border-l border-gray-200 pl-2">
-                      {meetingDocs.map((d) => (
-                        <DocRow
-                          key={d.id}
-                          doc={d}
-                          heldOn={heldOn(d)}
-                          selectedId={selectedId}
-                          activeGtab={gtab}
-                          canEdit={canEdit}
-                          onSelectDoc={(id) => {
-                            setSelectedId(id);
-                            setReadingOnPhone(true);
-                          }}
-                          onSelectTab={handleSelectDocTab}
-                          onDelete={handleDelete}
-                        />
-                      ))}
-                    </ul>
+                  {!isCollapsed && (
+                    <div className="mb-2 ml-3 space-y-0.5 border-l border-gray-200 pl-2">
+                      {held.length === 0 && loose.length === 0 && (
+                        <p className="px-2 py-1 text-xs text-gray-600">まだ開いていません</p>
+                      )}
+                      {held.map(({ occurrence: o, docs }) => {
+                        const active = record?.id === o.id;
+                        return (
+                          <div
+                            key={o.id}
+                            data-occurrence={o.id}
+                            {...dropTarget(meeting?.id ?? null, o.id)}
+                            className={dropClass(o.id)}
+                          >
+                            <button
+                              className={cn(
+                                'flex w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm',
+                                active ? 'bg-blue-50 text-blue-700' : 'text-gray-800 hover:bg-gray-50',
+                              )}
+                              onClick={() => select({ kind: 'occ', id: o.id })}
+                              aria-current={active || undefined}
+                              title={occurrenceLabel(o)}
+                            >
+                              <span className="w-11 flex-shrink-0 text-xs tabular-nums text-gray-600">{heldOn(o.heldAt)}</span>
+                              <span className="min-w-0 flex-1 truncate">{o.title || '（無題）'}</span>
+                              {dropping === o.id && <Loader2 className="h-3.5 w-3.5 flex-shrink-0 animate-spin text-blue-600" />}
+                            </button>
+                            {docs.length > 0 && <ul className="ml-6 space-y-0.5">{docs.map(docRow)}</ul>}
+                          </div>
+                        );
+                      })}
+                      {loose.length > 0 && <ul className="space-y-0.5">{loose.map(docRow)}</ul>}
+                    </div>
                   )}
                 </div>
               );
@@ -639,12 +673,38 @@ export default function MeetingDocumentsPage() {
           )}
         </div>
 
-        {/* 右: 選んだ資料 */}
-        <div className={cn('min-w-0 flex-1 flex-col lg:flex', readingOnPhone && selectedDoc ? 'flex' : 'hidden')}>
-          {!selectedDoc ? (
+        {/* 右: 選んだ会議の記録か、選んだ資料 */}
+        <div className={cn('min-w-0 flex-1 flex-col lg:flex', readingOnPhone && reading ? 'flex' : 'hidden')}>
+          {record ? (
+            <>
+              <button
+                type="button"
+                className="flex shrink-0 items-center gap-1 border-b border-gray-200 px-3 py-2 text-sm text-gray-700 lg:hidden"
+                onClick={() => setReadingOnPhone(false)}
+              >
+                <ChevronLeft className="h-4 w-4" />
+                会議の一覧へ
+              </button>
+              <div className="min-h-0 flex-1">
+                <MeetingRecordPane
+                  key={record.id}
+                  projectId={projectId}
+                  occurrence={record}
+                  documents={documents.filter((d) => d.occurrenceId === record.id)}
+                  canEdit={canEdit}
+                  uploading={dropping === record.id}
+                  onOpenDocument={(id) => select({ kind: 'doc', id })}
+                  onFiles={(files) => void handleDropFiles(files, record.meetingId!, record.id)}
+                  onCreateGoogleDoc={() =>
+                    setAdding({ meetingId: record.meetingId!, occurrenceId: record.id, source: 'GOOGLE_NEW' })
+                  }
+                />
+              </div>
+            </>
+          ) : !selectedDoc ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-gray-600">
               <FileText className="h-8 w-8 text-gray-400" aria-hidden="true" />
-              <p>{documents.length > 0 ? '左から資料を選んでください。' : 'まだ資料がありません。'}</p>
+              <p>{documents.length > 0 ? '左から会議か資料を選んでください。' : 'まだ資料がありません。'}</p>
               {canEdit && hasMeetings && documents.length === 0 && (
                 <p>「資料を追加」か、左の会議にファイルを落とすと入ります。</p>
               )}
@@ -671,7 +731,13 @@ export default function MeetingDocumentsPage() {
                   className="h-8 max-w-xl border-transparent bg-transparent text-sm font-semibold focus-visible:border-input"
                 />
                 {selectedOccurrence && (
-                  <span className="hidden shrink-0 text-xs text-gray-500 md:inline">{occurrenceLabel(selectedOccurrence)}</span>
+                  <button
+                    type="button"
+                    onClick={() => select({ kind: 'occ', id: selectedOccurrence.id })}
+                    className="hidden shrink-0 text-xs text-blue-700 hover:underline md:inline"
+                  >
+                    {occurrenceLabel(selectedOccurrence)}
+                  </button>
                 )}
               </div>
 
@@ -700,7 +766,7 @@ export default function MeetingDocumentsPage() {
           projectId={projectId}
           meetings={sortedMeetings}
           occurrences={occurrences}
-          initialMeetingId={adding.meetingId}
+          initial={adding}
           onAdded={(added) => void handleAdded(added)}
           onClose={() => setAdding(null)}
         />
