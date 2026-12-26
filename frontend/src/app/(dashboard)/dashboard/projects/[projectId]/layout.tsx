@@ -52,7 +52,8 @@ export default function ProjectScopedLayout({
         <ClientSideSuspense fallback={null}>
           {() => (
             <>
-              <div className="fixed right-4 top-16 z-40">
+              {/* 本文の上の余白（PC は 2rem）に収め、右上のボタンに重ねない */}
+              <div className="fixed right-2 top-[calc(3.5rem+var(--safe-top))] z-40 lg:top-0.5">
                 <WhoIsOnline />
               </div>
               <PresencePageSync />

@@ -9,7 +9,7 @@ function Avatar({ entry }: { entry: Entry }) {
   return (
     <div
       title={entry.isSelf ? `${label}（あなた）` : label}
-      className="relative -ml-2 h-8 w-8 overflow-hidden rounded-full border-2 bg-white text-[11px] font-semibold text-white"
+      className="relative -ml-1.5 h-6 w-6 overflow-hidden rounded-full border-2 bg-white text-[9px] font-semibold text-white"
       style={{ borderColor: entry.info.color }}
     >
       {entry.info.avatarUrl ? (
@@ -43,8 +43,8 @@ export function WhoIsOnline() {
   const overflow = unique.length - shown.length
 
   return (
-    <div className="flex items-center rounded-full bg-white/90 px-2 py-1 shadow-sm ring-1 ring-gray-200">
-      <div className="flex items-center pl-2">
+    <div className="flex items-center rounded-full bg-white/90 px-1.5 py-0.5 shadow-sm ring-1 ring-gray-200">
+      <div className="flex items-center pl-1.5">
         {shown.map((e) => (
           <Avatar key={e.id} entry={e} />
         ))}
