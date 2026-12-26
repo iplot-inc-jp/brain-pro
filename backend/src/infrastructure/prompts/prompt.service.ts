@@ -1,10 +1,19 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../persistence/prisma/prisma.service';
+import {
+  describePrompt,
+  followsStandard,
+  initialContent,
+  isUniqueConflict,
+  NO_USAGE,
+  PromptContent,
+  recentUsageSince,
+  sameContent,
+  UpdatePromptInput,
+  usageByKey,
+  usageByVersion,
+  validatePrompt,
+} from './prompt-common';
 import {
   defaultModelFor,
   getPromptDefinition,
@@ -13,12 +22,6 @@ import {
   PROMPT_MAX_LENGTH,
   PromptDefinition,
 } from './prompt-registry';
-
-/** 省略した項目は、いまの有効な版の値を引き継ぐ。 */
-export interface UpdatePromptInput {
-  model?: string;
-  systemPrompt?: string;
-}
 
 /** ナレッジ設定の旧「既定モデル」が効いていたプロンプト。 */
 const KNOWLEDGE_PROMPT_KEYS = ['knowledge-extract', 'page-transcribe'];
@@ -33,8 +36,9 @@ export interface ResolvedPrompt {
 
 /**
  * システム全体のAIプロンプトをプロジェクト×機能キーで版管理するサービス。
- * 既定値はプロンプトレジストリ（prompt-registry.ts）が持ち、変更は上書きせず
- * 新しい版として prompt_versions（テーブル名は rag_prompt_versions）に積む。
+ * 変更は上書きせず、新しい版として prompt_versions（テーブル名は rag_prompt_versions）に積む。
+ * 独自に変えていないプロジェクトは、会社の標準（PromptStandardService）、
+ * それも無ければはじめの設定（prompt-registry.ts）に合わせる。
  */
 @Injectable()
 export class PromptService {
@@ -74,38 +78,71 @@ export class PromptService {
     const current = await this.prisma.promptVersion.findFirst({
       where: { projectId, key, isActive: true },
     });
-    if (current) return current;
+    if (current && !followsStandard(current, def)) return current;
+    const standard = (await this.standards(projectId, key)).get(key) ?? initialContent(def);
+    if (current && sameContent(current, standard)) return current;
+    // はじめて使うか、会社の標準が変わった。どの内容で動いたかをあとで追えるよう、版として残す
+    return this.append(projectId, key, standard, { followsStandard: true, createdById, replaces: current?.id ?? null });
+  }
 
+  /** プロジェクトの会社が決めている標準（決めていない機能は入らない）。 */
+  private async standards(projectId: string, key?: string): Promise<Map<string, PromptContent & { version: number }>> {
+    const rows = await this.prisma.orgPromptStandard.findMany({
+      where: { key, isActive: true, organization: { projects: { some: { id: projectId } } } },
+      select: { key: true, version: true, model: true, systemPrompt: true },
+    });
+    return new Map(rows.map(({ key: of, ...content }) => [of, content]));
+  }
+
+  /**
+   * 新しい版を有効にする。replaces（いま有効だと思っている版。無ければ null）を渡すと、
+   * 並列の実行が先に版を作っていたときは、それをそのまま使う。
+   */
+  private async append(
+    projectId: string,
+    key: string,
+    content: PromptContent,
+    options: { followsStandard: boolean; note?: string; createdById?: string | null; replaces?: string | null },
+  ): Promise<any> {
     try {
       return await this.prisma.$transaction(async (tx) => {
-        const concurrent = await tx.promptVersion.findFirst({
-          where: { projectId, key, isActive: true },
-        });
-        if (concurrent) return concurrent;
+        if (options.replaces !== undefined) {
+          const concurrent = await tx.promptVersion.findFirst({ where: { projectId, key, isActive: true } });
+          if (concurrent && concurrent.id !== options.replaces) return concurrent;
+        }
         const latest = await tx.promptVersion.findFirst({
           where: { projectId, key },
           orderBy: { version: 'desc' },
+        });
+        await tx.promptVersion.updateMany({
+          where: { projectId, key, isActive: true },
+          data: { isActive: false },
         });
         return tx.promptVersion.create({
           data: {
             projectId,
             key,
             version: (latest?.version ?? 0) + 1,
-            model: defaultModelFor(def),
-            systemPrompt: def.defaultSystemPrompt,
+            model: content.model,
+            systemPrompt: content.systemPrompt,
             isActive: true,
-            createdById: createdById ?? null,
+            followsStandard: options.followsStandard,
+            note: options.note?.trim() || null,
+            createdById: options.createdById ?? null,
           },
         });
       });
     } catch (error) {
-      if (this.isUniqueConflict(error)) {
+      if (!isUniqueConflict(error)) throw error;
+      if (options.replaces !== undefined) {
         const concurrent = await this.prisma.promptVersion.findFirst({
           where: { projectId, key, isActive: true },
         });
         if (concurrent) return concurrent;
       }
-      throw error;
+      throw new ConflictException(
+        'プロンプト設定が同時に更新されました。最新の設定を読み直してください',
+      );
     }
   }
 
@@ -156,29 +193,43 @@ export class PromptService {
     });
   }
 
-  /** 全プロンプト定義と、その有効設定（未作成なら既定値）のサマリを返す。 */
-  async list(projectId: string) {
+  /**
+   * 全プロンプト定義と、いま使う設定のサマリを返す。
+   * withUsage を渡すと、直近30日の回数と概算費用も数える（各画面のモデル選びからも呼ばれるため、既定では数えない）。
+   */
+  async list(projectId: string, withUsage = false) {
     await this.adoptKnowledgeDefaultModel(projectId);
-    const actives = await this.prisma.promptVersion.findMany({
-      where: { projectId, isActive: true },
-    });
-    const activeByKey = new Map(actives.map((row: any) => [row.key, row]));
+    const [actives, standards, versions, usage] = await Promise.all([
+      this.prisma.promptVersion.findMany({
+        where: { projectId, isActive: true },
+        include: { createdBy: { select: { name: true, email: true } } },
+      }),
+      this.standards(projectId),
+      withUsage
+        ? this.prisma.promptVersion.findMany({ where: { projectId }, select: { id: true, key: true } })
+        : [],
+      withUsage
+        ? usageByVersion(this.prisma, { projectId, createdAt: { gte: recentUsageSince() } })
+        : new Map(),
+    ]);
+    const activeByKey = new Map(actives.map((row) => [row.key, row]));
+    const usedByKey = usageByKey(versions, usage);
     return {
       prompts: PROMPT_DEFINITIONS.map((def) => {
-        const active: any = activeByKey.get(def.key);
+        const active = activeByKey.get(def.key);
+        const standard = standards.get(def.key);
+        const customized = active ? !followsStandard(active, def) : false;
+        const standardModel = standard?.model ?? defaultModelFor(def);
         return {
-          key: def.key,
-          label: def.label,
-          description: def.description,
-          category: def.category,
-          variables: def.variables ?? [],
-          model: active?.model ?? defaultModelFor(def),
+          ...describePrompt(def),
+          model: customized && active ? active.model : standardModel,
           version: active?.version ?? null,
           updatedAt: active?.createdAt ?? null,
-          customized: active
-            ? active.model !== defaultModelFor(def) ||
-              active.systemPrompt !== def.defaultSystemPrompt
-            : false,
+          updatedBy: active?.createdBy?.name || active?.createdBy?.email || null,
+          customized,
+          /** version が null なら、会社では決めていない（はじめの設定） */
+          standard: { model: standardModel, version: standard?.version ?? null },
+          ...(withUsage && { usage: usedByKey.get(def.key) ?? NO_USAGE }),
         };
       }),
       allowedModels: [...PROMPT_ALLOWED_MODELS],
@@ -192,32 +243,33 @@ export class PromptService {
   ) {
     const def = this.definition(key);
     const ensuredActive = await this.getActive(projectId, key, createdById);
-    const history = await this.prisma.promptVersion.findMany({
-      where: { projectId, key },
-      orderBy: { version: 'desc' },
-      include: {
-        createdBy: { select: { id: true, name: true, email: true } },
-      },
-    });
+    const [rows, standards, usage] = await Promise.all([
+      this.prisma.promptVersion.findMany({
+        where: { projectId, key },
+        orderBy: { version: 'desc' },
+        include: {
+          createdBy: { select: { id: true, name: true, email: true } },
+        },
+      }),
+      this.standards(projectId, key),
+      usageByVersion(this.prisma, { projectId, promptVersion: { key } }),
+    ]);
+    const history = rows.map((row) => ({ ...row, usage: usage.get(row.id) ?? NO_USAGE }));
+    const active = history.find((row) => row.isActive) ?? ensuredActive;
+    const standard = standards.get(key);
     return {
-      definition: {
-        key: def.key,
-        label: def.label,
-        description: def.description,
-        category: def.category,
-        variables: def.variables ?? [],
-      },
-      active: history.find((row) => row.isActive) ?? ensuredActive,
+      definition: describePrompt(def),
+      active,
+      customized: !followsStandard(active, def),
       history,
-      defaults: {
-        model: defaultModelFor(def),
-        systemPrompt: def.defaultSystemPrompt,
-      },
+      /** 「標準に戻す」で戻る内容。version が null なら、会社では決めていない（はじめの設定） */
+      defaults: standard ?? { ...initialContent(def), version: null },
       allowedModels: [...PROMPT_ALLOWED_MODELS],
       maxLength: PROMPT_MAX_LENGTH,
     };
   }
 
+  /** 渡した項目だけを変え、新しい版として有効にする。標準と同じ内容にすると、以後は標準について行く。 */
   async update(
     projectId: string,
     key: string,
@@ -225,67 +277,34 @@ export class PromptService {
     createdById?: string | null,
   ): Promise<any> {
     const def = this.definition(key);
-    const partial = input.model === undefined || input.systemPrompt === undefined;
-    const current = partial ? await this.getActive(projectId, key, createdById) : null;
-    const data = this.validate(
+    await this.adoptKnowledgeDefaultModel(projectId);
+    const [active, standards] = await Promise.all([
+      this.prisma.promptVersion.findFirst({ where: { projectId, key, isActive: true } }),
+      this.standards(projectId, key),
+    ]);
+    const standard = standards.get(key) ?? initialContent(def);
+    const base = active && !followsStandard(active, def) ? active : standard;
+    const data = validatePrompt(
       def,
       {
-        model: input.model ?? current.model,
-        systemPrompt: input.systemPrompt ?? current.systemPrompt,
+        model: input.model ?? base.model,
+        systemPrompt: input.systemPrompt ?? base.systemPrompt,
       },
-      current?.model,
+      base.model,
     );
-    if (
-      current &&
-      current.model === data.model &&
-      current.systemPrompt === data.systemPrompt
-    ) {
-      return current;
-    }
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        const latest = await tx.promptVersion.findFirst({
-          where: { projectId, key },
-          orderBy: { version: 'desc' },
-        });
-        await tx.promptVersion.updateMany({
-          where: { projectId, key, isActive: true },
-          data: { isActive: false },
-        });
-        return tx.promptVersion.create({
-          data: {
-            projectId,
-            key,
-            version: (latest?.version ?? 0) + 1,
-            model: data.model,
-            systemPrompt: data.systemPrompt,
-            isActive: true,
-            createdById: createdById ?? null,
-          },
-        });
-      });
-    } catch (error) {
-      if (this.isUniqueConflict(error)) {
-        throw new ConflictException(
-          'プロンプト設定が同時に更新されました。最新の設定を読み直してください',
-        );
-      }
-      throw error;
-    }
+    if (sameContent(base, data)) return this.getActive(projectId, key, createdById);
+    return this.append(projectId, key, data, {
+      followsStandard: sameContent(data, standard),
+      note: input.note,
+      createdById,
+    });
   }
 
-  reset(
-    projectId: string,
-    key: string,
-    createdById?: string | null,
-  ): Promise<any> {
+  /** 会社の標準（無ければ、はじめの設定）に戻し、以後は標準が変わればついて行く。 */
+  async reset(projectId: string, key: string, createdById?: string | null): Promise<any> {
     const def = this.definition(key);
-    return this.update(
-      projectId,
-      key,
-      { model: defaultModelFor(def), systemPrompt: def.defaultSystemPrompt },
-      createdById,
-    );
+    const standard = (await this.standards(projectId, key)).get(key) ?? initialContent(def);
+    return this.update(projectId, key, { model: standard.model, systemPrompt: standard.systemPrompt }, createdById);
   }
 
   private definition(key: string): PromptDefinition {
@@ -294,35 +313,5 @@ export class PromptService {
       throw new NotFoundException(`未知のプロンプトキーです: ${key}`);
     }
     return def;
-  }
-
-  private validate(
-    def: PromptDefinition,
-    input: Required<UpdatePromptInput>,
-    currentModel?: string,
-  ): Required<UpdatePromptInput> {
-    // 環境変数で既定モデルを差し替えている運用（許可リスト外）や、
-    // いま使っているモデルのまま本文だけ直す場合も保存できるようにする
-    const allowed =
-      PROMPT_ALLOWED_MODELS.includes(input.model) ||
-      input.model === defaultModelFor(def) ||
-      input.model === currentModel;
-    if (!allowed) {
-      throw new BadRequestException(`許可されていないモデルです: ${input.model}`);
-    }
-    const systemPrompt = input.systemPrompt?.trim();
-    if (!systemPrompt) {
-      throw new BadRequestException('システムプロンプトを空にはできません');
-    }
-    if (systemPrompt.length > PROMPT_MAX_LENGTH) {
-      throw new BadRequestException(
-        `システムプロンプトは${PROMPT_MAX_LENGTH}文字以内にしてください`,
-      );
-    }
-    return { model: input.model, systemPrompt };
-  }
-
-  private isUniqueConflict(error: unknown): boolean {
-    return Boolean(error && typeof error === 'object' && 'code' in error && error.code === 'P2002');
   }
 }

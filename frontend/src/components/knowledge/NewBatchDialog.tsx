@@ -717,18 +717,18 @@ export function NewBatchDialog({
             <div className="space-y-1.5">
               <Label htmlFor="batch-model" className="flex items-center gap-1 text-xs">
                 この取り込みで使うモデル（任意）
-                <HelpTooltip text="抽出に使う Claude モデル。選ばなければ、プロンプト設定で決めたモデルを使います。ここで選ぶと、この取り込みだけに反映されます。金額は100万トークンあたりの概算（入力 / 出力）です。" />
+                <HelpTooltip text="抽出に使う Claude モデル。選ばなければ、「AIモデルとプロンプト」で決めたモデルを使います。ここで選ぶと、この取り込みだけに反映されます。金額は100万トークンあたりの概算（入力 / 出力）です。" />
               </Label>
               <Select
                 value={model || '__default__'}
                 onValueChange={(v) => setModel(v === '__default__' ? '' : v)}
               >
                 <SelectTrigger id="batch-model" className="h-9">
-                  <SelectValue placeholder="プロンプト設定のモデル" />
+                  <SelectValue placeholder="いつものモデル" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__default__">
-                    プロンプト設定のモデル
+                    いつものモデル
                   </SelectItem>
                   {AI_MODELS.map((m) => (
                     <SelectItem key={m.id} value={m.id}>

@@ -34,6 +34,7 @@ import {
   Trash2,
   KeyRound,
   Inbox,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
@@ -512,6 +513,12 @@ export default function CompanySettingsPage() {
         actions={
           <>
           <Button variant="outline" size="sm" asChild>
+            <Link href={`/dashboard/companies/${orgId}/ai-settings`}>
+              <SlidersHorizontal className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              AIモデルとプロンプト
+            </Link>
+          </Button>
+          <Button variant="outline" size="sm" asChild>
             <Link href={`/dashboard/companies/${orgId}/crm-inbox`}>
               <Inbox className="mr-1.5 h-4 w-4" aria-hidden="true" />
               CRM受信箱
@@ -522,6 +529,7 @@ export default function CompanySettingsPage() {
           onOpenChange={setHowToOpen}
           steps={[
             '「AI設定」タブで、この会社専用のAnthropic APIキーを設定できます（設定の有無のみ表示されます）。',
+            '「AIモデルとプロンプト」で、AI を使う機能ごとの会社の標準（モデルと指示）を決められます。',
             '「ステータス」タブで、会社の稼働 / 停止の記録を確認できます（切り替えはすべての管理者のみ。停止中でも利用は制限されません）。',
             '「メンバー」タブで、メールアドレスと権限（会社管理者 / 会社メンバー）を指定してメンバーを追加します。',
             '既存メンバーは権限の変更や削除ができます。会社管理者(OWNER)は最低1人必要です。本登録済みの人の氏名・パスワードは、本人だけが変更できます。',

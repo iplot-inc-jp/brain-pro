@@ -1,7 +1,7 @@
 'use client'
 
 // ナレッジ設定（課金ガード）。
-//   aiExtractionEnabled / ocrEnabled / imagingMode / maxFilesPerBatch。使うモデルはプロンプト設定の値。
+//   aiExtractionEnabled / ocrEnabled / imagingMode / maxFilesPerBatch。使うモデルは「AIモデルとプロンプト」の値。
 //   料金が発生する旨の注記つき。ProjectKnowledgeSettings を編集（get-or-create 既定）。
 
 import { useState, useEffect, useCallback } from 'react'
@@ -184,7 +184,7 @@ export default function KnowledgeSettingsPage() {
               </span>
             </label>
 
-            {/* 使うモデル（プロンプト設定と同じ値） */}
+            {/* 使うモデル（「AIモデルとプロンプト」と同じ値） */}
             <div className="space-y-2">
               <AiModelSelect promptKey="knowledge-extract" label="抽出に使うモデル" />
               <AiModelSelect promptKey="page-transcribe" label="全文転記に使うモデル" />

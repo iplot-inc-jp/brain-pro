@@ -178,7 +178,7 @@ AI を呼ぶ操作（同期・ジョブとも）には Anthropic APIキーの設
 - **422** — APIキーが無効・モデルが使えない・入力が受け付けられない。設定か入力を直す。
 - **503** — AI 側の混雑・利用上限・時間切れ。時間をおいて再実行する。
 
-使うモデルと指示文は機能ごとに変えられます（`ai_prompt_get` / `ai_prompt_update` / `ai_prompt_reset`）。使用量と概算コストは `llm_usage_get` で見られます。
+使うモデルと指示文は機能ごとに変えられます（`ai_prompt_get` / `ai_prompt_update` / `ai_prompt_reset`）。会社の管理者は、全プロジェクトの標準も決められます（`ai_standard_get` / `ai_standard_update` / `ai_standard_reset`）。使用量と概算コストは `llm_usage_get` で見られます。
 
 ---
 
@@ -217,7 +217,7 @@ AI を呼ぶ操作（同期・ジョブとも）には Anthropic APIキーの設
 | PM（pm） | `charter_upsert`（背景・目的の文章と、小項目・測れる目標・成功基準の表・人もの金の9マス） / `kpi_create` / `adoption_status_upsert` / `change_log_list`（管理者限定） |
 | 権限（rbac） | `project_my_access` / `project_member_list` / `project_member_set` / `project_member_remove` |
 | ジョブ（jobs） | `ai_job_enqueue` / `ai_job_get` / `ai_jobs_list` |
-| AI設定（ai_settings） | `ai_prompt_get` / `ai_prompt_update` / `ai_prompt_reset` / `llm_usage_get` |
+| AI設定（ai_settings） | `ai_prompt_get` / `ai_prompt_update` / `ai_prompt_reset` / `ai_standard_get` / `ai_standard_update` / `ai_standard_reset` / `llm_usage_get` |
 | RAG索引（rag） | `rag_search` / `rag_generate` / `rag_status` |
 | ナレッジ（knowledge） | `knowledge_ingest_start` / `knowledge_batch_status` / `knowledge_graph_query` / `knowledge_library_search` |
 | まるごと入出力（entity_json / project_bundle / feature_io） | `flow_get_json` / `flow_replace_json` / `project_export` / `project_import` / `feature_export` / `feature_import` |

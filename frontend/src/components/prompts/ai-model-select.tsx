@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { aiModelLabel, selectableModels } from '@/lib/ai-models'
-import { getPromptList, updatePromptSettings } from '@/lib/prompt-settings'
+import { promptApi } from '@/lib/prompt-settings'
 
 interface AiModelSelectProps {
   /** プロンプト定義のキー（backend の prompt-registry.ts と一致） */
@@ -37,16 +37,18 @@ export function AiModelSelect({
   const { projectId } = useParams<{ projectId: string }>()
   const { canEdit } = useReadOnly()
   const [models, setModels] = useState<Record<string, string>>({})
+  const [version, setVersion] = useState<number | null>(null)
   const [allowed, setAllowed] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    getPromptList(projectId)
+    promptApi({ projectId }).list()
       .then((listing) => {
         if (cancelled) return
         setModels(Object.fromEntries(listing.prompts.map((p) => [p.key, p.model])))
+        setVersion(listing.prompts.find((p) => p.key === promptKey)?.version ?? null)
         setAllowed(listing.allowedModels)
         setError(null)
       })
@@ -58,7 +60,7 @@ export function AiModelSelect({
     return () => {
       cancelled = true
     }
-  }, [projectId])
+  }, [projectId, promptKey])
 
   const current = models[promptKey] ?? ''
 
@@ -68,7 +70,7 @@ export function AiModelSelect({
     setSaving(true)
     setError(null)
     try {
-      await updatePromptSettings(projectId, promptKey, { model })
+      setVersion((await promptApi({ projectId }).update(promptKey, { model })).version)
     } catch (cause) {
       setModels((previous) => ({ ...previous, [promptKey]: current }))
       setError(cause instanceof Error ? cause.message : 'モデルを変更できませんでした')
@@ -83,7 +85,7 @@ export function AiModelSelect({
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={id} className="flex items-center gap-1 text-xs font-medium text-gray-600">
           {label}
-          <HelpTooltip text="このプロジェクト全体の設定です。変更すると、次の実行から全員に反映されます。金額は100万トークンあたりの概算（入力 / 出力）です。" />
+          <HelpTooltip text="変えると、このプロジェクトだけの設定になり、次の実行から全員に反映されます。変えていなければ、会社の標準で動きます。金額は100万トークンあたりの概算（入力 / 出力）です。" />
         </label>
         <Select
           value={current}
@@ -105,7 +107,7 @@ export function AiModelSelect({
           href={`/dashboard/projects/${projectId}/rag/settings?key=${promptKey}`}
           className="text-xs text-blue-600 hover:underline"
         >
-          プロンプトを編集
+          プロンプトを編集{version ? `（v${version}）` : ''}
         </Link>
       </div>
       {error ? <p className="text-xs text-red-600">{error}</p> : null}

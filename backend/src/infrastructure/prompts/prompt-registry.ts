@@ -28,6 +28,8 @@ export interface PromptDefinition {
   description: string;
   /** UI のグルーピング */
   category: string;
+  /** この AI を使う画面（path は /dashboard/projects/<id>/ の下） */
+  usedIn: readonly { label: string; path: string }[];
   /** 既定モデルを上書きする環境変数名（運用互換のため。未設定なら fallbackModel） */
   modelEnvVar?: string;
   fallbackModel: string;
@@ -468,6 +470,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'RAG索引圧縮',
     description: 'RAG索引の生成で、構造化データを検索向け文書へ圧縮するときに使います。',
     category: 'RAG検索',
+    usedIn: [{ label: 'RAG索引', path: 'rag' }],
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: RAG_COMPRESSION_PROMPT,
   },
@@ -476,6 +479,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: '要求定義変換',
     description: '自然言語のテキストを要求定義（要求ツリー）へ変換するときに使います。',
     category: '要求定義',
+    usedIn: [{ label: '要求定義', path: 'requirements' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: REQUIREMENT_PARSE_PROMPT,
@@ -485,6 +489,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: '要求詳細化',
     description: '既存の要求を詳細化し、受け入れ基準を作成するときに使います。',
     category: '要求定義',
+    usedIn: [{ label: '要求定義', path: 'requirements' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: REQUIREMENT_REFINE_PROMPT,
@@ -494,6 +499,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'Mermaid→業務フロー変換',
     description: 'Mermaid図（flowchart / sequenceDiagram）をスイムレーン業務フローへ変換するときに使います。',
     category: '業務フロー・オブジェクト',
+    usedIn: [{ label: '業務フロー', path: 'flows' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: MERMAID_TO_FLOW_PROMPT,
@@ -503,6 +509,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'テキスト→業務フロー生成',
     description: '自然言語の業務説明からスイムレーン業務フローを設計するときに使います。',
     category: '業務フロー・オブジェクト',
+    usedIn: [{ label: '業務フロー', path: 'flows' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: FLOW_FROM_TEXT_PROMPT,
@@ -512,6 +519,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'Mermaid→オブジェクトマップ変換',
     description: 'Mermaid図（erDiagram / classDiagram / flowchart）をオブジェクト関係性マップへ変換するときに使います。',
     category: '業務フロー・オブジェクト',
+    usedIn: [{ label: 'オブジェクト関係性マップ', path: 'object-map' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: MERMAID_TO_OBJECT_MAP_PROMPT,
@@ -521,6 +529,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'テキスト→オブジェクトマップ生成',
     description: '自然言語の説明からオブジェクト関係性マップを設計するときに使います。',
     category: '業務フロー・オブジェクト',
+    usedIn: [{ label: 'オブジェクト関係性マップ', path: 'object-map' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: OBJECT_MAP_FROM_TEXT_PROMPT,
@@ -530,6 +539,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'ナレッジグラフ抽出',
     description: '文書（PDF・画像・テキスト）から要約・タグ・実体・関係を抽出するときに使います。バッチ取り込みでは、取り込みごとに別のモデルも選べます。',
     category: 'ナレッジ',
+    usedIn: [{ label: 'ナレッジ取り込み', path: 'knowledge/ingestion' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: KNOWLEDGE_EXTRACT_PROMPT,
@@ -545,6 +555,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'ページ全文転記',
     description: 'PDF・画像ページの文字を忠実に全文書き起こすときに使います。バッチ取り込みでは、取り込みごとに別のモデルも選べます。',
     category: 'ナレッジ',
+    usedIn: [{ label: 'ナレッジ取り込み', path: 'knowledge/ingestion' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: PAGE_TRANSCRIBE_PROMPT,
@@ -554,6 +565,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'イシューツリー候補生成',
     description: 'イシューツリーのノードに対する生成AI候補（子ノード案）を提案するときに使います。',
     category: '課題・KPI',
+    usedIn: [{ label: '課題ツリー', path: 'issue-trees' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: ISSUE_NODE_SUGGEST_PROMPT,
@@ -567,6 +579,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'KPI候補生成',
     description: '業務KPI／AI精度KPIの候補をSMART評価つきで生成するときに使います。',
     category: '課題・KPI',
+    usedIn: [{ label: '業務KPI', path: 'business-kpi' }, { label: 'AI精度指標', path: 'ai-accuracy' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: KPI_GENERATE_PROMPT,
@@ -584,6 +597,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     description:
       'リスクマネジメントの「AIで洗い出す」で、プロジェクトの記録からリスクの候補と根拠を出すときに使います。',
     category: '課題・KPI',
+    usedIn: [{ label: 'リスクマネジメント', path: 'risk-management' }, { label: '実会議', path: 'meeting-occurrences' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: RISK_SUGGEST_PROMPT,
@@ -595,6 +609,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     description:
       'リスクマネジメントの「空欄を AI で埋める」で、登録済みのリスクの大きさや対応策の案を出すときに使います。',
     category: '課題・KPI',
+    usedIn: [{ label: 'リスクマネジメント', path: 'risk-management' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: RISK_FILL_PROMPT,
@@ -605,6 +620,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'Excelタスク抽出',
     description: 'Excel（Markdown化した表）からタスク一覧を構造化するときに使います。',
     category: 'タスク',
+    usedIn: [{ label: 'タスク管理', path: 'tasks' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: TASK_EXTRACT_PROMPT,
@@ -614,6 +630,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'プロジェクト充実度分析',
     description: 'プロジェクトの設定状況から優先着手事項と抜け漏れリスクを助言するときに使います。',
     category: '分析',
+    usedIn: [{ label: 'プロジェクトのトップ', path: '' }],
     modelEnvVar: 'ANALYSIS_MODEL',
     fallbackModel: 'claude-haiku-4-5',
     defaultSystemPrompt: PROJECT_READINESS_PROMPT,
@@ -623,6 +640,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     label: 'コード解析カタログ抽出',
     description: 'ソースコードやスキーマからAPI・テーブル・ロールのカタログを抽出するときに使います。',
     category: 'コード解析',
+    usedIn: [{ label: '外部連携', path: 'integrations' }],
     modelEnvVar: 'EXTRACTION_MODEL',
     fallbackModel: 'claude-sonnet-4-6',
     defaultSystemPrompt: CODE_EXTRACT_PROMPT,

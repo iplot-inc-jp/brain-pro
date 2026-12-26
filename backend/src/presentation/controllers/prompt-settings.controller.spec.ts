@@ -24,7 +24,9 @@ describe('PromptSettingsController', () => {
     });
     await controller.reset(user, 'p1', 'kpi-generate');
 
-    expect(prompts.list).toHaveBeenCalledWith('p1');
+    expect(prompts.list).toHaveBeenCalledWith('p1', false);
+    await controller.list('p1', '1');
+    expect(prompts.list).toHaveBeenLastCalledWith('p1', true);
     expect(prompts.getSettings).toHaveBeenCalledWith('p1', 'kpi-generate', 'u1');
     expect(prompts.update).toHaveBeenCalledWith('p1', 'kpi-generate', {
       model: 'claude-haiku-4-5', systemPrompt: 'DB管理のプロンプト',

@@ -614,9 +614,11 @@ import { LiveblocksTokenService } from './infrastructure/services/liveblocks-tok
 import { RagController } from './presentation/controllers/rag.controller';
 import { KnowledgeLibraryController } from './presentation/controllers/knowledge-library.controller';
 import { PromptSettingsController } from './presentation/controllers/prompt-settings.controller';
+import { PromptStandardController } from './presentation/controllers/prompt-standard.controller';
 import { RagSourceService } from './infrastructure/rag/rag-source.service';
 import { RagIndexService } from './infrastructure/rag/rag-index.service';
 import { PromptService } from './infrastructure/prompts/prompt.service';
+import { PromptStandardService } from './infrastructure/prompts/prompt-standard.service';
 
 @Module({
   imports: [
@@ -798,6 +800,7 @@ import { PromptService } from './infrastructure/prompts/prompt.service';
     RagController,
     KnowledgeLibraryController,
     PromptSettingsController,
+    PromptStandardController,
     // Google Drive ソースアダプタ（Phase 3）
     DriveController,
     GoogleServiceAccountController,
@@ -1312,6 +1315,7 @@ import { PromptService } from './infrastructure/prompts/prompt.service';
     RagSourceService,
     RagIndexService,
     PromptService,
+    PromptStandardService,
     // Google Drive ソースアダプタ（Phase 3）
     GoogleServiceAccountService,
     DriveService,

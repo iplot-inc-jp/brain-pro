@@ -20,7 +20,12 @@ type Row = {
   createdAt: Date;
 };
 
+type Standard = { key: string; version: number; model: string; systemPrompt: string };
+
 function makePrisma(initial: Row[] = [], knowledgeModel: string | null = null) {
+  /** 会社の標準（いま有効なもの） */
+  const standards: Standard[] = [];
+  const usage: any[] = [];
   const knowledge = { projectId: 'p1', defaultModel: knowledgeModel };
   const projectKnowledgeSettings = {
     findUnique: jest.fn(async ({ where }: any) =>
@@ -73,12 +78,17 @@ function makePrisma(initial: Row[] = [], knowledgeModel: string | null = null) {
     }),
   };
   const prisma: any = {
+    orgPromptStandard: {
+      findMany: jest.fn(async ({ where }: any) =>
+        standards.filter((s) => where.key === undefined || s.key === where.key)),
+    },
+    llmUsageLog: { groupBy: jest.fn(async () => usage) },
     promptVersion,
     projectKnowledgeSettings,
     $transaction: jest.fn(async (callback: any) =>
       callback({ promptVersion, projectKnowledgeSettings })),
   };
-  return { prisma, rows, promptVersion, knowledge };
+  return { prisma, rows, promptVersion, knowledge, standards, usage };
 }
 
 describe('PromptService', () => {
@@ -209,6 +219,76 @@ describe('PromptService', () => {
     expect(updated).toMatchObject({
       version: 2, model: 'claude-opus-5-6', systemPrompt: '変更版プロンプト',
     });
+  });
+
+  describe('会社の標準', () => {
+    const company = { key: 'rag', version: 4, model: 'claude-opus-5-6', systemPrompt: '会社で決めた書き方' };
+
+    it('標準のままのプロジェクトは、会社の標準が変わると次の実行から新しい版で追いかける', async () => {
+      const db = makePrisma();
+      const service = new PromptService(db.prisma);
+      await service.getActive('p1', 'rag', 'u1');
+      db.standards.push(company);
+
+      await expect(service.resolve('rag', 'p1')).resolves.toMatchObject({
+        model: 'claude-opus-5-6', systemPrompt: '会社で決めた書き方', promptVersionId: 'pv-rag-2',
+      });
+      await service.resolve('rag', 'p1');
+      expect(db.rows.map((r) => [r.version, r.isActive])).toEqual([[1, false], [2, true]]);
+    });
+
+    it('プロジェクトで変えたものは、会社の標準が変わってもそのまま。標準に戻すと、会社の標準になる', async () => {
+      const db = makePrisma();
+      const service = new PromptService(db.prisma);
+      await service.update('p1', 'rag', { model: 'claude-haiku-5-5' }, 'u1');
+      db.standards.push(company);
+
+      await expect(service.resolve('rag', 'p1')).resolves.toMatchObject({ model: 'claude-haiku-5-5' });
+      expect((await service.list('p1')).prompts.find((p) => p.key === 'rag')).toMatchObject({
+        model: 'claude-haiku-5-5', customized: true, standard: { model: 'claude-opus-5-6', version: 4 },
+      });
+
+      await service.reset('p1', 'rag', 'u1');
+      await expect(service.resolve('rag', 'p1')).resolves.toMatchObject({ model: 'claude-opus-5-6' });
+      expect((await service.list('p1')).prompts.find((p) => p.key === 'rag')).toMatchObject({ customized: false });
+    });
+
+    it('まだ使っていない AI も、一覧には会社の標準のモデルが出る', async () => {
+      const db = makePrisma();
+      db.standards.push(company);
+      expect((await new PromptService(db.prisma).list('p1')).prompts.find((p) => p.key === 'rag')).toMatchObject({
+        model: 'claude-opus-5-6', version: null, customized: false,
+      });
+    });
+
+    it('標準と同じ内容に戻したものは「独自」ではなくなり、また標準について行く', async () => {
+      const db = makePrisma();
+      const service = new PromptService(db.prisma);
+      await service.update('p1', 'rag', { model: 'claude-haiku-5-5' }, 'u1');
+      await service.update('p1', 'rag', { model: ragDefaults.fallbackModel }, 'u1');
+      expect((await service.list('p1')).prompts.find((p) => p.key === 'rag')).toMatchObject({ customized: false });
+      db.standards.push(company);
+      await expect(service.resolve('rag', 'p1')).resolves.toMatchObject({ model: 'claude-opus-5-6' });
+    });
+  });
+
+  it('変えた理由を版に残し、版ごとに使った回数と概算費用を返す', async () => {
+    const db = makePrisma();
+    const service = new PromptService(db.prisma);
+    await service.getActive('p1', 'rag', 'u1');
+    await service.update('p1', 'rag', { model: 'claude-haiku-4-5', note: ' 速さを優先 ' }, 'u1');
+    db.usage.push({
+      promptVersionId: 'pv-rag-1', model: 'claude-haiku-4-5', _count: { _all: 3 },
+      _sum: { inputTokens: 1_000_000, outputTokens: 200_000, cacheReadInputTokens: null, cacheCreationInputTokens: null },
+    });
+    const { history } = await service.getSettings('p1', 'rag', 'u1');
+    expect(history.map((row: any) => [row.version, row.note ?? null, row.usage])).toEqual([
+      [2, '速さを優先', { calls: 0, costUsd: 0 }],
+      [1, null, { calls: 3, costUsd: 2 }],
+    ]);
+    expect((await service.list('p1', true)).prompts.find((p) => p.key === 'rag')?.usage).toEqual({ calls: 3, costUsd: 2 });
+    // 各画面のモデル選びからも呼ばれるので、頼まれたときだけ集計する
+    expect((await service.list('p1')).prompts.find((p) => p.key === 'rag')?.usage).toBeUndefined();
   });
 
   it('同じ内容の保存では版を増やさない', async () => {

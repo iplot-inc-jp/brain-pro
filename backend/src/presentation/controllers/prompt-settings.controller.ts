@@ -5,6 +5,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -46,6 +47,12 @@ export class UpdatePromptSettingsDto {
   @Matches(/\S/u, { message: 'systemPrompt を空にはできません' })
   @MaxLength(PROMPT_MAX_LENGTH)
   systemPrompt?: string;
+
+  @ApiPropertyOptional({ description: '変えた理由（履歴に残る）' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  note?: string;
 }
 
 @ApiTags('プロンプト設定')
@@ -57,13 +64,13 @@ export class PromptSettingsController {
   constructor(private readonly prompts: PromptService) {}
 
   @Get()
-  @ApiOperation({ summary: 'システム全体のプロンプト定義と有効設定のサマリを一覧' })
-  list(@Param('projectId') projectId: string) {
-    return this.prompts.list(projectId);
+  @ApiOperation({ summary: 'AI を使う全機能の、モデル・版・使う画面の一覧（usage=1 で直近30日の回数と概算費用も）' })
+  list(@Param('projectId') projectId: string, @Query('usage') usage?: string) {
+    return this.prompts.list(projectId, usage === '1' || usage === 'true');
   }
 
   @Get(':key')
-  @ApiOperation({ summary: '指定プロンプトの有効設定・変更履歴・既定値を取得' })
+  @ApiOperation({ summary: '指定プロンプトの有効設定・変更履歴（版ごとの使用量つき）・標準を取得' })
   settings(
     @CurrentUser() user: CurrentUserPayload,
     @Param('projectId') projectId: string,
@@ -84,7 +91,7 @@ export class PromptSettingsController {
   }
 
   @Post(':key/reset')
-  @ApiOperation({ summary: '指定プロンプトを既定値の新しい版として復元' })
+  @ApiOperation({ summary: '会社の標準（無ければ、はじめの設定）に戻す' })
   reset(
     @CurrentUser() user: CurrentUserPayload,
     @Param('projectId') projectId: string,

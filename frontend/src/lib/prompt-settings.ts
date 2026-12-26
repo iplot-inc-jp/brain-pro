@@ -5,16 +5,35 @@ export interface PromptVariable {
   description: string
 }
 
-export interface PromptSummary {
+export interface PromptUsage {
+  calls: number
+  costUsd: number
+}
+
+/** AI を使う機能（backend の prompt-registry.ts が正本）。 */
+export interface PromptInfo {
   key: string
   label: string
   description: string
   category: string
   variables: PromptVariable[]
+  /** この AI を使う画面。path は /dashboard/projects/<id>/ の下 */
+  usedIn: Array<{ label: string; path: string }>
+}
+
+export interface PromptSummary extends PromptInfo {
   model: string
   version: number | null
   updatedAt: string | null
+  updatedBy: string | null
+  /** プロジェクト: 標準とちがう設定か。会社: はじめの設定とちがうか */
   customized: boolean
+  /** プロジェクトの一覧だけ。version が null なら、会社では決めていない（はじめの設定） */
+  standard?: { model: string; version: number | null }
+  /** 直近30日。一覧で使用量を頼んだときだけ */
+  usage?: PromptUsage
+  /** 会社の一覧だけ。標準とちがう設定にしているプロジェクト */
+  customProjects?: Array<{ id: string; name: string }>
 }
 
 export interface PromptListResponse {
@@ -23,31 +42,26 @@ export interface PromptListResponse {
 }
 
 export interface PromptVersion {
-  id: string
-  projectId: string
+  id: string | null
   key: string
   version: number
   model: string
   systemPrompt: string
   isActive: boolean
-  createdById: string | null
+  note?: string | null
   createdBy?: { id: string; name: string; email: string } | null
-  createdAt: string
-}
-
-export interface PromptDefinitionInfo {
-  key: string
-  label: string
-  description: string
-  category: string
-  variables: PromptVariable[]
+  createdAt: string | null
+  usage?: PromptUsage
 }
 
 export interface PromptSettingsResponse {
-  definition: PromptDefinitionInfo
+  definition: PromptInfo
   active: PromptVersion
+  /** プロジェクトだけ */
+  customized?: boolean
   history: PromptVersion[]
-  defaults: { model: string; systemPrompt: string }
+  /** 「標準に戻す」「はじめの設定に戻す」で戻る内容 */
+  defaults: { model: string; systemPrompt: string; version?: number | null }
   allowedModels: string[]
   maxLength: number
 }
@@ -56,64 +70,32 @@ export interface PromptSettingsResponse {
 export interface UpdatePromptSettingsInput {
   model?: string
   systemPrompt?: string
+  note?: string
 }
 
-function headers(): Record<string, string> {
-  const result: Record<string, string> = { 'Content-Type': 'application/json' }
+/** プロジェクトの設定か、会社の標準か。 */
+export type PromptOwner = { projectId: string } | { organizationId: string }
+
+async function request<T>(method: string, path: string, fallback: string, body?: unknown): Promise<T> {
   const token = typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null
-  if (token) result.Authorization = `Bearer ${token}`
-  return result
-}
-
-async function read<T>(response: Response, fallback: string): Promise<T> {
+  const response = await fetch(`${API_URL}/api/${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
+  })
   if (response.ok) return response.json() as Promise<T>
-  let message = fallback
-  try {
-    const body = await response.json()
-    if (body?.message) message = Array.isArray(body.message) ? body.message.join(' / ') : body.message
-  } catch {
-    // JSONでないエラーではfallbackを表示する。
+  const message = (await response.json().catch(() => null))?.message
+  throw new Error((Array.isArray(message) ? message.join(' / ') : message) || fallback)
+}
+
+export function promptApi(owner: PromptOwner) {
+  const base = 'projectId' in owner ? `projects/${owner.projectId}/prompts` : `organizations/${owner.organizationId}/prompts`
+  return {
+    list: (withUsage = false) =>
+      request<PromptListResponse>('GET', `${base}${withUsage ? '?usage=1' : ''}`, 'AI の一覧を取得できませんでした'),
+    get: (key: string) => request<PromptSettingsResponse>('GET', `${base}/${key}`, 'AI の設定を取得できませんでした'),
+    update: (key: string, input: UpdatePromptSettingsInput) =>
+      request<PromptVersion>('PUT', `${base}/${key}`, 'AI の設定を保存できませんでした', input),
+    reset: (key: string) => request<PromptVersion>('POST', `${base}/${key}/reset`, '標準に戻せませんでした'),
   }
-  throw new Error(message)
-}
-
-export async function getPromptList(projectId: string): Promise<PromptListResponse> {
-  const response = await fetch(`${API_URL}/api/projects/${projectId}/prompts`, {
-    headers: headers(),
-  })
-  return read(response, 'プロンプト一覧を取得できませんでした')
-}
-
-export async function getPromptSettings(
-  projectId: string,
-  key: string,
-): Promise<PromptSettingsResponse> {
-  const response = await fetch(`${API_URL}/api/projects/${projectId}/prompts/${key}`, {
-    headers: headers(),
-  })
-  return read(response, 'プロンプト設定を取得できませんでした')
-}
-
-export async function updatePromptSettings(
-  projectId: string,
-  key: string,
-  input: UpdatePromptSettingsInput,
-): Promise<PromptVersion> {
-  const response = await fetch(`${API_URL}/api/projects/${projectId}/prompts/${key}`, {
-    method: 'PUT',
-    headers: headers(),
-    body: JSON.stringify(input),
-  })
-  return read(response, 'プロンプト設定を保存できませんでした')
-}
-
-export async function resetPromptSettings(
-  projectId: string,
-  key: string,
-): Promise<PromptVersion> {
-  const response = await fetch(`${API_URL}/api/projects/${projectId}/prompts/${key}/reset`, {
-    method: 'POST',
-    headers: headers(),
-  })
-  return read(response, 'プロンプト設定を既定値へ戻せませんでした')
 }

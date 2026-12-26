@@ -194,7 +194,7 @@ const ENTITY_LABELS: Record<string, string> = {
   'ingestion-uploads': 'ナレッジ取り込み',
   'external-materials': '外部資料',
   // 設定・連携
-  prompts: 'プロンプト設定',
+  prompts: 'AIモデルとプロンプト',
   settings: '設定',
   members: 'メンバー権限',
   'share-links': '共有リンク',

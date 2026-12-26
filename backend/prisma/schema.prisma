@@ -35,6 +35,7 @@ model User {
   generatedRagDocuments RagDocument[] @relation("RagDocumentGeneratedBy")
   createdKnowledgeFolderTemplates KnowledgeFolderTemplate[] @relation("KnowledgeFolderTemplateCreatedBy")
   createdPromptVersions PromptVersion[] @relation("PromptVersionCreatedBy")
+  createdPromptStandards OrgPromptStandard[] @relation("OrgPromptStandardCreatedBy")
 
   @@map("users")
 }
@@ -206,6 +207,7 @@ model Organization {
   iproBotConnection IproBotConnection?
   googleServiceAccount OrganizationGoogleServiceAccount?
   crmConnection CrmConnection?
+  promptStandards OrgPromptStandard[]
   apiKeys  ApiKey[]
   knowledgeFolderTemplates KnowledgeFolderTemplate[]
 
@@ -470,6 +472,10 @@ model PromptVersion {
   model        String
   systemPrompt String   @map("system_prompt") @db.Text
   isActive     Boolean  @default(true) @map("is_active")
+  // 変えた理由（任意）
+  note         String?  @db.Text
+  // 会社の標準（無ければ、はじめの設定）に合わせている版か。null は、この区別ができる前の版
+  followsStandard Boolean? @map("follows_standard")
   createdById  String?  @map("created_by_id")
   createdAt    DateTime @default(now()) @map("created_at")
 
@@ -480,6 +486,28 @@ model PromptVersion {
   @@unique([projectId, key, version], map: "rag_prompt_versions_project_key_version_key")
   @@index([projectId, key, isActive], map: "rag_prompt_versions_project_key_active_idx")
   @@map("rag_prompt_versions")
+}
+
+// AI機能ごとのモデルとプロンプトの、会社の標準。変えるたびに版を積む。
+// 独自に変えていないプロジェクトは、これに合わせる。
+model OrgPromptStandard {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  key            String
+  version        Int
+  model          String
+  systemPrompt   String   @map("system_prompt") @db.Text
+  isActive       Boolean  @default(true) @map("is_active")
+  note           String?  @db.Text
+  createdById    String?  @map("created_by_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdBy    User?        @relation("OrgPromptStandardCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, key, version])
+  @@index([organizationId, key, isActive])
+  @@map("org_prompt_standards")
 }
 
 // RAG・ナレッジ・チャット・受信リソースを複数分類する階層フォルダ。

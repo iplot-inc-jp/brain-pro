@@ -16,12 +16,28 @@ import * as tasks from './tasks.mjs';
 import * as tobeRequirements from './tobe_requirements.mjs';
 
 test('AI設定: キー省略で一覧、更新は渡した項目だけを送る', async () => {
-  assert.deepEqual(await only(aiSettings, 'ai_prompt_get', { projectId: 'p1' }), ['GET', '/projects/p1/prompts']);
+  assert.deepEqual(await only(aiSettings, 'ai_prompt_get', { projectId: 'p1' }), [
+    'GET', '/projects/p1/prompts', { query: { usage: 1 } },
+  ]);
   assert.deepEqual(await only(aiSettings, 'ai_prompt_get', { projectId: 'p1', key: 'rag' }), [
     'GET', '/projects/p1/prompts/rag',
   ]);
   assert.deepEqual(await only(aiSettings, 'ai_prompt_update', { projectId: 'p1', key: 'rag', model: 'claude-haiku-5-5' }), [
     'PUT', '/projects/p1/prompts/rag', { body: { model: 'claude-haiku-5-5' } },
+  ]);
+});
+
+test('AI設定: 会社の標準は会社IDで読み書きする', async () => {
+  assert.deepEqual(await only(aiSettings, 'ai_standard_get', { organizationId: 'o1' }), ['GET', '/organizations/o1/prompts']);
+  assert.deepEqual(await only(aiSettings, 'ai_standard_get', { organizationId: 'o1', key: 'rag' }), [
+    'GET', '/organizations/o1/prompts/rag',
+  ]);
+  assert.deepEqual(
+    await only(aiSettings, 'ai_standard_update', { organizationId: 'o1', key: 'rag', model: 'claude-opus-5-6', note: '品質' }),
+    ['PUT', '/organizations/o1/prompts/rag', { body: { model: 'claude-opus-5-6', note: '品質' } }],
+  );
+  assert.deepEqual(await only(aiSettings, 'ai_standard_reset', { organizationId: 'o1', key: 'rag' }), [
+    'POST', '/organizations/o1/prompts/rag/reset',
   ]);
 });
 

@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 232 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 235 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -504,7 +504,10 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 |---|---|
 | `ai_prompt_get` | GET /projects/:projectId/prompts[/:key]（`key` 省略で一覧） |
 | `ai_prompt_update` | PUT /projects/:projectId/prompts/:key（モデルだけ・本文だけの変更も可） |
-| `ai_prompt_reset` | POST /projects/:projectId/prompts/:key/reset（既定値に戻す） |
+| `ai_prompt_reset` | POST /projects/:projectId/prompts/:key/reset（会社の標準に戻す） |
+| `ai_standard_get` | GET /organizations/:organizationId/prompts[/:key]（会社の標準。会社の管理者だけ） |
+| `ai_standard_update` | PUT /organizations/:organizationId/prompts/:key |
+| `ai_standard_reset` | POST /organizations/:organizationId/prompts/:key/reset（はじめの設定に戻す） |
 | `llm_usage_get` | GET /projects/:projectId/llm-usage（AI使用量と概算コスト。`period`: month / all） |
 
 ### ナレッジ（tools/knowledge.mjs）
