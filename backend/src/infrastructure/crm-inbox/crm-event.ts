@@ -32,11 +32,18 @@ export type CrmMeetingData = {
   seriesName?: string | null;
 };
 
+/** 案件は ID で見分ける。名前は変わることも、重なることもある。 */
+export interface CrmDealRef {
+  externalId: string;
+  name: string | null;
+}
+
 export interface CrmContentEvent {
   kind: 'CHAT' | 'MEETING';
   eventId: string;
   company: { externalId: string; name: string | null };
-  deals: string[];
+  /** null = CRM が触れていない（前の案件を残す）/ 空 = 案件なし */
+  deals: CrmDealRef[] | null;
   occurredAt: Date;
   thread: { key: string; platform: string | null; externalId: string; title: string | null };
   itemId: string;
@@ -47,6 +54,7 @@ export type CrmEvent = { kind: 'PING'; eventId: string } | CrmContentEvent;
 
 const MAX = { eventId: 300, id: 200, platform: 50, name: 300, person: 100, url: 2000, message: 20_000, minutes: 200_000 };
 const MAX_LIST = 200;
+const MAX_DEALS = 20;
 const MAX_JSON = 16_384;
 const EARLIEST = Date.UTC(1990, 0, 1);
 const LATEST = Date.UTC(2200, 0, 1);
@@ -60,17 +68,18 @@ export function parseCrmEvent(value: unknown): CrmEvent | null {
   if (!eventId) return null;
   if (value.eventType === 'ping') return { kind: 'PING', eventId };
 
-  const companyId = idOf(value.companyId);
+  // customer がないものは、前の形（companyId・companyName）
+  const customer = isObject(value.customer) ? value.customer : { id: value.companyId, name: value.companyName };
+  const companyId = idOf(customer.id);
   const occurredAt = dateOf(value.occurredAt);
-  const { projectIds, data } = value;
-  const deals = value.deals ?? [];
-  if (!companyId || !occurredAt || !Array.isArray(deals)) return null;
-  if (!Array.isArray(projectIds) || !projectIds.every((id) => Number.isInteger(id))) return null;
+  const { data } = value;
+  const deals = value.deals ?? null;
+  if (!companyId || !occurredAt || (deals !== null && !Array.isArray(deals))) return null;
 
   const common = {
     eventId,
-    company: { externalId: companyId, name: nameOf(value.companyName) },
-    deals: deals.slice(0, 20).map((deal) => (isObject(deal) ? nameOf(deal.name) : null)).filter(isText),
+    company: { externalId: companyId, name: nameOf(customer.name) },
+    deals: deals && dealsOf(deals),
     occurredAt,
   };
   if (value.eventType === 'chat.message.created') {
@@ -104,6 +113,15 @@ export function parseCrmEvent(value: unknown): CrmEvent | null {
     };
   }
   return null;
+}
+
+function dealsOf(values: unknown[]): CrmDealRef[] {
+  const deals = new Map<string, CrmDealRef>();
+  for (const value of values) {
+    const externalId = isObject(value) ? idOf(value.id) : null;
+    if (externalId && !deals.has(externalId)) deals.set(externalId, { externalId, name: nameOf((value as Json).name) });
+  }
+  return Array.from(deals.values()).slice(0, MAX_DEALS);
 }
 
 function chatData(data: Json): CrmChatData | null {

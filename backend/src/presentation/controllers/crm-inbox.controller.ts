@@ -11,24 +11,39 @@ import {
   CrmInboxPage,
   CrmInboxService,
   CrmInboxState,
+  CrmInboxTree,
   CrmThreadPreview,
+  WITHOUT_DEAL,
 } from '../../infrastructure/crm-inbox/crm-inbox.service';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
 import { CurrentUser, CurrentUserPayload } from '../decorators/current-user.decorator';
 
 const MAX_THREADS = 200;
+const UNDO_ATTENTIONS = ['CUSTOMER_CHANGED', 'DEAL_CHANGED'] as const;
 
-export class QueryCrmInboxDto {
+export class QueryCrmTreeDto {
   @ApiPropertyOptional({ enum: CRM_INBOX_STATES, description: 'unassigned=未割り当て（既定） / all=取り込まないもの以外すべて / ignored=取り込まないもの' })
   @IsOptional()
   @IsIn(CRM_INBOX_STATES)
   state?: CrmInboxState;
 
-  @ApiPropertyOptional({ description: 'お客様の名前か、部屋・会議の名前で探す' })
+  @ApiPropertyOptional({ description: 'お客様・部屋・会議の名前か、案件の名前・ID（例: 345、#345）で探す' })
   @IsOptional()
   @IsString()
   @MaxLength(200)
   q?: string;
+}
+
+export class QueryCrmInboxDto extends QueryCrmTreeDto {
+  @ApiPropertyOptional({ description: 'このお客様のものだけ（tree の customers[].id）' })
+  @IsOptional()
+  @IsString()
+  companyId?: string;
+
+  @ApiPropertyOptional({ description: `この案件のものだけ（tree の deal.id）。${WITHOUT_DEAL} = 案件のないものだけ` })
+  @IsOptional()
+  @IsString()
+  dealId?: string;
 
   @ApiPropertyOptional({ description: '件数（1〜100。既定 50）' })
   @IsOptional()
@@ -56,10 +71,15 @@ class CrmThreadIdsDto {
 }
 
 export class AssignCrmThreadsDto extends CrmThreadIdsDto {
-  @ApiProperty({ nullable: true, type: String, description: '届け先のプロジェクト ID。null = 選んだ割り当てを外す（お客様の既定があればそれに従う）' })
+  @ApiProperty({ nullable: true, type: String, description: '届け先のプロジェクト ID。null = 選んだ割り当てを外す（案件のプロジェクトか、お客様の既定があればそれに従う）' })
   @ValidateIf((_dto, value) => value !== null)
   @IsString()
   projectId!: string | null;
+
+  @ApiPropertyOptional({ enum: UNDO_ATTENTIONS, description: '割り当てる前の状態に戻すときだけ使う。一覧の attention にあった値を渡すと、人が確かめるのを待つ状態に戻る' })
+  @IsOptional()
+  @IsIn(UNDO_ATTENTIONS)
+  attention?: (typeof UNDO_ATTENTIONS)[number];
 }
 
 export class IgnoreCrmThreadsDto extends CrmThreadIdsDto {
@@ -68,8 +88,8 @@ export class IgnoreCrmThreadsDto extends CrmThreadIdsDto {
   ignored!: boolean;
 }
 
-export class CrmCompanyDefaultDto {
-  @ApiProperty({ nullable: true, type: String, description: 'このお客様の既定のプロジェクト ID。null = 既定なし' })
+export class CrmFollowedProjectDto {
+  @ApiProperty({ nullable: true, type: String, description: 'プロジェクト ID。null = 決めない' })
   @ValidateIf((_dto, value) => value !== null)
   @IsString()
   projectId!: string | null;
@@ -96,6 +116,17 @@ export class CrmInboxController {
     return this.inbox.list(organizationId, query);
   }
 
+  @Get('tree')
+  @ApiOperation({ summary: 'お客様 → 案件ごとの件数と、プロジェクトごとに何が入ってくるか' })
+  async tree(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('organizationId') organizationId: string,
+    @Query() query: QueryCrmTreeDto,
+  ): Promise<CrmInboxTree> {
+    await this.assertAdmin(organizationId, user);
+    return this.inbox.tree(organizationId, query);
+  }
+
   @Get('threads/:threadId')
   @ApiOperation({ summary: '中身の確認（チャットは新しい50件、会議は議事録）' })
   async preview(
@@ -116,7 +147,7 @@ export class CrmInboxController {
     @Body() dto: AssignCrmThreadsDto,
   ): Promise<CrmAssignResult> {
     await this.assertAdmin(organizationId, user);
-    return this.inbox.assign(organizationId, dto.threadIds, dto.projectId);
+    return this.inbox.assign(organizationId, dto.threadIds, dto.projectId, dto.attention);
   }
 
   @Post('ignore')
@@ -132,15 +163,27 @@ export class CrmInboxController {
   }
 
   @Put('companies/:companyId')
-  @ApiOperation({ summary: 'お客様の既定のプロジェクトを決める（個別に選んでいない部屋・会議と、これから届くものに効く）' })
+  @ApiOperation({ summary: 'お客様の既定のプロジェクトを決める（個別に選んだもの・案件にプロジェクトがあるもの以外と、これから届くものに効く）' })
   async setDefault(
     @CurrentUser() user: CurrentUserPayload,
     @Param('organizationId') organizationId: string,
     @Param('companyId') companyId: string,
-    @Body() dto: CrmCompanyDefaultDto,
+    @Body() dto: CrmFollowedProjectDto,
   ): Promise<CrmAssignResult> {
     await this.assertAdmin(organizationId, user);
     return this.inbox.setCompanyDefault(organizationId, companyId, dto.projectId);
+  }
+
+  @Put('deals/:dealId')
+  @ApiOperation({ summary: '案件のプロジェクトを決める（個別に選んだもの以外の、その案件の部屋・会議と、これから届くものに効く。お客様の既定より優先）' })
+  async setDealProject(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('organizationId') organizationId: string,
+    @Param('dealId') dealId: string,
+    @Body() dto: CrmFollowedProjectDto,
+  ): Promise<CrmAssignResult> {
+    await this.assertAdmin(organizationId, user);
+    return this.inbox.setDealProject(organizationId, dealId, dto.projectId);
   }
 
   @Post('resume')

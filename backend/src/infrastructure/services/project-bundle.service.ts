@@ -1033,6 +1033,7 @@ export const EXCLUDED_PROJECT_MODELS: Record<string, string> = {
   iproActivityMessage: '外部チャットの取り込みデータ',
   iproActivityDocument: '外部チャットの取り込みデータ',
   crmCompany: '会社の CRM受信箱（プロジェクトの中身ではない）',
+  crmDeal: '会社の CRM受信箱（プロジェクトの中身ではない）',
   crmInboxThread: '会社の CRM受信箱（プロジェクトの中身ではない）',
   externalMaterialImport: '取り込みログ',
   ingestionBatch: '取り込みログ',

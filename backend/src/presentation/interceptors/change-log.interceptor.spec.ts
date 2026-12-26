@@ -80,6 +80,7 @@ describe('CRM受信箱の変更履歴', () => {
     [['organizations', id, 'crm-inbox', 'assign'], 'crm-inbox'],
     [['organizations', id, 'crm-inbox', 'ignore'], 'crm-inbox'],
     [['organizations', id, 'crm-inbox', 'companies', id], 'crm-inbox'],
+    [['organizations', id, 'crm-inbox', 'deals', id], 'crm-inbox'],
     [['organizations', id, 'crm-connection', 'rotate'], 'crm-connection'],
   ])('%j は %s として残す', (segments, expected) => {
     expect(resolveEntity(segments)).toBe(expected);

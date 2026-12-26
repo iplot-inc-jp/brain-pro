@@ -10,7 +10,7 @@ import { fullReceiverUrl, shortDate, type CrmConnectionStatus, type IssuedCrmCon
 
 const STEPS = [
   '「受け口を作る」を押すと、URL と署名の鍵が出ます。',
-  'CRM の「設定」→「Brain Pro 連携」に、その2つを貼って保存します。',
+  'CRM の「設定・管理」→「外部連携」に、その2つを貼って保存します。',
   '「テスト送信」を押すと、この画面に「届いた時刻」が出ます。',
 ]
 
@@ -68,7 +68,7 @@ export function IssuedKeysDialog({ issued, onClose }: { issued: IssuedCrmConnect
       <DialogContent onInteractOutside={(event) => event.preventDefault()}>
         <DialogHeader>
           <DialogTitle>CRM に貼る URL と鍵</DialogTitle>
-          <DialogDescription>この画面を閉じると、もう表示できません。先に CRM の「設定」→「Brain Pro 連携」に貼って保存してください。</DialogDescription>
+          <DialogDescription>この画面を閉じると、もう表示できません。先に CRM の「設定・管理」→「外部連携」に貼って保存してください。</DialogDescription>
         </DialogHeader>
         {issued && (
           <div className="space-y-4">
@@ -90,7 +90,7 @@ export function StatusLine({ status, busy, onRestart }: { status: CrmConnectionS
       <p className="text-gray-600">
         {status.lastReceivedAt
           ? `最後に届いた時刻：${shortDate(status.lastReceivedAt)}`
-          : 'まだ何も届いていません。CRM の「設定」→「Brain Pro 連携」で「テスト送信」を押してください。'}
+          : 'まだ何も届いていません。CRM の「設定・管理」→「外部連携」で「テスト送信」を押してください。'}
       </p>
       {!status.active && (
         <p className="flex flex-wrap items-center gap-2 text-amber-800">

@@ -3,6 +3,7 @@ import { CrmInboxItem, CrmInboxThread, Prisma } from '@prisma/client';
 import { PrismaService } from '../persistence/prisma/prisma.service';
 import { chatMessageRows } from '../services/ipro-chat-rows';
 import type { CrmMeetingData } from './crm-event';
+import { targetProjectId, WITH_SOURCES } from './crm-target';
 
 /** CRM から作った実会議の出典。sourceRef は CRM の会議 ID。 */
 export const CRM_MEETING_SOURCE = 'CRM';
@@ -28,23 +29,9 @@ interface Step {
 }
 
 type Tx = Prisma.TransactionClient;
-type Assignment = Pick<CrmInboxThread, 'kind' | 'ignored' | 'projectId' | 'customerChanged'> & {
-  company: { projectId: string | null };
-};
 
 /** 1回のトランザクションで写す件数。 */
 const BATCH = 500;
-
-/**
- * 割り当て先 = 人が選んだもの → お客様の既定 → なし。
- * CRM でお客様が付け替えられた部屋には前のお客様の発言が混ざるので、人が確かめるまで既定には従わせない
- * （会議は丸ごと送り直されて混ざらないので、新しいお客様の既定に従う）。
- */
-export function targetProjectId(thread: Assignment): string | null {
-  if (thread.ignored) return null;
-  if (thread.projectId) return thread.projectId;
-  return thread.kind === 'CHAT' && thread.customerChanged ? null : thread.company.projectId;
-}
 
 /**
  * スレッドの中身を、割り当て先のプロジェクトへ写す・前の割り当て先から外す。
@@ -91,7 +78,7 @@ export class CrmPlacementService {
     const thread = await tx.crmInboxThread.update({
       where: { id: threadId },
       data: { updatedAt: new Date() },
-      include: { company: { select: { projectId: true } } },
+      include: WITH_SOURCES,
     });
     const target = targetProjectId(thread);
     const moving = thread.placedProjectId !== target;
@@ -240,8 +227,28 @@ export class CrmPlacementService {
     return current.id;
   }
 
+  /** 写した先のプロジェクトで、人が何かを付けたり直したりした会議か。 */
+  async isWorkedOn(tx: Tx, thread: CrmInboxThread): Promise<boolean> {
+    return ((await this.placedMeeting(tx, thread))?.reasons.length ?? 0) > 0;
+  }
+
   /** 元のプロジェクトで何かが付いている会議は残し、その理由を返す。 */
   private async removeMeeting(tx: Tx, thread: CrmInboxThread): Promise<KeptMeeting[]> {
+    const placed = await this.placedMeeting(tx, thread);
+    if (!placed) return [];
+    const { current, reasons } = placed;
+    if (reasons.length > 0) {
+      return [{ threadId: thread.id, title: current.title, project: current.project, reasons }];
+    }
+    await tx.ragDocument.deleteMany({
+      where: { projectId: current.projectId, featureType: 'MEETING', sourceKey: `occurrence:${current.id}` },
+    });
+    await tx.meetingOccurrence.delete({ where: { id: current.id } });
+    return [];
+  }
+
+  /** 写してある実会議と、それに人が付けたもの・直したもの。 */
+  private async placedMeeting(tx: Tx, thread: CrmInboxThread) {
     const current = thread.occurrenceId
       ? await tx.meetingOccurrence.findUnique({
           where: { id: thread.occurrenceId },
@@ -252,7 +259,7 @@ export class CrmPlacementService {
           },
         })
       : null;
-    if (!current) return [];
+    if (!current) return null;
 
     const last = lastSent(current.crmRecord);
     const attached: Record<KeptReason, boolean> = {
@@ -262,15 +269,7 @@ export class CrmPlacementService {
       series: current.meetingId !== null,
       edited: !same(current.agenda, null) || MEETING_FIELDS.some((field) => !same(current[field], last[field])),
     };
-    const reasons = (Object.keys(attached) as KeptReason[]).filter((reason) => attached[reason]);
-    if (reasons.length > 0) {
-      return [{ threadId: thread.id, title: current.title, project: current.project, reasons }];
-    }
-    await tx.ragDocument.deleteMany({
-      where: { projectId: current.projectId, featureType: 'MEETING', sourceKey: `occurrence:${current.id}` },
-    });
-    await tx.meetingOccurrence.delete({ where: { id: current.id } });
-    return [];
+    return { current, reasons: (Object.keys(attached) as KeptReason[]).filter((reason) => attached[reason]) };
   }
 }
 

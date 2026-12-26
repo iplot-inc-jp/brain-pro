@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { pick, pickField } from '@/components/ui/pick-field.fixture'
-import type { CrmInboxPage, CrmInboxRow } from '@/lib/crm-inbox'
+import type { CrmDeal, CrmDestination, CrmInboxRow, CrmInboxTree, CrmTreeCustomer } from '@/lib/crm-inbox'
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn(), create: vi.fn(), rotate: vi.fn(), setActive: vi.fn(), remove: vi.fn(),
-  list: vi.fn(), preview: vi.fn(), assign: vi.fn(), ignore: vi.fn(), setDefault: vi.fn(), resume: vi.fn(), projects: vi.fn(),
+  tree: vi.fn(), list: vi.fn(), preview: vi.fn(), assign: vi.fn(), ignore: vi.fn(), setDefault: vi.fn(), setDeal: vi.fn(), resume: vi.fn(), projects: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useParams: () => ({ orgId: 'o1' }) }))
 vi.mock('@/lib/crm-inbox', async (original) => {
@@ -18,28 +18,55 @@ import CrmInboxPageView from './page'
 
 const connected = { connected: true, active: true, lastReceivedAt: '2026-12-27T00:00:00.000Z', lastError: null, createdAt: '2026-12-01T00:00:00.000Z' }
 const settled = { projectId: null, changed: 1, unfinished: 0, failed: 0, kept: [] }
+const [A, B] = [{ id: 'p1', name: '発注の見直し' }, { id: 'p2', name: '在庫の見直し' }]
+const at = '2026-12-26T00:00:00.000Z'
+const sfa: CrmDeal = { id: 'd1', externalId: '345', name: '新SFA', project: null }
+const stock: CrmDeal = { id: 'd2', externalId: '346', name: '棚卸し', project: B }
 const row = (over: Partial<CrmInboxRow>): CrmInboxRow => ({
-  id: 't1', companyId: 'c1', kind: 'CHAT', platform: 'slack', title: '発注の相談', lastAt: '2026-12-26T00:00:00.000Z', count: 3, state: 'UNASSIGNED',
-  project: null, byHand: false, unfinished: false, customerChanged: false, removedInProject: false, ...over,
+  id: 't1', companyId: 'c1', kind: 'CHAT', platform: 'slack', title: '発注の相談', lastAt: at, count: 3, deals: [sfa], dealNames: [], state: 'UNASSIGNED',
+  project: null, via: null, attention: null, unfinished: false, removedInProject: false, ...over,
 })
-const inbox = (threads: CrmInboxRow[], over: Partial<CrmInboxPage> = {}): CrmInboxPage => ({
-  connected: true, threads, total: threads.length, unassigned: threads.length, unfinished: 0,
-  companies: [{ id: 'c1', name: '架空商事', project: null }, { id: 'c2', name: '見本食品', project: { id: 'p2', name: '在庫の見直し' } }], ...over,
+const meeting = row({ id: 't2', kind: 'MEETING', platform: null, title: '第3回 打ち合わせ', count: 1 })
+const stats = { count: 2, unassigned: 1, lastAt: at }
+const customer = (over: Partial<CrmTreeCustomer> = {}): CrmTreeCustomer => ({
+  id: 'c1', name: '架空商事', project: null, ...stats, count: 5,
+  groups: [{ deal: sfa, ...stats }, { deal: stock, ...stats, unassigned: 0 }, { deal: null, ...stats }], ...over,
 })
+const treeOf = (customers: CrmTreeCustomer[], destinations: CrmDestination[] = []): CrmInboxTree => ({
+  connected: true, customers, destinations, total: 5, unassigned: 3, unfinished: 0,
+})
+/** 案件ごとの中身。ここにない案件は空。 */
+const rowsIn = (byDeal: Record<string, CrmInboxRow[]>) =>
+  mocks.list.mockImplementation(async (_org: string, { dealId }: { dealId: string | null }) => {
+    const threads = byDeal[dealId ?? 'none'] ?? []
+    return { connected: true, threads, companies: [], total: threads.length, unassigned: 0, unfinished: 0 }
+  })
 const area = (name: string) => screen.findByRole('region', { name })
+const open = async (group: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name: group, expanded: false }))
+const SFA = /^新SFA #345/
+/** 行をつかんで、右のプロジェクトの上で離す。 */
+async function drop(from: HTMLElement, project: string) {
+  const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' }
+  fireEvent.dragStart(from.closest('[draggable="true"]')!, { dataTransfer })
+  await screen.findByText(/離します/)
+  const target = within(screen.getByRole('list', { name: '入れる先のプロジェクト' })).getByRole('listitem', { name: project })
+  fireEvent.dragOver(target, { dataTransfer })
+  fireEvent.drop(target, { dataTransfer })
+}
 
 beforeEach(() => {
   Object.values(mocks).forEach((mock) => mock.mockReset())
   mocks.status.mockResolvedValue(connected)
-  mocks.projects.mockResolvedValue([{ id: 'p1', name: '発注の見直し' }, { id: 'p2', name: '在庫の見直し' }])
-  mocks.list.mockResolvedValue(inbox([row({}), row({ id: 't2', kind: 'MEETING', platform: null, title: '第3回 打ち合わせ', count: 1 })]))
-  for (const write of [mocks.assign, mocks.ignore, mocks.setDefault, mocks.resume]) write.mockResolvedValue(settled)
+  mocks.projects.mockResolvedValue([A, B])
+  mocks.tree.mockResolvedValue(treeOf([customer()]))
+  rowsIn({ d1: [row({}), meeting] })
+  for (const write of [mocks.assign, mocks.ignore, mocks.setDefault, mocks.setDeal, mocks.resume]) write.mockResolvedValue(settled)
 })
 
 describe('CRM受信箱: 受け口', () => {
   it('まだつないでいなければ、手順と「受け口を作る」だけを出し、作ると URL と鍵を一度だけ見せる', async () => {
     mocks.status.mockResolvedValue({ ...connected, connected: false, lastReceivedAt: null })
-    mocks.list.mockResolvedValue(inbox([]))
+    mocks.tree.mockResolvedValue(treeOf([]))
     mocks.create.mockImplementation(async () => {
       mocks.status.mockResolvedValue({ ...connected, lastReceivedAt: null })
       return { ...connected, lastReceivedAt: null, receiverUrl: 'https://brain.example.com/api/webhooks/crm/abc', secret: 'himitsu' }
@@ -48,7 +75,8 @@ describe('CRM受信箱: 受け口', () => {
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
     render(<CrmInboxPageView />)
 
-    fireEvent.click(await screen.findByRole('button', { name: '受け口を作る' }))
+    expect(await screen.findByText(/CRM の「設定・管理」→「外部連携」に/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '受け口を作る' }))
     const dialog = within(await screen.findByRole('dialog'))
     expect(dialog.getByText('https://brain.example.com/api/webhooks/crm/abc')).toBeInTheDocument()
     expect(dialog.getByText('himitsu')).toBeInTheDocument()
@@ -81,81 +109,175 @@ describe('CRM受信箱: 受け口', () => {
   })
 })
 
-describe('CRM受信箱: 割り当て', () => {
-  it('お客様ごとにまとめて出し、選んだプロジェクトへ割り当てて読み直す', async () => {
+describe('CRM受信箱: 案件で振り分ける', () => {
+  it('お客様 → 案件 → 部屋と会議の順に並べ、案件は ID と件数を付けて畳んでおく。開いたときに中身を読む', async () => {
     render(<CrmInboxPageView />)
-    const customer = await area('架空商事')
-    expect(within(customer).getByText('発注の相談')).toBeInTheDocument()
-    expect(screen.queryByRole('region', { name: '見本食品' })).not.toBeInTheDocument()
-    await pick('発注の相談の届け先', '発注の見直し', customer)
-    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t1'], 'p1'))
-    await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(2))
+    const area1 = await area('架空商事')
+    expect(within(area1).getAllByRole('button', { expanded: false }).map((button) => button.textContent)).toEqual([
+      expect.stringMatching(/新SFA\s*#345.*2件.*未割り当て1/), expect.stringMatching(/棚卸し\s*#346.*2件/), expect.stringMatching(/案件なし.*2件/),
+    ])
+    expect(mocks.list).not.toHaveBeenCalled()
+    await open(SFA)
+    expect(await within(area1).findByText('発注の相談')).toBeInTheDocument()
+    expect(mocks.list).toHaveBeenCalledWith('o1', { state: 'unassigned', q: '', companyId: 'c1', dealId: 'd1' }, 0, 50)
+    fireEvent.click(screen.getByRole('button', { name: SFA, expanded: true }))
+    expect(screen.queryByText('発注の相談')).not.toBeInTheDocument()
+  })
+
+  it('案件をプロジェクトに運ぶと、何件動いたかを言い、元に戻せる', async () => {
+    mocks.setDeal.mockResolvedValue({ ...settled, changed: 3 })
+    render(<CrmInboxPageView />)
+    await drop(await screen.findByText('棚卸し'), '発注の見直し')
+    await waitFor(() => expect(mocks.setDeal).toHaveBeenCalledWith('o1', 'd2', 'p1'))
+    expect(await screen.findByText('案件「棚卸し」#346を「発注の見直し」に入れました（3件が移りました）')).toBeInTheDocument()
+    expect(mocks.tree).toHaveBeenCalledTimes(2)
+    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+    await waitFor(() => expect(mocks.setDeal).toHaveBeenLastCalledWith('o1', 'd2', 'p2'))
+    expect(await screen.findByText('元に戻しました')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '元に戻す' })).not.toBeInTheDocument()
+  })
+
+  it('お客様も、部屋1つも運べる', async () => {
+    render(<CrmInboxPageView />)
+    await drop(await screen.findByRole('heading', { name: '架空商事' }), '在庫の見直し')
+    await waitFor(() => expect(mocks.setDefault).toHaveBeenCalledWith('o1', 'c1', 'p2'))
+    await screen.findByText(/お客様「架空商事」を「在庫の見直し」に入れました/)
+    await open(SFA)
+    await drop(await screen.findByText('発注の相談'), '発注の見直し')
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t1'], 'p1', undefined))
     expect(await screen.findByText('「発注の相談」を「発注の見直し」に入れました')).toBeInTheDocument()
   })
 
-  it('いくつも選んで、一度に割り当てる', async () => {
+  it('印を付けた行は、一緒に運ばれる。印のない行を運んだときは、その行だけが動く', async () => {
     render(<CrmInboxPageView />)
-    fireEvent.click(await screen.findByRole('checkbox', { name: '架空商事をすべて選ぶ' }))
-    await pick('選んだ2件の届け先', '在庫の見直し')
-    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t1', 't2'], 'p2'))
-    await waitFor(() => expect(screen.queryByText('2件を選択中')).not.toBeInTheDocument())
+    await open(SFA)
+    fireEvent.click(await screen.findByRole('checkbox', { name: '発注の相談を選ぶ' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '第3回 打ち合わせを選ぶ' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: '案件「棚卸し」#346を選ぶ' }))
+    expect(screen.getByText('案件1つ・部屋や会議2件を選んでいます')).toBeInTheDocument()
+    await drop(screen.getByText('発注の相談'), '発注の見直し')
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t1', 't2'], 'p1', undefined))
+    expect(mocks.setDeal).toHaveBeenCalledWith('o1', 'd2', 'p1')
+    await waitFor(() => expect(screen.queryByText(/を選んでいます/)).not.toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole('checkbox', { name: '発注の相談を選ぶ' }))
+    await drop(screen.getByText('第3回 打ち合わせ'), '在庫の見直し')
+    await waitFor(() => expect(mocks.assign).toHaveBeenLastCalledWith('o1', ['t2'], 'p2', undefined))
   })
 
-  it('お客様の既定を決める。既定に従っている行には、その名前が出る', async () => {
-    mocks.list.mockResolvedValue(inbox([
-      row({}),
-      row({ id: 't3', companyId: 'c2', title: '在庫の数え方', state: 'ASSIGNED', project: { id: 'p2', name: '在庫の見直し' } }),
-    ]))
+  it('運ばなくても、案件・お客様・行・選んだものの欄から決められる', async () => {
     render(<CrmInboxPageView />)
-    const second = await area('見本食品')
-    expect(pickField('在庫の数え方の届け先', second)).toHaveTextContent('お客様の既定（在庫の見直し）')
-    await pick('架空商事の既定', '発注の見直し')
-    await waitFor(() => expect(mocks.setDefault).toHaveBeenCalledWith('o1', 'c1', 'p1'))
-    await pick('見本食品の既定', '既定なし')
-    await waitFor(() => expect(mocks.setDefault).toHaveBeenCalledWith('o1', 'c2', null))
+    await area('架空商事')
+    await pick('案件「新SFA」#345 のプロジェクト', '発注の見直し')
+    await waitFor(() => expect(mocks.setDeal).toHaveBeenCalledWith('o1', 'd1', 'p1'))
+    await pick('お客様「架空商事」の既定', '在庫の見直し')
+    await waitFor(() => expect(mocks.setDefault).toHaveBeenCalledWith('o1', 'c1', 'p2'))
+    await open(SFA)
+    await screen.findByText('発注の相談')
+    await pick('発注の相談の届け先', '発注の見直し')
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t1'], 'p1', undefined))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'この案件の2件をすべて選ぶ' }))
+    await pick('選んだものの届け先', '在庫の見直し')
+    await waitFor(() => expect(mocks.assign).toHaveBeenLastCalledWith('o1', ['t1', 't2'], 'p2', undefined))
+    // 案件のプロジェクトは、同じ欄から外せる
+    await pick('案件「棚卸し」#346 のプロジェクト', '未割り当て')
+    await waitFor(() => expect(mocks.setDeal).toHaveBeenLastCalledWith('o1', 'd2', null))
+  })
+
+  it('案件に従っているのか、お客様の既定か、個別に選んだものかが分かり、個別の選択は外せる', async () => {
+    const at2 = { state: 'ASSIGNED' as const, deals: [stock] }
+    mocks.tree.mockResolvedValue(treeOf([customer({ project: A })]))
+    rowsIn({
+      d2: [row({ ...at2, title: '案件の部屋', via: 'DEAL', project: B }), row({ ...at2, id: 't3', title: '選んだ部屋', via: 'HAND', project: A })],
+      none: [row({ id: 't4', state: 'ASSIGNED', deals: [], title: '既定の部屋', via: 'CUSTOMER', project: A })],
+    })
+    render(<CrmInboxPageView />)
+    expect(pickField('案件「新SFA」#345 のプロジェクト', await area('架空商事'))).toHaveTextContent('お客様の既定に従う（発注の見直し）')
+    await open(/^棚卸し/)
+    await open(/^案件なし/)
+    await screen.findByText('既定の部屋')
+    expect(pickField('案件の部屋の届け先')).toHaveTextContent('案件に従う（在庫の見直し）')
+    expect(pickField('既定の部屋の届け先')).toHaveTextContent('お客様の既定に従う（発注の見直し）')
+    expect(pickField('選んだ部屋の届け先')).toHaveTextContent('発注の見直し')
+    expect(screen.getAllByText('個別に選択')).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: '「選んだ部屋」の選択を外して案件に従う' }))
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t3'], null, undefined))
+    expect(await screen.findByText('「選んだ部屋」の選択を外しました')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '元に戻す' }))
+    await waitFor(() => expect(mocks.assign).toHaveBeenLastCalledWith('o1', ['t3'], 'p1', undefined))
+  })
+
+  it('右の列に、プロジェクトごとに何が入ってくるかを出す', async () => {
+    mocks.tree.mockResolvedValue(treeOf([customer()], [{
+      projectId: 'p2', customers: [{ id: 'c9', name: '見本食品' }], deals: [{ id: 'd2', externalId: '346', name: '棚卸し', customer: '架空商事' }], byHand: 4,
+    }]))
+    render(<CrmInboxPageView />)
+    const list = await screen.findByRole('list', { name: '入れる先のプロジェクト' })
+    const card = within(list).getByRole('listitem', { name: '在庫の見直し' })
+    expect(card).toHaveTextContent(/見本食品.*棚卸し\s*#346.*架空商事.*個別に選んだもの 4件/)
+    expect(within(list).getByRole('listitem', { name: '発注の見直し' })).toHaveTextContent('まだ何も入りません')
+    expect(screen.queryByRole('searchbox', { name: 'プロジェクトを探す' })).not.toBeInTheDocument()
+  })
+
+  it('プロジェクトが多いときは、右の列も探せる', async () => {
+    mocks.projects.mockResolvedValue(Array.from({ length: 12 }, (_, i) => ({ id: `x${i}`, name: `見本${i}` })))
+    render(<CrmInboxPageView />)
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'プロジェクトを探す' }), { target: { value: '見本11' } })
+    expect(within(screen.getByRole('list', { name: '入れる先のプロジェクト' })).getAllByRole('listitem')).toHaveLength(1)
   })
 
   it('元のプロジェクトに残した会議を、理由と一緒に知らせる', async () => {
-    mocks.assign.mockResolvedValue({ ...settled, projectId: 'p1', kept: [{ threadId: 't2', title: '第3回 打ち合わせ', project: { id: 'p2', name: '在庫の見直し' }, reasons: ['documents', 'edited'] }] })
+    mocks.assign.mockResolvedValue({ ...settled, projectId: 'p1', kept: [{ threadId: 't2', title: '第3回 打ち合わせ', project: B, reasons: ['documents', 'edited'] }] })
     render(<CrmInboxPageView />)
-    await pick('第3回 打ち合わせの届け先', '発注の見直し', await area('架空商事'))
+    await open(SFA)
+    await screen.findByText('第3回 打ち合わせ')
+    await pick('第3回 打ち合わせの届け先', '発注の見直し')
     const notice = await screen.findByRole('status', { name: '元のプロジェクトにも残した会議' })
     expect(notice).toHaveTextContent('第3回 打ち合わせ')
     expect(notice).toHaveTextContent('資料が付いている・人が直した')
     expect(within(notice).getByRole('link', { name: '在庫の見直し' })).toHaveAttribute('href', '/dashboard/projects/p2/meeting-occurrences')
   })
 
-  it('取り込まないものは、絞り込みから戻せる', async () => {
+  it('取り込まないものは、すぐ元に戻せて、絞り込みからも戻せる', async () => {
     render(<CrmInboxPageView />)
-    const customer = await area('架空商事')
-    fireEvent.click(within(customer).getAllByRole('button', { name: /取り込まない/ })[0])
+    await open(SFA)
+    fireEvent.click(await screen.findByRole('button', { name: '「発注の相談」を取り込まない' }))
     await waitFor(() => expect(mocks.ignore).toHaveBeenCalledWith('o1', ['t1'], true))
-    mocks.list.mockResolvedValue(inbox([row({ state: 'IGNORED' })]))
-    fireEvent.click(screen.getByRole('radio', { name: '取り込まない' }))
-    await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith('o1', expect.objectContaining({ state: 'ignored', offset: 0 })))
-    fireEvent.click(await screen.findByRole('button', { name: '「発注の相談」を取り込みに戻す' }))
+    fireEvent.click(await screen.findByRole('button', { name: '元に戻す' }))
     await waitFor(() => expect(mocks.ignore).toHaveBeenLastCalledWith('o1', ['t1'], false))
+
+    rowsIn({ d1: [row({ state: 'IGNORED' })] })
+    fireEvent.click(screen.getByRole('radio', { name: '取り込まない' }))
+    await waitFor(() => expect(mocks.tree).toHaveBeenLastCalledWith('o1', { state: 'ignored', q: '' }))
+    fireEvent.click(await screen.findByRole('button', { name: '「発注の相談」を取り込みに戻す' }))
+    await waitFor(() => expect(mocks.ignore).toHaveBeenCalledTimes(3))
   })
 
-  it('CRM でお客様が変わった部屋は、そのことを出し、人が決めてから既定に入れる', async () => {
-    mocks.list.mockResolvedValue(inbox([row({ companyId: 'c2', customerChanged: true })]))
+  it.each([
+    ['お客様が変わった部屋', { attention: 'CUSTOMER_CHANGED' as const }, /CRM でお客様が変わりました。前のお客様の発言も入っています/, '在庫の見直しに入れる', null],
+    ['案件が変わった部屋', { attention: 'DEAL_CHANGED' as const }, /CRM で案件が変わりました。前の案件の発言も入っています/, '在庫の見直しに入れる', null],
+    ['案件が変わり、従うプロジェクトがまだない部屋', { attention: 'DEAL_CHANGED' as const, deals: [sfa] }, /CRM で案件が変わりました/, '今の案件に従う', null],
+    ['届け先を選んである会議', { attention: 'DEAL_CHANGED' as const, kind: 'MEETING' as const, state: 'ASSIGNED' as const, via: 'HAND' as const, project: A }, /CRM で案件が変わりました。届け先はそのままです/, 'このままでよい', 'p1'],
+    ['プロジェクトで消された会議', { removedInProject: true, state: 'ASSIGNED' as const, via: 'HAND' as const, project: A }, /プロジェクトで消された会議です/, 'もう一度入れる', 'p1'],
+  ])('%s は、そのことと、次にすることを出す', async (_name, over, text, action, projectId) => {
+    rowsIn({ d1: [row({ deals: [stock], ...over })] })
     render(<CrmInboxPageView />)
-    const customer = await area('見本食品')
-    expect(pickField('発注の相談の届け先', customer)).toHaveTextContent('未割り当て')
-    expect(within(customer).getByText(/お客様が変わりました/)).toBeInTheDocument()
-    fireEvent.click(within(customer).getByRole('button', { name: '既定（在庫の見直し）に入れる' }))
-    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t1'], null))
+    await open(SFA)
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: action }))
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t1'], projectId, undefined))
   })
 
-  it('プロジェクトで消された会議は、もう一度入れられる', async () => {
-    mocks.list.mockResolvedValue(inbox([row({ kind: 'MEETING', state: 'ASSIGNED', byHand: true, project: { id: 'p1', name: '発注の見直し' }, removedInProject: true })]))
+  it('案件ごとにプロジェクトが違う部屋は、入れていない理由を言う', async () => {
+    rowsIn({ d2: [row({ deals: [{ ...sfa, project: A }, stock], attention: 'DEALS_DISAGREE' })] })
     render(<CrmInboxPageView />)
-    fireEvent.click(await screen.findByRole('button', { name: 'もう一度入れる' }))
-    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t1'], 'p1'))
+    await open(/^棚卸し/)
+    expect(await screen.findByText(/案件ごとにプロジェクトが違います（新SFA #345 → 発注の見直し、棚卸し #346 → 在庫の見直し）/)).toBeInTheDocument()
+    expect(pickField('発注の相談の届け先')).toHaveTextContent('未割り当て')
   })
 
   it('写し終えていないものがあれば、開いたときに続ける。失敗したら、そのことを出す', async () => {
-    mocks.list.mockResolvedValueOnce(inbox([row({ unfinished: true })], { unfinished: 1 }))
+    mocks.tree.mockResolvedValueOnce({ ...treeOf([customer()]), unfinished: 1 })
     mocks.resume.mockResolvedValue({ ...settled, unfinished: 1, failed: 1 })
     render(<CrmInboxPageView />)
     expect(await screen.findByText(/1件をまだ入れられていません/)).toBeInTheDocument()
@@ -165,46 +287,67 @@ describe('CRM受信箱: 割り当て', () => {
   })
 
   it('失敗したら、サーバーの説明を出す', async () => {
-    mocks.assign.mockRejectedValue(new Error('この会社のプロジェクトではありません'))
+    mocks.setDeal.mockRejectedValue(new Error('この会社のプロジェクトではありません'))
     render(<CrmInboxPageView />)
-    await pick('発注の相談の届け先', '発注の見直し', await area('架空商事'))
+    await screen.findByText('新SFA')
+    await pick('案件「新SFA」#345 のプロジェクト', '発注の見直し')
     expect(await screen.findByRole('alert')).toHaveTextContent('この会社のプロジェクトではありません')
   })
 })
 
 describe('CRM受信箱: 中身の確認', () => {
-  const base = { ...row({}), company: { id: 'c1', name: '架空商事', project: null }, deals: ['発注の見直し支援'] }
+  const base = { ...row({}), company: { id: 'c1', name: '架空商事', project: null } }
 
   it('チャットは届いた文章をそのままの文字で出す', async () => {
-    mocks.preview.mockResolvedValue({ ...base, meeting: null, messages: [{ id: 'm1', author: '佐藤', text: '<b>承認</b>が止まる', sentAt: '2026-12-26T00:00:00.000Z', media: [] }] })
+    mocks.preview.mockResolvedValue({ ...base, meeting: null, messages: [{ id: 'm1', author: '佐藤', text: '<b>承認</b>が止まる', sentAt: at, media: [] }] })
     render(<CrmInboxPageView />)
+    await open(SFA)
     fireEvent.click(await screen.findByRole('button', { name: /発注の相談の中身を見る/ }))
     const dialog = within(await screen.findByRole('dialog'))
     expect(await dialog.findByText('<b>承認</b>が止まる')).toBeInTheDocument()
-    expect(dialog.getByText(/発注の見直し支援/)).toBeInTheDocument()
+    expect(dialog.getByText('架空商事 ／ 案件：新SFA #345')).toBeInTheDocument()
     expect(mocks.preview).toHaveBeenCalledWith('o1', 't1')
   })
 
-  it('会議は議事録を出し、その場で割り当てられる', async () => {
+  it('会議は議事録を出し、その場で割り当てられる。ID のない前からの案件も名前を出す', async () => {
     mocks.preview.mockResolvedValue({
-      ...base, id: 't2', kind: 'MEETING', title: '第3回 打ち合わせ', messages: null,
+      ...base, id: 't2', kind: 'MEETING', title: '第3回 打ち合わせ', deals: [], dealNames: ['保守'], messages: null,
       meeting: { minutes: '承認の流れを決めた', decisions: '課長が代理', attendees: ['山田', '佐藤'], url: 'https://crm.example.com/meetings?id=1', startedAt: '2026-12-22T05:00:00.000Z' },
     })
     render(<CrmInboxPageView />)
+    await open(SFA)
     fireEvent.click(await screen.findByRole('button', { name: /第3回 打ち合わせの中身を見る/ }))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText('承認の流れを決めた')).toBeInTheDocument()
+    expect(within(dialog).getByText('架空商事 ／ 案件：保守')).toBeInTheDocument()
     expect(within(dialog).getByRole('link', { name: /CRM で開く/ })).toHaveAttribute('rel', 'noopener noreferrer')
     await pick('届け先', '発注の見直し', dialog)
-    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t2'], 'p1'))
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith('o1', ['t2'], 'p1', undefined))
   })
 })
 
-it('探す言葉を送り、続きを読み込む', async () => {
-  mocks.list.mockResolvedValue(inbox([row({})], { total: 2 }))
-  render(<CrmInboxPageView />)
-  fireEvent.click(await screen.findByRole('button', { name: 'さらに読み込む（残り1件）' }))
-  await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith('o1', expect.objectContaining({ offset: 1 })))
-  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '架空' } })
-  await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith('o1', expect.objectContaining({ q: '架空', offset: 0 })))
+describe('CRM受信箱: 探す・続きを読む', () => {
+  it('探すと、当てはまる案件だけを開いて見せる', async () => {
+    render(<CrmInboxPageView />)
+    await area('架空商事')
+    mocks.tree.mockResolvedValue(treeOf([customer({ groups: [{ deal: sfa, ...stats }] })]))
+    fireEvent.change(screen.getByRole('searchbox', { name: /名前か案件の ID で探す/ }), { target: { value: '345' } })
+    expect(await screen.findByText('発注の相談')).toBeInTheDocument()
+    expect(mocks.tree).toHaveBeenLastCalledWith('o1', { state: 'unassigned', q: '345' })
+    expect(mocks.list).toHaveBeenLastCalledWith('o1', { state: 'unassigned', q: '345', companyId: 'c1', dealId: 'd1' }, 0, 50)
+  })
+
+  it('多い案件は続きを読み、割り当てたあとも読んだところまで出す', async () => {
+    const many = Array.from({ length: 120 }, (_, i) => row({ id: `t${i}`, title: `部屋${i}` }))
+    mocks.list.mockImplementation(async (_org: string, _query: object, offset: number, limit: number) =>
+      ({ connected: true, threads: many.slice(offset, offset + limit), companies: [], total: many.length, unassigned: 0, unfinished: 0 }))
+    render(<CrmInboxPageView />)
+    await open(SFA)
+    fireEvent.click(await screen.findByRole('button', { name: 'さらに読み込む（残り70件）' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'さらに読み込む（残り20件）' }))
+    expect(await screen.findByText('部屋119')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '「部屋0」を取り込まない' }))
+    await waitFor(() => expect(mocks.list).toHaveBeenLastCalledWith('o1', expect.anything(), 100, 50))
+    expect(screen.getByText('部屋119')).toBeInTheDocument()
+  })
 })

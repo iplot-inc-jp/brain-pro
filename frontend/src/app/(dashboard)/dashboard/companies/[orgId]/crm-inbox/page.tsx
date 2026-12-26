@@ -1,14 +1,15 @@
 'use client'
 
-/** CRM受信箱。CRM から届いたチャットの部屋と会議を、プロジェクトへ割り当てる（会社の管理者だけ）。 */
+/** CRM受信箱。CRM から届いたチャットの部屋と会議を、案件ごとにプロジェクトへ振り分ける（会社の管理者だけ）。 */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { KeyRound, Loader2, Pause, Play, Search, Trash2 } from 'lucide-react'
+import { KeyRound, Loader2, Pause, Play, Search, Trash2, X } from 'lucide-react'
 import { IssuedKeysDialog, SetupPanel, StatusLine } from '@/components/crm-inbox/connection'
 import { PreviewDialog } from '@/components/crm-inbox/preview-dialog'
-import { ThreadList } from '@/components/crm-inbox/thread-list'
+import { ProjectColumn } from '@/components/crm-inbox/project-column'
+import { sameItem, SortTree } from '@/components/crm-inbox/sort-tree'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { HeaderMenuAction } from '@/components/ui/header-menu'
@@ -17,12 +18,12 @@ import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
 import { PickField, type PickOption } from '@/components/ui/pick-field'
 import {
-  crmInboxApi, KEPT_REASONS, runToEnd, threadTitle,
-  type CrmAssignResult, type CrmConnectionStatus, type CrmInboxPage, type CrmInboxRow, type CrmInboxState, type IssuedCrmConnection, type KeptMeeting,
+  applyChanges, changesBack, changesTo, crmInboxApi, describeItems, KEPT_REASONS, runToEnd,
+  type CrmAssignResult, type CrmChange, type CrmConnectionStatus, type CrmInboxRow, type CrmInboxState, type CrmInboxTree, type CrmItem, type IssuedCrmConnection,
+  type KeptMeeting,
 } from '@/lib/crm-inbox'
 import { cn } from '@/lib/utils'
 
-const PAGE = 50
 const UNASSIGN = 'unassign'
 const FILTERS: Array<{ state: CrmInboxState; label: string }> = [
   { state: 'unassigned', label: '未割り当て' },
@@ -30,7 +31,7 @@ const FILTERS: Array<{ state: CrmInboxState; label: string }> = [
   { state: 'ignored', label: '取り込まない' },
 ]
 const EMPTY: Record<CrmInboxState, string> = {
-  unassigned: '未割り当てのものはありません。',
+  unassigned: '未割り当てのものはありません。届け先を見直すときは「すべて」を開きます。',
   all: 'まだ届いていません。CRM から届くと、ここに並びます。',
   ignored: '「取り込まない」にしたものはありません。',
 }
@@ -46,22 +47,31 @@ const CONFIRM = {
     action: '消す',
   },
 }
+/** 終わったことの1行と、元に戻すための変更。 */
+interface Done {
+  text: string
+  back?: CrmChange[]
+}
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'うまくいきませんでした')
 
 export default function CrmInboxPageView() {
   const orgId = useParams()?.orgId as string
   const [status, setStatus] = useState<CrmConnectionStatus | null>(null)
   const [denied, setDenied] = useState<string | null>(null)
-  const [page, setPage] = useState<CrmInboxPage | null>(null)
+  const [tree, setTree] = useState<CrmInboxTree | null>(null)
+  const [version, setVersion] = useState(0)
   const [projects, setProjects] = useState<PickOption[]>([])
   const [filter, setFilter] = useState<CrmInboxState>('unassigned')
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<string[]>([])
+  /** いま出している一覧の条件（打っている途中の言葉では、中身を読まない）。 */
+  const [shown, setShown] = useState<{ state: CrmInboxState; q: string }>({ state: 'unassigned', q: '' })
+  const [selected, setSelected] = useState<CrmItem[]>([])
+  const [dragging, setDragging] = useState<CrmItem[]>([])
   const [opened, setOpened] = useState<CrmInboxRow | null>(null)
   const [issued, setIssued] = useState<IssuedCrmConnection | null>(null)
   const [confirming, setConfirming] = useState<keyof typeof CONFIRM | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
-  const [done, setDone] = useState<string | null>(null)
+  const [done, setDone] = useState<Done | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [stuck, setStuck] = useState(0)
   const [kept, setKept] = useState<KeptMeeting[]>([])
@@ -69,7 +79,8 @@ export default function CrmInboxPageView() {
   const notices = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (!done) return
+    // 「元に戻す」があるときは、次の操作をするか閉じるまで出しておく
+    if (!done || done.back) return
     const timer = setTimeout(() => setDone(null), 6000)
     return () => clearTimeout(timer)
   }, [done])
@@ -78,21 +89,14 @@ export default function CrmInboxPageView() {
     if (error || kept.length > 0) notices.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
   }, [error, kept])
 
-  /** offset = 0 なら読み直し、それより大きければ続きを足す。古い応答は捨てる。 */
-  const load = useCallback(async (offset = 0): Promise<CrmInboxPage | null> => {
+  /** 古い応答は捨てる。開いている案件の中身も読み直す。 */
+  const load = useCallback(async (): Promise<CrmInboxTree | null> => {
     const turn = (latest.current += 1)
-    const next = await crmInboxApi.list(orgId, { state: filter, q: query, offset, limit: PAGE })
+    const next = await crmInboxApi.tree(orgId, { state: filter, q: query })
     if (turn !== latest.current) return null
-    setPage((prev) => {
-      if (offset === 0 || !prev) return next
-      const known = new Set(prev.threads.map((row) => row.id))
-      const names = new Set(prev.companies.map((company) => company.id))
-      return {
-        ...next,
-        threads: [...prev.threads, ...next.threads.filter((row) => !known.has(row.id))],
-        companies: [...prev.companies, ...next.companies.filter((company) => !names.has(company.id))],
-      }
-    })
+    setTree(next)
+    setShown({ state: filter, q: query })
+    setVersion((last) => last + 1)
     return next
   }, [orgId, filter, query])
 
@@ -107,24 +111,31 @@ export default function CrmInboxPageView() {
   }, [orgId, loadStatus])
 
   /** 割り当てなどの操作。写し終わるまで続け、結果を出して読み直す。 */
-  const run = useCallback(async (label: string, first: () => Promise<CrmAssignResult>, success: string | null) => {
+  const run = useCallback(async (
+    label: string,
+    action: (onLeft: (left: number) => void) => Promise<CrmAssignResult>,
+    success?: (result: CrmAssignResult) => Done,
+  ) => {
     setBusy(label)
     setError(null)
     setDone(null)
     setKept([])
     try {
-      const result = await runToEnd(orgId, first(), (left) => setBusy(`${label}（残り${left}件）`))
+      const result = await action((left) => setBusy(`${label}（残り${left}件）`))
       setKept(result.kept)
       setStuck(result.unfinished)
       setSelected([])
-      if (result.unfinished === 0) setDone(success)
+      if (success) setDone(success(result))
     } catch (err) {
       setError(messageOf(err))
-    } finally {
-      setBusy(null)
     }
     await load().catch((err) => setError(messageOf(err)))
-  }, [orgId, load])
+    setBusy(null)
+  }, [load])
+  const resume = useCallback(
+    (success?: () => Done) => run('続きを入れています', (onLeft) => runToEnd(orgId, crmInboxApi.resume(orgId), onLeft), success),
+    [orgId, run],
+  )
 
   const connected = status?.connected ?? false
   const resumed = useRef(false)
@@ -135,11 +146,11 @@ export default function CrmInboxPageView() {
         // 前に途中で止まったものがあれば、開いたときに一度だけ続ける
         if (!loaded?.unfinished || resumed.current) return
         resumed.current = true
-        void run('続きを入れています', () => crmInboxApi.resume(orgId), null)
+        void resume()
       }, (err) => setError(messageOf(err)))
     }, query ? 250 : 0)
     return () => clearTimeout(timer)
-  }, [connected, load, query, run, orgId])
+  }, [connected, load, query, resume])
 
   // CRM の画面でテスト送信をして戻ってきたときに、届いた時刻が出るようにする
   useEffect(() => {
@@ -169,46 +180,58 @@ export default function CrmInboxPageView() {
     if (kind === 'rotate') void issue('作り直しています', () => crmInboxApi.rotate(orgId))
     if (kind === 'remove') void connection('消しています', async () => {
       await crmInboxApi.remove(orgId)
-      setPage(null)
+      setTree(null)
       setSelected([])
     })
   }
 
-  const nameOf = (rows: CrmInboxRow[]) => (rows.length === 1 ? `「${threadTitle(rows[0])}」` : `${rows.length}件`)
   const projectName = (id: string) => projects.find((project) => project.value === id)?.label ?? 'プロジェクト'
-  const assign = (rows: CrmInboxRow[], projectId: string | null) =>
-    void run(
-      '割り当てています',
-      () => crmInboxApi.assign(orgId, rows.map((row) => row.id), projectId),
-      projectId ? `${nameOf(rows)}を「${projectName(projectId)}」に入れました` : `${nameOf(rows)}の割り当てを、お客様の既定に合わせました`,
-    )
-  const ignore = (rows: CrmInboxRow[], ignored: boolean) =>
-    void run(
-      ignored ? '外しています' : '戻しています',
-      () => crmInboxApi.ignore(orgId, rows.map((row) => row.id), ignored),
-      ignored ? `${nameOf(rows)}を「取り込まない」にしました` : `${nameOf(rows)}を取り込みに戻しました`,
-    )
-  const chosen = (page?.threads ?? []).filter((row) => selected.includes(row.id))
-  const changeView = (change: () => void) => {
+  const change = (label: string, changes: CrmChange[], success: (result: CrmAssignResult) => Done) =>
+    void run(label, (onLeft) => applyChanges(orgId, changes, onLeft), success)
+  const move = (items: CrmItem[], projectId: string | null) =>
+    change('割り当てています', changesTo(items, projectId), ({ changed }) => {
+      // お客様や案件を動かしたときは、いくつ移ったかが行から分からないので添える
+      const moved = items.every((item) => item.kind === 'thread') ? '' : changed > 0 ? `（${changed}件が移りました）` : '（移ったものはありません）'
+      const text = projectId ? `${describeItems(items)}を「${projectName(projectId)}」に入れました${moved}` : `${describeItems(items)}の選択を外しました${moved}`
+      return { text, back: changesBack(items) }
+    })
+  const ignore = (rows: CrmInboxRow[], ignored: boolean) => {
+    const ids = rows.map((row) => row.id)
+    const what = describeItems(rows.map((row) => ({ kind: 'thread', id: row.id, row })))
+    change(ignored ? '外しています' : '戻しています', [{ kind: 'ignore', ids, ignored }], () => ({
+      text: ignored ? `${what}を「取り込まない」にしました` : `${what}を取り込みに戻しました`,
+      back: [{ kind: 'ignore', ids, ignored: !ignored }],
+    }))
+  }
+  const undo = (back: CrmChange[]) => change('元に戻しています', back, () => ({ text: '元に戻しました' }))
+  /** 印を付けた行をつかんだら、印を付けたものをすべて運ぶ。 */
+  const drag = (item: CrmItem | null) => {
+    const items = !item ? [] : selected.some((other) => sameItem(other, item)) ? selected : [item]
+    // つかんだ瞬間に画面を変えると、ブラウザが運ぶのをやめてしまう
+    setTimeout(() => setDragging(items))
+  }
+  const rows = selected.flatMap((item) => (item.kind === 'thread' ? item.row : []))
+  const changeView = (update: () => void) => {
     setSelected([])
-    change()
+    update()
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-16">
       <PageHeader
         title="CRM受信箱"
-        description="CRM から届いたチャットと議事録を、プロジェクトへ割り当てます。"
+        description="CRM から届いたチャットと議事録を、案件ごとにプロジェクトへ振り分けます。"
         backHref={`/dashboard/companies/${orgId}`}
         backLabel="会社のページへ"
         actions={
           <>
             <HowToPanel
               steps={[
-                'CRM から届いたチャットの部屋と会議が、お客様ごとに並びます。割り当てるまで、どのプロジェクトにも出ません。',
-                '「届け先のプロジェクト」で選ぶと、それまでに届いた分も入ります。チャットは「チャット履歴」、議事録は「実会議」に出ます。',
-                '「このお客様の既定」を決めると、個別に選んでいないものと、これから届くものがそのプロジェクトに入ります。',
-                '名前を押すと中身を確かめられます。要らないものは「取り込まない」にします。あとで戻せます。',
+                'CRM から届いたチャットの部屋と会議が、お客様と案件ごとに並びます。割り当てるまで、どのプロジェクトにも出ません。',
+                '案件の行をつかんで、右のプロジェクトへ運びます。行にある欄から選んでも同じです（スマホでは欄から選びます）。それまでに届いた分も、これから届く分も入ります。',
+                '細かく決めたものが勝ちます。部屋や会議を個別に選んだもの → 案件のプロジェクト → お客様の既定、の順です。',
+                '入れたチャットは「チャット履歴」、議事録は「実会議」に出ます。名前を押すと中身を確かめられます。',
+                '要らないものは「取り込まない」にします。あとで戻せます。',
               ]}
             />
             {connected && (
@@ -246,18 +269,18 @@ export default function CrmInboxPageView() {
                   className={cn('whitespace-nowrap rounded px-3 py-1 text-sm', filter === state ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100')}
                 >
                   {label}
-                  {state === 'unassigned' && !!page?.unassigned && ` ${page.unassigned}`}
+                  {state === 'unassigned' && !!tree?.unassigned && ` ${tree.unassigned}`}
                 </button>
               ))}
             </div>
-            <div className="relative min-w-52 flex-1 sm:max-w-sm">
+            <div className="relative min-w-52 flex-1 sm:max-w-md">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
               <Input
                 type="search"
                 value={query}
                 onChange={(event) => changeView(() => setQuery(event.target.value))}
-                placeholder="お客様・部屋・会議の名前で探す"
-                aria-label="お客様・部屋・会議の名前で探す"
+                placeholder="お客様・案件・部屋の名前か案件の ID で探す"
+                aria-label="お客様・案件・部屋の名前か案件の ID で探す"
                 className="pl-8"
               />
             </div>
@@ -266,7 +289,7 @@ export default function CrmInboxPageView() {
           {!busy && stuck > 0 && (
             <p className="flex flex-wrap items-center gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
               {stuck}件をまだ入れられていません。届いたものは無くなっていません。
-              <Button variant="outline" size="sm" onClick={() => void run('続きを入れています', () => crmInboxApi.resume(orgId), 'すべて入れました')}>続ける</Button>
+              <Button variant="outline" size="sm" onClick={() => void resume(() => ({ text: 'すべて入れました' }))}>続ける</Button>
             </p>
           )}
           {kept.length > 0 && (
@@ -284,66 +307,77 @@ export default function CrmInboxPageView() {
             </div>
           )}
 
-          {chosen.length > 0 && (
-            <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm">
-              <span className="font-medium text-gray-900">{chosen.length}件を選択中</span>
-              <div className="w-64 max-w-full">
-                <PickField
-                  label={`選んだ${chosen.length}件の届け先`}
-                  options={[...projects, { value: UNASSIGN, label: '割り当てを外す（お客様の既定に従う）' }]}
-                  value=""
-                  placeholder="届け先を選ぶ"
-                  disabled={busy !== null}
-                  onChange={(value) => assign(chosen, value === UNASSIGN ? null : value)}
-                />
-              </div>
-              {filter !== 'ignored' && <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => ignore(chosen, true)}>取り込まない</Button>}
-              <Button variant="ghost" size="sm" onClick={() => setSelected([])}>選択をやめる</Button>
-            </div>
-          )}
-
-          {!page ? (
+          {!tree ? (
             <Loader2 className="mx-auto my-16 h-7 w-7 animate-spin text-blue-600" aria-label="読み込み中" />
-          ) : page.threads.length === 0 ? (
-            <p className="rounded-lg border border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-600">
-              {query.trim() ? '当てはまるものがありません。' : EMPTY[filter]}
-            </p>
           ) : (
-            <>
-              <ThreadList
-                threads={page.threads}
-                companies={page.companies}
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
+              <div className="min-w-0 space-y-3">
+                {selected.length > 0 && (
+                  <div className="sticky top-[calc(3.8rem+var(--safe-top))] z-10 flex flex-wrap items-center gap-2 rounded-md border border-blue-200 lg:top-0 bg-blue-50 px-3 py-2 text-sm">
+                    <span className="font-medium text-gray-900">{describeItems(selected)}を選んでいます</span>
+                    <div className="w-64 max-w-full">
+                      <PickField
+                        label="選んだものの届け先"
+                        options={[...projects, { value: UNASSIGN, label: '選択を外す（案件・お客様の既定に従う）' }]}
+                        value=""
+                        placeholder="届け先を選ぶ"
+                        disabled={busy !== null}
+                        onChange={(value) => move(selected, value === UNASSIGN ? null : value)}
+                      />
+                    </div>
+                    {filter !== 'ignored' && rows.length === selected.length && (
+                      <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => ignore(rows, true)}>取り込まない</Button>
+                    )}
+                    <Button variant="ghost" size="sm" onClick={() => setSelected([])}>選ぶのをやめる</Button>
+                  </div>
+                )}
+                {tree.customers.length === 0 ? (
+                  <p className="rounded-lg border border-gray-200 bg-white px-4 py-10 text-center text-sm text-gray-600">
+                    {shown.q.trim() ? '当てはまるものがありません。' : EMPTY[shown.state]}
+                  </p>
+                ) : (
+                  <SortTree
+                    orgId={orgId}
+                    customers={tree.customers}
+                    state={shown.state}
+                    q={shown.q}
+                    version={version}
+                    projects={projects}
+                    selected={selected}
+                    onSelect={setSelected}
+                    busy={busy !== null}
+                    actions={{ move, ignore, open: setOpened, drag }}
+                  />
+                )}
+              </div>
+              <ProjectColumn
                 projects={projects}
-                selected={selected}
-                onSelect={setSelected}
-                busy={busy !== null}
-                actions={{
-                  assign,
-                  ignore,
-                  open: setOpened,
-                  setDefault: (company, projectId) =>
-                    void run('割り当てています', () => crmInboxApi.setDefault(orgId, company.id, projectId),
-                      projectId ? `「${company.name}」の既定を「${projectName(projectId)}」にしました` : `「${company.name}」の既定をなくしました`),
+                destinations={tree.destinations}
+                dragging={dragging}
+                onDrop={(projectId) => {
+                  setDragging([])
+                  move(dragging, projectId)
                 }}
               />
-              {page.total > page.threads.length && (
-                <div className="text-center">
-                  <Button variant="outline" size="sm" disabled={busy !== null} onClick={() => void load(page.threads.length).catch((err) => setError(messageOf(err)))}>
-                    さらに読み込む（残り{page.total - page.threads.length}件）
-                  </Button>
-                </div>
-              )}
-            </>
+            </div>
           )}
         </>
       )}
 
       {/* 長い一覧の下のほうで操作しても見えるように、画面の下に出す */}
       {(busy || done) && (
-        <p aria-live="polite" className="fixed inset-x-4 bottom-4 z-20 mx-auto flex w-fit max-w-full items-center gap-2 rounded-md bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
+        <div className="fixed inset-x-4 bottom-4 z-20 mx-auto flex w-fit max-w-full items-center gap-3 rounded-md bg-gray-900 px-4 py-2 text-sm text-white shadow-lg">
           {busy && <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />}
-          {busy ?? done}
-        </p>
+          <p aria-live="polite" className="min-w-0 break-words">{busy ?? done?.text}</p>
+          {!busy && done?.back && (
+            <>
+              <button type="button" onClick={() => undo(done.back ?? [])} className="shrink-0 rounded border border-white/60 px-2 py-0.5 hover:bg-white/10">元に戻す</button>
+              <button type="button" onClick={() => setDone(null)} aria-label="閉じる" className="shrink-0 rounded p-0.5 hover:bg-white/10">
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </>
+          )}
+        </div>
       )}
 
       <IssuedKeysDialog issued={issued} onClose={() => setIssued(null)} />
@@ -355,7 +389,7 @@ export default function CrmInboxPageView() {
         onClose={() => setOpened(null)}
         onAssign={(row, projectId) => {
           setOpened(null)
-          assign([row], projectId)
+          move([{ kind: 'thread', id: row.id, row }], projectId)
         }}
       />
       <Dialog open={confirming !== null} onOpenChange={(open) => !open && setConfirming(null)}>

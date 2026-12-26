@@ -7,10 +7,8 @@ function chat(data: Record<string, unknown> = {}, top: Record<string, unknown> =
     specVersion: '1.0',
     eventId: 'crm-chat-1-c5-aaa',
     eventType: 'chat.message.created',
-    companyId: '5',
-    companyName: '架空商事',
-    projectIds: [7],
-    deals: [{ id: 7, name: '保守' }],
+    customer: { id: '5', name: '架空商事' },
+    deals: [{ id: '7', name: '保守' }],
     occurredAt: '2026-12-01T00:00:00.000Z',
     data: { platform: 'slack', roomId: 'C1', messageId: 'm1', text: 'こんにちは', ...data },
     ...top,
@@ -33,7 +31,7 @@ describe('parseCrmEvent', () => {
       kind: 'CHAT',
       eventId: 'crm-chat-1-c5-aaa',
       company: { externalId: '5', name: '架空商事' },
-      deals: ['保守'],
+      deals: [{ externalId: '7', name: '保守' }],
       occurredAt: new Date('2026-12-01T00:00:00.000Z'),
       thread: { key: '["chat","slack","C1"]', platform: 'slack', externalId: 'C1', title: '進行' },
       itemId: 'm1',
@@ -42,6 +40,24 @@ describe('parseCrmEvent', () => {
         roomName: '進行', roomType: 'channel', userId: 'U1', userName: '佐藤',
       },
     });
+  });
+
+  it('前の形（companyId・companyName・projectIds、数字の案件 ID）で届いても、同じ結果になる', () => {
+    const { customer: _customer, ...rest } = chat();
+    const old = { ...rest, companyId: '5', companyName: '架空商事', projectIds: [7], deals: [{ id: 7, name: '保守' }] };
+    expect(parseCrmEvent(old)).toEqual(parseCrmEvent(chat()));
+    expect(parseCrmEvent({ ...old, companyId: 5 })).toEqual(parseCrmEvent(chat()));
+  });
+
+  it('案件は ID で見分ける。同じ ID は1つにし、ID がないものは使わない。名前はなくてもよい', () => {
+    const deals = [{ id: 7, name: '保守' }, { id: '7', name: '保守2' }, { id: '8', name: '' }, { name: '名前だけ' }, { id: '', name: 'x' }, 'y', null];
+    expect(parseCrmEvent(chat({}, { deals }))).toMatchObject({ deals: [{ externalId: '7', name: '保守' }, { externalId: '8', name: null }] });
+  });
+
+  it('案件の項目がないときは null（前の案件を残す）。空の配列は「案件なし」', () => {
+    expect(parseCrmEvent(chat({}, { deals: undefined }))).toMatchObject({ deals: null });
+    expect(parseCrmEvent(chat({}, { deals: null }))).toMatchObject({ deals: null });
+    expect(parseCrmEvent(chat({}, { deals: [] }))).toMatchObject({ deals: [] });
   });
 
   it('CRM が null で送ってくる名前や本文は、null のまま受け取る', () => {
@@ -71,11 +87,12 @@ describe('parseCrmEvent', () => {
     ['知らない種類', chat({}, { eventType: 'document.created' })],
     ['eventId がない', chat({}, { eventId: '' })],
     ['eventId が長すぎる', chat({}, { eventId: 'x'.repeat(301) })],
-    ['お客様がない', chat({}, { companyId: '' })],
+    ['お客様がない', chat({}, { customer: undefined })],
+    ['お客様の ID がない', chat({}, { customer: { name: '架空商事' } })],
+    ['前の形で、お客様の ID が空', chat({}, { customer: undefined, companyId: '' })],
     ['日時が読めない', chat({}, { occurredAt: 'きのう' })],
     ['日時が遠すぎる', chat({}, { occurredAt: '9999-01-01T00:00:00Z' })],
     ['data がない', chat({}, { data: null })],
-    ['projectIds が数でない', chat({}, { projectIds: ['a'] })],
     ['deals が配列でない', chat({}, { deals: 'x' })],
     ['platform がない', chat({ platform: undefined })],
     ['roomId がない', chat({ roomId: '' })],
@@ -88,7 +105,7 @@ describe('parseCrmEvent', () => {
   });
 
   it('会社名がないときは null にして、前に受け取った名前を残せるようにする', () => {
-    expect(parseCrmEvent(chat({}, { companyName: null }))).toMatchObject({ company: { externalId: '5', name: null } });
+    expect(parseCrmEvent(chat({}, { customer: { id: '5', name: null } }))).toMatchObject({ company: { externalId: '5', name: null } });
   });
 
   it('保存できない文字（NUL・壊れた絵文字）を取り除き、改行をそろえる', () => {

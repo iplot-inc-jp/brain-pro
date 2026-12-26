@@ -210,7 +210,7 @@ AI を呼ぶ操作（同期・ジョブとも）には Anthropic APIキーの設
 | マスタ（masters） | `sub_project_create`（領域） / `information_type_create` / `system_create` / `constraint_create` / `role_create` / `data_source_location_create` / `glossary_term_create` |
 | 会議・資料（meeting_documents） | `meeting_create` / `meeting_occurrence_create`（議事録） / `meeting_document_create` / `meeting_document_fetch` / `google_share_accounts_get` |
 | 確認事項・決定の記録（inquiries） | `inquiry_list` / `decision_list` / `decision_create_from_inquiry` / `decision_create_bulk` |
-| CRM受信箱（crm_inbox） | `crm_inbox_list` / `crm_inbox_preview` / `crm_inbox_assign` / `crm_company_default_set` / `crm_inbox_ignore` / `crm_connection`（会社の管理者だけ。10章） |
+| CRM受信箱（crm_inbox） | `crm_inbox_tree` / `crm_inbox_list` / `crm_inbox_preview` / `crm_inbox_assign` / `crm_deal_project_set` / `crm_company_default_set` / `crm_inbox_ignore` / `crm_connection`（会社の管理者だけ。10章） |
 | 日次ダイジェスト（daily_digest） | `daily_digest_list` / `daily_digest_create` |
 | DFD・データオブジェクト（data_objects_dfd） | `dfd_level1_sync` / `dfd_level2_sync` / `data_object_list` / `data_object_relation_create` / `data_object_import_from_dfd` / `data_object_import_mermaid` / `data_object_apply_scope_links` |
 | データカタログ（catalog） | `table_list` / `table_create` / `table_import` / `column_create` / `crud_mapping_create` / `role_permission_set` |
@@ -372,16 +372,21 @@ claude mcp add brain-pro \
 
 ## 10. CRM受信箱（CRM → Brain Pro）
 
-会社に1つの受け口（Webhook）で CRM のチャットと議事録を受け取り、会社の管理者がプロジェクトへ割り当てる。
+会社に1つの受け口（Webhook）で CRM のチャットと議事録を受け取り、会社の管理者が案件ごとにプロジェクトへ振り分ける。
 画面は `/dashboard/companies/[orgId]/crm-inbox`。
 
 ### 受け取り
 
 `POST /api/webhooks/crm/:token`。URL と署名の鍵は、画面で受け口を作ったときに一度だけ表示する。
+CRM の「設定・管理」→「外部連携」（`/settings/webhooks`）に貼る。
 
 - ヘッダ: `x-ipro-event-id`・`x-ipro-event-type`・`x-ipro-timestamp`（UNIX 秒。前後5分まで）・
   `x-ipro-signature: v1=<HMAC-SHA256(鍵, "<timestamp>.<本文>") の16進>`
-- 本文（1 MB まで）: `{ specVersion:"1.0", eventId, eventType, companyId, companyName, projectIds, deals:[{id,name}], occurredAt, data }`
+- 本文（1 MB まで）: `{ specVersion:"1.0", eventId, eventType, customer:{id,name}, deals:[{id,name}], occurredAt, data }`
+  - `deals` は案件。**`id` で見分ける**（名前は変わることも、重なることもある。届いた新しい名前に直し、割り当ては残す）。
+    空の配列は「案件なし」、項目がなければ前の案件のまま。
+  - 前の形（`customer` の代わりに `companyId`・`companyName`・`projectIds`、数の `id`）も受け取る。ID は文字にそろえる。
+  - 会議の案件が変わったら、CRM は同じ中身を新しい `eventId` で送り直す（議事録は2つにならない）。部屋の案件は、次の発言と一緒に届く。
 
 | eventType | data | 届いたとき |
 |---|---|---|
@@ -393,12 +398,17 @@ claude mcp add brain-pro \
 
 ### 割り当ての決まり
 
-- 届け先は「部屋・会議ごとに人が選んだもの → お客様の既定 → なし」の順。なしの間は、どのプロジェクトにも現れない。
+- 届け先は「部屋・会議ごとに人が選んだもの → 案件のプロジェクト → お客様の既定 → なし」の順（一覧の `via` が HAND / DEAL / CUSTOMER / null）。
+  なしの間は、どのプロジェクトにも現れない。
+- 1つの部屋に案件がいくつもあるときは、プロジェクトが決まっている案件がすべて同じプロジェクトなら、そこに入る。
+  違うときは、お客様の既定にも入れず、未割り当てのままにする（`attention: "DEALS_DISAGREE"`）。
 - 割り当てると、それまでに届いた分も入る。チャットは「チャット履歴」と文書の検索、議事録は「実会議」（`source: "CRM"`）。
 - 議事録が送り直されたら、Brain Pro で人が直していない欄だけを新しくする。
 - 割り当て先を変えると中身も移る。資料・決定・確認事項・会議体が付いた会議と、人が直した会議は元のプロジェクトにも残り、`kept` で返る。
-- CRM で部屋のお客様が付け替えられたら、受信箱でも新しいお客様へ移る（`customerChanged`）。前のお客様の発言が混ざるので、
-  人が割り当てを選び直すまで、新しいお客様の既定では入らない。人が選んであった割り当て先は変わらない。
+- CRM で部屋のお客様が付け替えられた・前の案件が外れたら、受信箱でも新しいほうへ移す（`attention: "CUSTOMER_CHANGED"` / `"DEAL_CHANGED"`）。
+  前の発言が混ざるので、人が割り当てを選び直すまで、案件やお客様の既定では入らない。人が選んであった割り当て先は変わらない。
+  案件が足されただけのとき・案件が替わっても入る先が同じときは、そのまま。
+- 会議は丸ごと送り直されて混ざらないので、新しい案件・お客様に従う。ただし、プロジェクトで資料などを付けた会議と人が直した会議は動かさず、`attention` を付ける。
 - プロジェクトを消すと、割り当てていたものは未割り当てに戻る。
 - 中身が多いと1回では写し終わらない。応答の `unfinished` が 0 になるまで `POST …/crm-inbox/resume` を呼ぶ（MCP のツールは自動で続ける）。
 

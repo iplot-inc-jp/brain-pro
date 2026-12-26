@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 229 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 231 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -582,14 +582,16 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 
 ### CRM受信箱（tools/crm_inbox.mjs）
 
-CRM から届いたチャットと議事録を、プロジェクトへ割り当てる。会社の管理者のキーかトークンが必要。
+CRM から届いたチャットと議事録を、案件ごとにプロジェクトへ割り当てる。会社の管理者のキーかトークンが必要。
 受け口を作る・URL と署名の鍵を作り直す・受け口を消すのは、鍵を AI に渡さないため画面で行う。
 
 | ツール | エンドポイント |
 |---|---|
-| `crm_inbox_list` | GET /organizations/:organizationId/crm-inbox（`state`: unassigned / all / ignored、`q`、`limit`・`offset`） |
+| `crm_inbox_tree` | GET /organizations/:organizationId/crm-inbox/tree（お客様 → 案件ごとの件数と、プロジェクトごとに入ってくるもの。`state`、`q`） |
+| `crm_inbox_list` | GET /organizations/:organizationId/crm-inbox（`state`: unassigned / all / ignored、`q`、`companyId`・`dealId`、`limit`・`offset`） |
 | `crm_inbox_preview` | GET /organizations/:organizationId/crm-inbox/threads/:threadId |
-| `crm_inbox_assign` | POST /organizations/:organizationId/crm-inbox/assign（写し終わるまで `/resume` を続けて呼ぶ。下の2つも同じ） |
+| `crm_inbox_assign` | POST /organizations/:organizationId/crm-inbox/assign（写し終わるまで `/resume` を続けて呼ぶ。下の3つも同じ） |
+| `crm_deal_project_set` | PUT /organizations/:organizationId/crm-inbox/deals/:dealId |
 | `crm_company_default_set` | PUT /organizations/:organizationId/crm-inbox/companies/:companyId |
 | `crm_inbox_ignore` | POST /organizations/:organizationId/crm-inbox/ignore |
 | `crm_connection` | GET・PATCH /organizations/:organizationId/crm-connection（状態を見る・止める・再開する） |
@@ -657,7 +659,7 @@ mcp/
     ├── files.mjs              # ファイルの受け渡し・Excel からのタスク作成・外部資料の登録
     ├── connections.mjs        # 外部サービスとの連携（一覧・同期・テスト・解除）
     ├── chat_history.mjs       # チャットの履歴の検索
-    ├── crm_inbox.mjs          # CRM受信箱（チャットと議事録をプロジェクトへ割り当てる）
+    ├── crm_inbox.mjs          # CRM受信箱（チャットと議事録を案件ごとにプロジェクトへ割り当てる）
     └── jobs.mjs               # 非同期AIジョブ（enqueue → ai_job_get ポーリング）
 ```
 

@@ -7,7 +7,7 @@ import { ExternalLink, Loader2, Paperclip } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import type { PickOption } from '@/components/ui/pick-field'
 import { crmInboxApi, shortDate, threadTitle, type CrmInboxRow, type CrmMinutes, type CrmThreadPreview } from '@/lib/crm-inbox'
-import { ProjectPicker } from './thread-list'
+import { ProjectPicker } from './sort-tree'
 
 const MINUTES_SECTIONS = [
   ['決まったこと', 'decisions'],
@@ -68,7 +68,11 @@ export function PreviewDialog({
     }
   }, [orgId, id])
 
-  const about = preview && [preview.company.name, ...preview.deals.map((deal) => `案件：${deal}`)].join(' ／ ')
+  const about = preview && [
+    preview.company.name,
+    ...preview.deals.map((deal) => `案件：${deal.name} #${deal.externalId}`),
+    ...preview.dealNames.map((name) => `案件：${name}`),
+  ].join(' ／ ')
   return (
     <Dialog open={row !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="lg">
@@ -83,7 +87,7 @@ export function PreviewDialog({
             {preview.state !== 'IGNORED' && (
               <div className="flex max-w-md items-center gap-2 text-sm">
                 <span className="shrink-0 text-gray-600">届け先</span>
-                <ProjectPicker label="届け先" thread={preview} company={preview.company} projects={projects} disabled={busy} onPick={(projectId) => onAssign(row, projectId)} />
+                <ProjectPicker label="届け先" row={preview} customerProject={preview.company.project} projects={projects} disabled={busy} onPick={(projectId) => onAssign(row, projectId)} />
               </div>
             )}
             {preview.meeting && <Minutes meeting={preview.meeting} />}

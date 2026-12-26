@@ -374,6 +374,7 @@ model Project {
   iproActivityMessages    IproActivityMessage[]
   iproActivityDocuments   IproActivityDocument[]
   crmCompanies            CrmCompany[]
+  crmDeals                CrmDeal[]
   crmThreads              CrmInboxThread[]        @relation("CrmThreadProject")
   crmPlacedThreads        CrmInboxThread[]        @relation("CrmThreadPlacedProject")
   knowledgeFolders        KnowledgeFolder[]
@@ -703,7 +704,8 @@ model IproActivityDocument {
 // ===========================================
 //
 // 届いたものは CrmInboxItem に置き、割り当て先が決まったものだけをプロジェクトの表へ写す。
-//   割り当て先 = CrmInboxThread.projectId（人が選んだもの）→ CrmCompany.projectId（お客様の既定）→ なし
+//   割り当て先 = CrmInboxThread.projectId（人が選んだもの）→ CrmDeal.projectId（案件のプロジェクト）
+//              → CrmCompany.projectId（お客様の既定）→ なし（決まりの全体は crm-target.ts）
 //   実際に写してある先 = CrmInboxThread.placedProjectId
 // 2つが違うもの・写し残しがあるもの（pending）は infrastructure/crm-inbox/crm-placement.service.ts が揃える。
 
@@ -722,6 +724,7 @@ model CrmConnection {
 
   organization Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   companies    CrmCompany[]
+  deals        CrmDeal[]
   threads      CrmInboxThread[]
 
   @@map("crm_connections")
@@ -740,11 +743,48 @@ model CrmCompany {
 
   connection CrmConnection    @relation(fields: [connectionId], references: [id], onDelete: Cascade)
   project    Project?         @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  deals      CrmDeal[]
   threads    CrmInboxThread[]
 
   @@unique([connectionId, externalId])
   @@index([projectId])
   @@map("crm_companies")
+}
+
+// CRM の案件1つ。CRM の ID で見分ける（名前は変わるし、重なることもある）。projectId = この案件のプロジェクト。
+model CrmDeal {
+  id           String   @id @default(uuid())
+  connectionId String   @map("connection_id")
+  companyId    String   @map("company_id")
+  externalId   String   @map("external_id") // CRM 側の案件の ID
+  name         String // 届くたびに新しい名前にする
+  projectId    String?  @map("project_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  connection CrmConnection   @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  company    CrmCompany      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  project    Project?        @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  links      CrmThreadDeal[]
+
+  @@unique([connectionId, externalId])
+  @@index([companyId])
+  @@index([projectId])
+  @@map("crm_deals")
+}
+
+// 部屋・会議が、どの案件のものか。1つの部屋に案件がいくつもあることがある。
+model CrmThreadDeal {
+  id       String @id @default(uuid())
+  threadId String @map("thread_id")
+  dealId   String @map("deal_id")
+
+  thread CrmInboxThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  deal   CrmDeal        @relation(fields: [dealId], references: [id], onDelete: Cascade)
+
+  @@unique([threadId, dealId])
+  @@index([dealId])
+  @@map("crm_thread_deals")
 }
 
 enum CrmThreadKind {
@@ -762,11 +802,12 @@ model CrmInboxThread {
   platform        String?
   externalId      String        @map("external_id") // roomId / meetingId
   title           String?
-  deals           Json? // CRM の案件名（どのプロジェクトのものか見分ける手がかり）
+  deals           Json? // CRM の案件名。案件の ID を受け取る前に届いたものは、これだけを持っている（ID は dealLinks）
   lastAt          DateTime      @map("last_at")
   itemCount       Int           @default(0) @map("item_count")
-  projectId       String?       @map("project_id") // 人が選んだ割り当て先。null = お客様の既定に従う
+  projectId       String?       @map("project_id") // 人が選んだ割り当て先。null = 案件・お客様の既定に従う
   customerChanged Boolean       @default(false) @map("customer_changed") // CRM でお客様が付け替えられ、人がまだ確かめていない
+  dealChanged     Boolean       @default(false) @map("deal_changed") // CRM で案件が付け替えられ、人がまだ確かめていない
   ignored         Boolean       @default(false) // 取り込まない
   placedProjectId String?       @map("placed_project_id") // 実際に中身を写してある先
   occurrenceId    String?       @map("occurrence_id") // MEETING: 写した先の実会議。写したあと null = プロジェクト側で消された
@@ -779,6 +820,7 @@ model CrmInboxThread {
   project       Project?           @relation("CrmThreadProject", fields: [projectId], references: [id], onDelete: SetNull)
   placedProject Project?           @relation("CrmThreadPlacedProject", fields: [placedProjectId], references: [id], onDelete: SetNull)
   occurrence    MeetingOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: SetNull)
+  dealLinks     CrmThreadDeal[]
   items         CrmInboxItem[]
 
   @@unique([connectionId, key])

@@ -98,7 +98,7 @@ function isIdLike(segment: string): boolean {
  */
 const ACTION_SEGMENTS = new Set([
   'accept', 'assign', 'ai-suggest', 'analyze', 'analyze-schema', 'apply', 'apply-scope-links', 'approve',
-  'auto-layout', 'baseline', 'bulk', 'cancel', 'companies', 'csv', 'data-object', 'disable', 'domain-assignments',
+  'auto-layout', 'baseline', 'bulk', 'cancel', 'companies', 'csv', 'data-object', 'deals', 'disable', 'domain-assignments',
   'enable', 'extract', 'fetch', 'finalize', 'generate', 'generate-from-issue-tree', 'google-tabs',
   'graph', 'ignore', 'import', 'import-backlog', 'import-excel-ai', 'import-from-dfd', 'import-jira',
   'initialize', 'introspect', 'items', 'json', 'lane-height', 'link', 'link-crud', 'link-flow',

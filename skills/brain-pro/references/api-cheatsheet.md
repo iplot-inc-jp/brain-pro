@@ -746,11 +746,13 @@
 - GET /api/projects/{projectId}/chat-history/facets  — 現在の検索条件に対するfacet件数を取得 ?q&sources:[string]&platforms:[string]&roomIds:[string]&authors:[string]&from&to&hasMedia:boolean&sort=asc|desc&cursor&limit
 - GET /api/projects/{projectId}/chat-history/messages/{id}/context  — 選択メッセージの前後10件を取得
 
-### CRM受信箱 (12)
-会社の管理者だけ。CRM から届いたチャットと議事録を、プロジェクトへ割り当てる。
-- GET /api/organizations/{organizationId}/crm-inbox  — 部屋と会議の一覧（お客様ごとにまとまった順） ?state=unassigned|all|ignored&q&limit&offset
+### CRM受信箱 (14)
+会社の管理者だけ。CRM から届いたチャットと議事録を、案件ごとにプロジェクトへ割り当てる。届け先は 個別に選んだもの → 案件 → お客様の既定 の順。
+- GET /api/organizations/{organizationId}/crm-inbox/tree  — お客様 → 案件ごとの件数と、プロジェクトごとに入ってくるもの ?state=unassigned|all|ignored&q
+- GET /api/organizations/{organizationId}/crm-inbox  — 部屋と会議の一覧（お客様ごとにまとまった順） ?state=unassigned|all|ignored&q(名前か案件ID)&companyId&dealId(none=案件なし)&limit&offset
 - GET /api/organizations/{organizationId}/crm-inbox/threads/{threadId}  — 中身の確認（チャットは新しい50件、会議は議事録）
-- POST /api/organizations/{organizationId}/crm-inbox/assign  — 割り当てる・変える・外す（それまでの中身も移る。元に残した会議は kept で返る） body:{*threadIds:[string](200件まで), *projectId|null}
+- POST /api/organizations/{organizationId}/crm-inbox/assign  — 割り当てる・変える・外す（それまでの中身も移る。元に残した会議は kept で返る） body:{*threadIds:[string](200件まで), *projectId|null, attention(元に戻すとき: CUSTOMER_CHANGED|DEAL_CHANGED)}
+- PUT /api/organizations/{organizationId}/crm-inbox/deals/{dealId}  — 案件のプロジェクト（お客様の既定より優先） body:{*projectId|null}
 - PUT /api/organizations/{organizationId}/crm-inbox/companies/{companyId}  — お客様の既定のプロジェクト body:{*projectId|null}
 - POST /api/organizations/{organizationId}/crm-inbox/ignore  — 取り込まない・戻す body:{*threadIds:[string], *ignored:boolean}
 - POST /api/organizations/{organizationId}/crm-inbox/resume  — 応答の unfinished が 1 以上のとき、写し終えていない分を続ける

@@ -72,4 +72,49 @@ const local = url !== '' && ['localhost', '127.0.0.1'].includes(new URL(url).hos
     expect(await inbox.resume(organizationId)).toMatchObject({ unfinished: 0, failed: 0 });
     expect(await prisma.iproActivityMessage.count({ where: { projectId, externalRoomId: 'busy' } })).toBe(10);
   }, 60_000);
+
+  describe('案件', () => {
+    const deal = (id: string, name = `案件${id}`) => ({ id, name });
+    const about = (room: string, message: string, deals: Array<{ id: string; name: string }>, customer = '9') =>
+      ingest.receive(connectionId, parseCrmEvent({
+        specVersion: '1.0', eventId: randomUUID(), eventType: 'chat.message.created', customer: { id: customer, name: `お客様${customer}` }, deals,
+        occurredAt: new Date().toISOString(), data: { platform: 'slack', roomId: room, roomName: room, messageId: message, text: message },
+      }) as CrmContentEvent);
+    const stored = (externalId: string) => prisma.crmDeal.findUniqueOrThrow({ where: { connectionId_externalId: { connectionId, externalId } }, include: { links: true } });
+    const placedIn = (project: string, rooms: string[]) => prisma.iproActivityMessage.count({ where: { projectId: project, externalRoomId: { in: rooms } } });
+
+    it('新しい案件の新しい部屋が10件同時に届いても、案件は1つで、部屋はすべてつながる（20回）', async () => {
+      for (let round = 0; round < 20; round += 1) {
+        await Promise.all(Array.from({ length: 10 }, (_, i) => about(`d${round}-${i}`, 'm', [deal(`n${round}`)], `n${round}`)));
+        expect((await stored(`n${round}`)).links).toHaveLength(10);
+      }
+    }, 60_000);
+
+    it('受信の最中に案件のプロジェクトを決めても、入れ残しが出ない（20回）', async () => {
+      const other = await prisma.project.create({ data: { organizationId, name: '別の見本', slug: randomUUID() } });
+      for (let round = 0; round < 20; round += 1) {
+        const rooms = Array.from({ length: 8 }, (_, i) => `r${round}-${i}`);
+        await about(rooms[0], 'first', [deal(`r${round}`)]);
+        const { id } = await stored(`r${round}`);
+        await inbox.setDealProject(organizationId, id, projectId);
+        await Promise.all([
+          ...rooms.map((room) => about(room, 'm', [deal(`r${round}`)])),
+          inbox.setDealProject(organizationId, id, other.id),
+        ]);
+        while ((await inbox.resume(organizationId)).unfinished > 0);
+        expect([await placedIn(projectId, rooms), await placedIn(other.id, rooms)]).toEqual([0, 9]);
+      }
+    }, 120_000);
+
+    it('同じ案件を2つのお客様から、案件の並びを変えて同時に受け取っても止まらない（10回）', async () => {
+      for (let round = 0; round < 10; round += 1) {
+        const [a, b] = [deal(`x${round}`), deal(`y${round}`)];
+        const results = await Promise.allSettled(
+          Array.from({ length: 10 }, (_, i) => about(`x${round}-${i}`, 'm', i % 2 ? [a, b] : [b, a], `x${i % 2}`)),
+        );
+        expect(results.filter((result) => result.status === 'rejected')).toEqual([]);
+        expect((await stored(`x${round}`)).links).toHaveLength(10);
+      }
+    }, 60_000);
+  });
 });

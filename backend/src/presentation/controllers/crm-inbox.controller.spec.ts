@@ -64,6 +64,7 @@ describe('CRM受信箱を扱える人', () => {
     const { inbox, connection } = setup();
     const calls = [
       () => inbox.list(user, ORG, {}),
+      () => inbox.tree(user, ORG, {}),
       () => inbox.preview(user, ORG, 'なし').catch((e) => (e.status === 404 ? null : Promise.reject(e))),
       () => inbox.resume(user, ORG),
       () => connection.get(user, ORG),
@@ -74,6 +75,7 @@ describe('CRM受信箱を扱える人', () => {
     }
     if (!allowed) {
       await expect(inbox.assign(user, ORG, { threadIds: ['t'], projectId: null })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(inbox.setDealProject(user, ORG, 'd', { projectId: null })).rejects.toBeInstanceOf(ForbiddenError);
       await expect(inbox.ignore(user, ORG, { threadIds: ['t'], ignored: true })).rejects.toBeInstanceOf(ForbiddenError);
       await expect(inbox.setDefault(user, ORG, 'c', { projectId: null })).rejects.toBeInstanceOf(ForbiddenError);
       await expect(connection.update(user, ORG, { active: false })).rejects.toBeInstanceOf(ForbiddenError);

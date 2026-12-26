@@ -1,5 +1,5 @@
 /**
- * 会社の CRM受信箱。CRM から届いたチャットの部屋と会議の議事録を、プロジェクトへ割り当てる。
+ * 会社の CRM受信箱。CRM から届いたチャットの部屋と会議の議事録を、案件ごとにプロジェクトへ割り当てる。
  *
  * 会社の管理者だけが使える。受け口を作る・URL と鍵を作り直す・消す操作は、鍵が返る（または戻せない）ので
  * 道具にしない（画面で行う）。
@@ -10,6 +10,12 @@ import { wrap } from '../lib/api.mjs';
 
 const organizationId = z.string().describe('会社（組織）のID');
 const threadIds = z.array(z.string()).min(1).max(200).describe('部屋・会議のID（crm_inbox_list の threads[].id。200件まで）');
+
+const state = z
+  .enum(['unassigned', 'all', 'ignored'])
+  .optional()
+  .describe('unassigned=未割り当て（既定） / all=取り込まないもの以外すべて / ignored=取り込まないもの');
+const q = z.string().optional().describe('お客様・部屋・会議の名前か、案件の名前・ID（例: 345、#345）で探す');
 
 export function registerTools(server, call) {
   /** 中身が多いと1回では写し終わらない。残りが減っているあいだ、続きを呼ぶ。 */
@@ -28,17 +34,26 @@ export function registerTools(server, call) {
   }
 
   server.tool(
+    'crm_inbox_tree',
+    'CRM から届いたものを、お客様 → 案件ごとの件数で見る（会社の管理者だけ）。どの案件をどのプロジェクトに入れるかを決めるときは、まずこれを見る。' +
+      'groups[].deal は案件（externalId が CRM の案件 ID。同じ名前の案件は ID で見分ける）、deal=null は案件なし。' +
+      'destinations は、プロジェクトごとに何が入ってくるか（お客様の既定・案件・個別に選んだ件数）。',
+    { organizationId, state, q },
+    wrap(({ organizationId: orgId, ...query }) => call('GET', `/organizations/${orgId}/crm-inbox/tree`, { query })),
+  );
+
+  server.tool(
     'crm_inbox_list',
     'CRM から届いたチャットの部屋と会議を、お客様ごとにまとまった順で一覧する（会社の管理者だけ）。' +
-      'project は届け先、byHand=false はお客様の既定に従っているもの。companies はお客様とその既定のプロジェクト。' +
-      'customerChanged=true は、CRM でお客様が付け替えられた部屋。前のお客様の発言が混ざるので、割り当てを選び直すまで既定では入らない。',
+      'project は届け先、via はその決まり方（HAND=個別に選んだ / DEAL=案件のプロジェクト / CUSTOMER=お客様の既定）。companies はお客様とその既定のプロジェクト。' +
+      'attention は人が確かめる必要がある理由。CUSTOMER_CHANGED・DEAL_CHANGED=CRM でお客様・案件が替わった（前の話が混ざる部屋は、crm_inbox_assign で選び直すまで入らない）、' +
+      'DEALS_DISAGREE=1つの部屋に案件がいくつもあり、プロジェクトが食い違う（個別に選ぶ）。',
     {
       organizationId,
-      state: z
-        .enum(['unassigned', 'all', 'ignored'])
-        .optional()
-        .describe('unassigned=未割り当て（既定） / all=取り込まないもの以外すべて / ignored=取り込まないもの'),
-      q: z.string().optional().describe('お客様の名前か、部屋・会議の名前で探す'),
+      state,
+      q,
+      companyId: z.string().optional().describe('このお客様のものだけ（crm_inbox_tree の customers[].id）'),
+      dealId: z.string().optional().describe('この案件のものだけ（crm_inbox_tree の deal.id）。none=案件のないものだけ'),
       limit: z.number().int().min(1).max(100).optional().describe('件数（既定 50）'),
       offset: z.number().int().min(0).optional().describe('続きを読むときに、すでに読んだ件数'),
     },
@@ -61,17 +76,31 @@ export function registerTools(server, call) {
     {
       organizationId,
       threadIds,
-      projectId: z.string().nullable().describe('届け先のプロジェクトID。null=個別の割り当てを外す（お客様の既定があればそれに従う）'),
+      projectId: z.string().nullable().describe('届け先のプロジェクトID。null=個別の割り当てを外す（案件のプロジェクトか、お客様の既定があればそれに従う）'),
     },
     wrap(({ organizationId: orgId, ...body }) => settle(orgId, call('POST', `/organizations/${orgId}/crm-inbox/assign`, { body }))),
   );
 
   server.tool(
-    'crm_company_default_set',
-    'お客様の既定のプロジェクトを決める。個別に割り当てていない部屋・会議と、これから届くものがそのプロジェクトに入る。',
+    'crm_deal_project_set',
+    '案件のプロジェクトを決める。その案件の部屋・会議（個別に割り当てたものを除く）と、これから届くものがそのプロジェクトに入る。お客様の既定より優先する。' +
+      '案件は CRM の ID で見分けるので、CRM で名前が変わっても割り当ては残る。',
     {
       organizationId,
-      companyId: z.string().describe('お客様のID（crm_inbox_list の companies[].id）'),
+      dealId: z.string().describe('案件のID（crm_inbox_tree の groups[].deal.id。CRM の案件 ID=externalId ではない）'),
+      projectId: z.string().nullable().describe('プロジェクトID。null=決めない（お客様の既定があればそれに従う）'),
+    },
+    wrap(({ organizationId: orgId, dealId, projectId }) =>
+      settle(orgId, call('PUT', `/organizations/${orgId}/crm-inbox/deals/${dealId}`, { body: { projectId } })),
+    ),
+  );
+
+  server.tool(
+    'crm_company_default_set',
+    'お客様の既定のプロジェクトを決める。個別に割り当てたもの・案件にプロジェクトがあるもの以外の部屋・会議と、これから届くものがそのプロジェクトに入る。',
+    {
+      organizationId,
+      companyId: z.string().describe('お客様のID（crm_inbox_tree の customers[].id）'),
       projectId: z.string().nullable().describe('既定のプロジェクトID。null=既定なし（未割り当てに戻る）'),
     },
     wrap(({ organizationId: orgId, companyId, projectId }) =>

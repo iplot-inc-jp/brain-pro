@@ -10,6 +10,10 @@ test('一覧・中身・割り当て・既定・取り込まない・受け口�
   assert.deepEqual(await only(crm, 'crm_inbox_list', { organizationId: 'o1', state: 'all', q: '架空', limit: 20, offset: 40 }), [
     'GET', base, { query: { state: 'all', q: '架空', limit: 20, offset: 40 } },
   ]);
+  assert.deepEqual(await only(crm, 'crm_inbox_list', { organizationId: 'o1', companyId: 'c1', dealId: 'none' }), [
+    'GET', base, { query: { companyId: 'c1', dealId: 'none' } },
+  ]);
+  assert.deepEqual(await only(crm, 'crm_inbox_tree', { organizationId: 'o1', state: 'all', q: '#345' }), ['GET', `${base}/tree`, { query: { state: 'all', q: '#345' } }]);
   assert.deepEqual(await only(crm, 'crm_inbox_preview', { organizationId: 'o1', threadId: 't1' }), ['GET', `${base}/threads/t1`]);
   assert.deepEqual(await only(crm, 'crm_inbox_assign', { organizationId: 'o1', threadIds: ['t1', 't2'], projectId: 'p1' }), [
     'POST', `${base}/assign`, { body: { threadIds: ['t1', 't2'], projectId: 'p1' } },
@@ -19,6 +23,9 @@ test('一覧・中身・割り当て・既定・取り込まない・受け口�
   ]);
   assert.deepEqual(await only(crm, 'crm_company_default_set', { organizationId: 'o1', companyId: 'c1', projectId: 'p1' }), [
     'PUT', `${base}/companies/c1`, { body: { projectId: 'p1' } },
+  ]);
+  assert.deepEqual(await only(crm, 'crm_deal_project_set', { organizationId: 'o1', dealId: 'd1', projectId: null }), [
+    'PUT', `${base}/deals/d1`, { body: { projectId: null } },
   ]);
   assert.deepEqual(await only(crm, 'crm_inbox_ignore', { organizationId: 'o1', threadIds: ['t1'], ignored: true }), [
     'POST', `${base}/ignore`, { body: { threadIds: ['t1'], ignored: true } },
