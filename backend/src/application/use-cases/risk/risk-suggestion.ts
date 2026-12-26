@@ -329,6 +329,42 @@ export const asStrategy = (value: unknown, riskType: keyof typeof STRATEGIES): s
   const strategy = asText(value);
   return strategy && (STRATEGIES[riskType] as readonly string[]).includes(strategy) ? strategy : null;
 };
+
+// E24、P1 など。「E2E」「FR-9」のような言葉の一部は番号とみなさない
+const REF = '(?<![A-Za-z0-9-])[EP]\\d+(?![A-Za-z0-9])';
+const REFS = `${REF}(?:[・、,〜~\\s]*${REF})*`;
+const refsIn = (text: string): string[] => text.match(new RegExp(REF, 'g')) ?? [];
+
+/**
+ * AI が文の中に書いてしまった内部の番号を、読む人にわかる名前に置き換える。
+ * 記録そのものに同じ記号が出てくるときは、どちらの意味か決められないので変えない。
+ */
+export function withoutRefs(
+  text: string | null,
+  evidence: readonly RiskEvidence[],
+  people: ReadonlyArray<{ ref: string; name: string }>,
+): string | null {
+  if (!text) return text;
+  const names = new Map<string, string>();
+  for (const { ref, label } of evidence) names.set(ref, label);
+  for (const { ref, name } of people) names.set(ref, name);
+  for (const record of evidence) for (const ref of refsIn(record.text)) names.delete(ref);
+  const known = (part: string) => refsIn(part).every((ref) => names.has(ref));
+
+  return text
+    .replace(new RegExp(`[（(]${REFS}[）)]`, 'g'), (part) => (known(part) ? '' : part))
+    .replace(new RegExp(`${REFS}(?=(.{0,2}))`, 'g'), (part, next: string) => {
+      if (!known(part)) return part;
+      const refs = refsIn(part);
+      const labels = Array.from(new Set(refs.map((ref) => names.get(ref) ?? '')));
+      const last = labels.pop() ?? '';
+      // 「P1田中様」のように名前が続くときは、番号だけを外す
+      if (next.length < 2 || !last.includes(next)) {
+        labels.push(/^(様|さん|氏)/.test(next) ? last.replace(/(様|さん|氏)$/, '') : last);
+      }
+      return labels.join(refs[0].startsWith('P') ? 'と' : '・');
+    });
+}
 const sameEvent = (event: string) => event.replace(/\s+/g, '');
 
 /** AI の返事を点検し、画面で選べる候補にする。 */
@@ -337,17 +373,18 @@ export function toRiskSuggestions(
   ctx: {
     evidence: readonly RiskEvidence[];
     categories: ReadonlyArray<{ id: string; name: string }>;
-    people: ReadonlyArray<{ ref: string; id: string }>;
+    people: ReadonlyArray<{ ref: string; id: string; name: string }>;
     existingEvents: readonly string[];
     count: number;
   },
 ): RiskSuggestion[] {
   const seen = new Set(ctx.existingEvents.map(sameEvent));
   const suggestions: RiskSuggestion[] = [];
+  const readable = (value: unknown) => withoutRefs(asText(value), ctx.evidence, ctx.people);
   for (const value of raw) {
     if (!value || typeof value !== 'object') continue;
     const item = value as Record<string, unknown>;
-    const event = asText(item.event);
+    const event = readable(item.event);
     if (!event || seen.has(sameEvent(event))) continue;
     const refs = new Set(Array.isArray(item.evidence) ? item.evidence : []);
     const evidence = ctx.evidence
@@ -359,16 +396,16 @@ export function toRiskSuggestions(
     const riskType = item.riskType === 'OPPORTUNITY' ? 'OPPORTUNITY' : 'THREAT';
     suggestions.push({
       event,
-      reason: asText(item.reason),
+      reason: readable(item.reason),
       evidence,
       riskType,
       categoryId: ctx.categories.find((c) => c.name === item.category)?.id ?? null,
       probabilityScore: asScore(item.probability),
       impactScore: asScore(item.impact),
       strategy: asStrategy(item.strategy, riskType),
-      responsePlan: asText(item.responsePlan),
-      contingencyPlan: asText(item.contingencyPlan),
-      trigger: asText(item.trigger),
+      responsePlan: readable(item.responsePlan),
+      contingencyPlan: readable(item.contingencyPlan),
+      trigger: readable(item.trigger),
       ownerStakeholderId: ctx.people.find((p) => p.ref === item.owner)?.id ?? null,
     });
   }

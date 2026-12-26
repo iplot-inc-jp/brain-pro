@@ -48,6 +48,13 @@ describe('FillRisksUseCase（空欄の案を AI が出す。保存はしない�
     expect(claude.fillRisks.mock.calls[0][0].risks[0]).toContain('対応策: 打ち合わせる');
   });
 
+  it('画面に出る文から、内部の番号を外す', async () => {
+    const reply = { ...REPLY, reason: 'P1が忙しい', contingencyPlan: 'P1田中に知らせる', trigger: 'P1の返事がない' };
+    expect((await setup({ replies: [[reply]] }).run()).fills[0]).toMatchObject({
+      reason: '田中が忙しい', patch: { contingencyPlan: '田中に知らせる', trigger: '田中の返事がない' },
+    });
+  });
+
   it('大きさは2つそろって意味があるので、片方だけの返事や範囲の外の値は使わない', async () => {
     const reply = { ...REPLY, probability: 9, strategy: '活用', owner: 'P9', contingencyPlan: ' ', trigger: null };
     expect((await setup({ replies: [[reply, { ...REPLY, risk: 'R7' }, null]] }).run()).fills).toEqual([]);

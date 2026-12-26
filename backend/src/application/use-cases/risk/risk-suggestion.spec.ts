@@ -1,4 +1,4 @@
-import { collectRiskEvidence, meetingEvidence, toRiskSuggestions, type RiskEvidence } from './risk-suggestion';
+import { collectRiskEvidence, meetingEvidence, toRiskSuggestions, withoutRefs, type RiskEvidence } from './risk-suggestion';
 
 const NOW = new Date('2026-12-26T01:00:00Z'); // 日本時間 12/26
 const day = (ymd: string) => new Date(`${ymd}T00:00:00Z`);
@@ -124,6 +124,35 @@ describe('collectRiskEvidence', () => {
   });
 });
 
+describe('withoutRefs（内部の番号を文に残さない）', () => {
+  const evidence: RiskEvidence[] = [
+    { ref: 'E1', source: 'INQUIRY', label: '確認事項', text: '桁数は？' },
+    { ref: 'E2', source: 'TASK', label: 'タスク', text: '移行' },
+    { ref: 'E3', source: 'TASK', label: 'タスク', text: 'E5の帳票とP3の画面を直す' },
+    { ref: 'E5', source: 'GAP', label: 'GAP', text: '紙' },
+  ];
+  const people = [
+    { ref: 'P1', name: '田中様' },
+    { ref: 'P2', name: '品質管理課' },
+    { ref: 'P3', name: '鈴木' },
+  ];
+  it.each([
+    ['E1で未回答と書かれている', '確認事項で未回答と書かれている'],
+    ['E1・E2・E3で決まっていない', '確認事項・タスクで決まっていない'],
+    ['E2〜E3の担当が未定', 'タスクの担当が未定'],
+    ['移行（E2）が1月末で、担当が未定（E1、E3）である', '移行が1月末で、担当が未定である'],
+    ['P1田中様に聞く', '田中様に聞く'],
+    ['P1とP2に確認する', '田中様と品質管理課に確認する'],
+    ['P2品質管理課と決める', '品質管理課と決める'],
+  ])('%s', (before, after) => expect(withoutRefs(before, evidence, people)).toBe(after));
+
+  it('番号ではない言葉や、記録そのものに出てくる記号は変えない', () => {
+    const text = 'E2Eの試験、FR-E2、E99、E5の帳票、P3の画面、P9';
+    expect(withoutRefs(text, evidence, people)).toBe(text);
+    expect(withoutRefs(null, evidence, people)).toBeNull();
+  });
+});
+
 describe('toRiskSuggestions', () => {
   const evidence: RiskEvidence[] = [
     { ref: 'E1', source: 'INQUIRY', label: '確認事項', text: '桁数は？' },
@@ -132,7 +161,7 @@ describe('toRiskSuggestions', () => {
   const ctx = {
     evidence,
     categories: [{ id: 'c1', name: 'スケジュール' }],
-    people: [{ ref: 'P1', id: 's1' }],
+    people: [{ ref: 'P1', id: 's1', name: '田中' }],
     existingEvents: ['すでに ある リスク'],
     count: 2,
   };
@@ -168,6 +197,20 @@ describe('toRiskSuggestions', () => {
         ownerStakeholderId: 's1',
       },
     ]);
+  });
+
+  it('画面に出る文から、内部の番号を外す', () => {
+    const [found] = toRiskSuggestions(
+      [{
+        ...raw, event: 'E1が遅れる', reason: 'E1が未回答', responsePlan: 'P1田中に聞く',
+        contingencyPlan: 'P1に知らせる', trigger: 'E2が止まる',
+      }],
+      ctx,
+    );
+    expect(found).toMatchObject({
+      event: '確認事項が遅れる', reason: '確認事項が未回答', responsePlan: '田中に聞く',
+      contingencyPlan: '田中に知らせる', trigger: 'タスクが止まる',
+    });
   });
 
   it('根拠のないもの・内容のないもの・登録済みと同じもの・重なるものは出さない', () => {

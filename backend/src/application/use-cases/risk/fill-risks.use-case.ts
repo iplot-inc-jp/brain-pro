@@ -4,7 +4,7 @@ import { CompanyKeyService } from '../../../infrastructure/services/company-key.
 import { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 import { GetRiskCategoriesUseCase } from '../risk-category/get-risk-categories.use-case';
 import { askTwice, requireApiKey } from './ask-ai';
-import { asScore, asStrategy, asText, collectRiskEvidence, personLabel } from './risk-suggestion';
+import { asScore, asStrategy, asText, collectRiskEvidence, personLabel, withoutRefs } from './risk-suggestion';
 
 const MAX_RISKS = 20;
 
@@ -72,12 +72,14 @@ export class FillRisksUseCase {
       }),
     ]);
     const targets = blank.slice(0, MAX_RISKS);
+    const people = stakeholders.map((person, i) => ({ ...person, ref: `P${i + 1}` }));
+    const readable = (value: unknown) => withoutRefs(asText(value), evidence, people);
     const ask = () =>
       this.claude.fillRisks(
         {
           evidence,
           risks: targets.map((risk, i) => `R${i + 1} ${describe(risk)}`),
-          people: stakeholders.map((p, i) => `P${i + 1} ${personLabel(p)}`),
+          people: people.map((p) => `${p.ref} ${personLabel(p)}`),
         },
         apiKey,
         { projectId, area: 'OTHER', userId },
@@ -89,8 +91,8 @@ export class FillRisksUseCase {
         (r): r is Record<string, unknown> => !!r && typeof r === 'object' && (r as { risk?: unknown }).risk === `R${i + 1}`,
       );
       if (!reply) return [];
-      const patch = toPatch(risk, reply, (ref) => stakeholders[Number(/^P(\d+)$/.exec(ref)?.[1]) - 1]?.id);
-      return Object.keys(patch).length ? [{ riskId: risk.id, reason: asText(reply.reason), patch }] : [];
+      const patch = toPatch(risk, reply, readable, (ref) => people.find((p) => p.ref === ref)?.id);
+      return Object.keys(patch).length ? [{ riskId: risk.id, reason: readable(reply.reason), patch }] : [];
     });
     return { fills, remaining: blank.length - targets.length };
   }
@@ -114,6 +116,7 @@ function describe(risk: RiskRow): string {
 function toPatch(
   risk: RiskRow,
   reply: Record<string, unknown>,
+  readable: (value: unknown) => string | null,
   personId: (ref: string) => string | undefined,
 ): RiskFillPatch {
   const patch: RiskFillPatch = {};
@@ -125,10 +128,10 @@ function toPatch(
   }
   const strategy = asStrategy(reply.strategy, risk.riskType === 'OPPORTUNITY' ? 'OPPORTUNITY' : 'THREAT');
   if (!risk.strategy?.trim() && strategy) patch.strategy = strategy;
-  const plan = asText(reply.responsePlan);
+  const plan = readable(reply.responsePlan);
   if (!planOf(risk) && plan) patch.responsePlan = plan;
   for (const key of ['contingencyPlan', 'trigger'] as const) {
-    const text = asText(reply[key]);
+    const text = readable(reply[key]);
     if (!risk[key]?.trim() && text) patch[key] = text;
   }
   const owner = personId(asText(reply.owner) ?? '');
