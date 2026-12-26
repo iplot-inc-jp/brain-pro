@@ -712,8 +712,9 @@ model IproActivityDocument {
 model CrmConnection {
   id             String    @id @default(uuid())
   organizationId String    @unique @map("organization_id")
-  // URL token は平文保存せず、SHA-256 hex のみを保持する。
+  // URL token は平文で持たない。受信のときは SHA-256 hex で引き、管理者に見せるときは暗号文を戻す。
   tokenHash      String    @unique @map("token_hash")
+  tokenEnc       String?   @map("token_enc") @db.Text // AES-256-GCM の暗号文。null = 残すようにする前に作った受け口
   secretEnc      String    @map("secret_enc") @db.Text // 署名の鍵。AES-256-GCM の暗号文
   active         Boolean   @default(true)
   lastReceivedAt DateTime? @map("last_received_at")

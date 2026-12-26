@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { IsBoolean } from 'class-validator';
 import { ForbiddenError } from '../../domain';
 import {
+  CrmConnectionKeys,
   CrmConnectionService,
   CrmConnectionStatus,
   IssuedCrmConnection,
@@ -38,7 +39,7 @@ export class CrmConnectionController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'CRM の受け口を作り、URL と署名の鍵を一度だけ返す（画面ログインの会社管理者）' })
+  @ApiOperation({ summary: 'CRM の受け口を作り、URL と署名の鍵を返す（画面ログインの会社管理者）' })
   async create(
     @CurrentUser() user: CurrentUserPayload,
     @Param('organizationId') organizationId: string,
@@ -48,8 +49,20 @@ export class CrmConnectionController {
     return this.connections.create(organizationId, user.id);
   }
 
+  @Get('keys')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: '今の URL と署名の鍵を返す（画面ログインの会社管理者）' })
+  async keys(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('organizationId') organizationId: string,
+  ): Promise<CrmConnectionKeys> {
+    assertInteractiveLogin(user);
+    await this.assertAdmin(organizationId, user);
+    return this.connections.keys(organizationId);
+  }
+
   @Post('rotate')
-  @ApiOperation({ summary: 'URL と署名の鍵を作り直し、一度だけ返す（画面ログインの会社管理者。前の URL は使えなくなる）' })
+  @ApiOperation({ summary: 'URL と署名の鍵を作り直して返す（画面ログインの会社管理者。前の URL は使えなくなる）' })
   async rotate(
     @CurrentUser() user: CurrentUserPayload,
     @Param('organizationId') organizationId: string,

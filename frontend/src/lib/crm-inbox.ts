@@ -11,11 +11,12 @@ export interface CrmConnectionStatus {
   createdAt: string | null
 }
 
-/** 作ったとき・作り直したときにだけ返る */
-export interface IssuedCrmConnection extends CrmConnectionStatus {
+/** CRM に貼る2つ */
+export interface CrmConnectionKeys {
   receiverUrl: string
   secret: string
 }
+export type IssuedCrmConnection = CrmConnectionStatus & CrmConnectionKeys
 
 export type CrmInboxState = 'unassigned' | 'all' | 'ignored'
 
@@ -177,6 +178,7 @@ export interface CrmGroupQuery {
 export const crmInboxApi = {
   status: (orgId: string) => api<CrmConnectionStatus>(connection(orgId)),
   create: (orgId: string) => send<IssuedCrmConnection>('POST', connection(orgId)),
+  keys: (orgId: string) => api<CrmConnectionKeys>(`${connection(orgId)}/keys`),
   rotate: (orgId: string) => send<IssuedCrmConnection>('POST', `${connection(orgId)}/rotate`),
   setActive: (orgId: string, active: boolean) => send<CrmConnectionStatus>('PATCH', connection(orgId), { active }),
   remove: (orgId: string) => send<void>('DELETE', connection(orgId)),

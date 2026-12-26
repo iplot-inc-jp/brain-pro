@@ -87,6 +87,7 @@ describe('CRM受信箱を扱える人', () => {
     for (const user of [companyKey('owner'), token('owner', ORG), member] as any[]) {
       await expect(connection.create(user, ORG)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(connection.rotate(user, ORG)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(connection.keys(user, ORG)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(connection.remove(user, ORG)).rejects.toBeInstanceOf(ForbiddenError);
     }
   });
@@ -97,7 +98,7 @@ describe('受け口を作る・作り直す・止める', () => {
   beforeEach(() => { process.env.PUBLIC_BASE_URL = 'https://brain.example.test/'; });
   afterAll(() => { if (base === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = base; });
 
-  it('URL と署名の鍵は作ったときだけ返し、保存するのは読めない形だけ', async () => {
+  it('状態には URL と署名の鍵を載せず、保存するのは暗号にしたものだけ', async () => {
     const { db, connection } = setup();
     expect(await connection.get(owner, ORG)).toEqual({ connected: false, active: false, lastReceivedAt: null, lastError: null, createdAt: null });
     const issued = await connection.create(owner, ORG);
@@ -110,6 +111,24 @@ describe('受け口を作る・作り直す・止める', () => {
     expect(status).toMatchObject({ connected: true, active: true });
     expect(JSON.stringify(status)).not.toMatch(/secret|token|Hash/i);
     await expect(connection.create(owner, ORG)).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('URL と署名の鍵は、あとからいつでも表示できる。作り直したあとは新しいほうが出る', async () => {
+    const { connection } = setup();
+    await expect(connection.keys(owner, ORG)).rejects.toMatchObject({ status: 404 });
+    const first = await connection.create(owner, ORG);
+    expect(await connection.keys(owner, ORG)).toEqual({ receiverUrl: first.receiverUrl, secret: first.secret });
+    const second = await connection.rotate(owner, ORG);
+    expect(await connection.keys(owner, ORG)).toEqual({ receiverUrl: second.receiverUrl, secret: second.secret });
+  });
+
+  it('URL を残していない前からの受け口は、作り直すよう伝える。一度でも届けば、表示できるようになる', async () => {
+    const { db, connection, connections } = setup();
+    const issued = await connection.create(owner, ORG);
+    db.rows('crmConnection')[0].tokenEnc = null;
+    await expect(connection.keys(owner, ORG)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/作り直/) });
+    await connections.findByToken(issued.receiverUrl.split('/').pop()!);
+    expect(await connection.keys(owner, ORG)).toEqual({ receiverUrl: issued.receiverUrl, secret: issued.secret });
   });
 
   it('作り直すと前の URL は使えなくなり、受信箱の中身は残る。削除すると受信箱ごと消える', async () => {

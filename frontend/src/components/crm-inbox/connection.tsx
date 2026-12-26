@@ -1,12 +1,12 @@
 'use client'
 
-/** CRM受信箱の受け口。作る前の案内、URL と鍵を一度だけ見せる画面、状態の1行。 */
+/** CRM受信箱の受け口。作る前の案内、URL と鍵を見せる画面、状態の1行。 */
 
 import { useState } from 'react'
-import { AlertCircle, Check, Copy, Loader2 } from 'lucide-react'
+import { AlertCircle, Check, Copy, KeyRound, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { fullReceiverUrl, shortDate, type CrmConnectionStatus, type IssuedCrmConnection } from '@/lib/crm-inbox'
+import { fullReceiverUrl, shortDate, type CrmConnectionKeys, type CrmConnectionStatus } from '@/lib/crm-inbox'
 
 const STEPS = [
   '「受け口を作る」を押すと、URL と署名の鍵が出ます。',
@@ -61,37 +61,53 @@ function CopyRow({ label, value, hint }: { label: string; value: string; hint: s
   )
 }
 
-export function IssuedKeysDialog({ issued, onClose }: { issued: IssuedCrmConnection | null; onClose: () => void }) {
+export function KeysDialog({ keys, onClose }: { keys: CrmConnectionKeys | null; onClose: () => void }) {
   return (
-    <Dialog open={issued !== null} onOpenChange={(open) => !open && onClose()}>
-      {/* 外側を押しただけで閉じて、鍵を見失わないようにする */}
-      <DialogContent onInteractOutside={(event) => event.preventDefault()}>
+    <Dialog open={keys !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>CRM に貼る URL と鍵</DialogTitle>
-          <DialogDescription>この画面を閉じると、もう表示できません。先に CRM の「設定・管理」→「外部連携」に貼って保存してください。</DialogDescription>
+          <DialogDescription>CRM の「設定・管理」→「外部連携」に貼って保存します。この画面は「URL と鍵を表示」からいつでも開けます。</DialogDescription>
         </DialogHeader>
-        {issued && (
+        {keys && (
           <div className="space-y-4">
-            <CopyRow label="URL" value={fullReceiverUrl(issued.receiverUrl)} hint="CRM の「URL」の欄へ" />
-            <CopyRow label="署名の鍵" value={issued.secret} hint="CRM の「署名の秘密」の欄へ" />
+            <CopyRow label="URL" value={fullReceiverUrl(keys.receiverUrl)} hint="CRM の「URL」の欄へ" />
+            <CopyRow label="署名の鍵" value={keys.secret} hint="CRM の「署名の鍵」の欄へ" />
+            <p className="text-xs text-gray-600">この2つを知っている人は、受信箱に書き込めます。CRM のほかには渡さないでください。</p>
           </div>
         )}
         <DialogFooter>
-          <Button onClick={onClose}>貼りました</Button>
+          <Button onClick={onClose}>閉じる</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
 
-export function StatusLine({ status, busy, onRestart }: { status: CrmConnectionStatus; busy: boolean; onRestart: () => void }) {
+export function StatusLine({
+  status,
+  busy,
+  onRestart,
+  onShowKeys,
+}: {
+  status: CrmConnectionStatus
+  busy: boolean
+  onRestart: () => void
+  onShowKeys: () => void
+}) {
   return (
     <div className="space-y-1 text-sm">
-      <p className="text-gray-600">
-        {status.lastReceivedAt
-          ? `最後に届いた時刻：${shortDate(status.lastReceivedAt)}`
-          : 'まだ何も届いていません。CRM の「設定・管理」→「外部連携」で「テスト送信」を押してください。'}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <p className="text-gray-600">
+          {status.lastReceivedAt
+            ? `最後に届いた時刻：${shortDate(status.lastReceivedAt)}`
+            : 'まだ何も届いていません。CRM の「設定・管理」→「外部連携」に URL と鍵を貼って保存し、「テスト送信」を押してください。'}
+        </p>
+        <Button variant="outline" size="sm" onClick={onShowKeys} disabled={busy}>
+          <KeyRound className="mr-1 h-4 w-4" aria-hidden="true" />
+          URL と鍵を表示
+        </Button>
+      </div>
       {!status.active && (
         <p className="flex flex-wrap items-center gap-2 text-amber-800">
           受け取りを止めています。

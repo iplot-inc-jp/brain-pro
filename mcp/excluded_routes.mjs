@@ -96,6 +96,7 @@ export const EXCLUDED_ROUTES = [
       'POST /projects/:projectId/ipro-webhook-sources',
       'POST /projects/:projectId/ipro-webhook-sources/:id/rotate',
       'POST /organizations/:organizationId/crm-connection',
+      'GET /organizations/:organizationId/crm-connection/keys',
       'POST /organizations/:organizationId/crm-connection/rotate',
       'POST /tracker-connections/:id/webhook/enable',
       'POST /tracker-connections/:id/webhook/regenerate',

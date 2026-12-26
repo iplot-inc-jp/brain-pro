@@ -4,7 +4,7 @@ import { pick, pickField } from '@/components/ui/pick-field.fixture'
 import type { CrmDeal, CrmDestination, CrmInboxRow, CrmInboxTree, CrmTreeCustomer } from '@/lib/crm-inbox'
 
 const mocks = vi.hoisted(() => ({
-  status: vi.fn(), create: vi.fn(), rotate: vi.fn(), setActive: vi.fn(), remove: vi.fn(),
+  status: vi.fn(), create: vi.fn(), keys: vi.fn(), rotate: vi.fn(), setActive: vi.fn(), remove: vi.fn(),
   tree: vi.fn(), list: vi.fn(), preview: vi.fn(), assign: vi.fn(), ignore: vi.fn(), setDefault: vi.fn(), setDeal: vi.fn(), resume: vi.fn(), projects: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useParams: () => ({ orgId: 'o1' }) }))
@@ -64,7 +64,7 @@ beforeEach(() => {
 })
 
 describe('CRM受信箱: 受け口', () => {
-  it('まだつないでいなければ、手順と「受け口を作る」だけを出し、作ると URL と鍵を一度だけ見せる', async () => {
+  it('まだつないでいなければ、手順と「受け口を作る」だけを出し、作ると URL と鍵を見せる', async () => {
     mocks.status.mockResolvedValue({ ...connected, connected: false, lastReceivedAt: null })
     mocks.tree.mockResolvedValue(treeOf([]))
     mocks.create.mockImplementation(async () => {
@@ -82,10 +82,31 @@ describe('CRM受信箱: 受け口', () => {
     expect(dialog.getByText('himitsu')).toBeInTheDocument()
     fireEvent.click(dialog.getByRole('button', { name: '署名の鍵をコピー' }))
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('himitsu'))
-    fireEvent.click(dialog.getByRole('button', { name: '貼りました' }))
+    fireEvent.click(dialog.getByRole('button', { name: '閉じる' }))
     await waitFor(() => expect(screen.queryByText('himitsu')).not.toBeInTheDocument())
     expect(await screen.findByText(/まだ何も届いていません/)).toBeInTheDocument()
     vi.unstubAllGlobals()
+  })
+
+  it('URL と鍵は、あとからいつでも表示できる', async () => {
+    mocks.keys.mockResolvedValue({ receiverUrl: 'https://brain.example.com/api/webhooks/crm/abc', secret: 'himitsu' })
+    render(<CrmInboxPageView />)
+    const show = await screen.findByRole('button', { name: 'URL と鍵を表示' })
+    for (let i = 0; i < 2; i += 1) {
+      fireEvent.click(show)
+      const dialog = within(await screen.findByRole('dialog'))
+      expect(dialog.getByText('himitsu')).toBeInTheDocument()
+      expect(dialog.getByText(/いつでも/)).toBeInTheDocument()
+      fireEvent.click(dialog.getByRole('button', { name: '閉じる' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    }
+  })
+
+  it('URL を表示できないときは、理由を出す', async () => {
+    mocks.keys.mockRejectedValue(new Error('「URL と鍵を作り直す」を押してください'))
+    render(<CrmInboxPageView />)
+    fireEvent.click(await screen.findByRole('button', { name: 'URL と鍵を表示' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('作り直す')
   })
 
   it('うまくいっていない理由と、止めていることを出す', async () => {

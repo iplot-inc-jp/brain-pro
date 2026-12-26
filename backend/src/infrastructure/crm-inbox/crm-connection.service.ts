@@ -12,11 +12,13 @@ export interface CrmConnectionStatus {
   createdAt: Date | null;
 }
 
-/** 発行したときにだけ返す。 */
-export interface IssuedCrmConnection extends CrmConnectionStatus {
+/** CRM に貼る2つ。 */
+export interface CrmConnectionKeys {
   receiverUrl: string;
   secret: string;
 }
+
+export interface IssuedCrmConnection extends CrmConnectionStatus, CrmConnectionKeys {}
 
 const NOT_CONNECTED: CrmConnectionStatus = {
   connected: false, active: false, lastReceivedAt: null, lastError: null, createdAt: null,
@@ -39,13 +41,28 @@ export class CrmConnectionService {
 
   async create(organizationId: string, userId: string): Promise<IssuedCrmConnection> {
     if (await this.prisma.crmConnection.findUnique({ where: { organizationId }, select: { id: true } })) {
-      throw new ConflictException('受け口はもう作ってあります。URL と鍵が分からないときは「作り直す」を使ってください');
+      throw new ConflictException('受け口はもう作ってあります。URL と鍵は「URL と鍵を表示」で見られます');
     }
     const issued = this.issue();
     const row = await this.prisma.crmConnection.create({
       data: { organizationId, createdById: userId, ...issued.stored },
     });
     return { ...toStatus(row), ...issued.shown };
+  }
+
+  /** 今の URL と鍵。 */
+  async keys(organizationId: string): Promise<CrmConnectionKeys> {
+    const row = await this.require(organizationId);
+    const again = '「URL と鍵を作り直す」を押すと、新しい URL と鍵が出ます';
+    if (!row.tokenEnc) throw new ConflictException(`この受け口の URL は残っていないので、表示できません。${again}`);
+    try {
+      return {
+        receiverUrl: webhookReceiverUrl('crm', this.crypto.decrypt(row.tokenEnc)),
+        secret: this.crypto.decrypt(row.secretEnc),
+      };
+    } catch {
+      throw new ConflictException(`保存した URL と鍵を読めませんでした。${again}`);
+    }
   }
 
   /** 受信箱の中身と割り当てはそのままで、URL と鍵だけを替える。 */
@@ -76,11 +93,17 @@ export class CrmConnectionService {
   async findByToken(token: string): Promise<{ id: string; secret: string } | null> {
     const row = await this.prisma.crmConnection.findUnique({ where: { tokenHash: hashWebhookToken(token) } });
     if (!row?.active) return null;
+    let secret: string;
     try {
-      return { id: row.id, secret: this.crypto.decrypt(row.secretEnc) };
+      secret = this.crypto.decrypt(row.secretEnc);
     } catch {
       return null;
     }
+    // URL を残すようにする前に作った受け口も、届いたときに残して表示できるようにする
+    if (!row.tokenEnc) {
+      await this.prisma.crmConnection.updateMany({ where: { id: row.id }, data: { tokenEnc: this.crypto.encrypt(token) } });
+    }
+    return { id: row.id, secret };
   }
 
   async recordReceived(id: string): Promise<void> {
@@ -104,15 +127,16 @@ export class CrmConnectionService {
     });
   }
 
-  private async require(organizationId: string): Promise<void> {
-    const row = await this.prisma.crmConnection.findUnique({ where: { organizationId }, select: { id: true } });
+  private async require(organizationId: string): Promise<CrmConnection> {
+    const row = await this.prisma.crmConnection.findUnique({ where: { organizationId } });
     if (!row) throw new NotFoundException('CRM の受け口がまだありません');
+    return row;
   }
 
   private issue() {
     const { token, secret } = issueWebhookCredentials();
     return {
-      stored: { tokenHash: hashWebhookToken(token), secretEnc: this.crypto.encrypt(secret) },
+      stored: { tokenHash: hashWebhookToken(token), tokenEnc: this.crypto.encrypt(token), secretEnc: this.crypto.encrypt(secret) },
       shown: { receiverUrl: webhookReceiverUrl('crm', token), secret },
     };
   }

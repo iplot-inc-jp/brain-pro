@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 
-/** 外から受け取る Webhook の、URL に入れる token と署名の鍵。どちらも発行したときにだけ見せる。 */
+/** 外から受け取る Webhook の、URL に入れる token と署名の鍵。どちらも平文では保存しない。 */
 export function issueWebhookCredentials(): { token: string; secret: string } {
   return {
     token: randomBytes(32).toString('base64url'),
