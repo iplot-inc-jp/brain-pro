@@ -100,6 +100,15 @@ test('イシューツリー: ノードをまとめて追加する', async () => 
   ]);
 });
 
+test('イシューツリー: 2本を1本にまとめる。原因のノードに打ち手の候補も頼める', async () => {
+  assert.deepEqual(await only(issuesGaps, 'issue_tree_merge', { treeId: 't1', sourceTreeId: 't2', dryRun: true }), [
+    'POST', '/issue-trees/t1/merge', { body: { sourceTreeId: 't2', dryRun: true } },
+  ]);
+  assert.deepEqual(await only(issuesGaps, 'issue_node_suggest', { treeId: 't1', nodeId: 'n1', kind: 'COUNTERMEASURE' }), [
+    'POST', '/issue-trees/t1/nodes/n1/ai-suggest', { body: { kind: 'COUNTERMEASURE' } },
+  ]);
+});
+
 test('要求: 紐付けの解除は種類で送り先が変わる', async () => {
   assert.deepEqual(await only(tobeRequirements, 'requirement_unlink', { id: 'r1', kind: 'CRUD', mappingId: 'm1' }), [
     'DELETE', '/requirements/r1/link-crud/m1',

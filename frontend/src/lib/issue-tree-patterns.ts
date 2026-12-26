@@ -24,6 +24,12 @@ export const ISSUE_TREE_PATTERNS: IssueTreePattern[] = [
   'KPI',
 ];
 
+/** 作るときに選べる型。原因と打ち手は1本のツリーで扱うので、HOW は出さない。 */
+export const PICKABLE_PATTERNS: IssueTreePattern[] = ['WHY', 'ISSUE_POINT', 'WHAT', 'MECE_ACTION', 'KPI'];
+
+/** 画面に出す型。前に「Howツリー」で作ったものも、原因と打ち手のツリーとして扱う。 */
+export const shownPattern = (pattern: IssueTreePattern): IssueTreePattern => (pattern === 'HOW' ? 'WHY' : pattern);
+
 /** パターンの開始例（教材『ツリーパターン早見表』準拠）。 */
 export type PatternExample = {
   /** ルート（ツリーの問い）の例 */
@@ -74,11 +80,11 @@ export const PATTERN_META: Record<IssueTreePattern, PatternMeta> = {
     rootExample: 'なぜ営業利益率が低いのか？（論点に分解する）',
   },
   WHY: {
-    label: 'Whyツリー',
-    sublabel: '原因究明',
-    description: '「なぜ？」を繰り返して問題の根本原因を掘り下げます。○×△で確からしさを記録。',
+    label: '原因と打ち手',
+    sublabel: '原因 → 打ち手 → タスク',
+    description: '「なぜ？」で原因を掘り下げ、その下に打ち手を並べ、タスクまでつなぎます。1本で最後までたどれます。',
     guide:
-      '何に使う：問題の根本原因を突き止めるとき。末端の形：これ以上「なぜ？」を返せない真因。ルール：1つの結果に対して「なぜ？」で枝分かれし、各原因に○×△で確からしさを付ける。',
+      '何に使う：問題の原因を突き止めて、手を打つところまで進めるとき。形：問題 → 原因 → 打ち手 → タスク。ルール：「なぜ？」で枝分かれさせて原因に○×△を付け、いちばん下の原因に打ち手を足し、採用した打ち手をタスクにする。',
     example: {
       rootLabel: '売上が前年比 -10%',
       children: ['なぜ：顧客数が減少（-15%）', 'なぜ：客単価が低下（-3%）'],
@@ -302,6 +308,7 @@ export const KIND_CONFIG: Record<IssueNodeKind, KindConfig> = {
     affordance: 'verification',
     childAddButtons: [
       { label: 'さらに なぜ?', childKind: 'CAUSE', defaultLabel: '新しい原因' },
+      { label: '打ち手を追加', childKind: 'COUNTERMEASURE', defaultLabel: '新しい打ち手' },
     ],
   },
   COUNTERMEASURE: {
@@ -314,6 +321,7 @@ export const KIND_CONFIG: Record<IssueNodeKind, KindConfig> = {
     affordance: 'recommendation',
     childAddButtons: [
       { label: '打ち手を追加', childKind: 'COUNTERMEASURE', defaultLabel: '新しい打ち手' },
+      { label: '行動を追加', childKind: 'ACTION', defaultLabel: '新しい行動' },
     ],
   },
   ELEMENT: {
@@ -338,6 +346,7 @@ export const KIND_CONFIG: Record<IssueNodeKind, KindConfig> = {
     affordance: 'recommendation',
     childAddButtons: [
       { label: '打ち手候補を追加', childKind: 'OPTION', defaultLabel: '新しい打ち手候補' },
+      { label: '行動を追加', childKind: 'ACTION', defaultLabel: '新しい行動' },
     ],
   },
   ACTION: {
@@ -370,7 +379,7 @@ export const KIND_CONFIG: Record<IssueNodeKind, KindConfig> = {
  */
 export const ROOT_PRIMARY_KIND: Record<IssueTreePattern, IssueNodeKind[]> = {
   ISSUE_POINT: ['POINT', 'CAUSE', 'OPTION'],
-  WHY: ['CAUSE', 'POINT', 'OPTION'],
+  WHY: ['CAUSE', 'OPTION', 'POINT'],
   WHAT: ['ELEMENT', 'POINT'],
   HOW: ['OPTION', 'ACTION', 'POINT'],
   MECE_ACTION: ['ACTION', 'OPTION', 'POINT'],

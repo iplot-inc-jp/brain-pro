@@ -117,6 +117,28 @@ export class IssueTreeRepositoryImpl implements IIssueTreeRepository {
     ]);
   }
 
+  async merge({
+    target,
+    sourceId,
+    moved,
+    removedIds,
+    targetRootId,
+  }: Parameters<IIssueTreeRepository['merge']>[0]): Promise<void> {
+    await this.prisma.$transaction([
+      // 先にノードを移す。元のツリーを消すと、残っているノードも一緒に消えるため。
+      ...moved.map((node) => issueNodeSaveOp(this.prisma, node)),
+      this.prisma.gapItem.updateMany({
+        where: { issueTreeId: sourceId },
+        data: { issueTreeId: target.id },
+      }),
+      this.prisma.task.updateMany({
+        where: { issueNodeId: { in: removedIds } },
+        data: { issueNodeId: targetRootId },
+      }),
+      this.prisma.issueTree.delete({ where: { id: sourceId } }),
+    ]);
+  }
+
   async delete(id: string): Promise<void> {
     await this.prisma.issueTree.delete({
       where: { id },

@@ -240,6 +240,15 @@ export class UpdateIssueNodeRequestDto {
  */
 export class SuggestIssueNodesRequestDto {
   @ApiPropertyOptional({
+    enum: IssueNodeKindDto,
+    description:
+      '考えてほしい候補の種別（例: 原因のカードに COUNTERMEASURE を渡すと打ち手を考える）。省略すると、ツリーと対象から決まる。',
+  })
+  @IsOptional()
+  @IsEnum(IssueNodeKindDto)
+  kind?: IssueNodeKindDto;
+
+  @ApiPropertyOptional({
     example: '直近3ヶ月の解約データを踏まえて',
     description: 'AIへの任意の補足コンテキスト',
   })

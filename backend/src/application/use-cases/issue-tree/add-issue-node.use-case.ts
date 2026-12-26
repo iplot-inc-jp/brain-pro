@@ -275,7 +275,7 @@ export class AddIssueNodeUseCase {
 }
 
 /** 作成時の自動ルートのまま（ラベルがツリー名か問いで、判定・根拠も未入力）か。 */
-function isUntouchedRoot(root: IssueNode, tree: IssueTree): boolean {
+export function isUntouchedRoot(root: IssueNode, tree: IssueTree): boolean {
   return (
     [tree.name, tree.rootQuestion?.trim()].includes(root.label) &&
     root.verification === 'NA' &&
@@ -285,7 +285,7 @@ function isUntouchedRoot(root: IssueNode, tree: IssueTree): boolean {
 }
 
 /** 兄弟（同じ親のノード）の末尾の次の order。 */
-function nextOrder(nodes: IssueNode[], parentId: string | null): number {
+export function nextOrder(nodes: IssueNode[], parentId: string | null): number {
   return nodes
     .filter((n) => n.parentId === parentId)
     .reduce((max, n) => Math.max(max, n.order + 1), 0);

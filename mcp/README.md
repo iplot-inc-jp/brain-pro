@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 231 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 232 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -319,6 +319,7 @@ URLをチャットに貼るとOGPで図のプレビューが展開される（PU
 | `gap_list` | GET /projects/:projectId/gap-items |
 | `gap_create` | POST /projects/:projectId/gap-items |
 | `gap_update` | PUT /gap-items/:id |
+| `issue_tree_merge` | POST /issue-trees/:id/merge（2本のツリーを1本にまとめる。打ち手は元の原因の下へ。`dryRun` で件数だけ確かめられる） |
 | `issue_tree_import_nodes` | POST /issue-trees/:treeId/import（ノードを 1〜1000 件まとめて追加。親を先に書き `parentIndex` で指す） |
 | `gap_status_set` | POST /gap-items/:id/{resolve\|reopen}（解決済みにする / 未解決に戻す） |
 | `gap_ledger_get` / `gap_ledger_upsert` | GET / PUT /projects/:projectId/gap-ledgers（GAP台帳の追記。渡した行・項目だけ変わる） |

@@ -4,6 +4,7 @@ export * from './get-issue-tree.use-case';
 export * from './update-issue-tree.use-case';
 export * from './delete-issue-tree.use-case';
 export * from './add-issue-node.use-case';
+export * from './merge-issue-trees.use-case';
 export * from './update-issue-node.use-case';
 export * from './delete-issue-node.use-case';
 export * from './set-node-verification.use-case';

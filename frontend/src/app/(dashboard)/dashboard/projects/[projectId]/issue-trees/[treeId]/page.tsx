@@ -80,6 +80,7 @@ import {
   ListPlus,
   FoldHorizontal,
   UnfoldHorizontal,
+  GitMerge,
 } from 'lucide-react';
 import {
   parseIssueMarkdown,
@@ -102,6 +103,11 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { AiSuggestDialog } from '@/components/issue-trees/ai-suggest-dialog';
+import { LinkTasksDialog } from '@/components/issue-trees/link-tasks-dialog';
+import { MergeTreeDialog } from '@/components/issue-trees/merge-tree-dialog';
+import { TaskCard, type TaskCardData } from '@/components/issue-trees/task-card';
+import { PickField } from '@/components/ui/pick-field';
+import { chainGaps, isActionKind, movableUnder } from '@/lib/issue-tree-tasks';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
 import { EditGate } from '@/components/edit-gate';
 import { useReadOnly } from '@/components/read-only-context';
@@ -133,6 +139,7 @@ import {
   rootAllowedKinds,
   childKindForPattern,
   patternFromLegacyType,
+  shownPattern,
   legacyTreeTypeForPattern,
   computeRollups,
   computeDimmedNodeIds,
@@ -190,8 +197,8 @@ type MindNodeData = {
   onSelectRoot: () => void;
   onAddChild: (parentId: string | null, kind: IssueNodeKind, label: string) => void;
   onIdeate: (id: string | null) => void;
-  /** AIで候補生成（生成AIアシスト） */
-  onAiSuggest: (id: string | null) => void;
+  /** AIで候補生成（生成AIアシスト）。kind を渡すと、その種別の候補を頼む */
+  onAiSuggest: (id: string | null, kind?: IssueNodeKind) => void;
   /** このパターンの開始例（example.children）を子として一括挿入 */
   onInsertExample: (id: string | null) => void;
   onDelete: (id: string) => void;
@@ -277,6 +284,9 @@ const SPACING_MIN = 0.6;
 const SPACING_MAX = 1.8;
 const SPACING_STEP = 0.2;
 const SPACING_DEFAULT = 1.0;
+/** つながりの抜けを知らせる札 */
+const GAP_CHIP =
+  'inline-flex h-8 shrink-0 items-center whitespace-nowrap rounded-md border border-amber-300 bg-amber-50 px-2 text-xs font-medium text-amber-800 enabled:hover:bg-amber-100';
 const clampSpacing = (s: number) =>
   Math.min(SPACING_MAX, Math.max(SPACING_MIN, Math.round(s * 100) / 100));
 
@@ -301,6 +311,14 @@ function addButtonsFor(kind: IssueNodeKind, pattern: IssueTreePattern): ChildAdd
   return [...base].sort((a, b) => rank(a.childKind) - rank(b.childKind));
 }
 
+/** AI に頼めること。原因のカードからは、さらに奥の原因と、打ち手の両方を頼める。 */
+function aiChoicesFor(kind: IssueNodeKind): { label: string; ask?: IssueNodeKind }[] {
+  if (kind === 'CAUSE') return [{ label: 'AIで原因' }, { label: 'AIで打ち手', ask: 'COUNTERMEASURE' }];
+  if (kind === 'COUNTERMEASURE' || kind === 'OPTION') return [{ label: 'AIで行動', ask: 'ACTION' }];
+  if (kind === 'ACTION') return [{ label: 'AIで行動', ask: 'ACTION' }];
+  return [{ label: 'AI候補' }];
+}
+
 /** 収束ロールアップの集約バッジ表示メタ。 */
 const ROLLUP_META: Record<
   Rollup['status'],
@@ -320,7 +338,7 @@ const ROLLUP_META: Record<
  */
 function NodeAddControls({
   nodeId,
-  pattern,
+  kind,
   buttons,
   onAddChild,
   onAiSuggest,
@@ -328,10 +346,10 @@ function NodeAddControls({
   onIdeate,
 }: {
   nodeId: string | null;
-  pattern: IssueTreePattern;
+  kind: IssueNodeKind;
   buttons: ChildAddButton[];
   onAddChild: (parentId: string | null, kind: IssueNodeKind, label: string) => void;
-  onAiSuggest: (id: string | null) => void;
+  onAiSuggest: (id: string | null, kind?: IssueNodeKind) => void;
   onInsertExample: (id: string | null) => void;
   onIdeate: (id: string | null) => void;
 }) {
@@ -425,20 +443,22 @@ function NodeAddControls({
       )}
 
       {/* AIで候補生成（D）。生成AIは対象ノードが必要なため、ルートの問い(null)では出さない。 */}
-      {nodeId !== null && (
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onAiSuggest(nodeId);
-          }}
-          className="inline-flex items-center gap-0.5 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700 hover:bg-violet-100"
-          title="AIで子ノード候補を生成"
-        >
-          <Wand2 className="h-3 w-3" />
-          AI候補
-        </button>
-      )}
+      {nodeId !== null &&
+        aiChoicesFor(kind).map(({ label, ask }) => (
+          <button
+            key={label}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAiSuggest(nodeId, ask);
+            }}
+            className="inline-flex items-center gap-0.5 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700 hover:bg-violet-100"
+            title="AIがこの下に足す候補を考えます"
+          >
+            <Wand2 className="h-3 w-3" />
+            {label}
+          </button>
+        ))}
 
       {/* 例を挿入（E） */}
       <button
@@ -448,7 +468,7 @@ function NodeAddControls({
           onInsertExample(nodeId);
         }}
         className="inline-flex items-center gap-0.5 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700 hover:bg-amber-100"
-        title={`このパターンの開始例を子ノードに追加（${PATTERN_META[pattern].example.children.length}件）`}
+        title="この型の例をまとめて足します"
       >
         <ListPlus className="h-3 w-3" />
         例を挿入
@@ -478,7 +498,7 @@ function CardTools({ label, children }: { label: string; children: ReactNode }) 
       <div
         role="toolbar"
         aria-label={`「${label || '空のカード'}」の操作`}
-        className="nodrag nopan flex max-w-[min(32rem,calc(100vw-2rem))] flex-wrap items-center gap-1 rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg [&_button]:min-h-7 [&_button]:text-xs"
+        className="nodrag nopan flex max-w-[min(42rem,calc(100vw-2rem))] flex-wrap items-center gap-1 rounded-lg border border-gray-200 bg-white p-1.5 shadow-lg [&_button]:min-h-7 [&_button]:text-xs"
       >
         {children}
       </div>
@@ -526,7 +546,7 @@ const MindNode = memo(function MindNode({ data }: NodeProps) {
           <CardTools label={d.rootQuestion}>
             <NodeAddControls
               nodeId={null}
-              pattern={pattern}
+              kind={rootKind}
               buttons={buttons}
               onAddChild={d.onAddChild}
               onAiSuggest={d.onAiSuggest}
@@ -631,7 +651,7 @@ const MindNode = memo(function MindNode({ data }: NodeProps) {
           <CardTools label={node.label}>
             <NodeAddControls
               nodeId={node.id}
-              pattern={pattern}
+              kind={kind}
               buttons={buttons}
               onAddChild={d.onAddChild}
               onAiSuggest={d.onAiSuggest}
@@ -656,7 +676,8 @@ const MindNode = memo(function MindNode({ data }: NodeProps) {
   );
 });
 
-const nodeTypes = { mind: MindNode };
+const nodeTypes = { mind: MindNode, task: TaskCard };
+const taskCardId = (taskId: string) => `task:${taskId}`;
 
 // ===========================================
 // カスタムエッジ（親→子の構造リンク）
@@ -918,6 +939,9 @@ function IssueTreeMindMap() {
   // 生成AI候補ダイアログ
   const [aiSuggestOpen, setAiSuggestOpen] = useState(false);
   const [aiSuggestParentId, setAiSuggestParentId] = useState<string | null>(null);
+  const [aiSuggestKind, setAiSuggestKind] = useState<IssueNodeKind | undefined>();
+  const [mergeOpen, setMergeOpen] = useState(false);
+  const [linkTasksOpen, setLinkTasksOpen] = useState(false);
 
   // このツリーに紐づくGAP（あれば帯の「起点の課題」で見せる）
   const [linkedGap, setLinkedGap] = useState<{
@@ -927,7 +951,18 @@ function IssueTreeMindMap() {
 
   // ノードに紐づくタスク（nodeId -> Task[]）。カードのカウントバッジと右パネルの一覧で使う。
   const [tasksByNode, setTasksByNode] = useState<Record<string, Task[]>>({});
+  // まだどのカードにもつながっていないタスク。読み終わるまでは null（「タスクのない打ち手」を出さない）
+  const [freeTasks, setFreeTasks] = useState<Task[] | null>(null);
   const [creatingTaskNodeId, setCreatingTaskNodeId] = useState<string | null>(null);
+  // タスクを図のカードとしても見せるか（人ごとに覚える）
+  const [showTasks, setShowTasks] = useState(true);
+  useEffect(() => {
+    setShowTasks(window.localStorage.getItem('issue-tree-hide-tasks') !== '1');
+  }, []);
+  const toggleTasks = () => {
+    window.localStorage.setItem('issue-tree-hide-tasks', showTasks ? '1' : '0');
+    setShowTasks(!showTasks);
+  };
 
   const [howToOpen, setHowToOpen] = useState(false);
 
@@ -992,7 +1027,7 @@ function IssueTreeMindMap() {
   }, [fetchLinkedGap]);
 
   // パターン（旧 type しか無い既存ツリーはフォールバック）。種別連動ボタン・ルート kind に使う。
-  const pattern: IssueTreePattern = tree?.pattern ?? patternFromLegacyType(tree?.type);
+  const pattern: IssueTreePattern = shownPattern(tree?.pattern ?? patternFromLegacyType(tree?.type));
 
   // 実ルート: parentId===null の実ノードが「ちょうど1つ」なら、それを木のトップとして扱う
   // （仮想ルートを描画しない）。0個 / 2個以上(レガシー)の時は null=従来の仮想ルートを使う。
@@ -1016,6 +1051,7 @@ function IssueTreeMindMap() {
         (grouped[t.issueNodeId] ??= []).push(t);
       }
       setTasksByNode(grouped);
+      setFreeTasks(data.tasks.filter((t) => !t.issueNodeId));
     } catch {
       // タスク取得失敗はツリー編集を妨げない（バッジが出ないだけ）
     }
@@ -1191,8 +1227,10 @@ function IssueTreeMindMap() {
         parentId === null
           ? undefined
           : (tree?.nodes ?? []).find((n) => n.id === parentId)?.kind;
-      const childKind = childKindForPattern(pattern, targetKind);
-      const labels = PATTERN_META[pattern].example.children;
+      // 打ち手の下には、原因の例ではなく打ち手の例を入れる
+      const from = targetKind && isActionKind(targetKind) && pattern === 'WHY' ? 'HOW' : pattern;
+      const childKind = childKindForPattern(from, targetKind);
+      const labels = PATTERN_META[from].example.children;
       void addNodesMixed(
         parentId,
         labels.map((label) => ({ label, kind: childKind })),
@@ -1212,9 +1250,10 @@ function IssueTreeMindMap() {
     [addNodesMixed],
   );
 
-  const openAiSuggest = useCallback((parentId: string | null) => {
+  const openAiSuggest = useCallback((parentId: string | null, kind?: IssueNodeKind) => {
     if (parentId === null) return; // 生成AIは対象ノードが必須
     setAiSuggestParentId(parentId);
+    setAiSuggestKind(kind);
     setAiSuggestOpen(true);
   }, []);
 
@@ -1236,7 +1275,7 @@ function IssueTreeMindMap() {
           {
             method: 'POST',
             headers: getHeaders(),
-            body: JSON.stringify(context ? { context } : {}),
+            body: JSON.stringify({ ...(context && { context }), ...(aiSuggestKind && { kind: aiSuggestKind }) }),
           },
         );
         if (!res.ok) {
@@ -1267,7 +1306,7 @@ function IssueTreeMindMap() {
         };
       }
     },
-    [treeId, getHeaders],
+    [treeId, getHeaders, aiSuggestKind],
   );
 
   // 発想法レンズ文脈つきの AI 子ノード候補取得（POST .../ai-suggest）。
@@ -1556,7 +1595,6 @@ function IssueTreeMindMap() {
       if (!childrenMap.has(n.id)) childrenMap.set(n.id, []);
     }
 
-    const layout = computeTreeLayout(layoutRootId, childrenMap, cardHeights, spacing);
 
     // 発散→収束（spec C）: 配下の RESULT/検証結果(○×△) を各ノードへロールアップ集約。
     // RESULT ノード自身の verification を種に、子の集約を足し上げてバッジを作る。
@@ -1565,6 +1603,14 @@ function IssueTreeMindMap() {
     // 打ち手の「採用」連動グレーアウト: 同じ親配下の打ち手系兄弟に ADOPT があれば、
     // ADOPT でない兄弟を淡色にする（淡色対象ノードID集合）。
     const dimmedIds = computeDimmedNodeIds(backendNodes);
+
+    // タスクは、つながっているカードのすぐ右に並べる（木の子として場所を取る）。
+    const tasksOf = (nodeId: string) => (showTasks ? tasksByNode[nodeId] ?? [] : []);
+    for (const n of backendNodes) {
+      const ids = tasksOf(n.id).map((t) => taskCardId(t.id));
+      if (ids.length > 0) childrenMap.set(n.id, [...ids, ...(childrenMap.get(n.id) ?? [])]);
+    }
+    const layout = computeTreeLayout(layoutRootId, childrenMap, cardHeights, spacing);
 
     const baseData = {
       canEdit,
@@ -1619,13 +1665,27 @@ function IssueTreeMindMap() {
           node: n,
           isRoot: false,
           selected: selectedId === n.id,
-          taskCount: tasksByNode[n.id]?.length ?? 0,
+          // カードで見えているときは、件数の札は出さない
+          taskCount: showTasks ? 0 : tasksByNode[n.id]?.length ?? 0,
           dimmed: dimmedIds.has(n.id),
           rollup: rollupByNode.get(n.id) ?? null,
         } as unknown as Record<string, unknown>,
         // 実ノードはマウスでドラッグ移動可（仮想ルートは draggable:false のまま）。
         draggable: true,
       });
+      for (const task of tasksOf(n.id)) {
+        const at = layout.get(taskCardId(task.id)) ?? computed;
+        nodes.push({
+          id: taskCardId(task.id),
+          type: 'task',
+          // 手で動かしたカードのタスクは、カードと同じだけずらす
+          position: { x: at.x + position.x - computed.x, y: at.y + position.y - computed.y },
+          data: { task, href: `/dashboard/projects/${projectId}/tasks/${task.id}` } satisfies TaskCardData as unknown as Record<string, unknown>,
+          draggable: false,
+          selectable: false,
+          focusable: false,
+        });
+      }
     }
 
     const edges: Edge[] = backendNodes
@@ -1652,9 +1712,25 @@ function IssueTreeMindMap() {
       };
     });
 
+    for (const n of backendNodes) {
+      for (const task of tasksOf(n.id)) {
+        edges.push({
+          id: `e-${taskCardId(task.id)}`,
+          source: n.id,
+          target: taskCardId(task.id),
+          type: 'issue',
+          selectable: false,
+          focusable: false,
+          data: { shape: edgeShape, detachable: false, childNodeId: '' } as unknown as Record<string, unknown>,
+        });
+      }
+    }
+
     return { rfNodes: nodes, rfEdges: edges };
   }, [
     tree,
+    projectId,
+    showTasks,
     pattern,
     realRootId,
     selectedId,
@@ -1800,6 +1876,23 @@ function IssueTreeMindMap() {
     [selectedId, tree],
   );
 
+  // 原因 → 打ち手 → タスク のつながりの抜け
+  const gaps = useMemo(
+    () =>
+      chainGaps(
+        tree?.nodes ?? [],
+        Object.fromEntries(Object.entries(tasksByNode).map(([id, list]) => [id, list.length])),
+      ),
+    [tree, tasksByNode],
+  );
+  const gapActions = freeTasks ? gaps.actions : [];
+  /** 打ち手のない原因を、押すたびに順に見せる。 */
+  const showNextGap = () => {
+    const next = gaps.causes[(gaps.causes.indexOf(selectedId ?? '') + 1) % gaps.causes.length];
+    selectNode(next);
+    void fitView({ nodes: [{ id: next }], maxZoom: 1, duration: 300 });
+  };
+
   // Delete / Backspace の対象を決める。
   // エッジ選択中は「親リンクを外す」（非破壊・デタッチ）、ノード選択中はノード削除。
   // エッジIDは UUID にハイフンを含むため文字列分割せず、rfEdges.data.childNodeId を引く。
@@ -1813,7 +1906,7 @@ function IssueTreeMindMap() {
     }
     // 矩形/Shift+クリックで選択中の(仮想ルートを除く)全ノードを優先して削除。
     const selectedIds = dragNodes
-      .filter((n) => n.selected && n.id !== ROOT_ID)
+      .filter((n) => n.selected && n.type === 'mind' && n.id !== ROOT_ID)
       .map((n) => n.id);
     if (selectedIds.length > 0) {
       void deleteMultipleNodes(selectedIds);
@@ -1937,6 +2030,9 @@ function IssueTreeMindMap() {
               }}
             />
           )}
+          {canEdit && (
+            <HeaderMenuAction label="ほかのツリーをまとめる" icon={GitMerge} order={16} onSelect={() => setMergeOpen(true)} />
+          )}
           <HowToPanel
             title={`課題ツリーの使い方（${patternMeta.label}）`}
             open={howToOpen}
@@ -1944,9 +2040,12 @@ function IssueTreeMindMap() {
             steps={[
               `このツリーは「${patternMeta.label}」です。${patternMeta.guide}`,
               'カードの「＋」で、その下に続きを足します。ボタンに無い種別は「他」から選べます。',
-              'カードの「AI候補」「発想法」では、続きの候補から選んで足せます。「例を挿入」は、この型の例をまとめて入れます（AI候補には AI の設定が要ります）。',
+              'カードの「AIで…」「発想法」では、続きの候補から選んで足せます。「例を挿入」は、この型の例をまとめて入れます（AI には設定が要ります）。',
               'カードを押すと右に編集欄が開き、種別・文章・根拠のほか、確からしさ（○×△?）や採用・不採用を決められます。',
-              '原因からは調査タスク、打ち手からは実行タスクを作れます。作ったタスクは右の欄に並びます。',
+              '原因の下に打ち手、打ち手の下にタスクをつなぎ、1本のツリーで最後までたどります。タスクは灰色のカードで並び、押すとそのタスクが開きます。上の「タスク」で隠せます。',
+              '上に「打ち手のない原因」「タスクのない打ち手」の数が出ます。前のほうは押すとそのカードへ、後のほうは押すと、もうあるタスクにつなぐか新しいタスクを作れます。保留・不採用の打ち手は数えません。',
+              'カードをほかのカードの下へ移すときは、右の欄の「つなぎ先」で選びます。',
+              '原因と打ち手を別々のツリーに分けていたときは、「…」の「ほかのツリーをまとめる」で1本にできます。',
               '線を押すと出る鎖のボタンで、カードを親から切り離せます（カードは消えません）。',
               'カードはドラッグで動かせます。何もない所をドラッグすると、まとめて選べます。画面を動かすときは、2本指でなぞるか、右ボタンでドラッグします。',
               '「整形」で自動の並びに戻ります。その右で、カードの間隔と線の形を変えられます（間隔を変えると、動かした位置は自動の並びに戻ります）。',
@@ -2040,6 +2139,28 @@ function IssueTreeMindMap() {
               </button>
             ))}
           </div>
+          <ToolSeparator />
+          <ToolButton
+            icon={ListChecks}
+            label="タスク"
+            showLabel="always"
+            active={showTasks}
+            onClick={toggleTasks}
+            title={showTasks ? 'タスクのカードを隠す' : 'タスクもカードで並べる'}
+          />
+          {gaps.causes.length > 0 && (
+            <button type="button" onClick={showNextGap} title="押すと、そのカードへ順に移ります" className={GAP_CHIP}>
+              打ち手のない原因 {gaps.causes.length}
+            </button>
+          )}
+          {gapActions.length > 0 &&
+            (canEdit ? (
+              <button type="button" onClick={() => setLinkTasksOpen(true)} title="もうあるタスクにつなぐか、新しいタスクを作ります" className={GAP_CHIP}>
+                タスクのない打ち手 {gapActions.length}
+              </button>
+            ) : (
+              <span className={GAP_CHIP}>タスクのない打ち手 {gapActions.length}</span>
+            ))}
           {linkedGap && (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
@@ -2115,6 +2236,8 @@ function IssueTreeMindMap() {
               patternLabel={patternMeta.label}
               exampleCount={patternMeta.example.children.length}
               pattern={pattern}
+              parents={movableUnder(selectedNode.id, tree.nodes ?? [])}
+              isTop={selectedNode.id === realRootId}
               parentKind={
                 selectedNode.parentId
                   ? (tree?.nodes ?? []).find((n) => n.id === selectedNode.parentId)?.kind ?? null
@@ -2181,7 +2304,11 @@ function IssueTreeMindMap() {
             ? tree.rootQuestion ?? ''
             : (tree.nodes ?? []).find((n) => n.id === ideateParentId)?.label ?? ''
         }
-        treeType={legacyTreeTypeForPattern(pattern)}
+        treeType={
+          isActionKind((tree.nodes ?? []).find((n) => n.id === ideateParentId)?.kind ?? 'ISSUE')
+            ? 'SOLUTION'
+            : legacyTreeTypeForPattern(pattern)
+        }
         onAdd={addNodesBulk}
         treeId={treeId}
         onAiSuggest={fetchAiSuggestionsForIdeation}
@@ -2203,6 +2330,28 @@ function IssueTreeMindMap() {
         onFetch={fetchAiSuggestions}
         onAdopt={adoptAiSuggestions}
       />
+
+      {mergeOpen && (
+        <MergeTreeDialog
+          projectId={projectId}
+          treeId={treeId}
+          onClose={() => setMergeOpen(false)}
+          onDone={async () => {
+            fittedToCards.current = false; // カードが増えるので、全体が入るように合わせ直す
+            await Promise.all([fetchTree(), fetchTasks()]);
+          }}
+        />
+      )}
+      {linkTasksOpen && (
+        <LinkTasksDialog
+          projectId={projectId}
+          treeId={treeId}
+          nodes={(tree.nodes ?? []).filter((n) => gapActions.includes(n.id))}
+          tasks={freeTasks ?? []}
+          onClose={() => setLinkTasksOpen(false)}
+          onDone={fetchTasks}
+        />
+      )}
     </CanvasPage>
   );
 }
@@ -2228,6 +2377,8 @@ function NodeEditPanel({
   patternLabel,
   exampleCount,
   pattern,
+  parents,
+  isTop,
   parentKind,
   onDelete,
 }: {
@@ -2242,12 +2393,16 @@ function NodeEditPanel({
   onPatch: (nodeId: string, body: Record<string, unknown>) => void;
   onSetVerification: (nodeId: string, verification: Verification) => void;
   onIdeate: (nodeId: string | null) => void;
-  onAiSuggest: (nodeId: string | null) => void;
+  onAiSuggest: (nodeId: string | null, kind?: IssueNodeKind) => void;
   onInsertExample: (nodeId: string | null) => void;
   patternLabel: string;
   exampleCount: number;
   /** ツリーのパターン（ルートで選べる種別の算出に使う） */
   pattern: IssueTreePattern;
+  /** このカードをつなげられる先 */
+  parents: BackendNode[];
+  /** いちばん上の問いそのもの（つなぎ先を持たない） */
+  isTop: boolean;
   /** 親ノードの種別。親が無いルートは null（rootAllowedKinds を使う） */
   parentKind: IssueNodeKind | null;
   onDelete: (nodeId: string) => void;
@@ -2376,6 +2531,24 @@ function NodeEditPanel({
             className="resize-none text-sm"
           />
         </div>
+
+        {!isTop && (
+          <div>
+            <p className="mb-1 text-xs font-medium text-gray-500">つなぎ先</p>
+            <PickField
+              label="つなぎ先"
+              options={parents.map((n) => ({
+                value: n.id,
+                label: n.label || '（空）',
+                sub: KIND_CONFIG[n.kind]?.label,
+              }))}
+              value={node.parentId ?? ''}
+              onChange={(parentId) => onPatch(node.id, { parentId })}
+              placeholder="どこにもつながっていません"
+              disabled={busy || !canEdit}
+            />
+          </div>
+        )}
 
         {/* 検証状態（仕掛け: CAUSE/POINT/HYPOTHESIS/VERIFICATION/RESULT。強制しない） */}
         {showVerify && (
@@ -2567,15 +2740,18 @@ function NodeEditPanel({
                 <span className="text-xs font-semibold text-gray-700">子ノードを増やす</span>
                 <HelpTooltip text="このノードの下に子ノードを足す3つの方法です。AIで候補生成＝文脈に沿った候補を生成AIが提案／例を挿入＝このパターンの開始例を取り込む／発想法で分解＝IPLoT発想法のレンズで分解。" />
               </div>
-              <Button
-                size="sm"
-                disabled={busy}
-                onClick={() => onAiSuggest(node.id)}
-                className="w-full bg-violet-600 text-white hover:bg-violet-700"
-              >
-                <Wand2 className="mr-1 h-4 w-4" />
-                AIで候補生成
-              </Button>
+              {aiChoicesFor(kind).map(({ label: text, ask }) => (
+                <Button
+                  key={text}
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => onAiSuggest(node.id, ask)}
+                  className="w-full bg-violet-600 text-white hover:bg-violet-700"
+                >
+                  <Wand2 className="mr-1 h-4 w-4" />
+                  {text}
+                </Button>
+              ))}
               <Button
                 size="sm"
                 variant="outline"

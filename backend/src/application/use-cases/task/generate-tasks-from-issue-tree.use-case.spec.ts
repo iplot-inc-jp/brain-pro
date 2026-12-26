@@ -1,12 +1,13 @@
 import { Task } from '../../../domain';
 import { GenerateTasksFromIssueTreeUseCase } from './generate-tasks-from-issue-tree.use-case';
 
-const node = (id: string, parentId: string | null, order = 0, kind = 'ACTION') => ({
+const node = (id: string, parentId: string | null, order = 0, kind = 'ACTION', recommendation = 'NA') => ({
   id,
   parentId,
   order,
   kind,
   label: id,
+  recommendation,
 });
 
 function setup(nodes: ReturnType<typeof node>[], existing: Task[] = []) {
@@ -24,8 +25,8 @@ function setup(nodes: ReturnType<typeof node>[], existing: Task[] = []) {
     { findById: async () => ({ id: 'tree', projectId: 'p1' }) } as any,
     { assertPrincipalAccess: async () => undefined } as any,
   );
-  const run = () =>
-    useCase.execute({ userId: 'u1', principal: { id: 'u1' } as any, projectId: 'p1', issueTreeId: 'tree' });
+  const run = (nodeIds?: string[]) =>
+    useCase.execute({ nodeIds, userId: 'u1', principal: { id: 'u1' } as any, projectId: 'p1', issueTreeId: 'tree' });
   /** 保存されたタスクを「ノード → [親タスク, 並び順]」で返す。 */
   const saved = () =>
     Object.fromEntries(
@@ -54,6 +55,24 @@ describe('GenerateTasksFromIssueTreeUseCase', () => {
     );
     await run();
     expect(saved()).toEqual({ A: [null, 5], B: [null, 6], B1: ['new2', 0] });
+  });
+
+  it('保留・不採用の打ち手と、その下の行動はタスクにしない', async () => {
+    const { run, saved } = setup([
+      node('採用', null, 0, 'OPTION', 'ADOPT'),
+      node('保留', null, 1, 'OPTION', 'HOLD'),
+      node('不採用', null, 2, 'COUNTERMEASURE', 'REJECT'),
+      node('不採用の行動', '不採用'),
+      node('採用の行動', '採用'),
+    ]);
+    expect(await run()).toEqual({ created: 2, skipped: 0 });
+    expect(Object.keys(saved())).toEqual(['採用', '採用の行動']);
+  });
+
+  it('選んだ打ち手だけをタスクにできる', async () => {
+    const { run, saved } = setup([node('A', null), node('B', null, 1), node('B1', 'B')]);
+    expect(await run(['B1'])).toEqual({ created: 1, skipped: 0 });
+    expect(saved()).toEqual({ B1: [null, 0] });
   });
 
   it('1 回のまとめ保存にする（途中で失敗して一部だけ残らない）', async () => {

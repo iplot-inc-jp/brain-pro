@@ -39,7 +39,8 @@ import {
   Download,
 } from 'lucide-react';
 import {
-  ISSUE_TREE_PATTERNS,
+  PICKABLE_PATTERNS,
+  shownPattern,
   PATTERN_META,
   type IssueTreePattern,
 } from '@/lib/issue-tree-patterns';
@@ -75,11 +76,9 @@ const PATTERN_ICON: Record<IssueTreePattern, typeof Search> = {
   KPI: BarChart3,
 };
 
-// 旧 type(WHY/SOLUTION) しか持たない既存ツリーを pattern にフォールバック。
+// 旧 type しか持たないツリーも、打ち手だけの古いツリーも「原因と打ち手」として並べる。
 function patternOf(tree: IssueTree): IssueTreePattern {
-  if (tree.pattern) return tree.pattern;
-  if (tree.type === 'SOLUTION') return 'HOW';
-  return 'WHY';
+  return shownPattern(tree.pattern ?? 'WHY');
 }
 
 export default function IssueTreesPage() {
@@ -102,7 +101,7 @@ export default function IssueTreesPage() {
     rootQuestion: string;
     gapItemId: string;
   }>({
-    pattern: 'ISSUE_POINT',
+    pattern: 'WHY',
     name: '',
     rootQuestion: '',
     gapItemId: '',
@@ -113,7 +112,7 @@ export default function IssueTreesPage() {
 
   const [howToOpen, setHowToOpen] = useState(false);
 
-  const openCreate = useCallback((pattern: IssueTreePattern = 'ISSUE_POINT') => {
+  const openCreate = useCallback((pattern: IssueTreePattern = 'WHY') => {
     if (!canEdit) return;
     setNewTree({ pattern, name: '', rootQuestion: '', gapItemId: '' });
     setCreateError(null);
@@ -122,7 +121,7 @@ export default function IssueTreesPage() {
 
   // 作成ダイアログを開いている間は、入力中の内容を消さないよう何もしない
   const openCreateByKey = () => {
-    if (!isCreateOpen) openCreate('ISSUE_POINT');
+    if (!isCreateOpen) openCreate('WHY');
   };
 
   // n・⌘Enter … ツリー作成 / Shift+/（?） … 操作方法
@@ -208,7 +207,7 @@ export default function IssueTreesPage() {
         await fetchTrees();
         await fetchGapItems();
         setIsCreateOpen(false);
-        setNewTree({ pattern: 'ISSUE_POINT', name: '', rootQuestion: '', gapItemId: '' });
+        setNewTree({ pattern: 'WHY', name: '', rootQuestion: '', gapItemId: '' });
       } else {
         const data = await res.json().catch(() => ({}));
         setCreateError(data.message || 'ツリーの作成に失敗しました');
@@ -248,7 +247,7 @@ export default function IssueTreesPage() {
 
   const filterTabs: { value: FilterType; label: string; count: number }[] = [
     { value: 'ALL', label: 'すべて', count: trees.length },
-    ...ISSUE_TREE_PATTERNS.map((p) => ({
+    ...PICKABLE_PATTERNS.map((p) => ({
       value: p as FilterType,
       label: PATTERN_META[p].label,
       count: trees.filter((t) => patternOf(t) === p).length,
@@ -268,7 +267,7 @@ export default function IssueTreesPage() {
       <PageHeader
         title="課題ツリー"
         description="論点・原因・打ち手・KPIを、木の形に分けて考えます。"
-        help="問題をツリー状に分解して構造化する道具です。論点（イシュー）・原因（Why）・対象分割（What）・打ち手（How/MECE）・KPI の6パターンから選んで作成できます。GAP（課題）を起点に紐づけられます。"
+        help="問題をツリー状に分解して構造化する道具です。「原因と打ち手」は、問題 → 原因 → 打ち手 → タスクを1本でつなぎます。ほかに、論点・対象の分割・行動の洗い出し・KPI の型があります。GAP（課題）を起点に紐づけられます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -278,7 +277,8 @@ export default function IssueTreesPage() {
             onOpenChange={setHowToOpen}
               title="課題ツリー一覧の使い方"
               steps={[
-                '「ツリー作成」で6つのパターン（イシューツリー／Why／What／How／MECEアクション／KPI）から1つ選び、ツリー名とルートの問いを入力します。',
+                '「ツリー作成」で型を選び、ツリー名といちばん上の問いを入れます。問題を直すところまで進めるなら「原因と打ち手」を選びます。',
+                '「原因と打ち手」では、原因の下に打ち手、打ち手の下にタスクをつなぎます。原因と打ち手を別のツリーに分けているときは、残すほうを開き、「…」の「ほかのツリーをまとめる」で1本にできます。',
                 'パターンは「開始テンプレ」です。作成後はノード種別を混在させたり、後から変更できます。',
                 '必要なら GAP（課題）を起点に選ぶと、その課題にツリーが紐づきます。',
                 'カードをクリックするとマインドマップ編集画面が開きます。',
@@ -293,7 +293,7 @@ export default function IssueTreesPage() {
           <ManualButton feature="issue-trees" />
           {canEdit && (
             <Button
-              onClick={() => openCreate('ISSUE_POINT')}
+              onClick={() => openCreate('WHY')}
               className="bg-blue-600 hover:bg-blue-700"
             >
               <Plus className="h-4 w-4 mr-2" />
@@ -307,7 +307,7 @@ export default function IssueTreesPage() {
       {/* 型の説明。1本でもあれば、型は「ツリー作成」の中で選ぶ */}
       {canEdit && trees.length === 0 && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        {ISSUE_TREE_PATTERNS.map((p) => {
+        {PICKABLE_PATTERNS.map((p) => {
           const meta = PATTERN_META[p];
           const Icon = PATTERN_ICON[p];
           return (
@@ -437,7 +437,7 @@ export default function IssueTreesPage() {
             </p>
             {canEdit && (
               <Button
-                onClick={() => openCreate(filter === 'ALL' ? 'ISSUE_POINT' : filter)}
+                onClick={() => openCreate(filter === 'ALL' ? 'WHY' : filter)}
                 className="bg-blue-600 hover:bg-blue-700"
               >
                 <Plus className="h-4 w-4 mr-2" />
@@ -466,10 +466,10 @@ export default function IssueTreesPage() {
             <div className="space-y-2">
               <div className="flex items-center gap-1.5">
                 <Label className="text-gray-700">パターン（開始テンプレ）</Label>
-                <HelpTooltip text="目的に合うテンプレを選びます。種別は混在可・配置は強制されません（後から変更可）。イシューツリー＝論点を疑問形で分解し仮説検証、Why＝原因の深掘り、What＝対象を構成要素に分割、How＝打ち手の発散、MECEアクション＝行動の網羅、KPI＝指標の分解。" />
+                <HelpTooltip text="目的に合うテンプレを選びます。種別は混在可・配置は強制されません（後から変更可）。イシューツリー＝論点を疑問形で分解し仮説検証、原因と打ち手＝原因を掘り下げて打ち手とタスクまでつなぐ、What＝対象を構成要素に分割、MECEアクション＝行動の網羅、KPI＝指標の分解。" />
               </div>
               <div className="grid grid-cols-2 gap-2">
-                {ISSUE_TREE_PATTERNS.map((p) => {
+                {PICKABLE_PATTERNS.map((p) => {
                   const meta = PATTERN_META[p];
                   const Icon = PATTERN_ICON[p];
                   const selected = newTree.pattern === p;

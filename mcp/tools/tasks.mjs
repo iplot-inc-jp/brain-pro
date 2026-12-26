@@ -189,10 +189,11 @@ export function registerTools(server, call) {
   server.tool(
     'task_generate_from_issue_tree',
     'イシューツリーの打ち手・行動ノードから、タスクをまとめて作る（親子関係と論点への紐付けも引き継ぐ）。' +
-      'すでにタスクになっているノードは飛ばす。戻り値は { created, skipped }。',
+      'すでにタスクになっているノードと、保留・不採用の打ち手は飛ばす。同じ内容のタスクがもうあるときは、作らずに task_update の issueNodeId でつなぐ。戻り値は { created, skipped }。',
     {
       projectId: z.string().describe('プロジェクトID'),
       issueTreeId: z.string().describe('イシューツリーID'),
+      nodeIds: z.array(z.string()).max(1000).optional().describe('このノードだけをタスクにする（省略すると、まだタスクの無い打ち手・行動すべて）'),
     },
     wrap(({ projectId, ...body }) =>
       call('POST', `/projects/${projectId}/tasks/generate-from-issue-tree`, { body }),

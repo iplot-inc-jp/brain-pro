@@ -527,11 +527,12 @@ export const tasksApi = {
    * POST /api/projects/:projectId/tasks/generate-from-issue-tree
    * イシューツリー1本から打ち手・行動ノードをタスク化し、一旦のガントを生成する。
    */
-  generateFromIssueTree: (projectId: string, issueTreeId: string) =>
+  /** nodeIds を渡すと、そのカードだけをタスクにする。 */
+  generateFromIssueTree: (projectId: string, issueTreeId: string, nodeIds?: string[]) =>
     fetch(`${API_URL}/api/projects/${projectId}/tasks/generate-from-issue-tree`, {
       method: 'POST',
       headers: authHeaders(),
-      body: JSON.stringify({ issueTreeId }),
+      body: JSON.stringify({ issueTreeId, nodeIds }),
     }).then((r) => handle<{ created: number; skipped: number }>(r)),
 };
 

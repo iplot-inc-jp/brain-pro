@@ -24,6 +24,7 @@ import {
   ApiBearerAuth,
   ApiParam,
   ApiProperty,
+  ApiPropertyOptional,
   ApiQuery,
   ApiConsumes,
   PickType,
@@ -580,6 +581,17 @@ class GenerateFromIssueTreeDto {
   })
   @IsString()
   issueTreeId: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'タスクにするノードのID。省略すると、まだタスクの無い打ち手・行動すべて（保留・不採用は除く）。',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(1000)
+  @IsString({ each: true })
+  nodeIds?: string[];
 }
 
 @ApiTags('タスク')
@@ -735,6 +747,7 @@ export class TaskController {
       principal: user,
       projectId,
       issueTreeId: dto.issueTreeId,
+      nodeIds: dto.nodeIds,
     });
   }
 

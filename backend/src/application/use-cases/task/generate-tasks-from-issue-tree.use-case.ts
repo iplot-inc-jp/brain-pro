@@ -34,6 +34,8 @@ export interface GenerateTasksFromIssueTreeInput {
   principal: AccessPrincipal;
   projectId: string;
   issueTreeId: string;
+  /** 指定すると、このノードだけをタスクにする */
+  nodeIds?: string[];
 }
 
 export interface GenerateTasksFromIssueTreeResult {
@@ -51,6 +53,7 @@ export interface GenerateTasksFromIssueTreeResult {
  *  - そのノード → 論点(issueNodeId)に自動紐付け
  *  - ツリーの親子 → タスクの親子（直近の対象ノード祖先へ引き継ぎ）
  *  - 日付は空（後から調整）
+ *  - 保留・不採用の打ち手と、その下はタスクにしない
  * とする。既にタスク化済みのノードはスキップし、再実行で増殖しない。
  */
 @Injectable()
@@ -105,14 +108,31 @@ export class GenerateTasksFromIssueTreeUseCase {
       }
     }
 
+    /** 自分か上のどこかが、保留・不採用になっている。 */
+    const isSetAside = (n: IssueNodeLike): boolean => {
+      const seen = new Set<string>();
+      for (
+        let at: IssueNodeLike | undefined = n;
+        at && !seen.has(at.id);
+        at = at.parentId ? nodeById.get(at.parentId) : undefined
+      ) {
+        if (at.recommendation === 'HOLD' || at.recommendation === 'REJECT') return true;
+        seen.add(at.id);
+      }
+      return false;
+    };
+    const chosen = input.nodeIds && new Set(input.nodeIds);
     const isActionable = (n: IssueNodeLike): boolean =>
-      ACTIONABLE_KINDS.includes(n.kind) && n.label.trim().length > 0;
+      ACTIONABLE_KINDS.includes(n.kind) &&
+      n.label.trim().length > 0 &&
+      (chosen ? chosen.has(n.id) : !isSetAside(n));
 
     const actionable = nodes.filter(isActionable);
     const targets = actionable.filter((n) => !nodeIdToTaskId.has(n.id));
     const skipped = actionable.length - targets.length;
 
-    const actionableIds = new Set(actionable.map((n) => n.id));
+    // 選んだ分だけのときも、もうタスクになっている親の下には入れる
+    const actionableIds = new Set([...actionable.map((n) => n.id), ...nodeIdToTaskId.keys()]);
 
     // タスク親子に引き継ぐため、最も近い「対象ノード」の祖先を辿る（タスク化済みのノードも含む）。
     const nearestActionableAncestor = (n: IssueNodeLike): string | null => {

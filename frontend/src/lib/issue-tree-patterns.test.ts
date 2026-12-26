@@ -4,6 +4,8 @@ import {
   ISSUE_NODE_KINDS,
   KIND_CONFIG,
   PATTERN_META,
+  PICKABLE_PATTERNS,
+  shownPattern,
   ROOT_PRIMARY_KIND,
   rootKindForPattern,
   childKindForPattern,
@@ -47,6 +49,20 @@ describe('issue-tree-patterns config', () => {
     expect(PATTERN_META.HOW.example.rootLabel).toBe('在庫予測精度の向上');
     expect(PATTERN_META.MECE_ACTION.example.rootLabel).toBe('営業利益率 6.0% を達成する');
     expect(PATTERN_META.KPI.example.rootLabel).toBe('営業利益率 6.0%');
+  });
+
+  it('原因と打ち手は1つの型。作るときに選べるのは5つで、前に作った Howツリーも同じ名前で出る', () => {
+    expect(PICKABLE_PATTERNS).toEqual(['WHY', 'ISSUE_POINT', 'WHAT', 'MECE_ACTION', 'KPI']);
+    expect(shownPattern('HOW')).toBe('WHY');
+    expect(shownPattern('KPI')).toBe('KPI');
+    expect(PATTERN_META.WHY.label).toBe('原因と打ち手');
+  });
+
+  it('原因の下に打ち手、打ち手の下に行動を足せる', () => {
+    const kinds = (k: keyof typeof KIND_CONFIG) => KIND_CONFIG[k].childAddButtons.map((b) => b.childKind);
+    expect(kinds('CAUSE')).toEqual(['CAUSE', 'COUNTERMEASURE']);
+    expect(kinds('COUNTERMEASURE')).toEqual(['COUNTERMEASURE', 'ACTION']);
+    expect(kinds('OPTION')).toEqual(['OPTION', 'ACTION']);
   });
 
   it('childKindForPattern mirrors backend decideSuggestKind', () => {

@@ -40,7 +40,7 @@ const analysisKind = z
 export function registerTools(server, call) {
   server.tool(
     'issue_tree_list',
-    'イシューツリー一覧を取得する（任意で型フィルタ）。WHY=なぜ型（原因分析）/ SOLUTION=打ち手型。',
+    'イシューツリー一覧を取得する（任意で型フィルタ）。WHY=原因と打ち手 / SOLUTION=打ち手だけ（古い形）。原因・打ち手・タスクは1本のツリーでつなぐのが基本。',
     {
       projectId: z.string().describe('プロジェクトID'),
       type: z.enum(['WHY', 'SOLUTION']).optional().describe('ツリー型フィルタ'),
@@ -147,6 +147,7 @@ export function registerTools(server, call) {
     {
       treeId: z.string().describe('イシューツリーID'),
       nodeId: z.string().describe('ノードID（この下に足す候補を考える）'),
+      kind: z.enum(NODE_KINDS).optional().describe('考えてほしい候補の種別（例: 原因のノードに COUNTERMEASURE を渡すと打ち手を考える）。省略すると自動で決まる'),
       context: z.string().optional().describe('AI に伝える補足（例: 直近3か月の解約データを踏まえて）'),
       ideationMethodName: z.string().optional().describe('使う発想法の名前（例: SCAMPER）'),
       ideationLenses: z.array(z.string()).optional().describe('発想法の観点（例: 代用できないか）'),
@@ -237,6 +238,19 @@ export function registerTools(server, call) {
       rootQuestion: z.string().optional().describe('ルートの問い（渡したときだけ変わる）'),
     },
     wrap(({ treeId, ...body }) => call('POST', `/issue-trees/${treeId}/import`, { body })),
+  );
+
+  server.tool(
+    'issue_tree_merge',
+    '2本の課題ツリーを1本にまとめる（例: 原因のツリーに、打ち手のツリーを入れる）。' +
+      'rootCauseNodeId が残すツリーの原因を指している打ち手は、その原因の下に入る。ほかは元の親について行く。' +
+      'タスクと GAP の紐付けは残る。sourceTreeId のツリーは無くなり、元には戻せないので、先に dryRun: true で件数を確かめる。',
+    {
+      treeId: z.string().describe('残すイシューツリーのID'),
+      sourceTreeId: z.string().describe('中身を移して消すイシューツリーのID'),
+      dryRun: z.boolean().optional().describe('true なら件数を返すだけで何も変えない'),
+    },
+    wrap(({ treeId, ...body }) => call('POST', `/issue-trees/${treeId}/merge`, { body })),
   );
 
   server.tool(

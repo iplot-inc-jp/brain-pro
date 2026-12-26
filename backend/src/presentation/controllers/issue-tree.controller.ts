@@ -26,6 +26,7 @@ import {
   GetIssueTreeUseCase,
   UpdateIssueTreeUseCase,
   DeleteIssueTreeUseCase,
+  MergeIssueTreesUseCase,
   AddIssueNodeUseCase,
   UpdateIssueNodeUseCase,
   DeleteIssueNodeUseCase,
@@ -42,6 +43,8 @@ import {
   NodeVerificationDto,
   NodeRecommendationDto,
   UpdateIssueTreeRequestDto,
+  MergeIssueTreesRequestDto,
+  MergeIssueTreesResponseDto,
   AddIssueNodeRequestDto,
   ImportIssueNodesRequestDto,
   UpdateIssueNodeRequestDto,
@@ -75,6 +78,7 @@ export class IssueTreeController {
     private readonly getIssueTreeUseCase: GetIssueTreeUseCase,
     private readonly updateIssueTreeUseCase: UpdateIssueTreeUseCase,
     private readonly deleteIssueTreeUseCase: DeleteIssueTreeUseCase,
+    private readonly mergeIssueTreesUseCase: MergeIssueTreesUseCase,
     private readonly addIssueNodeUseCase: AddIssueNodeUseCase,
     private readonly updateIssueNodeUseCase: UpdateIssueNodeUseCase,
     private readonly deleteIssueNodeUseCase: DeleteIssueNodeUseCase,
@@ -244,6 +248,31 @@ export class IssueTreeController {
       userId: user.id,
       principal: user,
       treeId: id,
+    });
+  }
+
+  @Post('issue-trees/:id/merge')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      '別のツリーを、このツリーにまとめる（打ち手は元になった原因の下に入る。紐づくタスク・GAP は残り、別のツリーは無くなる）',
+  })
+  @ApiParam({ name: 'id', description: '残すイシューツリーのID' })
+  @ApiResponse({ status: 200, description: '成功', type: MergeIssueTreesResponseDto })
+  @ApiResponse({ status: 400, description: 'バリデーションエラー' })
+  @ApiResponse({ status: 403, description: '権限がありません' })
+  @ApiResponse({ status: 404, description: 'イシューツリーが見つかりません' })
+  async merge(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id') id: string,
+    @Body() dto: MergeIssueTreesRequestDto,
+  ): Promise<MergeIssueTreesResponseDto> {
+    return this.mergeIssueTreesUseCase.execute({
+      userId: user.id,
+      principal: user,
+      treeId: id,
+      sourceTreeId: dto.sourceTreeId,
+      dryRun: dto.dryRun,
     });
   }
 
@@ -466,7 +495,8 @@ export class IssueTreeController {
     }
 
     // 5. 候補の種別（kind）を文脈から決定
-    const expectedKind = this.decideSuggestKind(tree.pattern, target.kind);
+    const expectedKind: IssueNodeKind =
+      dto.kind ?? this.decideSuggestKind(tree.pattern, target.kind);
     const expectedKindLabel = SUGGEST_KIND_LABELS[expectedKind];
 
     // 6. APIキー解決（project の org > ユーザー設定 > 環境変数）。無ければ 400。

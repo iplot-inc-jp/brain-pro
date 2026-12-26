@@ -87,7 +87,7 @@ export interface ReconstructIssueNodeProps {
  * イシューノードエンティティ（階層構造: parentId / depth / order）
  */
 export class IssueNode extends BaseEntity {
-  private readonly _treeId: string;
+  private _treeId: string;
   private _parentId: string | null;
   private _depth: number;
   private _order: number;
@@ -218,6 +218,13 @@ export class IssueNode extends BaseEntity {
     this._parentId = parentId;
     this._depth = depth;
     this.touch();
+  }
+
+  /** 別のツリーへ移す（親と深さも移った先のものにする）。 */
+  moveToTree(treeId: string, parentId: string | null, depth: number): void {
+    if (!treeId) throw new ValidationError('Tree ID is required');
+    this._treeId = treeId;
+    this.reparent(parentId, depth);
   }
 
   reorder(order: number): void {
