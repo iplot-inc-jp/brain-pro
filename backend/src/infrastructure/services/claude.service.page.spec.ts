@@ -230,6 +230,10 @@ describe('ClaudeService page extraction', () => {
 });
 
 describe('ClaudeService.fillRisks', () => {
+  // 日本時間の 12/27 1:00
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-26T16:00:00Z') }));
+  afterEach(() => jest.useRealTimers());
+
   const context = {
     evidence: [{ ref: 'E1', label: 'タスク', text: '移行' }],
     risks: ['R1 遅れる'],
@@ -245,12 +249,16 @@ describe('ClaudeService.fillRisks', () => {
       .mockResolvedValueOnce(reply('{"x":1}'));
     await expect(service.fillRisks(context, 'sk')).resolves.toEqual([{ risk: 'R1' }]);
     const sent = runLlm.mock.calls[0][0] as unknown as { messages: { content: string }[] };
-    for (const part of ['E1 [タスク] 移行', '- R1 遅れる', '- P1 田中']) expect(sent.messages[0].content).toContain(part);
+    for (const part of ['# 今日の日付\n2026-12-27', 'E1 [タスク] 移行', '- R1 遅れる', '- P1 田中']) expect(sent.messages[0].content).toContain(part);
     await expect(service.fillRisks(context, 'sk')).rejects.toThrow('解析に失敗');
   });
 });
 
 describe('ClaudeService.suggestRisks', () => {
+  // 日本時間の 12/27 1:00
+  beforeEach(() => jest.useFakeTimers({ now: new Date('2026-12-26T16:00:00Z') }));
+  afterEach(() => jest.useRealTimers());
+
   const context = {
     evidence: [{ ref: 'E1', label: 'タスク', text: '移行（期限 2026-12-20・過ぎている）' }],
     existing: ['登録済みのこと'],
@@ -269,7 +277,7 @@ describe('ClaudeService.suggestRisks', () => {
     await expect(service.suggestRisks(context, 'sk')).resolves.toEqual([{ event: 'x' }]);
     const sent = runLlm.mock.calls[0][0] as unknown as { system: string; messages: { content: string }[] };
     expect(sent.system).toContain('最大 5 件');
-    for (const part of ['E1 [タスク] 移行', '- 登録済みのこと', '- スケジュール', '- P1 田中', '# 特に見てほしいこと\n移行']) {
+    for (const part of ['# 今日の日付\n2026-12-27', 'E1 [タスク] 移行', '- 登録済みのこと', '- スケジュール', '- P1 田中', '# 特に見てほしいこと\n移行']) {
       expect(sent.messages[0].content).toContain(part);
     }
   });

@@ -19,6 +19,7 @@ import {
   RagCompressionConfig,
   RagSourceItem,
 } from '../rag/rag.types';
+import { parseJstDay } from '../../domain';
 import { PromptService, ResolvedPrompt } from '../prompts/prompt.service';
 import { LlmRequestError } from './llm-error';
 import { renderPromptTemplate } from '../prompts/prompt-registry';
@@ -191,6 +192,13 @@ export interface ExtractInput {
   /** 元ファイル名（プロンプトに埋め込む） */
   filename: string;
 }
+
+/** 期限を過ぎたかどうかを AI が決めつけないよう、日本時間の今日の日付を渡す。 */
+const todayLines = () => [
+  '# 今日の日付',
+  parseJstDay(new Date().toISOString())?.toISOString().slice(0, 10) ?? '',
+  '',
+];
 
 /** リスク洗い出しの入力。evidence は番号付きの記録。 */
 export interface RiskSuggestContext {
@@ -1233,6 +1241,7 @@ ${description}`,
         {
           role: 'user',
           content: [
+            ...todayLines(),
             '# 記録',
             ...context.evidence.map((e) => `${e.ref} [${e.label}] ${e.text}`),
             '',
@@ -1278,6 +1287,7 @@ ${description}`,
         {
           role: 'user',
           content: [
+            ...todayLines(),
             '# 記録',
             ...context.evidence.map((e) => `${e.ref} [${e.label}] ${e.text}`),
             '',

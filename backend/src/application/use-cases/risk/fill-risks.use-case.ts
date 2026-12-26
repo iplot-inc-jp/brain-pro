@@ -7,6 +7,8 @@ import { askTwice, requireApiKey } from './ask-ai';
 import { asScore, asStrategy, asText, collectRiskEvidence, personLabel, withoutRefs } from './risk-suggestion';
 
 const MAX_RISKS = 20;
+/** AI に1回で聞く件数。多いと返事に時間がかかり、やり直しが制限時間に間に合わなくなる */
+const RISKS_PER_ASK = 10;
 
 const FIELDS = {
   id: true, event: true, riskType: true, probabilityScore: true, impactScore: true, strategy: true,
@@ -74,26 +76,32 @@ export class FillRisksUseCase {
     const targets = blank.slice(0, MAX_RISKS);
     const people = stakeholders.map((person, i) => ({ ...person, ref: `P${i + 1}` }));
     const readable = (value: unknown) => withoutRefs(asText(value), evidence, people);
-    const ask = () =>
-      this.claude.fillRisks(
-        {
-          evidence,
-          risks: targets.map((risk, i) => `R${i + 1} ${describe(risk)}`),
-          people: people.map((p) => `${p.ref} ${personLabel(p)}`),
-        },
-        apiKey,
-        { projectId, area: 'OTHER', userId },
+    const askFor = async (group: RiskRow[]) => {
+      const replies = await askTwice(
+        () =>
+          this.claude.fillRisks(
+            {
+              evidence,
+              risks: group.map((risk, i) => `R${i + 1} ${describe(risk)}`),
+              people: people.map((p) => `${p.ref} ${personLabel(p)}`),
+            },
+            apiKey,
+            { projectId, area: 'OTHER', userId },
+          ),
+        this.logger,
       );
-    const replies = await askTwice(ask, this.logger);
-
-    const fills = targets.flatMap((risk, i) => {
-      const reply = replies.find(
-        (r): r is Record<string, unknown> => !!r && typeof r === 'object' && (r as { risk?: unknown }).risk === `R${i + 1}`,
-      );
-      if (!reply) return [];
-      const patch = toPatch(risk, reply, readable, (ref) => people.find((p) => p.ref === ref)?.id);
-      return Object.keys(patch).length ? [{ riskId: risk.id, reason: readable(reply.reason), patch }] : [];
-    });
+      return group.flatMap((risk, i) => {
+        const reply = replies.find(
+          (r): r is Record<string, unknown> => !!r && typeof r === 'object' && (r as { risk?: unknown }).risk === `R${i + 1}`,
+        );
+        if (!reply) return [];
+        const patch = toPatch(risk, reply, readable, (ref) => people.find((p) => p.ref === ref)?.id);
+        return Object.keys(patch).length ? [{ riskId: risk.id, reason: readable(reply.reason), patch }] : [];
+      });
+    };
+    const groups: RiskRow[][] = [];
+    for (let i = 0; i < targets.length; i += RISKS_PER_ASK) groups.push(targets.slice(i, i + RISKS_PER_ASK));
+    const fills = (await Promise.all(groups.map(askFor))).flat();
     return { fills, remaining: blank.length - targets.length };
   }
 }

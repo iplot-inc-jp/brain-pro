@@ -352,7 +352,11 @@ export function withoutRefs(
   const known = (part: string) => refsIn(part).every((ref) => names.has(ref));
 
   return text
-    .replace(new RegExp(`[（(]${REFS}[）)]`, 'g'), (part) => (known(part) ? '' : part))
+    .replace(new RegExp(`[（(]${REFS}(?:など|含む)?[）)]`, 'g'), (part) => (known(part) ? '' : part))
+    // 「P1(田中様)」のように、かっこで名前を添えてあるときは、その名前だけを残す
+    .replace(new RegExp(`(${REF})[（(]([^（()）]+)[）)]`, 'g'), (part, ref: string, name: string) =>
+      names.get(ref)?.includes(name) ? name : part,
+    )
     .replace(new RegExp(`${REFS}(?=(.{0,2}))`, 'g'), (part, next: string) => {
       if (!known(part)) return part;
       const refs = refsIn(part);

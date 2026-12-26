@@ -70,10 +70,15 @@ describe('FillRisksUseCase（空欄の案を AI が出す。保存はしない�
     expect(none.claude.fillRisks).not.toHaveBeenCalled();
   });
 
-  it('1回に送るのは20件まで。残りの件数を返す', async () => {
-    const { run, claude } = setup({ risks: Array.from({ length: 23 }, (_, i) => ({ ...BLANK, id: `r${i}` })) });
-    expect((await run()).remaining).toBe(3);
-    expect(claude.fillRisks.mock.calls[0][0].risks).toHaveLength(20);
+  it('1回に扱うのは20件まで。待ち時間を短くするため、10件ずつ同時に聞く', async () => {
+    const { run, claude } = setup({
+      risks: Array.from({ length: 23 }, (_, i) => ({ ...BLANK, id: `r${i}` })),
+      replies: [[REPLY], [{ ...REPLY, risk: 'R2' }]],
+    });
+    const { fills, remaining } = await run();
+    expect(remaining).toBe(3);
+    expect(claude.fillRisks.mock.calls.map(([context]) => context.risks.length)).toEqual([10, 10]);
+    expect(fills.map((f) => f.riskId)).toEqual(['r0', 'r11']);
   });
 
   it('鍵がないときは理由を返す。読めない返事は1回だけやり直す', async () => {
