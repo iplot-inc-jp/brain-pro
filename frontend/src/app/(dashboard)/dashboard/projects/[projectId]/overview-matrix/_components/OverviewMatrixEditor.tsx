@@ -26,6 +26,7 @@
  *     （クライアント側で各セルにフラグを書く）。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useMemo, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { CanvasPage, SEGMENTED, ToolButton, segmentClass } from '@/components/ui/canvas-page';
@@ -1079,7 +1080,7 @@ export function OverviewMatrixEditor({
               {canEdit ? '行と列に名前を入れると、ここに表が出ます。' : 'この表には、まだ行と列がありません。'}
             </p>
           ) : (
-            <table className="w-full border-separate border-spacing-0 text-sm">
+            <ResizableTable tableId="overview-matrix-editor" className="w-full border-separate border-spacing-0 text-sm">
               <thead className="sticky top-0 z-20">
                 {layout.headerCells.map((hrow, ri) => (
                   <tr key={ri} className="bg-gray-50">
@@ -1202,7 +1203,7 @@ export function OverviewMatrixEditor({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResizableTable>
           )}
         </div>
       </div>

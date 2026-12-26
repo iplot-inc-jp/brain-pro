@@ -7,6 +7,7 @@
  * 見つけ方は3つ（自動の点検・AI での洗い出し・質問に答える）。どれも、選んだものだけを登録する。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, CalendarClock, CheckCircle2, FilterX, ListChecks, Loader2, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { useReadOnly } from '@/components/read-only-context';
@@ -394,7 +395,7 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
           </div>
 
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-            <table aria-label="リスクの一覧" className="w-full min-w-[860px] border-collapse text-sm">
+            <ResizableTable tableId="risk-table-board" aria-label="リスクの一覧" className="w-full min-w-[860px] border-collapse text-sm">
               <thead className="bg-gray-50 text-left text-xs text-gray-600">
                 <tr className="border-b border-gray-200">
                   {(
@@ -506,7 +507,7 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </ResizableTable>
           </div>
         </>
       )}

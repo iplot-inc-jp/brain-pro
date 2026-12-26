@@ -11,6 +11,7 @@
  * - 対象領域は SubProject マスタ（領域→サブ領域の入れ子）から複数選択。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -430,7 +431,7 @@ export default function MeetingsPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <ResizableTable tableId="meetings" className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
                     <th className="w-10 px-2 py-2 text-left text-xs font-medium text-gray-400">
@@ -717,7 +718,7 @@ export default function MeetingsPage() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
           )}
           {!loading && (

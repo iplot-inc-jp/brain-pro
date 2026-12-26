@@ -2,6 +2,7 @@
 
 // 画面一覧。システムの画面を並べ、1画面ごとの仕様（/screens/:id）へつなぐ。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -208,7 +209,7 @@ export default function ScreensPage() {
         <Card className="border-gray-200 bg-white">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <ResizableTable tableId="screens" className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
                     {th('画面 ID', 'code', 'min-w-[90px]')}
@@ -266,7 +267,7 @@ export default function ScreensPage() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
           </CardContent>
         </Card>

@@ -5,6 +5,7 @@
  * もらったこと（ご意見・要望）を 1 つの表で持つ。状態と回答は一覧でそのまま書ける。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { AlarmClock, ClipboardPaste, FileSpreadsheet, Loader2, Mail, Plus, Search, X } from 'lucide-react';
@@ -316,7 +317,7 @@ export default function InquiriesPage() {
         </div>
       ) : (
         <div className="rounded-lg border border-gray-200 bg-white md:max-h-[calc(100vh-8rem)] md:overflow-auto">
-          <table className="block w-full border-collapse text-sm md:table md:min-w-[1080px] md:table-fixed">
+          <ResizableTable tableId="inquiries" className="block w-full border-collapse text-sm md:table md:min-w-[1080px] md:table-fixed">
             <thead className="sticky top-0 z-10 hidden md:table-header-group">
               <tr className="shadow-[inset_0_-1px_0_#e5e7eb]">
                 {th('番号', 'ref', 'w-[4.5rem]')}
@@ -342,7 +343,7 @@ export default function InquiriesPage() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </ResizableTable>
         </div>
       )}
 

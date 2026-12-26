@@ -11,6 +11,7 @@
  * - ヘッダークリックで列ソート（昇順 → 降順 → 解除で新しい順に戻る）。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import {
@@ -463,7 +464,7 @@ export default function HistoryPage() {
         <Card className="bg-white border-gray-200">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <ResizableTable tableId="history" className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
                     <SortableTh
@@ -598,7 +599,7 @@ export default function HistoryPage() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
             {sorted.length > PAGE_SIZE && (
               <div className="flex items-center justify-between gap-2 border-t border-gray-100 px-4 py-3">

@@ -13,6 +13,7 @@
 //
 // API クライアントは lib/knowledge.ts の knowledgeGraphApi / knowledgeEditApi を使う。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -350,7 +351,7 @@ function NodesTab({
 
       {/* 表 */}
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
+        <ResizableTable tableId="knowledge" className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
               <SortableTh label="ラベル" sortKey="label" current={sortKey} dir={sortDir} onToggle={toggleSort} />
@@ -413,7 +414,7 @@ function NodesTab({
               ))
             )}
           </tbody>
-        </table>
+        </ResizableTable>
       </div>
 
       {editing && (
@@ -806,7 +807,7 @@ function DocumentsTab({
       </div>
 
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
+        <ResizableTable tableId="knowledge-2" className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
               <SortableTh label="タイトル" sortKey="title" current={sortKey} dir={sortDir} onToggle={toggleSort} />
@@ -873,7 +874,7 @@ function DocumentsTab({
               })
             )}
           </tbody>
-        </table>
+        </ResizableTable>
       </div>
 
       {editing && (
@@ -1095,7 +1096,7 @@ function RelationsTab({
       </div>
 
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm">
+        <ResizableTable tableId="knowledge-3" className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
             <tr>
               <SortableTh label="from" sortKey="from" current={sortKey} dir={sortDir} onToggle={toggleSort} />
@@ -1148,7 +1149,7 @@ function RelationsTab({
               })
             )}
           </tbody>
-        </table>
+        </ResizableTable>
       </div>
 
       {editing && (

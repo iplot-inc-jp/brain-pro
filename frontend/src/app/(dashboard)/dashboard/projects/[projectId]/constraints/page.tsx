@@ -10,6 +10,7 @@
  * 作法は InformationTypeRegistry / stakeholder-management の各ボードに合わせる。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Loader2, Plus, Trash2, ShieldCheck } from 'lucide-react';
@@ -279,7 +280,7 @@ export default function ConstraintsPage() {
         <Card className="bg-white border-gray-200">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <ResizableTable tableId="constraints" className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
                     <th className="w-10 px-2 py-2 text-left text-xs font-medium text-gray-400">
@@ -352,7 +353,7 @@ export default function ConstraintsPage() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
           </CardContent>
         </Card>

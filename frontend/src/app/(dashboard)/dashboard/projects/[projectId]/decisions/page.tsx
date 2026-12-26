@@ -5,6 +5,7 @@
  * 決め直したときは新しい決定で置き換え、前の決定・次の決定へたどれる。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, Plus, Search } from 'lucide-react';
@@ -153,7 +154,7 @@ export default function DecisionsPage() {
         </div>
       ) : (
         <div className="rounded-lg border border-gray-200 bg-white md:overflow-x-auto">
-          <table className="block w-full border-collapse text-sm md:table md:min-w-[860px]">
+          <ResizableTable tableId="decisions" className="block w-full border-collapse text-sm md:table md:min-w-[860px]">
             <thead className="hidden md:table-header-group">
               <tr className="border-b border-gray-200 bg-gray-50">
                 {th('決めた日', 'decidedAt', 'w-28')}
@@ -194,7 +195,7 @@ export default function DecisionsPage() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </ResizableTable>
         </div>
       )}
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useTableWidthState } from '@/lib/use-table-width-state';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -417,11 +418,14 @@ export default function TasksPage() {
     [orderedNodes, filtered]
   );
 
+  const [taskColumnSizing, setTaskColumnSizing] = useTableWidthState('tasks');
   const taskGrid = useReactTable({
     data: rows,
     columns: taskGridColumnDefs,
     getCoreRowModel: getCoreRowModel(),
     columnResizeMode: 'onChange',
+    state: { columnSizing: taskColumnSizing },
+    onColumnSizingChange: setTaskColumnSizing,
   });
 
   // ボード用：表示中タスク（フィルタ後）を状態ごとにグルーピング。

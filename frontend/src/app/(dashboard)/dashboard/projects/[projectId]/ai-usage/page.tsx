@@ -3,6 +3,7 @@
 // AI使用量ページ。Claude のトークン使用量と概算コストをモデル別/機能領域別に可視化し、
 // 既存 ProjectKnowledgeSettings（AI抽出/OCR/モデル等）を編集できる。プロジェクト単位。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { PageHeader } from '@/components/ui/page-header';
@@ -399,7 +400,7 @@ function UsageTable({
           <p className="py-2 text-xs text-gray-400">データがありません。</p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <ResizableTable tableId="ai-usage" className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200 text-left text-xs text-gray-500">
                   <th className="py-1.5 pr-2">{firstColLabel}</th>
@@ -432,7 +433,7 @@ function UsageTable({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResizableTable>
           </div>
         )}
       </CardContent>

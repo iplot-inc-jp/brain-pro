@@ -8,6 +8,7 @@
  * 情報種別は informationTypes（プロジェクトの情報種別一覧）から名前・分類を解決して表示する。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useMemo } from 'react';
 import {
   buildDataFlowRows,
@@ -40,7 +41,7 @@ export function DataFlowTable({
 
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-      <table className="w-full text-sm">
+      <ResizableTable tableId="data-flow-table" className="w-full text-sm">
         <thead>
           <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600">
             <th className="px-3 py-2 w-12">No.</th>
@@ -92,7 +93,7 @@ export function DataFlowTable({
             </tr>
           ))}
         </tbody>
-      </table>
+      </ResizableTable>
     </div>
   );
 }

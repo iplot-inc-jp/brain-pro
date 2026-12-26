@@ -6,6 +6,7 @@
  * 新規作成は API が 2 軸の空ひな形を生成 → 編集ルートへ遷移する。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -189,7 +190,7 @@ export default function OverviewMatrixListPage() {
       ) : items.length > 0 ? (
         <Card className="bg-white border-gray-200 overflow-hidden">
           <CardContent className="p-0 overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <ResizableTable tableId="overview-matrix" className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600">
                   <th className="px-4 py-2.5">名前</th>
@@ -280,7 +281,7 @@ export default function OverviewMatrixListPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResizableTable>
           </CardContent>
         </Card>
       ) : (

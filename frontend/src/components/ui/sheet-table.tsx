@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, Trash2 } from 'lucide-react';
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useReadOnly } from '@/components/read-only-context';
 import { parseTsv, toTsv } from '@/lib/sheet';
 import { cn } from '@/lib/utils';
@@ -370,7 +371,7 @@ export function SheetTable({
         )}
       </div>
       <div className="overflow-x-auto">
-        <table role="grid" aria-label={title} className="w-full min-w-[52rem] table-fixed border-collapse bg-white">
+        <ResizableTable tableId={`sheet-${title}`} role="grid" aria-label={title} className="w-full min-w-[52rem] table-fixed border-collapse bg-white">
           <colgroup>
             <col className="w-10" />
             {columns.map((column) => (
@@ -521,7 +522,7 @@ export function SheetTable({
               );
             })}
           </tbody>
-        </table>
+        </ResizableTable>
       </div>
       {picked &&
         sel &&

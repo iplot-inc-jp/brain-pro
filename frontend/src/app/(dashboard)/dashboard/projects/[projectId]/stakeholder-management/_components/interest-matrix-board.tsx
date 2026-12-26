@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, Trash2, Plus, Grid3x3 } from 'lucide-react';
@@ -137,7 +138,7 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
       <Card className="bg-white border-gray-200">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <ResizableTable tableId="interest-matrix-board" className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50">
                   <th className="w-10 px-2 py-2 text-left text-xs font-medium text-gray-400">
@@ -227,7 +228,7 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </ResizableTable>
           </div>
           <div className="flex items-center justify-between border-t border-gray-100 px-3 py-2">
             <p className="text-xs text-gray-400">{rows.length} フェーズ</p>

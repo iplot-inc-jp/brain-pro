@@ -7,6 +7,7 @@
  * 最下行は追加行（source・target を選んで「追加」）。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -198,7 +199,7 @@ export function RelationListTable({
   };
 
   return (
-      <table className="w-full min-w-[52rem] text-sm">
+      <ResizableTable tableId="relation-list-table" className="w-full min-w-[52rem] text-sm">
         <thead className="sticky top-0 z-10">
           <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600">
             <SortableTh label="元" sortKey="source" current={sortKey} dir={sortDir} onToggle={toggleSort} className="w-56" />
@@ -287,6 +288,6 @@ export function RelationListTable({
             </td>
           </tr>
         </tbody>
-      </table>
+      </ResizableTable>
   );
 }

@@ -12,6 +12,7 @@
  * 作法は constraints / stakeholder-management の各ボードに合わせる。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, Search } from 'lucide-react';
@@ -348,7 +349,7 @@ export default function GlossaryPage() {
           <Card className="bg-white border-gray-200">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+                <ResizableTable tableId="glossary" className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-gray-200 bg-gray-50">
                       <th className="w-8 px-2 py-2" aria-label="展開" />
@@ -435,7 +436,7 @@ export default function GlossaryPage() {
                       })
                     )}
                   </tbody>
-                </table>
+                </ResizableTable>
               </div>
             </CardContent>
           </Card>
@@ -706,7 +707,7 @@ function MappingEditor({
           まだ登録がありません。現場の言い方・DBカラム・画面項目・電文フィールドを追加してください。
         </div>
       ) : (
-        <table className="w-full border-collapse text-sm">
+        <ResizableTable tableId="glossary-2" className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-gray-100">
               <th className="w-32 px-1 py-1 text-left text-[11px] font-medium text-gray-500">文脈</th>
@@ -789,7 +790,7 @@ function MappingEditor({
               );
             })}
           </tbody>
-        </table>
+        </ResizableTable>
       )}
 
       {canEdit && (

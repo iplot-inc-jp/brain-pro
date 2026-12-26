@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -706,7 +707,7 @@ export default function BusinessDefinitionPage() {
       ) : (
         <Card className="bg-white border-gray-200">
           <CardContent className="overflow-x-auto p-0">
-            <table className="w-full min-w-[1080px] border-collapse text-sm">
+            <ResizableTable tableId="business-definition" className="w-full min-w-[1080px] border-collapse text-sm">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-500">
                   <SortableTh
@@ -890,7 +891,7 @@ export default function BusinessDefinitionPage() {
                   );
                 })}
               </tbody>
-            </table>
+            </ResizableTable>
           </CardContent>
         </Card>
       )}

@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useMemo, useRef, useState } from 'react';
 import { ClipboardPaste, FileUp, Loader2, Plus } from 'lucide-react';
 import { ErrorNote, Field, RecordModal, inputClass, primaryButton, subtleButton } from '@/components/records/record-modal';
@@ -176,7 +177,7 @@ export function InquiryPasteDialog({
         <>
           <p className="text-xs text-gray-500">列の見出しが合っているか確かめてください。違うときは選び直せます。</p>
           <div className="overflow-x-auto rounded-lg border border-gray-200">
-            <table className="w-full border-collapse text-xs">
+            <ResizableTable tableId="inquiry-paste-dialog" className="w-full border-collapse text-xs">
               <thead>
                 <tr className="bg-gray-50">
                   {columns.map((field, i) => (
@@ -210,7 +211,7 @@ export function InquiryPasteDialog({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </ResizableTable>
           </div>
           <ul className="space-y-0.5 text-xs text-gray-600">
             {data.length > PREVIEW_ROWS && <li>ほか {data.length - PREVIEW_ROWS} 行</li>}

@@ -8,6 +8,7 @@
 // PMBOK では A（説明責任）は各領域に1人が原則なので、
 // A が複数 or 0人の行には行頭に注意アイコンを出す。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useMemo } from 'react';
 import { AlertTriangle, CornerDownRight, FolderTree } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -86,7 +87,7 @@ export function RaciMatrix({
   return (
     <Card className="bg-white border-gray-200">
       <CardContent className="overflow-x-auto p-0">
-        <table className="w-full border-collapse text-sm">
+        <ResizableTable tableId="raci-matrix" className="w-full border-collapse text-sm">
           <thead>
             {/* グループ行（外部 / 内部） */}
             <tr className="border-b border-gray-200">
@@ -203,7 +204,7 @@ export function RaciMatrix({
               );
             })}
           </tbody>
-        </table>
+        </ResizableTable>
 
         {/* 凡例 */}
         <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 px-3 py-2 text-[11px] text-gray-500">

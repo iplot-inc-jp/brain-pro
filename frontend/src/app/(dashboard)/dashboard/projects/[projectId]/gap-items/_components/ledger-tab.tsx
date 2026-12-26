@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -381,7 +382,7 @@ export function LedgerTab({
           <Card className="bg-white border-gray-200 overflow-hidden">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+                <ResizableTable tableId="gap-ledger" className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="bg-gray-50 text-left text-gray-600">
                       <th className="px-2 py-2 font-medium border-b border-gray-200 w-[40px]">
@@ -538,7 +539,7 @@ export function LedgerTab({
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </ResizableTable>
               </div>
             </CardContent>
           </Card>
@@ -557,7 +558,7 @@ export function LedgerTab({
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+                <ResizableTable tableId="gap-ledger-2" className="w-full border-collapse text-sm">
                   <thead>
                     <tr className="bg-gray-50 text-left text-gray-600">
                       <th className="px-2 py-2 font-medium border-b border-gray-200 w-[40px]">
@@ -693,7 +694,7 @@ export function LedgerTab({
                       },
                     )}
                   </tbody>
-                </table>
+                </ResizableTable>
               </div>
               <p className="text-xs text-gray-400">
                 ⚠ = 主観優先度（高/中/低）と客観スコアが乖離しているサイン。難易度係数: 低=1 / 中=3 / 高=5。

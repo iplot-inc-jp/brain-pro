@@ -8,6 +8,7 @@
 // 商品（Product）の仕入先列は既存 Supplier の SELECT（supplierId FK）で、
 // 一覧に無い仕入先はフリーテキスト入力にフォールバックできる。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,11 +67,13 @@ function useSavedFlash() {
 
 // テーブル外枠（白 iplot テーマ）
 function TableShell({
+  tableId,
   children,
   onAdd,
   addLabel,
   error,
 }: {
+  tableId: string;
   children: React.ReactNode;
   onAdd: () => void;
   addLabel: string;
@@ -84,7 +87,7 @@ function TableShell({
         </div>
       )}
       <div className="overflow-x-auto rounded-lg border border-gray-200">
-        <table className="w-full text-sm">{children}</table>
+        <ResizableTable tableId={tableId} className="w-full text-sm">{children}</ResizableTable>
       </div>
       <Button
         variant="outline"
@@ -337,7 +340,7 @@ export function SupplierTable({
   };
 
   return (
-    <TableShell
+    <TableShell tableId="supplier-table"
       onAdd={addRow}
       addLabel={adding ? '追加中...' : '仕入先を追加'}
       error={error}
@@ -570,7 +573,7 @@ export function ProductTable({
   };
 
   return (
-    <TableShell
+    <TableShell tableId="product-table"
       onAdd={addRow}
       addLabel={adding ? '追加中...' : '商品を追加'}
       error={error}
@@ -740,7 +743,7 @@ export function DemandDataTable({ projectId }: { projectId: string }) {
   };
 
   return (
-    <TableShell
+    <TableShell tableId="demand-data-table"
       onAdd={addRow}
       addLabel={adding ? '追加中...' : '需要データを追加'}
       error={error}

@@ -11,6 +11,7 @@
 // - ソート: ヘッダクリックで 昇順 → 降順 → 解除（解除で元の並びに戻る）。
 //   段階はファネル順、最終接触日は日付文字列、テキストは表示値で比較。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Rocket, X } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -341,7 +342,7 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
       <Card className="bg-white border-gray-200">
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-sm">
+            <ResizableTable tableId="adoption-board" className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-gray-200 bg-gray-50">
                   <SortableTh
@@ -412,7 +413,7 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </ResizableTable>
           </div>
         </CardContent>
       </Card>

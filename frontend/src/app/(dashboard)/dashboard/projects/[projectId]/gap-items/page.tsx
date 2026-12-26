@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -430,7 +431,7 @@ export default function GapItemsPage() {
     }
   };
 
-  // GAPを起点に課題ツリー（SOLUTION）を作成して開く
+  // GAPを起点に課題ツリー（原因と打ち手）を作成して開く
   const handleCreateIssueTree = async (item: GapItem) => {
     setCreatingTreeId(item.id);
     try {
@@ -439,7 +440,7 @@ export default function GapItemsPage() {
         method: 'POST',
         headers,
         body: JSON.stringify({
-          type: 'SOLUTION',
+          pattern: 'WHY',
           name: `${item.businessArea} 課題ツリー`,
           rootQuestion: item.gapDescription || undefined,
           gapItemId: item.id,
@@ -681,7 +682,7 @@ export default function GapItemsPage() {
         <Card className="bg-white border-gray-200 overflow-hidden">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[80rem] border-collapse text-sm">
+              <ResizableTable tableId="gap-list" className="w-full min-w-[80rem] border-collapse text-sm">
                 <thead>
                   <tr className="bg-gray-50 text-left text-gray-600">
                     <SortableTh
@@ -1000,7 +1001,7 @@ export default function GapItemsPage() {
                     );
                   })}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
           </CardContent>
         </Card>

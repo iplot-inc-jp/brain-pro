@@ -8,6 +8,7 @@
  * 名前/説明/紐づき（件数）はヘッダークリックでソート（昇順 → 降順 → 解除で元の並び）。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { DataObjectDto } from '@/lib/data-objects';
@@ -187,7 +188,7 @@ export function ObjectListTable({
   }
 
   return (
-      <table className="w-full min-w-[52rem] text-sm">
+      <ResizableTable tableId="object-list-table" className="w-full min-w-[52rem] text-sm">
         <thead className="sticky top-0 z-10">
           <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600">
             <SortableTh
@@ -229,6 +230,6 @@ export function ObjectListTable({
             />
           ))}
         </tbody>
-      </table>
+      </ResizableTable>
   );
 }

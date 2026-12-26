@@ -1,5 +1,6 @@
 'use client'
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from 'react'
 import Link from 'next/link'
 import { ArrowUp, Plus, Trash2, X } from 'lucide-react'
@@ -125,7 +126,7 @@ export function EditableRows<T extends object>({
         <p className="py-2 text-sm text-gray-400">{emptyText}</p>
       ) : (
         <div className="overflow-x-auto rounded-md border border-gray-200">
-          <table className="w-full border-collapse text-sm">
+          <ResizableTable tableId="editable" className="w-full border-collapse text-sm">
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600">
                 {columns.map((c) => (
@@ -185,7 +186,7 @@ export function EditableRows<T extends object>({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </ResizableTable>
         </div>
       )}
       {canEdit && (

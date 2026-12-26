@@ -11,6 +11,7 @@
 // 結果（created / updated / skipped / errors[]）を表示し、成功時は親に取込完了を通知して
 // タスク一覧をリフレッシュさせる。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -274,7 +275,7 @@ export function BacklogImportDialog({
               </div>
               {result.errors.length > 0 && (
                 <div className="max-h-40 overflow-y-auto rounded border border-amber-200 bg-white">
-                  <table className="w-full text-xs">
+                  <ResizableTable tableId="backlog-import-dialog" className="w-full text-xs">
                     <thead>
                       <tr className="border-b border-gray-100 bg-amber-50/60 text-left text-amber-800">
                         <th className="px-2 py-1 w-16">行</th>
@@ -296,7 +297,7 @@ export function BacklogImportDialog({
                         </tr>
                       ))}
                     </tbody>
-                  </table>
+                  </ResizableTable>
                 </div>
               )}
               {(result.created > 0 || result.updated > 0) && (

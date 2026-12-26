@@ -5,6 +5,7 @@
 //           [リトライ][スキップ][原本]。
 //   ZIP（isArchive）は子ファイル（parentFileId）をぶら下げた展開可能行として表示。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -321,7 +322,7 @@ export function FileStatusTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <ResizableTable tableId="file-status-table" className="w-full text-sm">
         <thead>
           <tr className="border-b border-border text-xs text-muted-foreground">
             <th className="text-left font-medium py-2 pr-2">ファイル</th>
@@ -333,7 +334,7 @@ export function FileStatusTable({
           </tr>
         </thead>
         <tbody>{rows}</tbody>
-      </table>
+      </ResizableTable>
     </div>
   )
 }

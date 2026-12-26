@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import {
   Loader2,
@@ -148,7 +149,7 @@ function AttemptsTable({ attempts }: { attempts: JobAttempt[] }) {
   const thClass = 'font-medium border-b border-gray-200 text-left';
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-100 bg-gray-50/40">
-      <table className="w-full border-collapse text-sm">
+      <ResizableTable tableId="batch-jobs-admin-panel" className="w-full border-collapse text-sm">
         <thead>
           <tr className="bg-gray-50 text-left text-gray-600">
             <th className={`px-3 py-2 ${thClass} w-[70px]`}>試行</th>
@@ -164,7 +165,7 @@ function AttemptsTable({ attempts }: { attempts: JobAttempt[] }) {
             <AttemptRow key={a.id} attempt={a} />
           ))}
         </tbody>
-      </table>
+      </ResizableTable>
     </div>
   );
 }
@@ -190,7 +191,7 @@ function JobsTable({
   const thClass = 'font-medium border-b border-gray-200';
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">
+      <ResizableTable tableId="batch-jobs-admin-panel-2" className="w-full border-collapse text-sm">
         <thead>
           <tr className="bg-gray-50 text-left text-gray-600">
             <th className="px-3 py-2 w-[36px] border-b border-gray-200" />
@@ -328,7 +329,7 @@ function JobsTable({
             );
           })}
         </tbody>
-      </table>
+      </ResizableTable>
     </div>
   );
 }

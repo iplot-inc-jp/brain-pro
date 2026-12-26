@@ -4,6 +4,7 @@
 //   上の欄は、題名・要約・出どころをその場で絞り込む。「全文から探す」を押すと、文書の中まで探して
 //   見つかった章へのリンクを出す。
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -230,7 +231,7 @@ export default function KnowledgeDocumentsPage() {
         <Card className="border-gray-200 bg-white">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <ResizableTable tableId="knowledge-documents" className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
                     {th('題名', 'title', 'min-w-[240px]')}
@@ -276,7 +277,7 @@ export default function KnowledgeDocumentsPage() {
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
           </CardContent>
         </Card>

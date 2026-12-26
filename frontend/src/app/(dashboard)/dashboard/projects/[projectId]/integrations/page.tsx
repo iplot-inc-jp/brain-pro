@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -175,7 +176,7 @@ function SyncRunsTable({ runs }: { runs: SyncRun[] }) {
   const thClass = 'font-medium border-b border-gray-200';
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-collapse text-sm">
+      <ResizableTable tableId="integrations" className="w-full border-collapse text-sm">
         <thead>
           <tr className="bg-gray-50 text-left text-gray-600">
             <SortableTh
@@ -276,7 +277,7 @@ function SyncRunsTable({ runs }: { runs: SyncRun[] }) {
             );
           })}
         </tbody>
-      </table>
+      </ResizableTable>
     </div>
   );
 }

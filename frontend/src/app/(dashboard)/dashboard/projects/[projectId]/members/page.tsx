@@ -1,5 +1,6 @@
 'use client'
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
@@ -221,7 +222,7 @@ export default function ProjectMembersPage() {
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <ResizableTable tableId="members" className="w-full text-sm">
               <thead>
                 <tr className="border-b border-gray-200 text-left text-gray-500">
                   <th className="px-4 py-2.5 font-medium">名前 / メール</th>
@@ -285,7 +286,7 @@ export default function ProjectMembersPage() {
                   </tr>
                 )}
               </tbody>
-            </table>
+            </ResizableTable>
           </div>
         </CardContent>
       </Card>

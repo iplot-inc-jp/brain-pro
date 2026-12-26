@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -395,7 +396,7 @@ export function CruoaMatrix({
         <Card className="bg-white border-gray-200">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
+              <ResizableTable tableId="cruoa-matrix" className="w-full border-collapse text-sm">
                 <thead>
                   <tr className="border-b border-gray-200 bg-gray-50">
                     <th className="sticky left-0 z-10 bg-gray-50 px-3 py-2 text-left text-xs font-semibold text-gray-600 min-w-[180px]">
@@ -500,7 +501,7 @@ export function CruoaMatrix({
                     </tr>
                   )}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
             <div className="border-t border-gray-100 px-3 py-2 text-xs text-gray-400">
               {rows.length} 情報項目 / {cols.length} ロール列 ・ セルのチップで C/R/U/O/A を複数選択

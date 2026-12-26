@@ -10,6 +10,7 @@
  * データは既存の Table(columns.crudMappings) / Role / BusinessFlow から集計する。
  */
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo, Fragment, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -137,7 +138,7 @@ interface MatrixColumn {
 function Matrix({ corner, columns, children }: { corner: string; columns: MatrixColumn[]; children: ReactNode }) {
   return (
     <div className="h-full overflow-auto print:h-auto print:overflow-visible">
-      <table className="w-full border-separate border-spacing-0 text-sm">
+      <ResizableTable tableId="crud-matrix" className="w-full border-separate border-spacing-0 text-sm">
         <thead className="sticky top-0 z-20">
           <tr>
             <th className={cn(HEAD, 'sticky left-0 z-10 bg-gray-100 px-3 text-left')}>{corner}</th>
@@ -154,7 +155,7 @@ function Matrix({ corner, columns, children }: { corner: string; columns: Matrix
           </tr>
         </thead>
         <tbody>{children}</tbody>
-      </table>
+      </ResizableTable>
     </div>
   );
 }

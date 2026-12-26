@@ -1,5 +1,6 @@
 'use client';
 
+import { ResizableTable } from '@/components/ui/resizable-table';
 import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -153,7 +154,7 @@ function ParetoTool({ projectId }: { projectId: string }) {
           <>
             {/* 入力 */}
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <ResizableTable tableId="gap-analysis" className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-gray-50 text-left text-gray-600">
                     <th className="px-3 py-2 font-medium border-b border-gray-200">
@@ -207,7 +208,7 @@ function ParetoTool({ projectId }: { projectId: string }) {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
 
             {/* パレート判定 */}
@@ -231,7 +232,7 @@ function ParetoTool({ projectId }: { projectId: string }) {
             {/* ランク結果 */}
             {ranked.n > 0 && (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm border-collapse">
+                <ResizableTable tableId="gap-analysis-2" className="w-full text-sm border-collapse">
                   <thead>
                     <tr className="bg-gray-50 text-left text-gray-600">
                       <th className="px-3 py-2 font-medium border-b border-gray-200">
@@ -308,7 +309,7 @@ function ParetoTool({ projectId }: { projectId: string }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </ResizableTable>
               </div>
             )}
           </>
@@ -395,7 +396,7 @@ function SensitivityTool({ projectId }: { projectId: string }) {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <ResizableTable tableId="gap-analysis-3" className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-gray-50 text-left text-gray-600">
                     <th className="px-3 py-2 font-medium border-b border-gray-200">
@@ -475,7 +476,7 @@ function SensitivityTool({ projectId }: { projectId: string }) {
                     );
                   })}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
 
             <p className="text-xs text-gray-400">
@@ -484,7 +485,7 @@ function SensitivityTool({ projectId }: { projectId: string }) {
 
             {scored.active.length > 0 && (
               <div className="overflow-x-auto">
-                <table className="w-full text-sm border-collapse">
+                <ResizableTable tableId="gap-analysis-4" className="w-full text-sm border-collapse">
                   <thead>
                     <tr className="bg-gray-50 text-left text-gray-600">
                       <th className="px-3 py-2 font-medium border-b border-gray-200">
@@ -540,7 +541,7 @@ function SensitivityTool({ projectId }: { projectId: string }) {
                       </tr>
                     ))}
                   </tbody>
-                </table>
+                </ResizableTable>
               </div>
             )}
 
@@ -636,7 +637,7 @@ function GapAnalysisTool({ projectId }: { projectId: string }) {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <ResizableTable tableId="gap-analysis-5" className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-gray-50 text-left text-gray-600">
                     <th className="px-2 py-2 font-medium border-b border-gray-200">
@@ -746,7 +747,7 @@ function GapAnalysisTool({ projectId }: { projectId: string }) {
                     );
                   })}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
 
             {computed.length > 0 && (
@@ -860,7 +861,7 @@ function LeakFunnelTool({ projectId }: { projectId: string }) {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <table className="w-full text-sm border-collapse">
+              <ResizableTable tableId="gap-analysis-6" className="w-full text-sm border-collapse">
                 <thead>
                   <tr className="bg-gray-50 text-left text-gray-600">
                     <th className="px-3 py-2 font-medium border-b border-gray-200">
@@ -946,7 +947,7 @@ function LeakFunnelTool({ projectId }: { projectId: string }) {
                     );
                   })}
                 </tbody>
-              </table>
+              </ResizableTable>
             </div>
 
             {computed.withYield.length > 0 && (
