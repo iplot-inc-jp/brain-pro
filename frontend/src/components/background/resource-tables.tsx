@@ -66,7 +66,7 @@ export function ResourceTables({
           {gaps
             ? linked(row).map((gap) => (
                 <span key={gap.id} title={nameOf(gap)} className="max-w-full truncate rounded bg-amber-100 px-1.5 text-amber-900">
-                  {gap.businessArea}
+                  {nameOf(gap)}
                 </span>
               ))
             : linksOf(row).length > 0 && `${linksOf(row).length}件`}

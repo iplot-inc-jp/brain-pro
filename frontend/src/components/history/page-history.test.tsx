@@ -90,6 +90,25 @@ describe('⌘Z', () => {
     await waitFor(() => expect(calls).toHaveLength(1));
   });
 
+  it('ページの中の部品も読み直し方を伝えているときは、ページの分も部品の分も読み直す', async () => {
+    const page = vi.fn(async () => {});
+    const part = vi.fn(async () => {});
+    function Part() {
+      usePageHistory({ refresh: part });
+      return null;
+    }
+    function Whole() {
+      usePageHistory({ refresh: page });
+      return <Page><Part /></Page>;
+    }
+    show(<Whole />);
+    key(document.body);
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(page).toHaveBeenCalledTimes(1);
+    expect(part).toHaveBeenCalledTimes(1);
+    expect(opened).toBe(1);
+  });
+
   it('表のマス目では、選んでいるだけなら画面の操作を戻し、同じマスに戻る', async () => {
     const refresh = vi.fn(async () => {});
     function Sheet() {

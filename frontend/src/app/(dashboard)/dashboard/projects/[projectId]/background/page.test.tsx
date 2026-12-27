@@ -163,6 +163,13 @@ describe('背景・目的ページ', () => {
     expect(resourceCell('人', 1, 4)).toHaveTextContent('体制');
   });
 
+  it('つないだGAPは、業務・項目が同じでも、差の文で見分けられる', async () => {
+    saved = applyCharterPatch(null, { details: { resources: { people: { rows: [{ id: 'r1', asis: '3人', gap: '2人たりない' }] } } } });
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'GAP一覧に足してつなぐ' }));
+    await waitFor(() => expect(resourceCell('人', 1, 4)).toHaveTextContent('人：2人たりない'));
+  });
+
   const criteria = () => screen.getByRole('grid', { name: '成功基準の表' });
   const cellIn = (row: number, col: number) =>
     within(within(criteria()).getAllByRole('row')[row]).getAllByRole('gridcell')[col];

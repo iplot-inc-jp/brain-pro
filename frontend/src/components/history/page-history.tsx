@@ -135,8 +135,9 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
           if (action.type !== 'go-to') toast({ title: action.type === 'undo' ? '戻せる操作はありません' : 'やり直せる操作はありません' });
           return state;
         }
-        const refresh = own.current.map((page) => page.refresh).filter(Boolean).at(-1);
-        if (refresh) await refresh();
+        // ページと、その中の部品が、それぞれ読み直し方を伝えていることがある
+        const refreshes = own.current.flatMap((page) => page.refresh ?? []);
+        if (refreshes.length > 0) await Promise.all(refreshes.map((refresh) => refresh()));
         else {
           keepScroll();
           setOpening((n) => n + 1);
