@@ -2,16 +2,15 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
-import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { PickDialog } from '@/components/ui/pick-field';
 import { ResizableTable } from '@/components/ui/resizable-table';
-import { SortableTh } from '@/components/ui/sortable-th';
 import { useReadOnly } from '@/components/read-only-context';
 import { parseTsv, toTsv } from '@/lib/sheet';
-import type { TableSortDir } from '@/lib/use-table-sort';
 import { cn } from '@/lib/utils';
-import { picksValue, readText, textOf, type SheetChange, type SheetColumn, type SheetRow } from './sheet-columns';
-import { CONTROLS, headClass, SheetTableRow, type SheetRowEvents } from './sheet-row';
+import { frozenCount, picksValue, readText, textOf, type SheetChange, type SheetColumn, type SheetRow } from './sheet-columns';
+import { SheetHead, useFrozenColumns, type SheetSort } from './sheet-head';
+import { commandKey, SheetMenu, type SheetMenuItem } from './sheet-menu';
+import { CONTROLS, SheetTableRow, type SheetRowEvents } from './sheet-row';
 
 export type { SheetChange, SheetColumn, SheetRow } from './sheet-columns';
 
@@ -30,6 +29,12 @@ const MAX_NOTICES = 5;
 
 const newIds = (count: number) => Array.from({ length: Math.max(0, count) }, () => crypto.randomUUID());
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const starters = new Map<string, () => void>();
+/** その表の、最初の空いている行を選んで見せる。書くまでは何も保存しない。ページの「追加」ボタンから呼ぶ。 */
+export function startNewRow(tableId: string): void {
+  starters.get(tableId)?.();
+}
+
 const emptyLike = (value: unknown) => (Array.isArray(value) ? [] : '');
 
 export interface SheetTableProps {
@@ -44,12 +49,12 @@ export interface SheetTableProps {
   tableId?: string;
   /** 表の上に題名を出さない（ページの見出しで分かるとき） */
   hideTitle?: boolean;
-  /** 使い方の1行を出さない（同じページに表がいくつも並ぶとき） */
+  /** 1行も無いときの、使い方の1行を出さない（同じページに表がいくつも並ぶとき） */
   hideHint?: boolean;
   /** これより狭いときは、表の中で横に動かす（例: '80rem'） */
   minWidth?: string;
-  /** 見出しを押したときの並べ替え（useTableSort の値） */
-  sort?: { current: string | null; dir: TableSortDir; onToggle: (key: string) => void };
+  /** 見出しの右の印での並べ替え（useTableSort の値） */
+  sort?: SheetSort;
   /**
    * 並べ替えや絞り込みを表す文字。変わったときだけ、rows の順に並べ直す。
    * 変わらない間は、値を直しても行は動かない。
@@ -74,7 +79,8 @@ export interface SheetTableProps {
  * Excel のように使える表。
  *
  *  - セルを選んで打つと書き換わる。矢印・Tab・Enter で動き、範囲のコピーと貼り付け、
- *    Delete が使える。下にはいつも空いている行がある。元に戻す（Ctrl / ⌘ + Z）は、画面の「戻す」に任せる。
+ *    Delete、右下の四角での続きの入力、右クリックのメニューが使える。見出しと左の列は、送っても残る。
+ *   下にはいつも空いている行がある。元に戻す（Ctrl / ⌘ + Z）は、画面の「戻す」に任せる。
  *  - 選んでいるセルには、見えない入力欄を置いて文字を待つ。日本語の変換を、
  *    打ち始めの1文字目から受け取るため。
  *  - 保存は呼び出し側に任せる。1回の操作（貼り付けなど）を、まとめて1回で渡す。
@@ -110,6 +116,12 @@ export function SheetTable({
   // 選ぶ画面を開いている間は、始めに入れておく検索の言葉。閉じていれば null。
   const [picking, setPicking] = useState<string | null>(null);
   const [notices, setNotices] = useState<string[]>([]);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  /** 四角を引いている先の行 */
+  const [fillTo, setFillTo] = useState<number | null>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  /** いま引いているもの。押したままよそへ出て離しても終わる */
+  const dragging = useRef<'cell' | 'row' | 'column' | 'fill' | null>(null);
   const draftRef = useRef<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const movedByKey = useRef(false);
@@ -137,6 +149,18 @@ export function SheetTable({
     if (canAdd && trailing < MIN_BLANK) setBlanks((now) => [...now, ...newIds(MIN_BLANK - trailing)]);
   }, [canAdd, trailing]);
 
+  const hasTable = canEdit || shown.length > 0;
+  const frozen = frozenCount(columns);
+  useFrozenColumns(boxRef, frozen, hasTable);
+
+  useEffect(() => {
+    const start = () => events.current?.startNew();
+    starters.set(tableId, start);
+    return () => {
+      if (starters.get(tableId) === start) starters.delete(tableId);
+    };
+  }, [tableId]);
+
   // 行が減って、選んでいた場所が無くなったとき。
   const sel = selection && selection.row < shown.length ? selection : null;
   const active = sel ?? { row: 0, col: 0 };
@@ -146,10 +170,12 @@ export function SheetTable({
     const el = inputRef.current;
     if (!el) return;
     el.focus({ preventScroll: true });
-    if (movedByKey.current) el.closest('td')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    // 範囲を広げたときは、広げた先の角を見せる。
+    const corner = el.closest('tbody')?.querySelector(`[data-row="${sel.toRow}"]`)?.children[sel.toCol + 1];
+    if (movedByKey.current) corner?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     movedByKey.current = false;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sel?.row, sel?.col, sel === null, picking]);
+  }, [selection, sel === null, picking]);
 
   useLayoutEffect(() => {
     // 直し始めたら、文章の終わりから書けるようにする。
@@ -175,13 +201,16 @@ export function SheetTable({
     if (effective.length > 0) onChange(effective);
   };
 
-  /** 書いた・貼り付けた文字を入れる。入れられなかったマスは、そのままにして知らせる。 */
-  const write = (cells: { row: SheetRow; r: number; column: SheetColumn; text: string }[], problems: string[] = []) => {
+  /**
+   * 書いた・貼り付けた文字を入れる。入れられなかったマスは、そのままにして知らせる。
+   * from を渡すと、その行の値をそのまま写す（同じ名前の候補がいくつあっても、迷わない）。
+   */
+  const write = (cells: { row: SheetRow; r: number; column: SheetColumn; text: string; from?: SheetRow }[], problems: string[] = []) => {
     const changes = new Map<string, SheetChange>();
     const locked = new Set<string>();
-    for (const { row, r, column, text } of cells) {
+    for (const { row, r, column, text, from } of cells) {
       if (column.readOnly && text && text !== textOf(row, column)) locked.add(column.label);
-      const read = readText(row, column, text);
+      const read = from && text && !column.custom ? { cells: { [column.key]: from[column.key] } } : readText(row, column, text);
       if ('problem' in read) problems.push(`${r + 1}行目の${column.label}：${read.problem}`);
       else changes.set(row.id, { ...changes.get(row.id), ...read.cells, id: row.id });
     }
@@ -197,11 +226,16 @@ export function SheetTable({
     write([{ row: shown[active.row], r: active.row, column: columns[active.col], text: text.trim() }]);
   };
 
-  const remove = (row: SheetRow, label: string) => {
-    if (!isBlank(row) && !window.confirm(confirmDelete?.(row) ?? `${title}の${label}を削除しますか？`)) return;
+  const remove = (targets: readonly SheetRow[], label: string) => {
+    const written = targets.filter((row) => !isBlank(row));
+    const question =
+      targets.length > 1 ? `選んだ${targets.length}行を削除しますか？` : (confirmDelete?.(targets[0]) ?? `${title}の${label}を削除しますか？`);
+    if (written.length > 0 && !window.confirm(question)) return;
+    const ids = targets.map((row) => row.id);
     setSelection(null);
-    setBlanks((now) => now.filter((id) => id !== row.id));
-    if (saved.has(row.id)) onDelete?.([row.id]);
+    setBlanks((now) => now.filter((id) => !ids.includes(id)));
+    const known = ids.filter((id) => saved.has(id));
+    if (known.length > 0) onDelete?.(known);
   };
 
   // ---- 選ぶ・動く ----------------------------------------------------------------
@@ -242,6 +276,27 @@ export function SheetTable({
     return true;
   };
 
+  /** 書いてあるいちばん下の行 */
+  const lastWritten = Math.max(0, shown.length - trailing - 1);
+  /** キーで動く。more なら、いまの場所を残して範囲を広げる。 */
+  const goTo = (row: number, col: number, more: boolean) => {
+    movedByKey.current = true;
+    if (more && sel) extend(row, col);
+    else select(row, col);
+  };
+  /** Ctrl（⌘）+ 矢印。続けて書いてある所の端か、次に書いてある所まで進む。 */
+  const jump = (row: number, col: number, down: number, right: number): [number, number] => {
+    const inside = (r: number, c: number) => r >= 0 && r < shown.length && c >= 0 && c < columns.length;
+    const filled = (r: number, c: number) => inside(r, c) && !!textOf(shown[r], columns[c]).trim();
+    const along = filled(row, col) && filled(row + down, col + right);
+    let [r, c] = [row, col];
+    while (inside(r + down, c + right) && !(along && !filled(r + down, c + right))) {
+      [r, c] = [r + down, c + right];
+      if (!along && filled(r, c)) break;
+    }
+    return [r, c];
+  };
+
   const range = sel && {
     top: Math.min(sel.row, clampRow(sel.toRow)),
     bottom: Math.max(sel.row, clampRow(sel.toRow)),
@@ -253,6 +308,29 @@ export function SheetTable({
   const selectedColumns = range ? columns.slice(range.left, range.right + 1) : [];
   const fill = (text: string) =>
     write(selectedRows.flatMap((row, i) => selectedColumns.map((column) => ({ row, r: (range?.top ?? 0) + i, column, text }))));
+
+  const drag = (kind: NonNullable<typeof dragging.current>) => {
+    dragging.current = kind;
+    const end = () => {
+      if (dragging.current === 'fill') events.current?.drop();
+      dragging.current = null;
+    };
+    window.addEventListener('mouseup', end, { once: true });
+  };
+  const dropFill = () => {
+    setFillTo(null);
+    if (fillTo === null || !range) return;
+    const height = range.bottom - range.top + 1;
+    write(
+      shown.slice(range.bottom + 1, fillTo + 1).flatMap((row, i) => {
+        const from = shown[range.top + (i % height)];
+        return selectedColumns
+          .filter((column) => !column.readOnly)
+          .map((column) => ({ row, r: range.bottom + 1 + i, column, text: textOf(from, column), from }));
+      }),
+    );
+    setSelection({ row: range.top, col: range.left, toRow: fillTo, toCol: range.right });
+  };
 
   // ---- 入力 ---------------------------------------------------------------------
 
@@ -282,8 +360,13 @@ export function SheetTable({
 
     const arrow = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
     if (arrow) {
-      if (e.shiftKey && sel) extend(clampRow(sel.toRow + arrow[0]), clampCol(sel.toCol + arrow[1]));
-      else move(arrow[0], arrow[1]);
+      const [row, col] = e.shiftKey && sel ? [sel.toRow, sel.toCol] : [active.row, active.col];
+      if (command) goTo(...jump(row, col, arrow[0], arrow[1]), e.shiftKey);
+      else goTo(clampRow(row + arrow[0]), clampCol(col + arrow[1]), e.shiftKey);
+    } else if (e.key === 'Home') {
+      goTo(command ? 0 : e.shiftKey && sel ? sel.toRow : active.row, 0, e.shiftKey);
+    } else if (e.key === 'End') {
+      goTo(command ? lastWritten : e.shiftKey && sel ? sel.toRow : active.row, columns.length - 1, e.shiftKey);
     } else if (e.key === 'Tab') {
       if (!tab(e.shiftKey ? -1 : 1)) return;
     } else if (e.key === 'Enter') {
@@ -308,20 +391,17 @@ export function SheetTable({
     else setDraft(text);
   };
 
+  const copied = () => toTsv(selectedRows.map((row) => selectedColumns.map((column) => textOf(row, column))));
   const onCopy = (e: React.ClipboardEvent, cut: boolean) => {
     if (draft !== null) return;
     e.preventDefault();
-    e.clipboardData.setData(
-      'text/plain',
-      toTsv(selectedRows.map((row) => selectedColumns.map((column) => textOf(row, column)))),
-    );
+    e.clipboardData.setData('text/plain', copied());
     if (cut) fill('');
   };
 
-  const onPaste = (e: React.ClipboardEvent) => {
-    if (draft !== null || !range) return;
-    e.preventDefault();
-    let table = parseTsv(e.clipboardData.getData('text/plain'));
+  const pasteText = (text: string) => {
+    if (!range) return;
+    let table = parseTsv(text);
     if (table.length === 1 && table[0].length === 1 && isMany) {
       fill(table[0][0].trim());
       return;
@@ -349,9 +429,43 @@ export function SheetTable({
     });
   };
 
+  const onPaste = (e: React.ClipboardEvent) => {
+    if (draft !== null || !range) return;
+    e.preventDefault();
+    pasteText(e.clipboardData.getData('text/plain'));
+  };
+
+  // ---- 右クリックのメニュー -------------------------------------------------------
+
+  const startNew = () => {
+    if (canAdd) goTo(shown.length - trailing, 0, false);
+  };
+  const byKeys = (what: string, letter: string) => () => setNotices([`${what}は、マスを選んで ${commandKey(letter)} を押してください`]);
+  const menuItems = (): SheetMenuItem[][] => [
+    [
+      { label: 'コピー', keys: commandKey('C'), onSelect: () => void navigator.clipboard.writeText(copied()).catch(byKeys('コピー', 'C')) },
+      {
+        label: '貼り付け',
+        keys: commandKey('V'),
+        onSelect: () => void navigator.clipboard.readText().then((text) => events.current?.pasteText(text), byKeys('貼り付け', 'V')),
+      },
+      { label: '中身を消す', keys: 'Delete', onSelect: () => fill('') },
+    ],
+    canAdd
+      ? [
+          { label: '新しい行を書く（いちばん下）', onSelect: startNew },
+          {
+            label: selectedRows.length > 1 ? `選んだ${selectedRows.length}行を消す` : 'この行を消す',
+            danger: true,
+            onSelect: () => remove(selectedRows, `${(range?.top ?? 0) + 1}行目`),
+          },
+        ]
+      : [],
+  ];
+
   // ---- 見た目 --------------------------------------------------------------------
 
-  if (!canEdit && shown.length === 0) {
+  if (!hasTable) {
     return (
       <section aria-label={title} className="space-y-2">
         {!hideTitle && <h3 className="text-xs font-semibold text-gray-700">{title}</h3>}
@@ -361,17 +475,48 @@ export function SheetTable({
   }
 
   events.current = {
-    selectRow: (r) => {
+    selectRow: (r, more) => {
       commit();
       setPicking(null);
-      setSelection({ row: r, col: 0, toRow: r, toCol: columns.length - 1 });
+      drag('row');
+      setSelection({ row: more && sel ? sel.row : r, col: 0, toRow: r, toCol: columns.length - 1 });
     },
+    selectColumn: (c, more) => {
+      commit();
+      setPicking(null);
+      drag('column');
+      setSelection({ row: 0, col: more && sel ? sel.col : c, toRow: lastWritten, toCol: c });
+    },
+    dragRow: (r) => {
+      if (dragging.current === 'row') extend(r, columns.length - 1);
+    },
+    dragColumn: (c) => {
+      if (dragging.current === 'column') extend(lastWritten, c);
+    },
+    grab: () => drag('fill'),
+    drop: dropFill,
+    menu: (r, c, e) => {
+      // リンクの上と、指で押したときは、ブラウザのメニューのまま。
+      if (!canEdit || touch.current || (e.target as Element).closest('a')) return;
+      e.preventDefault();
+      const chosen = range && r >= range.top && r <= range.bottom && (c === null ? range.left === 0 && range.right === columns.length - 1 : c >= range.left && c <= range.right);
+      if (!chosen) {
+        select(r, c ?? 0);
+        if (c === null) setSelection({ row: r, col: 0, toRow: r, toCol: columns.length - 1 });
+      }
+      setMenu({ x: e.clientX, y: e.clientY });
+    },
+    pasteText,
+    startNew,
     touch: (byTouch) => {
       touch.current = byTouch;
     },
     press: (r, c, e) => {
       // 隠した入力欄から、フォーカスを外さない。
       e.preventDefault();
+      // Mac の Ctrl + クリックは右クリック。選んである範囲を崩さない。
+      if (e.ctrlKey && range && r >= range.top && r <= range.bottom && c >= range.left && c <= range.right) return;
+      drag('cell');
       if (e.shiftKey && sel) {
         extend(r, c);
         return;
@@ -380,7 +525,10 @@ export function SheetTable({
       if (touch.current && !(e.target as Element).closest(CONTROLS)) edit(r, c);
     },
     drag: (r, c) => {
-      if (sel && draft === null && picking === null) extend(r, c);
+      if (dragging.current === 'fill') setFillTo(range && r > range.bottom ? r : null);
+      else if (dragging.current === 'row') extend(r, columns.length - 1);
+      else if (dragging.current === 'column') extend(lastWritten, c);
+      else if (dragging.current && sel && draft === null && picking === null) extend(r, c);
     },
     edit,
     focus: (r, c) => {
@@ -394,11 +542,13 @@ export function SheetTable({
     copy: onCopy,
     paste: onPaste,
     pick: () => setPicking(''),
-    remove,
+    remove: (row, label) => remove([row], label),
   };
   const target = picking !== null && sel ? { row: shown[sel.row], column: columns[sel.col], label: `${sel.row + 1}行目の${columns[sel.col].label}` } : null;
   const pickedChoice = target?.column.choice;
   const hasActions = canAdd || (canEdit && !!rowActions);
+  const hint = canEdit && !hideHint && rows.length === 0;
+  const canFill = !!range && draft === null && picking === null && fillTo === null && range.bottom < shown.length - 1 && selectedColumns.some((column) => !column.readOnly);
 
   return (
     <section
@@ -408,13 +558,13 @@ export function SheetTable({
         commit();
         if (e.currentTarget.contains(e.relatedTarget)) return;
         // 別のアプリ（Excel など）へ移っただけなら、戻ったときのために場所を覚えておく。
-        if (picking === null && document.activeElement !== e.target) setSelection(null);
+        if (picking === null && !menu && document.activeElement !== e.target) setSelection(null);
       }}
     >
-      {(!hideTitle || (canEdit && !hideHint) || note) && (
+      {(!hideTitle || hint || note) && (
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           {!hideTitle && <h3 className="text-xs font-semibold text-gray-700">{title}</h3>}
-          {canEdit && !hideHint && (
+          {hint && (
             <p className="hidden text-xs text-gray-500 md:block">
               セルを選んで打つと書き換わります。Excel からまとめて貼り付けできます。
             </p>
@@ -439,12 +589,13 @@ export function SheetTable({
         </div>
       )}
       {emptyText && rows.length === 0 && <p className="text-sm text-gray-500">{emptyText}</p>}
-      <div className="overflow-x-auto [container-type:inline-size]">
+      {/* 見出しと左の列を残すため、長い表は箱の中で送る。高さは、画面の上に残る帯（3rem）の下に収まるまで */}
+      <div ref={boxRef} className="max-h-[calc(100dvh-5rem)] overflow-auto [container-type:inline-size]">
         <ResizableTable
           tableId={tableId}
           role="grid"
           aria-label={title}
-          className={cn('w-full table-fixed border-collapse bg-white', !minWidth && 'min-w-[52rem]')}
+          className={cn('w-full table-fixed border-separate border-spacing-0 border-l border-t border-gray-300 bg-white', !minWidth && 'min-w-[52rem]')}
           style={minWidth ? { minWidth } : undefined}
         >
           <colgroup>
@@ -454,29 +605,21 @@ export function SheetTable({
             ))}
             {hasActions && <col className={rowActions ? 'w-20' : 'w-9'} />}
           </colgroup>
-          <thead>
-            <tr>
-              <td className={headClass} />
-              {columns.map((column, c) => {
-                const className = cn(headClass, 'px-2 py-1.5 text-left', range && c >= range.left && c <= range.right && 'bg-blue-100 text-gray-800');
-                const help = column.help && <HelpTooltip text={column.help} />;
-                return sort && column.sortable ? (
-                  <SortableTh key={column.key} label={column.label} sortKey={column.key} current={sort.current} dir={sort.dir} onToggle={sort.onToggle} className={className}>
-                    {help}
-                  </SortableTh>
-                ) : (
-                  <th key={column.key} scope="col" className={className}>
-                    {help ? <span className="inline-flex items-center gap-1">{column.label}{help}</span> : column.label}
-                  </th>
-                );
-              })}
-              {hasActions && <td className={cn(headClass, rowActions && 'px-1 text-center')}>{rowActions ? '操作' : null}</td>}
-            </tr>
-          </thead>
+          <SheetHead
+            columns={columns}
+            sort={sort}
+            canEdit={canEdit}
+            from={range ? range.left : -1}
+            to={range ? range.right : -1}
+            frozen={frozen}
+            actions={hasActions ? (rowActions ? 'wide' : 'icon') : undefined}
+            on={events}
+          />
           <tbody>
             {shown.map((row, r) => {
               const here = canEdit && r === active.row;
               const inRange = !!range && r >= range.top && r <= range.bottom;
+              const isFilling = !!range && fillTo !== null && r > range.bottom && r <= fillTo;
               const isSaved = saved.has(row.id);
               return (
                 <SheetTableRow
@@ -491,9 +634,14 @@ export function SheetTable({
                   selected={here && !!sel}
                   draft={here ? draft : null}
                   picking={here && picking !== null}
-                  from={inRange ? range.left : -1}
-                  to={inRange ? range.right : -1}
+                  from={inRange || isFilling ? range.left : -1}
+                  to={inRange || isFilling ? range.right : -1}
                   many={isMany}
+                  first={inRange && r === range.top}
+                  last={inRange && r === range.bottom}
+                  filling={isFilling}
+                  handle={canFill && r === range?.bottom}
+                  frozen={frozen}
                   className={isSaved ? rowClass?.(row) : undefined}
                   canDelete={canAdd}
                   actions={rowActions}
@@ -507,6 +655,15 @@ export function SheetTable({
           </tbody>
         </ResizableTable>
       </div>
+      {menu && (
+        <SheetMenu
+          key={`${menu.x}:${menu.y}`}
+          at={menu}
+          groups={menuItems()}
+          onClose={() => setMenu(null)}
+          onReturn={() => inputRef.current?.focus({ preventScroll: true })}
+        />
+      )}
       {target?.column.custom?.editor({
         row: target.row,
         label: target.label,

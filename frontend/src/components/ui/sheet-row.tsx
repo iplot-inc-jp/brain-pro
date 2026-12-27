@@ -7,13 +7,28 @@ import { picksValue, textOf, type SheetColumn, type SheetRow } from './sheet-col
 
 /** マスの中に置いた、押せるもの */
 export const CONTROLS = 'a,button,input';
-const box = 'px-2 py-1.5 text-sm leading-[1.375rem] text-gray-800 whitespace-pre-wrap break-words';
-const line = 'border border-gray-300';
+const box = 'px-1.5 py-1 text-sm leading-5 text-gray-800 whitespace-pre-wrap break-words';
+/** 線は右と下だけに引く。左と上は表が持つ（固定した列と見出しに、線も付いてくるようにするため） */
+const line = 'border-b border-r border-gray-300';
+/** 左に残す列の置き方。位置は useFrozenColumns が決める */
+export const FIXED = ['left-[var(--sheet-left-0)]', 'left-[var(--sheet-left-1)]'];
+const BLUE = '#2563eb';
 export const headClass = `${line} bg-gray-100 text-xs font-medium text-gray-600`;
 
 /** マスの中で起きたことを、表に伝える。 */
 export interface SheetRowEvents {
-  selectRow: (r: number) => void;
+  /** more は、いまの範囲を広げるとき（Shift） */
+  selectRow: (r: number, more: boolean) => void;
+  selectColumn: (c: number, more: boolean) => void;
+  dragRow: (r: number) => void;
+  dragColumn: (c: number) => void;
+  /** 右下の四角をつかむ・離す */
+  grab: () => void;
+  drop: () => void;
+  /** 右クリック。c が null なら行番号の上 */
+  menu: (r: number, c: number | null, e: MouseEvent) => void;
+  pasteText: (text: string) => void;
+  startNew: () => void;
   touch: (byTouch: boolean) => void;
   press: (r: number, c: number, e: MouseEvent) => void;
   drag: (r: number, c: number) => void;
@@ -47,6 +62,15 @@ interface Props {
   from: number;
   to: number;
   many: boolean;
+  /** 範囲のいちばん上・いちばん下の行か */
+  first: boolean;
+  last: boolean;
+  /** 値を続けて入れる先（四角を引いている間） */
+  filling: boolean;
+  /** 範囲の右下に、引くための四角を出す */
+  handle: boolean;
+  /** 左に残す列の数 */
+  frozen: number;
   className?: string;
   canDelete: boolean;
   actions?: (row: SheetRow) => ReactNode;
@@ -58,25 +82,30 @@ interface Props {
 
 /** 表の1行。選ぶ場所が変わっても、関係のない行は描き直さない。 */
 export const SheetTableRow = memo(function SheetTableRow({
-  row, r, columns, canEdit, saved, showExample, active, selected, draft, picking, from, to, many, className, canDelete, actions, detail, cellId, inputRef, on,
+  row, r, columns, canEdit, saved, showExample, active, selected, draft, picking, from, to, many, first, last, filling, handle, frozen, className, canDelete, actions, detail, cellId, inputRef, on,
 }: Props) {
   const rowLabel = `${r + 1}行目`;
   const hasActions = canDelete || (canEdit && !!actions);
   return (
     <>
-      <tr className={cn('group', className)}>
+      <tr data-row={r} className={cn('group', className)}>
         <th
           scope="row"
           onMouseDown={(e) => {
             if (!canEdit) return;
             e.preventDefault();
-            on.current?.selectRow(r);
+            if (e.button === 0) on.current?.selectRow(r, e.shiftKey);
           }}
+          onMouseEnter={(e) => {
+            if (e.buttons === 1) on.current?.dragRow(r);
+          }}
+          onContextMenu={(e) => on.current?.menu(r, null, e)}
           className={cn(
             headClass,
-            'select-none py-1.5 text-center align-top font-normal tabular-nums leading-[1.375rem]',
-            canEdit && 'cursor-pointer',
-            from >= 0 && 'bg-blue-100 text-gray-800',
+            // 行の左の色の線は、残る行番号のほうに引く
+            'sticky left-0 z-[11] select-none py-1 text-center align-top font-normal tabular-nums leading-5 [border-left:inherit]',
+            canEdit && 'cursor-pointer hover:bg-blue-100',
+            from >= 0 && !filling && 'bg-blue-100 text-gray-800',
           )}
         >
           {r + 1}
@@ -85,7 +114,15 @@ export const SheetTableRow = memo(function SheetTableRow({
           const label = `${rowLabel}の${column.label}`;
           const isActive = canEdit && c === active;
           const editing = isActive && draft !== null;
-          const inRange = c >= from && c <= to;
+          const target = c >= from && c <= to;
+          const inRange = target && !filling;
+          const isCurrent = isActive && selected;
+          const edges = inRange && many && [
+            first && `inset 0 1px 0 0 ${BLUE}`,
+            last && `inset 0 -1px 0 0 ${BLUE}`,
+            c === from && `inset 1px 0 0 0 ${BLUE}`,
+            c === to && `inset -1px 0 0 0 ${BLUE}`,
+          ];
           const picks = picksValue(column);
           const content = () => {
             if (editing) return `${draft} `;
@@ -103,7 +140,10 @@ export const SheetTableRow = memo(function SheetTableRow({
               aria-readonly={canEdit && column.readOnly ? true : undefined}
               onPointerDown={(e) => on.current?.touch(e.pointerType === 'touch')}
               onMouseDown={(e) => {
-                if (canEdit && !editing && e.button === 0) on.current?.press(r, c, e);
+                if (!canEdit || editing) return;
+                if (e.button === 0) on.current?.press(r, c, e);
+                // 右クリックでも、隠した入力欄からフォーカスを外さない
+                else if (e.button === 2) e.preventDefault();
               }}
               onMouseEnter={(e) => {
                 if (e.buttons === 1) on.current?.drag(r, c);
@@ -111,16 +151,21 @@ export const SheetTableRow = memo(function SheetTableRow({
               onDoubleClick={(e) => {
                 if (canEdit && !(e.target as Element).closest(CONTROLS)) on.current?.edit(r, c);
               }}
+              onContextMenu={(e) => {
+                if (!editing) on.current?.menu(r, c, e);
+              }}
+              style={isCurrent || edges ? { boxShadow: isCurrent ? `inset 0 0 0 2px ${BLUE}` : (edges || []).filter(Boolean).join(', ') } : undefined}
               className={cn(
                 line,
-                'relative scroll-mb-4 scroll-ml-10 scroll-mt-24 p-0 align-top',
+                'scroll-mb-6 scroll-ml-[var(--sheet-fixed,2.5rem)] scroll-mt-24 p-0 align-top',
+                c < frozen ? ['z-10 bg-white [position:var(--sheet-fix,relative)]', FIXED[c]] : 'relative',
                 column.className,
                 canEdit && !editing && 'cursor-cell select-none',
                 many && inRange && 'bg-blue-50',
-                isActive && selected && 'shadow-[inset_0_0_0_2px_hsl(var(--primary))]',
+                target && filling && 'bg-gray-200',
               )}
             >
-              <div id={isActive ? cellId : undefined} className={cn(box, 'min-h-[2.125rem]', canEdit && picks && 'pr-8', editing && 'invisible')}>
+              <div id={isActive ? cellId : undefined} className={cn(box, 'min-h-[2.125rem] md:min-h-7', canEdit && picks && 'pr-8', editing && 'invisible')}>
                 {content()}
               </div>
               {isActive && (
@@ -139,12 +184,12 @@ export const SheetTableRow = memo(function SheetTableRow({
                   onPaste={(e) => on.current?.paste(e)}
                   className={cn(
                     box,
-                    'absolute inset-0.5 h-[calc(100%-0.25rem)] w-[calc(100%-0.25rem)] resize-none overflow-hidden bg-white px-1.5 py-1 outline-none',
+                    'absolute inset-0.5 h-[calc(100%-0.25rem)] w-[calc(100%-0.25rem)] resize-none overflow-hidden bg-white px-1 py-0.5 outline-none',
                     !editing && 'pointer-events-none opacity-0',
                   )}
                 />
               )}
-              {isActive && selected && picks && !picking && (
+              {isCurrent && picks && !picking && (
                 <button
                   type="button"
                   tabIndex={-1}
@@ -154,10 +199,25 @@ export const SheetTableRow = memo(function SheetTableRow({
                     e.stopPropagation();
                   }}
                   onClick={() => on.current?.pick()}
-                  className="absolute right-1 top-1 rounded border border-gray-300 bg-white p-0.5 text-gray-600 hover:border-primary hover:text-primary"
+                  className="absolute right-1.5 top-1 rounded border border-gray-300 bg-white p-0.5 text-gray-600 hover:border-blue-600 hover:text-blue-600"
                 >
-                  <ChevronDown className="h-4 w-4" />
+                  <ChevronDown className="h-3.5 w-3.5" />
                 </button>
+              )}
+              {handle && c === to && (
+                <span
+                  data-fill
+                  title="下へ引くと、同じ値を続けて入れます"
+                  // 列の幅を変える操作（表の線をつかむ）に、横取りされないようにする
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (e.button === 0) on.current?.grab();
+                  }}
+                  className="absolute bottom-0 right-0 h-2 w-2 !cursor-crosshair border-l border-t border-white bg-blue-600 [@media(pointer:coarse)]:hidden"
+                />
               )}
             </td>
           );
@@ -165,7 +225,7 @@ export const SheetTableRow = memo(function SheetTableRow({
         {hasActions && (
           <td className={cn(line, 'p-0 text-center align-top')}>
             {saved && (
-              <div className="flex items-start justify-center gap-0.5 pt-1">
+              <div className="flex items-start justify-center gap-0.5 py-px">
                 {actions?.(row)}
                 {canDelete && (
                   <button

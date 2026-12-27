@@ -55,6 +55,10 @@ export interface SheetColumn {
   };
 }
 
+/** 横に送っても左に残す列の数。行が何のことか分かる列まで（1列目が必ず書く文なら1列、ほかは2列）。 */
+export const frozenCount = (columns: readonly SheetColumn[]) =>
+  Math.min(columns[0]?.required && !columns[0].choice ? 1 : 2, columns.length - 1);
+
 /** 選ぶ画面を開いて直す列か。 */
 export const picksValue = (column: SheetColumn) => !!(column.custom || column.choice) && !column.readOnly;
 

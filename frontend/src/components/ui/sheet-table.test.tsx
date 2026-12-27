@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { createEvent, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
-import { SheetTable, type SheetChange, type SheetColumn } from './sheet-table';
+import { frozenCount } from './sheet-columns';
+import { SheetTable, startNewRow, type SheetChange, type SheetColumn } from './sheet-table';
 
 const COLUMNS: SheetColumn[] = [
   { key: 'goal', label: '目標', example: '例：ミスを減らす', width: '60%' },
@@ -474,5 +475,184 @@ describe('一覧の表としての使い方', () => {
     fireEvent.keyDown(input(), { key: 'z', metaKey: true, shiftKey: true });
     expect(onUndo).toHaveBeenCalledTimes(2);
     window.removeEventListener('keydown', seen);
+  });
+});
+
+describe('Excel と同じ動かし方', () => {
+  const C = { id: 'c', goal: '', due: '3月' };
+  const D = { id: 'd', goal: 'D', due: '' };
+  const at = () => input().getAttribute('aria-label');
+  const chosen = () => within(grid()).getAllByRole('gridcell', { selected: true }).length;
+  const drag = (from: Element, ...over: Element[]) => {
+    fireEvent.mouseDown(from);
+    over.forEach((el) => fireEvent.mouseEnter(el, { buttons: 1 }));
+    fireEvent.mouseUp(over[over.length - 1] ?? from);
+  };
+  const handle = () => grid().querySelector('[data-fill]')!;
+  const head = (name: RegExp) => screen.getByRole('columnheader', { name });
+  // 大きさの無い jsdom では、見出しのどこを押しても「幅を変える線」とみなされるので、押す操作を直に送る
+  const press = (el: Element, init = {}) => {
+    fireEvent.mouseDown(el, init);
+    fireEvent.mouseUp(el, init);
+  };
+
+  it('右下の四角を下へ引くと、選んだ範囲を繰り返して入れる。1回で保存する', async () => {
+    const { user, onChange } = setup([A, B, C]);
+    await user.click(cell(1, 1));
+    await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    drag(handle(), cell(3, 1), cell(4, 1), cell(5, 1));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(table()).toEqual([['A', '1月'], ['B', '2月'], ['A', '3月'], ['B', ''], ['A', '']]);
+    expect(chosen()).toBe(5);
+  });
+
+  it('四角を引くのをやめたら、何も入れない。引いたあとは、なぞっても範囲は変わらない', async () => {
+    const { user, onChange } = setup([A, B]);
+    await user.click(cell(1, 1));
+    drag(handle(), cell(2, 1), cell(1, 1));
+    fireEvent.mouseEnter(cell(2, 2), { buttons: 1 });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(chosen()).toBe(1);
+  });
+
+  it('選ぶ列では、同じ名前がいくつあっても、選んである値をそのまま入れる。直せない列は飛ばす', async () => {
+    const options = [{ value: 'x', label: '同じ' }, { value: 'y', label: '同じ' }];
+    const { user, onChange } = setup([{ ...A, goal: 'y' }, B], {
+      columns: [{ ...COLUMNS[0], choice: { options } }, { ...COLUMNS[1], readOnly: true }],
+    });
+    await user.click(cell(1, 1));
+    await user.keyboard('{Shift>}{ArrowRight}{/Shift}');
+    drag(handle(), cell(2, 2));
+    expect(onChange).toHaveBeenCalledWith([{ id: 'b', goal: 'y' }]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('見出しを押すと書いてある行までの列全体、行番号を押すと行全体を選ぶ。Shift か引っぱりで広げる', async () => {
+    const { user } = setup([A, B, D]);
+    press(head(/期限/));
+    expect(chosen()).toBe(3);
+    expect(copy()).toBe('1月\n2月\n');
+    press(head(/目標/), { shiftKey: true });
+    expect(chosen()).toBe(6);
+    const numbers = within(grid()).getAllByRole('rowheader');
+    await user.click(numbers[0]);
+    expect(copy()).toBe('A\t1月');
+    drag(numbers[0], numbers[1], numbers[2]);
+    expect(chosen()).toBe(6);
+    drag(head(/目標/), head(/期限/));
+    expect(chosen()).toBe(6);
+  });
+
+  it('並べ替えは見出しの右の印で行い、見出しを押しても並びは変わらない', async () => {
+    const onToggle = vi.fn();
+    render(
+      <ReadOnlyProvider value={{ canEdit: true, level: 'EDIT', loading: false }}>
+        <SheetTable title="測れる目標" columns={[{ ...COLUMNS[0], sortable: true }]} rows={[A, B]} onChange={vi.fn()} sort={{ current: null, dir: 'asc', onToggle }} />
+      </ReadOnlyProvider>,
+    );
+    const user = userEvent.setup();
+    press(head(/目標/));
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(chosen()).toBe(2);
+    await user.click(screen.getByRole('button', { name: '目標' }));
+    expect(onToggle).toHaveBeenCalledWith('goal');
+  });
+
+  it('Ctrl+矢印で書いてある所の端まで、Home と End で行の端まで動く。Shift で範囲を広げる', async () => {
+    const { user } = setup([A, B, C, D]);
+    await user.click(cell(1, 1));
+    await user.keyboard('{Control>}{ArrowDown}{/Control}');
+    expect(at()).toBe('2行目の目標');
+    await user.keyboard('{Control>}{ArrowDown}{/Control}');
+    expect(at()).toBe('4行目の目標');
+    await user.keyboard('{Meta>}{ArrowUp}{/Meta}');
+    expect(at()).toBe('2行目の目標');
+    await user.keyboard('{End}');
+    expect(at()).toBe('2行目の期限');
+    await user.keyboard('{Shift>}{Home}{/Shift}');
+    expect(chosen()).toBe(2);
+    await user.keyboard('{Control>}{Home}{/Control}');
+    expect(at()).toBe('1行目の目標');
+    await user.keyboard('{Control>}{End}{/Control}');
+    expect(at()).toBe('4行目の期限');
+    await user.keyboard('{Control>}{Shift>}{Home}{/Shift}{/Control}');
+    expect(chosen()).toBe(8);
+  });
+
+  it('右クリックで、コピー・貼り付け・消す・行を消す・新しい行を選べる', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, onChange, onDelete } = setup([A, B, D]);
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    vi.spyOn(navigator.clipboard, 'readText').mockResolvedValue('貼った\t9月');
+    const choose = async (on: Element, item: RegExp) => {
+      fireEvent.contextMenu(on);
+      await user.click(await screen.findByRole('menuitem', { name: item }));
+    };
+    await user.click(cell(1, 1));
+    await user.keyboard('{Shift>}{ArrowDown}{/Shift}');
+    await choose(cell(2, 1), /コピー/);
+    expect(writeText).toHaveBeenCalledWith('A\nB');
+    await choose(cell(3, 1), /貼り付け/);
+    await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ id: 'd', goal: '貼った', due: '9月' }]));
+    // 選んである範囲の中で押したときは、その範囲のまま。外で押したときは、そのマスを選び直す
+    await choose(cell(3, 2), /中身を消す/);
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'd', goal: '', due: '' }]);
+    await choose(cell(2, 2), /中身を消す/);
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'b', due: '' }]);
+    await choose(cell(1, 1), /新しい行/);
+    await vi.waitFor(() => expect(at()).toBe('3行目の目標'));
+    const numbers = within(grid()).getAllByRole('rowheader');
+    drag(numbers[0], numbers[1]);
+    await choose(numbers[1], /2行を消す/);
+    expect(confirm).toHaveBeenCalledWith('選んだ2行を削除しますか？');
+    expect(onDelete).toHaveBeenCalledWith(['a', 'b']);
+  });
+
+  it('貼り付けを許していないブラウザでは、キーでの貼り付け方を知らせる', async () => {
+    const { user, onChange } = setup([A]);
+    vi.spyOn(navigator.clipboard, 'readText').mockRejectedValue(new Error('NotAllowed'));
+    fireEvent.contextMenu(cell(1, 1));
+    await user.click(await screen.findByRole('menuitem', { name: /貼り付け/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('+ V');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('閲覧だけの人と、書いている途中のマスでは、ブラウザのメニューのままにする', async () => {
+    const { user } = setup([A]);
+    await user.dblClick(cell(1, 1));
+    expect(fireEvent.contextMenu(input())).toBe(true);
+    cleanup();
+    setup([A], { canEdit: false });
+    expect(fireEvent.contextMenu(cell(1, 1))).toBe(true);
+  });
+
+  it('ページの「追加」から、最初の空いている行の1列目を選ぶ。保存はしない', async () => {
+    const { onChange } = setup([A, B]);
+    act(() => startNewRow('sheet-測れる目標'));
+    expect(at()).toBe('3行目の目標');
+    act(() => startNewRow('ほかの表'));
+    expect(at()).toBe('3行目の目標');
+    expect(onChange).not.toHaveBeenCalled();
+    cleanup();
+    setup([A], { canEdit: false });
+    expect(() => act(() => startNewRow('sheet-測れる目標'))).not.toThrow();
+  });
+
+  it('使い方の1行は、まだ1行も無いときだけ出す', () => {
+    setup();
+    expect(screen.getByText(/セルを選んで打つと/)).toBeTruthy();
+    cleanup();
+    setup([A]);
+    expect(screen.queryByText(/セルを選んで打つと/)).toBeNull();
+  });
+
+  it('横に送っても、行が何のことか分かる列までは左に残す', () => {
+    const [text, other] = COLUMNS;
+    const pick = { ...other, choice: { options: [] } };
+    expect(frozenCount([{ ...text, required: true }, other, pick])).toBe(1);
+    expect(frozenCount([pick, { ...text, required: true }, other])).toBe(2);
+    expect(frozenCount([{ ...pick, required: true }, text, other])).toBe(2);
+    expect(frozenCount([text, other])).toBe(1);
+    expect(frozenCount([text])).toBe(0);
   });
 });
