@@ -4,7 +4,7 @@
  * 背景・目的ページ（プロジェクト憲章）。
  *
  * - 背景 / 目的 / 成功基準の文章（前からある列）は「まとめ」の欄としてそのまま残し、
- *   その下に小項目と表を置く。小項目・表・人もの金の9マスは ProjectCharter.details（JSON）。
+ *   その下に小項目と表を置く。小項目・表・人もの金の行は ProjectCharter.details（JSON）。
  * - 人はステークホルダー管理のマスタだけで持つ。ここでは、スポンサー・承認者・判定する人を
  *   その中から選ぶだけにし、登録と編集はしない。
  * - 要求・制約・リスクなどは、それぞれの画面への案内と件数だけを出す。
@@ -27,7 +27,7 @@ import { DeciderSection } from '@/components/background/decider-section';
 import { JudgeDialog } from '@/components/background/judge-dialog';
 import { RelatedFiles } from '@/components/background/related-files';
 import { RelatedLinks } from '@/components/background/related-links';
-import { ResourceGrid } from '@/components/background/resource-grid';
+import { ResourceTables } from '@/components/background/resource-tables';
 import { useBackgroundData } from '@/components/background/use-background-data';
 import {
   BACKGROUND_FIELDS,
@@ -144,7 +144,8 @@ function BackgroundContent({ projectId }: { projectId: string }) {
                 '「背景」「目的」「成功基準」は、上の「まとめ」に全体の文章を、下の小さな欄に中身を分けて書きます。入力欄から離れると自動保存されます。',
                 '「測れる目標」と「成功基準の表」は、Excel のように使えます。セルを選んで打つと書き換わり、Enter で下、Tab で右へ動きます。Excel からまとめて貼り付けでき、Ctrl（Mac は ⌘）＋ Z で元に戻せます。',
                 '「判定する人」は、セルの右の「▼」を押して、ステークホルダー管理に登録した人から選びます。',
-                '「人・もの・金」は、会社のいま（ASIS）・めざす状態（TOBE）・その差（GAP）を9つの欄に書きます。',
+                '「人・もの・金」は、会社のいま（ASIS）・めざす状態（TOBE）・その差（GAP）を表に書きます。1つの項目を1行にすると、いまと目標と差が横につながります。箇条書きで書いた行は、右端のボタンで行に分けられます。',
+                '人・もの・金の行は、GAP一覧の項目につなげられます。まだ無ければ、行の右端のボタンで足せます。',
                 '「スポンサー・承認者」も、登録した人から選びます。人の追加と編集は、ステークホルダー管理の画面でします。',
                 '「範囲・予算」に、やること・やらないこと・予算を書きます。1件ずつの管理は、下の「ほかの画面で管理している項目」から開きます。',
                 '「関連資料」に企画書・現状資料などのファイルをドラッグ＆ドロップで添付します（全形式・複数可）。',
@@ -249,9 +250,9 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               id="resources"
               title="人・もの・金"
               hint="会社として、いまどうで、どうしたいか"
-              help="会社の人・もの・金について、いまの状態（ASIS）、めざす状態（TOBE）、その差（GAP）を書きます。業務の流れの ASIS / TOBE は業務フローの画面で描きます。"
+              help="会社の人・もの・金について、いまの状態（ASIS）、めざす状態（TOBE）、その差（GAP）を、1つの項目につき1行で書きます。GAP一覧の項目にもつなげられます。業務の流れの ASIS / TOBE は業務フローの画面で描きます。"
             >
-              <ResourceGrid value={details.resources} onSave={saveDetails} />
+              <ResourceTables projectId={projectId} value={details.resources} onChange={data.saveRows} onDelete={data.deleteRows} />
             </Section>
 
             <Section

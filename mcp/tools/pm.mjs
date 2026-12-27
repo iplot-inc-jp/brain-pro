@@ -7,16 +7,6 @@ import { wrap } from '../lib/api.mjs';
 
 // 「背景・目的」ページの小項目（details）。渡した項目だけ変わり、null か '' でその項目を空に戻す。
 const text = (label) => z.string().nullable().optional().describe(label);
-const states = (label) =>
-  z
-    .object({
-      asis: text('ASIS（いまの状態）'),
-      tobe: text('TOBE（めざす状態）'),
-      gap: text('GAP（ASIS と TOBE の差）'),
-    })
-    .strict()
-    .optional()
-    .describe(label);
 const rows = (label, cells) =>
   z
     .array(
@@ -28,6 +18,24 @@ const rows = (label, cells) =>
         })
         .strict(),
     )
+    .optional()
+    .describe(label);
+const states = (label) =>
+  z
+    .object({
+      rows: rows('1行に1つの項目。いま → めざす姿 → 差 を同じ行に並べる', {
+        topic: text('項目（例: 体制、在庫のシステム、初期費用）'),
+        asis: text('ASIS（いまの状態）'),
+        tobe: text('TOBE（めざす状態）'),
+        gap: text('GAP（ASIS と TOBE の差）'),
+        gapItemIds: z
+          .array(z.string())
+          .nullable()
+          .optional()
+          .describe('つながる GAP 一覧の項目（gap の id）。渡すと並びごと入れ替わる。[] か null で外す'),
+      }),
+    })
+    .strict()
     .optional()
     .describe(label);
 
@@ -83,7 +91,7 @@ const charterDetails = z
       })
       .strict()
       .optional()
-      .describe('会社としての 人・もの・金 × ASIS / TOBE / GAP'),
+      .describe('会社としての 人・もの・金。1つの行に詰め込まず、項目ごとに行を分ける'),
   })
   .strict();
 
@@ -135,7 +143,7 @@ export function registerTools(server, call) {
 
   server.tool(
     'charter_upsert',
-    'プロジェクト憲章（画面の「背景・目的」）を upsert する。文章（background / purpose / successCriteria）はページの「まとめ」の欄で、小項目・表・人もの金の9マスは details に入れる。渡した項目だけ変わり、null で空に戻す。',
+    'プロジェクト憲章（画面の「背景・目的」）を upsert する。文章（background / purpose / successCriteria）はページの「まとめ」の欄で、小項目・表・人もの金の行は details に入れる。渡した項目だけ変わり、null で空に戻す。',
     {
       projectId: z.string().describe('プロジェクトID'),
       background: z.string().nullable().optional().describe('背景のまとめ'),
@@ -149,7 +157,7 @@ export function registerTools(server, call) {
       details: charterDetails
         .nullable()
         .optional()
-        .describe('小項目・表・人もの金の9マス。渡した項目だけ変わる。null を渡すと details 全部が空になる'),
+        .describe('小項目・表・人もの金の行。渡した項目だけ変わる。null を渡すと details 全部が空になる'),
     },
     wrap(({ projectId, ...body }) => call('PUT', `/projects/${projectId}/charter`, { body })),
   );

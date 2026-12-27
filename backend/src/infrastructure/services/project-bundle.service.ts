@@ -20,9 +20,11 @@ import {
 } from './project-bundle-import';
 import {
   CHARTER_DETAILS_JSON_SCHEMA,
+  charterGapItemIds,
   charterPersonIds,
   fillEmptyCharterDetails,
   normalizeCharterDetails,
+  replaceCharterGapItemIds,
   replaceCharterPersonIds,
 } from '../../domain';
 import {
@@ -748,11 +750,18 @@ export const SECTIONS: SectionSpec[] = [
           details: {
             normalize: normalizeCharterDetails,
             schema: CHARTER_DETAILS_JSON_SCHEMA,
-            refs: {
-              target: 'stakeholder',
-              collect: charterPersonIds,
-              replace: replaceCharterPersonIds,
-            },
+            refs: [
+              {
+                target: 'stakeholder',
+                collect: charterPersonIds,
+                replace: replaceCharterPersonIds,
+              },
+              {
+                target: 'gapItem',
+                collect: charterGapItemIds,
+                replace: replaceCharterGapItemIds,
+              },
+            ],
           },
         },
       },

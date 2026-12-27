@@ -16,6 +16,8 @@ let saved: ProjectCharter | null;
 let puts: unknown[];
 let failNext: boolean;
 let peopleFail: boolean;
+let gaps: object[];
+let madeGaps: object[];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -23,6 +25,8 @@ beforeEach(() => {
   puts = [];
   failNext = false;
   peopleFail = false;
+  gaps = [];
+  madeGaps = [];
   saved = null;
   vi.stubGlobal(
     'fetch',
@@ -46,6 +50,12 @@ beforeEach(() => {
           { id: 's1', projectId: 'p1', name: '田中', affiliation: '購買部', order: 0 },
           { id: 's2', projectId: 'p1', name: '佐藤', order: 1 },
         ]);
+      }
+      if (url.endsWith('/gap-items')) {
+        if (init?.method !== 'POST') return json(gaps);
+        const body = JSON.parse(String(init.body));
+        madeGaps.push(body);
+        return json({ id: 'gap-new', ...body });
       }
       return json([]);
     }),
@@ -103,16 +113,54 @@ describe('背景・目的ページ', () => {
     );
   });
 
-  it('人・もの・金の9マスと、2つの表がある', async () => {
+  const resourceCell = (name: string, row: number, col: number) =>
+    within(within(screen.getByRole('grid', { name })).getAllByRole('row')[row]).getAllByRole('gridcell')[col];
+
+  it('人・もの・金は、それぞれ何行でも書ける表。前に書いた文章は1行目に出る', async () => {
+    saved = { ...applyCharterPatch(null, {}), details: { resources: { people: { asis: '3人' } } } };
     await open();
-    for (const name of ['人のASIS', '人のTOBE', '人のGAP', 'もののASIS', 'もののGAP', '金のASIS', '金のGAP']) {
-      expect(screen.getByLabelText(name)).toBeInTheDocument();
-    }
-    await userEvent.type(screen.getByLabelText('金のGAP'), '700万円');
-    await userEvent.tab();
-    await waitFor(() => expect(puts).toEqual([{ details: { resources: { money: { gap: '700万円' } } } }]));
-    expect(screen.getByRole('grid', { name: '測れる目標' })).toBeInTheDocument();
-    expect(screen.getByRole('grid', { name: '成功基準の表' })).toBeInTheDocument();
+    for (const name of ['人', 'もの', '金', '測れる目標', '成功基準の表']) expect(screen.getByRole('grid', { name })).toBeInTheDocument();
+    expect(resourceCell('人', 1, 1)).toHaveTextContent('3人');
+    await userEvent.click(resourceCell('金', 1, 0));
+    fireEvent.paste(document.activeElement!, { clipboardData: { getData: () => '初期費用\t1,100万円\t1,800万円\t700万円\n保守\t0円\t240万円\t240万円' } });
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(normalizeDetails(saved?.details).resources.money).toMatchObject([
+      { topic: '初期費用', asis: '1,100万円', tobe: '1,800万円', gap: '700万円' },
+      { topic: '保守', asis: '0円', tobe: '240万円', gap: '240万円' },
+    ]);
+  });
+
+  it('箇条書きで書いてある行は、ボタンで行に分けられる', async () => {
+    saved = applyCharterPatch(null, { details: { resources: { assets: { rows: [{ id: 'r1', asis: '・紙\n・Excel', tobe: '・画面\n・写さない' }, { id: 'r2', asis: '1つ' }] } } } });
+    await open();
+    const buttons = within(screen.getByRole('grid', { name: 'もの' })).getAllByRole('button', { name: '箇条書きを行に分ける' });
+    expect(buttons).toHaveLength(1);
+    await userEvent.click(buttons[0]);
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(normalizeDetails(saved?.details).resources.assets.map(({ asis, tobe }) => [asis, tobe])).toEqual([['紙', '画面'], ['1つ', ''], ['Excel', '写さない']]);
+  });
+
+  it('行を GAP 一覧の項目につなげる。新しく足すこともできる', async () => {
+    gaps = [{ id: 'gap-1', businessArea: '在庫の画面', gapDescription: '画面がない' }, { id: 'gap-2', businessArea: '研修', gapDescription: null }];
+    saved = applyCharterPatch(null, { details: { resources: { people: { rows: [{ id: 'r1', topic: '体制', asis: '3人', tobe: '5人', gap: '2人' }] } } } });
+    await open();
+    await userEvent.dblClick(resourceCell('人', 1, 4));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('option', { name: /研修/ }));
+    await userEvent.click(dialog.getByRole('button', { name: '決定（1件）' }));
+    await waitFor(() => expect(normalizeDetails(saved?.details).resources.people[0].gapItemIds).toEqual(['gap-2']));
+    expect(resourceCell('人', 1, 4)).toHaveTextContent('研修');
+    // つないであるものは、足すボタンを出さない
+    expect(screen.queryByRole('button', { name: 'GAP一覧に足してつなぐ' })).not.toBeInTheDocument();
+  });
+
+  it('「GAP一覧に足してつなぐ」は、行の中身で項目を作り、その行につなぐ', async () => {
+    saved = applyCharterPatch(null, { details: { resources: { people: { rows: [{ id: 'r1', topic: '体制', asis: '3人', tobe: '5人', gap: '2人' }] } } } });
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: 'GAP一覧に足してつなぐ' }));
+    await waitFor(() => expect(normalizeDetails(saved?.details).resources.people[0].gapItemIds).toEqual(['gap-new']));
+    expect(madeGaps).toEqual([{ businessArea: '体制', asisDescription: '3人', tobeDescription: '5人', gapDescription: '2人' }]);
+    expect(resourceCell('人', 1, 4)).toHaveTextContent('体制');
   });
 
   const criteria = () => screen.getByRole('grid', { name: '成功基準の表' });
@@ -187,8 +235,8 @@ describe('背景・目的ページ', () => {
     await open();
     const nav = screen.getByRole('navigation', { name: '記入のようす' });
     expect(within(nav).getByRole('link', { name: /人・もの・金/ })).toHaveTextContent('0/9');
-    await userEvent.type(screen.getByLabelText('人のASIS'), '2人');
-    await userEvent.tab();
+    await userEvent.click(resourceCell('人', 1, 1));
+    await userEvent.keyboard('2人{Enter}');
     await waitFor(() =>
       expect(within(nav).getByRole('link', { name: /人・もの・金/ })).toHaveTextContent('1/9'),
     );

@@ -356,7 +356,7 @@ Chat/メール/Drive更新などの生ログを、その日の要約として1�
 ### PM（pm）
 | MCP | REST |
 |---|---|
-| `charter_get` / `charter_upsert` | `GET` / `PUT /projects/:projectId/charter`（小項目・表・人もの金の9マスは `details`。渡した項目だけ変わる） |
+| `charter_get` / `charter_upsert` | `GET` / `PUT /projects/:projectId/charter`（小項目・表・人もの金の行は `details`。渡した項目だけ変わる） |
 | `kpi_list` / `kpi_create` | `GET` / `POST /projects/:projectId/kpis`（category: BUSINESS\|AI_QUALITY） |
 | `kpi_update` | `PATCH /kpis/:id` |
 | `adoption_status_list` / `adoption_status_upsert` | `GET` / `PUT /projects/:projectId/adoption-statuses[/upsert]` |

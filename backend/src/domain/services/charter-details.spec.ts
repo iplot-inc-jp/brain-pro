@@ -15,6 +15,11 @@ beforeEach(() => {
   seq = 0;
 });
 
+/** 人・もの・金の1行。 */
+const resource = (id: string, cells: Partial<Record<'topic' | 'asis' | 'tobe' | 'gap', string>>, gapItemIds?: string[]) => ({
+  id, topic: '', asis: '', tobe: '', gap: '', ...cells, ...(gapItemIds ? { gapItemIds } : {}),
+});
+
 describe('normalizeCharterDetails', () => {
   it('列が増える前のデータ（null）や壊れた値は null にする', () => {
     expect(normalizeCharterDetails(null)).toBeNull();
@@ -36,7 +41,14 @@ describe('normalizeCharterDetails', () => {
       purpose: {
         goals: [{ id: 'g1', goal: '早くする', metric: '', current: '', target: '3', due: '' }],
       },
-      resources: { people: { asis: '3人' } },
+      resources: { people: { rows: [resource('people', { asis: '3人' })] } },
+    });
+  });
+
+  it('人・もの・金は、いくつもの行で持つ。行ごとに、つないだ GAP 一覧の項目を持てる', () => {
+    const rows = [resource('r1', { topic: '体制', asis: '3人', tobe: '5人', gap: '2人' }, ['gap-1', 'gap-2']), resource('r2', { topic: 'スキル' })];
+    expect(normalizeCharterDetails({ resources: { people: { rows: [{ ...rows[0], gapItemIds: ['gap-1', 'gap-2', 'gap-1', 5], extra: 'x' }, rows[1], { topic: '番号なし' }] } } })).toEqual({
+      resources: { people: { rows } },
     });
   });
 });
@@ -50,7 +62,7 @@ describe('mergeCharterDetails', () => {
         { id: 'g2', goal: '減らす', metric: '件', current: '10', target: '2', due: '' },
       ],
     },
-    resources: { people: { asis: '3人' }, money: { gap: '100万円' } },
+    resources: { people: { rows: [resource('people', { asis: '3人' })] }, money: { rows: [resource('money', { gap: '100万円' })] } },
   };
 
   it('渡した項目だけを変え、ほかの項目は残す', () => {
@@ -62,8 +74,20 @@ describe('mergeCharterDetails', () => {
     expect(next).toEqual({
       ...current,
       background: { trigger: 'きっかけ', problem: '新しい困りごと' },
-      resources: { people: { asis: '3人', tobe: '2人' }, money: { gap: '100万円' } },
+      resources: { ...current.resources, people: { rows: [resource('people', { asis: '3人', tobe: '2人' })] } },
     });
+  });
+
+  it('人・もの・金を行で足す・直す・消す・つなぐ。前の形（1マスずつ）で送っても、その行に入る', () => {
+    const save = (now: unknown, people: unknown) => mergeCharterDetails(now, { resources: { people } }, newId)?.resources?.people?.rows;
+    const added = save(current, { rows: [{ id: 'r1', topic: '体制', tobe: '5人', gapItemIds: ['gap-1'] }] });
+    expect(added).toEqual([resource('people', { asis: '3人' }), resource('r1', { topic: '体制', tobe: '5人' }, ['gap-1'])]);
+    const details = { resources: { people: { rows: added } } };
+    expect(save(details, { rows: [{ id: 'r1', gapItemIds: null, asis: '4人' }, { id: 'people', deleted: true }] })).toEqual([resource('r1', { topic: '体制', asis: '4人', tobe: '5人' })]);
+    // 前の形
+    expect(save(null, { asis: '3人' })).toEqual([resource('people', { asis: '3人' })]);
+    expect(save(current, { asis: null })).toBeUndefined();
+    expect(save(null, { asis: '' })).toBeUndefined();
   });
 
   it('null と空文字はその項目だけを空にする', () => {
@@ -199,6 +223,7 @@ describe('件数', () => {
     expect(
       countResourceCells({ resources: { people: { asis: 'a', gap: 'b' }, money: { tobe: 'c' } } }),
     ).toBe(3);
+    expect(countResourceCells({ resources: { people: { rows: [resource('a', { asis: 'x' }), resource('b', { asis: 'y', tobe: 'z' })] } } })).toBe(2);
     expect(countResourceCells(null)).toBe(0);
   });
 });
@@ -231,6 +256,13 @@ describe('charterContextLines', () => {
       '成功の判定: ミス2件以下（確かめ方: 月次集計、判定する人: 購買部長、時期: 2027年3月）',
       '人のASIS: 3人',
       '人のGAP: 1人足りない',
+    ]);
+  });
+
+  it('人・もの・金は、行ごとに いま → めざす姿 → 差 の順で並べる', () => {
+    const rows = [resource('r1', { topic: '体制', asis: '3人', tobe: '5人', gap: '2人' }, ['gap-1']), resource('r2', { topic: 'スキル', tobe: '全員ができる' })];
+    expect(charterContextLines({ details: { resources: { people: { rows } } } })).toEqual([
+      '人（体制）のASIS: 3人', '人（体制）のTOBE: 5人', '人（体制）のGAP: 2人', '人（スキル）のTOBE: 全員ができる',
     ]);
   });
 

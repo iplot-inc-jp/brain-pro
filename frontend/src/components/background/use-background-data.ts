@@ -2,11 +2,11 @@
 
 import { usePageHistory } from '@/components/history/page-history';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { applyCharterPatch } from '@/lib/charter-details';
+import { applyCharterPatch, RESOURCE_FIELDS, type ResourceKind } from '@/lib/charter-details';
 import { charterApi, type ProjectCharter, type ProjectCharterInput } from '@/lib/pmbok';
 import { listStakeholders, type Stakeholder } from '@/lib/stakeholders';
 
-export type CharterTable = 'goals' | 'criteria';
+export type CharterTable = 'goals' | 'criteria' | ResourceKind;
 type RowChange = { id: string } & Record<string, unknown>;
 
 /** 保存待ちの1件。key が同じ入力は、新しいほうだけを送る。 */
@@ -30,10 +30,15 @@ function tablePatch(cells: NonNullable<Entry['cell']>[]): ProjectCharterInput {
   };
   const goals = rowsOf('goals');
   const criteria = rowsOf('criteria');
+  const resources = RESOURCE_FIELDS.flatMap(({ key }) => {
+    const rows = rowsOf(key);
+    return rows.length ? [[key, { rows }]] : [];
+  });
   return {
     details: {
       ...(goals.length ? { purpose: { goals } } : {}),
       ...(criteria.length ? { success: { criteria } } : {}),
+      ...(resources.length ? { resources: Object.fromEntries(resources) } : {}),
     },
   };
 }

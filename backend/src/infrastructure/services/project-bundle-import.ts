@@ -91,11 +91,11 @@ export interface ModelSpec {
     {
       normalize: (raw: unknown) => unknown;
       schema: Record<string, unknown>;
-      refs?: {
+      refs?: Array<{
         target: string;
         collect: (value: unknown) => string[];
         replace: (value: unknown, ids: ReadonlyMap<string, string>) => unknown;
-      };
+      }>;
     }
   >;
   fillEmptyOnMerge?: Record<
@@ -1121,8 +1121,7 @@ export class BundleImporter {
         : shape
           ? shape.normalize(value)
           : value;
-      if (shape?.refs) {
-        const { target: model, collect, replace } = shape.refs;
+      for (const { target: model, collect, replace } of shape?.refs ?? []) {
         const ids = new Map<string, string>();
         for (const oldId of collect(data[key])) {
           const id = await this.resolveId(model, oldId);

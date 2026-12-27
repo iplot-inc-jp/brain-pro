@@ -327,7 +327,7 @@ export function PickManyField({
   disabled?: boolean;
   className?: string;
 }) {
-  const [draft, setDraft] = useState<string[] | null>(null);
+  const [opened, setOpened] = useState(false);
   const { options, failed, load } = useOptions(source);
   const hitOf = (v: string) => options?.find((o) => o.value === v);
   const nameOf = (v: string) => hitOf(v)?.full ?? hitOf(v)?.label ?? v;
@@ -339,7 +339,7 @@ export function PickManyField({
         disabled={disabled}
         aria-haspopup="dialog"
         aria-label={`${label}を選ぶ`}
-        onClick={() => { load(); setDraft(values); }}
+        onClick={() => { load(); setOpened(true); }}
         className={cn('flex items-center rounded px-1 py-0.5 text-left text-gray-500 hover:text-gray-900 disabled:cursor-not-allowed', dense ? 'absolute inset-y-0 right-0 items-start pt-2 disabled:hidden' : 'order-last min-w-[4rem] flex-1 justify-between gap-1')}
       >
         {values.length === 0 && !dense ? '選ぶ' : <span className="sr-only">選ぶ</span>}
@@ -355,34 +355,61 @@ export function PickManyField({
           )}
         </span>
       ))}
-      {draft && (
-        <PickModal
-          open
-          many
-          onOpenChange={() => setDraft(null)}
+      {opened && (
+        <PickManyDialog
           label={label}
-          // 選択ずみのものを先頭に出す。一覧にないものも、外せるように並べる
-          options={options && [
-            ...draft.filter((v) => !hitOf(v)).map((v) => ({ value: v, label: v })),
-            ...options.filter((o) => values.includes(o.value)),
-            ...options.filter((o) => !values.includes(o.value)),
-          ]}
-          selected={draft}
+          options={options}
+          values={values}
+          onChange={onChange}
+          onClose={() => setOpened(false)}
           allowNew={allowNew}
           spaced={spaced}
-          onPick={(picked) => setDraft(picked.every((v) => draft.includes(v)) ? draft.filter((v) => !picked.includes(v)) : [...draft, ...picked.filter((v) => !draft.includes(v))])}
-          footer={
-            <>
-              {!options && <LoadState failed={failed} load={load} />}
-              <button type="button" onClick={() => setDraft(null)} className="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100">キャンセル</button>
-              <button type="button" onClick={() => { onChange(draft); setDraft(null); }} className="rounded-md bg-[#050f3e] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">
-                決定（{draft.length}件）
-              </button>
-            </>
-          }
+          footer={!options && <LoadState failed={failed} load={load} />}
         />
       )}
     </div>
+  );
+}
+
+/** いくつも選ぶモーダル。「決定」を押すまで、値は変えない。 */
+export function PickManyDialog({ label, options, values, onChange, onClose, allowNew, spaced, footer }: {
+  label: string;
+  /** 読んでいる間は null */
+  options: PickOption[] | null;
+  values: string[];
+  onChange: (values: string[]) => void;
+  onClose: () => void;
+  allowNew?: boolean;
+  spaced?: boolean;
+  footer?: ReactNode;
+}) {
+  const [draft, setDraft] = useState(values);
+  return (
+    <PickModal
+      open
+      many
+      onOpenChange={onClose}
+      label={label}
+      // 選択ずみのものを先頭に出す。一覧にないものも、外せるように並べる
+      options={options && [
+        ...draft.filter((v) => !options.some((o) => o.value === v)).map((v) => ({ value: v, label: v })),
+        ...options.filter((o) => values.includes(o.value)),
+        ...options.filter((o) => !values.includes(o.value)),
+      ]}
+      selected={draft}
+      allowNew={allowNew}
+      spaced={spaced}
+      onPick={(picked) => setDraft(picked.every((v) => draft.includes(v)) ? draft.filter((v) => !picked.includes(v)) : [...draft, ...picked.filter((v) => !draft.includes(v))])}
+      footer={
+        <>
+          {footer}
+          <button type="button" onClick={onClose} className="rounded-md px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100">キャンセル</button>
+          <button type="button" onClick={() => { onChange(draft); onClose(); }} className="rounded-md bg-[#050f3e] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90">
+            決定（{draft.length}件）
+          </button>
+        </>
+      }
+    />
   );
 }
 

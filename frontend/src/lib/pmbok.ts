@@ -25,7 +25,7 @@ export interface ProjectCharter {
   budgetNote: string | null;
   approverStakeholderId: string | null;
   sponsorStakeholderId: string | null;
-  /** 小項目・表・9マス（JSON）。画面では normalizeDetails で形をそろえてから使う。 */
+  /** 小項目・表・人もの金の行（JSON）。画面では normalizeDetails で形をそろえてから使う。 */
   details: unknown;
   createdAt: string;
   updatedAt: string;

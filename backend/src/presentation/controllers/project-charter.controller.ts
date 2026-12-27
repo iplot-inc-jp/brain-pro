@@ -164,7 +164,10 @@ class CharterSuccessDto {
   criteria?: CharterCriterionDto[];
 }
 
-class CharterStatesDto {
+class CharterResourceRowDto extends CharterRowDto {
+  @DetailText('項目（例: 体制、在庫のシステム、初期費用）')
+  topic?: string | null;
+
   @DetailText('ASIS（いまの状態）')
   asis?: string | null;
 
@@ -173,17 +176,43 @@ class CharterStatesDto {
 
   @DetailText('GAP（ASIS と TOBE の差）')
   gap?: string | null;
+
+  @ApiProperty({
+    description:
+      'つながる GAP 一覧の項目の ID。渡すと並びごと入れ替わる。空の配列か null で外す',
+    required: false,
+    nullable: true,
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  gapItemIds?: string[] | null;
+}
+
+class CharterResourceDto {
+  @DetailRows('1行に1つの項目。いま → めざす姿 → 差 を並べる', () => CharterResourceRowDto)
+  rows?: CharterResourceRowDto[];
+
+  @DetailText('前の形。種類と同じ名前の ID の行の ASIS に入る（rows を使う）')
+  asis?: string | null;
+
+  @DetailText('前の形。種類と同じ名前の ID の行の TOBE に入る（rows を使う）')
+  tobe?: string | null;
+
+  @DetailText('前の形。種類と同じ名前の ID の行の GAP に入る（rows を使う）')
+  gap?: string | null;
 }
 
 class CharterResourcesDto {
-  @DetailBlock('人（体制・人数・スキル・役割）', () => CharterStatesDto)
-  people?: CharterStatesDto;
+  @DetailBlock('人（体制・人数・スキル・役割）', () => CharterResourceDto)
+  people?: CharterResourceDto;
 
-  @DetailBlock('もの（設備・システム・道具・情報）', () => CharterStatesDto)
-  assets?: CharterStatesDto;
+  @DetailBlock('もの（設備・システム・道具・情報）', () => CharterResourceDto)
+  assets?: CharterResourceDto;
 
-  @DetailBlock('金（費用・売上・投資・予算）', () => CharterStatesDto)
-  money?: CharterStatesDto;
+  @DetailBlock('金（費用・売上・投資・予算）', () => CharterResourceDto)
+  money?: CharterResourceDto;
 }
 
 class CharterDetailsDto {
@@ -196,7 +225,7 @@ class CharterDetailsDto {
   @DetailBlock('成功基準の表', () => CharterSuccessDto)
   success?: CharterSuccessDto;
 
-  @DetailBlock('会社としての 人・もの・金 × ASIS / TOBE / GAP', () => CharterResourcesDto)
+  @DetailBlock('会社としての 人・もの・金（それぞれ何行でも。1行に ASIS → TOBE → GAP）', () => CharterResourcesDto)
   resources?: CharterResourcesDto;
 }
 
@@ -251,7 +280,7 @@ export class UpsertProjectCharterDto {
 
   @ApiProperty({
     description:
-      '小項目・表・人もの金の9マス。渡した項目だけが変わる（省略した項目は残る）。項目に null を渡すとその項目を、details に null を渡すと全部を空にする',
+      '小項目・表・人もの金の行。渡した項目だけが変わる（省略した項目は残る）。項目に null を渡すとその項目を、details に null を渡すと全部を空にする',
     required: false,
     nullable: true,
     type: () => CharterDetailsDto,

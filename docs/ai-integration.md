@@ -214,7 +214,7 @@ AI を呼ぶ操作（同期・ジョブとも）には Anthropic APIキーの設
 | 日次ダイジェスト（daily_digest） | `daily_digest_list` / `daily_digest_create` |
 | DFD・データオブジェクト（data_objects_dfd） | `dfd_level1_sync` / `dfd_level2_sync` / `data_object_list` / `data_object_relation_create` / `data_object_import_from_dfd` / `data_object_import_mermaid` / `data_object_apply_scope_links` |
 | データカタログ（catalog） | `table_list` / `table_create` / `table_import` / `column_create` / `crud_mapping_create` / `role_permission_set` |
-| PM（pm） | `charter_upsert`（背景・目的の文章と、小項目・測れる目標・成功基準の表・人もの金の9マス） / `kpi_create` / `adoption_status_upsert` / `change_log_list`（管理者限定） |
+| PM（pm） | `charter_upsert`（背景・目的の文章と、小項目・測れる目標・成功基準の表・人もの金の行） / `kpi_create` / `adoption_status_upsert` / `change_log_list`（管理者限定） |
 | 権限（rbac） | `project_my_access` / `project_member_list` / `project_member_set` / `project_member_remove` |
 | ジョブ（jobs） | `ai_job_enqueue` / `ai_job_get` / `ai_jobs_list` |
 | AI設定（ai_settings） | `ai_prompt_get` / `ai_prompt_update` / `ai_prompt_reset` / `ai_standard_get` / `ai_standard_update` / `ai_standard_reset` / `llm_usage_get` |
@@ -362,7 +362,7 @@ claude mcp add brain-pro \
 - **制限（P1）**: マルチモーダル（PDF/画像を含むナレッジ抽出）は常に直接 Anthropic（ボディ上限対策）。
 - **自然言語→図生成**: 業務フロー / オブジェクトマップの「AIで生成」ダイアログの自然言語モードは、
   既存ロール・システム・情報種別（オブジェクトマップは既存オブジェクト名）を文脈注入し、
-  「背景・目的」ページの記入内容（文章・小項目・人もの金の9マス。長い文章は先頭だけ）も参考として渡す。
+  「背景・目的」ページの記入内容（文章・小項目・人もの金の行。長い文章は先頭だけ）も参考として渡す。
   ゲートウェイ経由時は `asis-flow` / `tobe-flow` / `system-landscape` の頭脳が効く。
 - **逆方向の連携（ipro-bot側の機能）**: 定期「外部に保存」（ipro-bot の知識を Brain Pro 等へ構造化保存）と
   `read_workspace`（Brain Pro の構造化データを毎回取得）は ipro-bot リポジトリの

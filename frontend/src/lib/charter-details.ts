@@ -98,12 +98,14 @@ export const RESOURCE_STATES = [
   { key: 'gap', label: 'GAP', hint: '足りないもの・差' },
 ] as const;
 
+/** 人・もの・金。それぞれ何行でも書ける表にする。 */
 export const RESOURCE_FIELDS = [
   {
     key: 'people',
     label: '人',
     hint: '体制・人数・スキル・役割',
     examples: {
+      topic: '例：発注の手順',
       asis: '例：発注の手順を知るのは2人だけ。',
       tobe: '例：5人が同じ手順でできる。',
       gap: '例：手順書と、3人分の研修が足りない。',
@@ -114,6 +116,7 @@ export const RESOURCE_FIELDS = [
     label: 'もの',
     hint: '設備・システム・道具・情報',
     examples: {
+      topic: '例：在庫と注文の画面',
       asis: '例：在庫は Excel、注文は紙と FAX。',
       tobe: '例：在庫と注文を1つの画面で見る。',
       gap: '例：新しいシステムと、商品データの整理。',
@@ -124,6 +127,7 @@ export const RESOURCE_FIELDS = [
     label: '金',
     hint: '費用・売上・投資・予算',
     examples: {
+      topic: '例：発注ミスの損失',
       asis: '例：発注ミスの損失が年600万円。',
       tobe: '例：損失を年100万円以下にする。',
       gap: '例：初期費用のうち700万円がまだ予算に無い。',
@@ -149,12 +153,16 @@ export type CharterGoal = Row<KeyOf<typeof GOAL_FIELDS>>;
 /** judgeIds: 判定する人（ステークホルダーの id）。judge は、登録していない相手を書く文字。 */
 export type CharterCriterion = Row<KeyOf<typeof CRITERION_FIELDS>> & { judgeIds: string[] };
 
+/** 会社の人・もの・金の1行。gapItemIds: つながる GAP 一覧の項目の id */
+export type CharterResourceRow = Row<'topic' | KeyOf<typeof RESOURCE_STATES>> & { gapItemIds: string[] };
+export type ResourceKind = KeyOf<typeof RESOURCE_FIELDS>;
+
 /** 画面で使う形。書かれていない項目は '' でそろえてある。 */
 export interface CharterDetails {
   background: Texts<KeyOf<typeof BACKGROUND_FIELDS>>;
   purpose: Texts<KeyOf<typeof PURPOSE_FIELDS>> & { goals: CharterGoal[] };
   success: { criteria: CharterCriterion[] };
-  resources: Record<KeyOf<typeof RESOURCE_FIELDS>, Texts<KeyOf<typeof RESOURCE_STATES>>>;
+  resources: Record<ResourceKind, CharterResourceRow[]>;
 }
 
 type TextsPatch<T> = { [K in keyof T]?: string | null };
@@ -168,7 +176,7 @@ export interface CharterDetailsPatch {
   background?: TextsPatch<CharterDetails['background']>;
   purpose?: TextsPatch<Omit<CharterDetails['purpose'], 'goals'>> & { goals?: RowPatch<CharterGoal>[] };
   success?: { criteria?: RowPatch<CharterCriterion>[] };
-  resources?: { [K in keyof CharterDetails['resources']]?: TextsPatch<CharterDetails['resources'][K]> };
+  resources?: { [K in ResourceKind]?: { rows: RowPatch<CharterResourceRow>[] } };
 }
 
 type Rec = Record<string, unknown>;
@@ -183,6 +191,21 @@ const asIds = (value: unknown): string[] =>
 
 const readTexts = <K extends string>(source: unknown, fields: readonly { key: K }[]) =>
   Object.fromEntries(fields.map(({ key }) => [key, asText(asRecord(source)[key])])) as Texts<K>;
+
+const RESOURCE_COLUMNS = [{ key: 'topic' }, ...RESOURCE_STATES] as const;
+
+/** 人・もの・金の行。前の形（1マスずつの文章）は、種類と同じ名前の id の1行として読む（保存側と同じ）。 */
+const readResources = (source: unknown, kind: ResourceKind): CharterResourceRow[] => {
+  const former = readTexts(source, RESOURCE_STATES);
+  const raws = asRecord(source).rows;
+  return [
+    ...(Object.values(former).some(isFilled) ? [{ id: kind, ...former }] : []),
+    ...(Array.isArray(raws) ? raws : []),
+  ].flatMap((raw) => {
+    const [row] = readRows([raw], RESOURCE_COLUMNS);
+    return row ? [{ ...row, gapItemIds: asIds(asRecord(raw).gapItemIds) }] : [];
+  });
+};
 
 const readCriteria = (source: unknown): CharterCriterion[] => {
   const ids = new Map((Array.isArray(source) ? source : []).map((raw) => [asRecord(raw).id, asIds(asRecord(raw).judgeIds)]));
@@ -207,9 +230,9 @@ export function normalizeDetails(raw: unknown): CharterDetails {
     },
     success: { criteria: readCriteria(asRecord(d.success).criteria) },
     resources: {
-      people: readTexts(resources.people, RESOURCE_STATES),
-      assets: readTexts(resources.assets, RESOURCE_STATES),
-      money: readTexts(resources.money, RESOURCE_STATES),
+      people: readResources(resources.people, 'people'),
+      assets: readResources(resources.assets, 'assets'),
+      money: readResources(resources.money, 'money'),
     },
   };
 }
@@ -260,7 +283,10 @@ export function applyCharterPatch(
   if (!patch) return next;
   const now = normalizeDetails(next.details);
   const { goals, ...purposeTexts } = patch.purpose ?? {};
-  const details: CharterDetails = {
+  const resources = (kind: ResourceKind) =>
+    applyRows(now.resources[kind], patch.resources?.[kind]?.rows, { ...readTexts({}, RESOURCE_COLUMNS), gapItemIds: [] });
+  // 画面で使う形は行の並び、保存の形は { rows }。どちらの読み込みも normalizeDetails が受ける
+  const details = {
     background: applyTexts(now.background, patch.background),
     purpose: {
       ...applyTexts(now.purpose, purposeTexts),
@@ -273,9 +299,9 @@ export function applyCharterPatch(
       }),
     },
     resources: {
-      people: applyTexts(now.resources.people, patch.resources?.people),
-      assets: applyTexts(now.resources.assets, patch.resources?.assets),
-      money: applyTexts(now.resources.money, patch.resources?.money),
+      people: { rows: resources('people') },
+      assets: { rows: resources('assets') },
+      money: { rows: resources('money') },
     },
   };
   return { ...next, details };
@@ -309,6 +335,42 @@ export function parseJudges(text: string, people: readonly Person[]): Pick<Chart
 }
 
 // ---------------------------------------------------------------------------
+// 人・もの・金の行を分ける
+// ---------------------------------------------------------------------------
+
+const BULLET = /^\s*(?:[・･•●○◯■□▪◆◇▶*-]|[0-9０-９]+[.．)）、]|[①-⑳])\s*/;
+
+/** 1マスの文章を、箇条書きの1つずつに分ける。印の無い行は、印のある行の続きとみなす。 */
+function itemsOf(text: string): string[] {
+  const lines = text.split('\n').filter((line) => line.trim());
+  if (!lines.some((line) => BULLET.test(line))) return lines.map((line) => line.trim());
+  return lines.reduce<string[]>((items, line) => {
+    if (BULLET.test(line) || items.length === 0) return [...items, line.replace(BULLET, '').trim()];
+    return [...items.slice(0, -1), `${items[items.length - 1]}\n${line.trim()}`];
+  }, []);
+}
+
+/**
+ * 箇条書きで書いてある行を、いま・めざす姿・差 を上から順に組にして分ける。
+ * 1つ目は元の行に残す。分けるものが無ければ null。
+ */
+export function splitResourceRow(
+  { id, topic, ...cells }: CharterResourceRow,
+  newId: () => string,
+): (Pick<CharterResourceRow, 'id' | 'topic'> & Texts<KeyOf<typeof RESOURCE_STATES>>)[] | null {
+  const [asis, tobe, gap] = RESOURCE_STATES.map(({ key }) => itemsOf(cells[key]));
+  const count = Math.max(asis.length, tobe.length, gap.length);
+  if (count < 2) return null;
+  return Array.from({ length: count }, (_, i) => ({
+    id: i === 0 ? id : newId(),
+    topic,
+    asis: asis[i] ?? '',
+    tobe: tobe[i] ?? '',
+    gap: gap[i] ?? '',
+  }));
+}
+
+// ---------------------------------------------------------------------------
 // 記入のようす
 // ---------------------------------------------------------------------------
 
@@ -334,7 +396,9 @@ export function charterProgress(charter: ProjectCharter | null) {
     background: count([c.background, ...Object.values(d.background)]),
     purpose: count([c.purpose, ...Object.values(purposeTexts), hasRows(goals)]),
     success: count([c.successCriteria, hasRows(d.success.criteria)]),
-    resources: count(Object.values(d.resources).flatMap((cells) => Object.values(cells))),
+    resources: count(
+      Object.values(d.resources).flatMap((rows) => RESOURCE_STATES.map(({ key }) => rows.some((row) => isFilled(row[key])))),
+    ),
     deciders: count([c.sponsorStakeholderId, c.approverStakeholderId]),
     scope: count(SCOPE_FIELDS.map(({ key }) => c[key])),
   };
@@ -372,8 +436,9 @@ export function describeCharterChange(body: string | null): string {
     ...labelsIn(purpose, PURPOSE_FIELDS),
     ...('goals' in purpose ? ['測れる目標'] : []),
     ...('criteria' in asRecord(d.success) ? ['成功基準の表'] : []),
-    ...RESOURCE_FIELDS.flatMap(({ key, label }) =>
-      labelsIn(asRecord(d.resources)[key], RESOURCE_STATES).map((state) => `${label}の${state}`),
-    ),
+    ...RESOURCE_FIELDS.flatMap(({ key, label }) => {
+      const change = asRecord(asRecord(d.resources)[key]);
+      return [...labelsIn(change, RESOURCE_STATES).map((state) => `${label}の${state}`), ...('rows' in change ? [`${label}の表`] : [])];
+    }),
   ].join('、');
 }

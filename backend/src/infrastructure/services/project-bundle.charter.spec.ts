@@ -10,7 +10,7 @@ const details = {
   purpose: {
     goals: [{ id: 'g1', goal: '減らす', metric: '件数', current: '10', target: '2', due: '3月' }],
   },
-  resources: { money: { gap: '100万円' } },
+  resources: { money: { rows: [{ id: 'money', topic: '', asis: '', tobe: '', gap: '100万円' }] } },
 };
 const charter = {
   id: uid(20),
@@ -44,7 +44,7 @@ const inTarget = (db: FakePrisma) =>
 
 describe('案件まるごとの出し入れ（背景・目的）', () => {
   it.each(['replace', 'merge'] as const)(
-    '別の案件へ入れても（%s）、文章・小項目・表・9マス・スポンサーが残る',
+    '別の案件へ入れても（%s）、文章・小項目・表・人もの金・スポンサーが残る',
     async (mode) => {
       const { db, svc } = setup();
       const res = await svc.import(DST, viaJson(await svc.export(SRC)), mode, 'u');
@@ -74,6 +74,21 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
         { id: 'c1', criterion: '2件以下', method: '', judge: '監査役', timing: '', judgeIds: [person.id] },
       ]);
       // ファイルにも取り込み先にもいない人は外し、そのことを知らせる
+      expect(res.warnings.join()).toContain('紐づけを外しました');
+    },
+  );
+
+  it.each(['replace', 'merge'] as const)(
+    '別の案件へ入れても（%s）、人・もの・金の行は、取り込み先の同じ GAP につながる',
+    async (mode) => {
+      const { db, svc } = setup();
+      db.seed('gapItem', { id: uid(30), projectId: SRC, businessArea: '在庫の画面' });
+      const bundle = viaJson(await svc.export(SRC));
+      const row = { id: 'r1', topic: '在庫のシステム', asis: '紙', tobe: '1つの画面', gap: '' };
+      bundle.entities.charter[0].details.resources = { assets: { rows: [{ ...row, gapItemIds: [uid(30), uid(99)] }] } };
+      const res = await svc.import(DST, bundle, mode, 'u');
+      const gap = db.rows('gapItem').find((r: any) => r.projectId === DST) as any;
+      expect(inTarget(db)[0].details.resources.assets.rows).toEqual([{ ...row, gapItemIds: [gap.id] }]);
       expect(res.warnings.join()).toContain('紐づけを外しました');
     },
   );
@@ -110,7 +125,7 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
     };
     await svc.import(DST, bundle, 'replace', 'u');
     expect(inTarget(db)[0].background).toBe('長い背景');
-    expect(inTarget(db)[0].details).toEqual({ resources: { people: { asis: '3人' } } });
+    expect(inTarget(db)[0].details).toEqual({ resources: { people: { rows: [{ id: 'people', topic: '', asis: '3人', tobe: '', gap: '' }] } } });
   });
 
   it('「追加」で既に背景・目的がある案件へ入れると、空いている所だけが埋まる', async () => {
@@ -127,7 +142,7 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
       purpose: '長い目的',
       details: {
         ...details,
-        resources: { money: { asis: '元からの費用', gap: '100万円' } },
+        resources: { money: { rows: [{ id: 'money', topic: '', asis: '元からの費用', tobe: '', gap: '100万円' }] } },
       },
     });
     expect(inTarget(db)[0].sponsorStakeholderId).toBeTruthy();

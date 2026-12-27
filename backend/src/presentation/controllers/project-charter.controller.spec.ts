@@ -67,7 +67,7 @@ describe('PUT charter', () => {
     expect(prisma.projectCharter.upsert.mock.calls[0][0].update).toEqual({
       details: {
         background: { trigger: '元' },
-        resources: { money: { asis: '100万円', tobe: '80万円' } },
+        resources: { money: { rows: [{ id: 'money', topic: '', asis: '100万円', tobe: '80万円', gap: '' }] } },
       },
     });
     expect(result.background).toBe('元の長い文章');
@@ -123,7 +123,11 @@ describe('details の形の検証', () => {
         background: { trigger: 'a', whyNow: null },
         purpose: { strategy: 'b', goals: [{ id: 'g1', goal: 'c' }, { id: 'g2', deleted: true }] },
         success: { criteria: [{ criterion: 'd', timing: 'e', judgeIds: ['s1'] }, { id: 'c2', judgeIds: null }] },
-        resources: { people: { asis: 'f' }, assets: { tobe: 'g' }, money: { gap: null } },
+        resources: {
+          people: { rows: [{ topic: '体制', asis: 'f', gapItemIds: ['gap-1'] }, { id: 'r2', gapItemIds: null }, { id: 'r3', deleted: true }] },
+          assets: { tobe: 'g' },
+          money: { gap: null },
+        },
       },
     };
     await expect(validate(body)).resolves.toMatchObject(body);
@@ -140,6 +144,7 @@ describe('details の形の検証', () => {
     ['表が配列でない', { purpose: { goals: {} } }],
     ['判定する人が文字の並びでない', { success: { criteria: [{ judgeIds: [1] }] } }],
     ['表の行が知らない列を持つ', { purpose: { goals: [{ owner: 'x' }] } }],
+    ['つなぐ GAP が文字の並びでない', { resources: { people: { rows: [{ gapItemIds: 'gap-1' }] } } }],
     ['人・もの・金 以外', { resources: { time: { asis: 'x' } } }],
   ])('%s は受け付けない', async (_name, details) => {
     await expect(validate({ details })).rejects.toThrow();

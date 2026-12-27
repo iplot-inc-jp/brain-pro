@@ -6,6 +6,7 @@ import {
   charterProgress,
   describeCharterChange,
   normalizeDetails,
+  splitResourceRow,
 } from './charter-details';
 import type { ProjectCharter } from './pmbok';
 
@@ -34,19 +35,21 @@ describe('normalizeDetails（読み込んだ JSON を、画面で使う形にそ
       expect(d.background).toEqual({ trigger: '', environment: '', problem: '', whyNow: '' });
       expect(d.purpose).toEqual({ strategy: '', outcome: '', goals: [] });
       expect(d.success).toEqual({ criteria: [] });
-      expect(d.resources.money).toEqual({ asis: '', tobe: '', gap: '' });
+      expect(d.resources.money).toEqual([]);
     },
   );
 
   it('書かれている値を残し、id の無い行は落とす', () => {
     const d = normalizeDetails({
       purpose: { goals: [{ id: 'g1', goal: '減らす' }, { goal: 'id なし' }] },
-      resources: { people: { gap: '2人足りない' } },
+      resources: { people: { gap: '2人足りない' }, money: { rows: [{ id: 'm1', topic: '初期費用', gapItemIds: ['gap-1', 3] }, { topic: 'id なし' }] } },
     });
     expect(d.purpose.goals).toEqual([
       { id: 'g1', goal: '減らす', metric: '', current: '', target: '', due: '' },
     ]);
-    expect(d.resources.people.gap).toBe('2人足りない');
+    // 前の形（1マスずつの文章）は、1行として読む
+    expect(d.resources.people).toEqual([{ id: 'people', topic: '', asis: '', tobe: '', gap: '2人足りない', gapItemIds: [] }]);
+    expect(d.resources.money).toEqual([{ id: 'm1', topic: '初期費用', asis: '', tobe: '', gap: '', gapItemIds: ['gap-1'] }]);
   });
 });
 
@@ -115,6 +118,33 @@ describe('判定する人（ステークホルダー管理に登録した人）'
   });
 });
 
+describe('人・もの・金の行', () => {
+  const row = (over: object = {}) => ({ id: 'r1', topic: '', asis: '', tobe: '', gap: '', gapItemIds: [], ...over });
+
+  it('送る前の変更を重ねる。足す・直す・消す', () => {
+    const before = charter({ details: { resources: { people: { asis: '3人' } } } });
+    const after = applyCharterPatch(before, {
+      details: { resources: { people: { rows: [{ id: 'people', tobe: '5人' }, { id: 'r1', topic: 'スキル' }] }, money: { rows: [{ id: 'x', deleted: true }] } } },
+    });
+    const { people, money } = normalizeDetails(after.details).resources;
+    expect(people).toEqual([row({ id: 'people', asis: '3人', tobe: '5人' }), row({ topic: 'スキル' })]);
+    expect(money).toEqual([]);
+  });
+
+  it('箇条書きを、いま・めざす姿・差 を上から順に組にして、行に分ける', () => {
+    let n = 0;
+    const split = (over: object) => splitResourceRow(row(over), () => `n${++n}`);
+    expect(split({ topic: '在庫', asis: '・紙で数える\n  月末だけ\n・Excelに写す', tobe: '1. 画面で見る\n2. 写さない\n3. 毎日数える', gap: '新しい画面', gapItemIds: ['gap-1'] })).toEqual([
+      { id: 'r1', topic: '在庫', asis: '紙で数える\n月末だけ', tobe: '画面で見る', gap: '新しい画面' },
+      { id: 'n1', topic: '在庫', asis: 'Excelに写す', tobe: '写さない', gap: '' },
+      { id: 'n2', topic: '在庫', asis: '', tobe: '毎日数える', gap: '' },
+    ]);
+    // 印が無ければ、1行を1つとみなす。1つしかなければ分けない
+    expect(split({ asis: 'A\n\nB' })?.map((r) => r.asis)).toEqual(['A', 'B']);
+    expect(split({ asis: '・1つだけ', tobe: '1つ' })).toBeNull();
+  });
+});
+
 describe('charterProgress（記入のようす）', () => {
   it('何も無ければすべて 0', () => {
     expect(charterProgress(null)).toEqual({
@@ -158,6 +188,7 @@ describe('describeCharterChange（変更履歴に出す、変えた項目の名�
     [{ details: { purpose: { goals: [{ id: 'g', goal: 'x' }] } } }, '測れる目標'],
     [{ details: { success: { criteria: [{ id: 'g', deleted: true }] } } }, '成功基準の表'],
     [{ details: { resources: { money: { gap: 'x' } } } }, '金のGAP'],
+    [{ details: { resources: { people: { rows: [{ id: 'r', asis: 'x' }] }, money: { rows: [] } } } }, '人の表、金の表'],
   ])('%j → %s', (body, expected) => {
     expect(describeCharterChange(JSON.stringify(body))).toBe(expected);
   });

@@ -326,9 +326,9 @@ curl -s -X PUT "${H[@]}" $BASE/projects/<projectId>/charter \
   -d '{"background":"受注処理の属人化","purpose":"AI化で処理時間1/10","successCriteria":"処理時間3分以下","scopeIn":"受注管理","scopeOut":"会計"}'
 # MCP: charter_upsert { "projectId":"<projectId>", "purpose":"...", "successCriteria":"..." }
 
-# 小項目・測れる目標・人もの金の9マス（details。渡した項目だけ変わる）
+# 小項目・測れる目標・人もの金の行（details。渡した項目だけ変わる）
 curl -s -X PUT "${H[@]}" $BASE/projects/<projectId>/charter \
-  -d '{"details":{"background":{"whyNow":"担当者が3月に退職する"},"purpose":{"goals":[{"goal":"処理時間を減らす","metric":"1件あたり","current":"30分","target":"3分","due":"3月末"}]},"resources":{"people":{"asis":"2人だけが手順を知る","tobe":"5人が同じ手順でできる","gap":"3人分の研修"}}}}'
+  -d '{"details":{"background":{"whyNow":"担当者が3月に退職する"},"purpose":{"goals":[{"goal":"処理時間を減らす","metric":"1件あたり","current":"30分","target":"3分","due":"3月末"}]},"resources":{"people":{"rows":[{"topic":"発注の手順","asis":"2人だけが知る","tobe":"5人が同じ手順でできる","gap":"3人分の研修","gapItemIds":["<gapItemId>"]}]}}}}'
 
 # 導入状況（定着度）upsert
 curl -s -X PUT "${H[@]}" $BASE/projects/<projectId>/adoption-statuses/upsert \
