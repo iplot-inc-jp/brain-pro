@@ -384,6 +384,8 @@ model Project {
   screenImages            ScreenImage[]
   inquiries               Inquiry[]
   decisions               Decision[]
+  operationRecords        OperationRecord[]
+  deletedFiles            DeletedFile[]
 
   @@unique([organizationId, slug])
   @@map("projects")
@@ -3325,6 +3327,43 @@ model LessonLearned {
 // ===========================================
 // 変更履歴（監査ログ）
 // ===========================================
+
+/// プロジェクトの画面でした操作の記録。⌘Z・⌘⇧Z と「操作履歴」の一覧が使う。1行が1つの操作
+model OperationRecord {
+  id         String    @id @default(uuid())
+  seq        Int       @default(autoincrement())
+  projectId  String    @map("project_id")
+  kind       String // 図（FLOW / DFD / DATA_MODEL / ISSUE_TREE / KNOWLEDGE_GRAPH）か、分野（TASK / RISK / MEETING …）
+  targetId   String    @map("target_id") // 図の id。分野とプロジェクトに1つの図は projectId
+  scope      String? // DATA_MODEL: ER / OBJECT_MAP。図の名前や置き場所だけを変えた操作: SETTINGS
+  touches    String[] // 変えた行と、その行が指している相手の id。詳細ページで、その1件の操作だけを出すため
+  userId     String?   @map("user_id")
+  viaApi     Boolean   @default(false) @map("via_api") // 画面ではなく API・MCP から
+  label      String // 何をしたかの短い文
+  changes    Json // [{ model, id, before, after }]
+  undoneAt   DateTime? @map("undone_at")
+  undoneById String?   @map("undone_by_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  endedAt    DateTime  @default(now()) @map("ended_at") // 続けて送られた変更をまとめるために見る
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, kind, targetId, seq])
+  @@map("operation_records")
+}
+
+/// 消したファイルの中身の控え。操作履歴から戻すときに使い、履歴が古くなったら消す
+model DeletedFile {
+  id        String   @id // もとの attachments.id
+  projectId String   @map("project_id")
+  data      Bytes
+  createdAt DateTime @default(now()) @map("created_at")
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("deleted_files")
+}
 
 // 汎用の変更履歴。FKは張らない（対象が消えてもログは残す）。
 model ChangeLog {

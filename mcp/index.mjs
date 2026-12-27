@@ -27,6 +27,7 @@ import * as projectBundle from './tools/project_bundle.mjs';
 import * as featureIo from './tools/feature_io.mjs';
 import * as flows from './tools/flows.mjs';
 import * as flowSnapshots from './tools/flow_snapshots.mjs';
+import * as operationHistory from './tools/operation_history.mjs';
 import * as diagrams from './tools/diagrams.mjs';
 import * as issuesGaps from './tools/issues_gaps.mjs';
 import * as tobeRequirements from './tools/tobe_requirements.mjs';
@@ -73,6 +74,7 @@ const modules = [
   featureIo,
   flows,
   flowSnapshots,
+  operationHistory,
   diagrams,
   issuesGaps,
   tobeRequirements,

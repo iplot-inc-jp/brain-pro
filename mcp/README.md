@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 240 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 242 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -297,6 +297,15 @@ URLをチャットに貼るとOGPで図のプレビューが展開される（PU
 | ツール | エンドポイント |
 |---|---|
 | `flow_snapshot` | `SAVE`: POST /business-flows/:flowId/snapshots（いまの図を控えに残す） / `RESTORE`: PUT /business-flows/:flowId/restore（控えの時点に戻す。戻す直前の図も自動で控えに残す） |
+
+### 操作履歴（tools/operation_history.mjs）
+
+画面の ⌘Z・⌘⇧Z と同じ履歴。画面・API・MCP のどこから変えた操作も入る。
+
+| ツール | エンドポイント |
+|---|---|
+| `operation_history_list` | GET /projects/:projectId/operation-history?on=… |
+| `operation_history_restore` | `UNDO`: POST …/operation-history/undo / `REDO`: POST …/redo / `GO_TO`: POST …/go-to（選んだ時点まで戻す・やり直す） |
 
 ### 図の位置と、図に置いた画像（tools/diagrams.mjs）
 
@@ -645,6 +654,7 @@ mcp/
     ├── projects.mjs           # 組織・プロジェクト・フェーズ
     ├── flows.mjs              # 業務フロー・業務定義
     ├── flow_snapshots.mjs     # 業務フローの控えを残す・戻す
+    ├── operation_history.mjs  # 操作履歴（戻す・やり直す）
     ├── diagrams.mjs           # 図の位置の一括保存・図に置いた画像
     ├── issues_gaps.mjs        # イシューツリー・GAP
     ├── tobe_requirements.mjs  # TOBEビジョン/ロードマップ・要求

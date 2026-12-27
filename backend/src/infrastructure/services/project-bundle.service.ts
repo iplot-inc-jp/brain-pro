@@ -1051,6 +1051,8 @@ export const EXCLUDED_PROJECT_MODELS: Record<string, string> = {
   backgroundJob: '実行ログ',
   llmUsageLog: '実行ログ',
   changeLog: '監査ログ',
+  operationRecord: '⌘Z のための操作履歴',
+  deletedFile: '⌘Z のための、消したファイルの控え',
 };
 
 /** 種別の値で参照先が変わる列の対応表。 */

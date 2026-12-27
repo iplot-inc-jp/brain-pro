@@ -555,6 +555,9 @@ import { ScreenService } from './infrastructure/services/screen.service';
 import { SyncSchedulerService } from './infrastructure/services/sync-scheduler.service';
 import { QStashService } from './infrastructure/services/qstash.service';
 import { JobService } from './infrastructure/services/job.service';
+import { OperationHistoryService } from './infrastructure/operation-history/operation-history.service';
+import { OperationHistoryController } from './presentation/controllers/operation-history.controller';
+import { OperationHistoryInterceptor } from './presentation/interceptors/operation-history.interceptor';
 import { TaskWebhookService } from './infrastructure/services/task-webhook.service';
 import { TrackerImportService } from './infrastructure/services/trackers/tracker-import.service';
 import { IproActivityIngestService } from './infrastructure/services/ipro-activity-ingest.service';
@@ -708,6 +711,8 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     // 図要素（FLOW/DFD/OBJECT_MAP 共通 movable canvas 要素）
     DiagramElementController,
     DiagramElementByIdController,
+    // 操作履歴（⌘Z・⌘⇧Z・一覧から戻す）
+    OperationHistoryController,
     // ノード添付ファイル（KG自動登録つき）
     NodeAttachmentController,
     NodeAttachmentByIdController,
@@ -1303,6 +1308,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     QStashService,
     JobService,
     TaskWebhookService,
+    OperationHistoryService,
     TrackerImportService,
     IproActivityIngestService,
     IproChatHistoryService,
@@ -1353,6 +1359,10 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     {
       provide: APP_INTERCEPTOR,
       useClass: ChangeLogInterceptor,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: OperationHistoryInterceptor,
     },
   ],
 })
