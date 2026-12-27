@@ -147,6 +147,9 @@ describe('CRM受信箱: 受け口', () => {
     fireEvent.change(dialog.getByLabelText('API キー'), { target: { value: 'crmk_mihon' } })
     fireEvent.click(dialog.getByRole('button', { name: '確かめて保存' }))
     expect(await dialog.findByRole('alert')).toHaveTextContent('この鍵では読めませんでした')
+    // 伏せ字で前の鍵が見えないので、貼ると後ろにつながず入れ替わる
+    fireEvent.paste(dialog.getByLabelText('API キー'), { clipboardData: { getData: () => ' crmk_atarashii\n' } })
+    expect(dialog.getByLabelText('API キー')).toHaveValue('crmk_atarashii')
     fireEvent.click(dialog.getByRole('button', { name: '鍵を消す' }))
     await waitFor(() => expect(mocks.clearApi).toHaveBeenCalledWith('o1'))
   })

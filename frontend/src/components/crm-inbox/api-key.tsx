@@ -58,7 +58,19 @@ function ApiKeyDialog({ orgId, url: current, onClose, onChanged }: { orgId: stri
           </div>
           <div>
             <Label htmlFor="crm-api-key">API キー</Label>
-            <Input id="crm-api-key" type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} className="mt-1" />
+            <Input
+              id="crm-api-key"
+              type="password"
+              autoComplete="off"
+              value={key}
+              onChange={(event) => setKey(event.target.value)}
+              onPaste={(event) => {
+                // 伏せ字で前の鍵が見えないので、後ろにつながず入れ替える
+                event.preventDefault()
+                setKey(event.clipboardData.getData('text').trim())
+              }}
+              className="mt-1"
+            />
             <p className="mt-1 text-xs text-gray-600">暗号にして残し、あとから画面には出しません。</p>
           </div>
           <p className="rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
