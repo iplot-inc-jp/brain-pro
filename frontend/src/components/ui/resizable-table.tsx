@@ -92,6 +92,7 @@ export function ResizableTable({
   // null のときは、もとの並び方のまま。
   const [columns, setColumns] = useState<Column[] | null>(null);
   const natural = useRef(new Map<string, number>());
+  const dragging = useRef(false);
   const [wide, setWide] = useState(true);
   const text = useCellText(tableId);
 
@@ -116,10 +117,10 @@ export function ResizableTable({
     }));
   };
 
-  // 保存した幅を、いま出ている列に当てる。
+  // 保存した幅を、いま出ている列に当てる。ドラッグの間は、保存した幅ではなくマウスに合わせる。
   useLayoutEffect(() => {
     const table = ref.current;
-    if (!table) return;
+    if (!table || dragging.current) return;
     const keys = columnKeys(headerCells(table));
     if (!keys.some((key) => saved[key])) {
       if (columns) setColumns(null);
@@ -166,13 +167,17 @@ export function ResizableTable({
     const start = columns ?? measure();
     if (!columns) start.forEach((c) => natural.current.set(c.key, c.width));
     const sized = (width: number) => start.map((c, i) => (i === at ? { ...c, width } : c));
+    dragging.current = true;
     dragColumn({
       within: table,
       startX: e.clientX,
       from: start[at].width,
       min: MIN_WIDTH,
       onWidth: (width) => setColumns(sized(width)),
-      onEnd: (width) => store(sized(width)),
+      onEnd: (width) => {
+        dragging.current = false;
+        if (width !== start[at].width) store(sized(width));
+      },
     });
   };
 

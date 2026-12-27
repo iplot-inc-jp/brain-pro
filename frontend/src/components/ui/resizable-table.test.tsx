@@ -58,6 +58,19 @@ describe('列の幅を変えられる表', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('ドラッグの間、離す前から幅がマウスについてくる。前に保存した幅があっても同じ', () => {
+    render(show());
+    for (const [from, to, during, after] of [[198, 268, '170px', '180px'], [268, 208, '120px', '130px']] as const) {
+      fireEvent.pointerDown(head('内容'), { clientX: 198, button: 0 });
+      fireEvent.pointerMove(window, { clientX: 198 + (to - from) });
+      expect(widths()[1]).toBe(during);
+      fireEvent.pointerMove(window, { clientX: 198 + (to - from) + 10 });
+      expect(widths()[1]).toBe(after);
+      fireEvent.pointerUp(window, { clientX: 198 + (to - from) + 10 });
+      expect(widths()[1]).toBe(after);
+    }
+  });
+
   it('見出しが見えない所まで下にスクロールしていても、行の境目をつかんで変えられる', () => {
     render(show());
     fireEvent.pointerDown(screen.getByLabelText('内容1').closest('td')!, { clientX: 198, button: 0 });

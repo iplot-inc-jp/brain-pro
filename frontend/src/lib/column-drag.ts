@@ -29,6 +29,7 @@ export function dragColumn({
   from: number;
   min: number;
   onWidth: (width: number) => void;
+  /** 離したとき。幅が変わらなかったときも呼ぶ */
   onEnd: (width: number) => void;
 }): void {
   const scroller = scrollerOf(within);
@@ -81,8 +82,8 @@ export function dragColumn({
     window.removeEventListener('pointercancel', stop);
     window.removeEventListener('scroll', onScroll, { capture: true });
     document.body.style.removeProperty('cursor');
-    if (width === from) return;
     onEnd(width);
+    if (width === from) return;
     // つかんだまま離した所のボタン（並べ替え）を押したことにしない
     const swallow = (e: MouseEvent) => e.stopPropagation();
     window.addEventListener('click', swallow, { capture: true, once: true });
