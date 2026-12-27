@@ -17,6 +17,11 @@ export function useChosen<T>() {
       setItems(next);
       setChosen(new Set(next));
     },
+    /** 1件足して、選んだ状態にする */
+    add: (item: T) => {
+      setItems([...items, item]);
+      setChosen(new Set(Array.from(chosen).concat(item)));
+    },
     toggle: (item: T, on: boolean) => {
       const next = new Set(chosen);
       if (on) next.add(item);

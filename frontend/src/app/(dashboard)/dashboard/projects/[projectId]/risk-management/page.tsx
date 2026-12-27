@@ -5,7 +5,8 @@ import { useParams } from 'next/navigation';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
-import { ShieldAlert } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Plus, ShieldAlert } from 'lucide-react';
 import { RiskTableBoard } from './_components/risk-table-board';
 import { useReadOnly } from '@/components/read-only-context';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
@@ -16,6 +17,7 @@ export default function RiskManagementPage() {
   const projectId = params.projectId as string;
   const { canEdit } = useReadOnly();
   const [refreshKey, setRefreshKey] = useState(0);
+  const [editing, setEditing] = useState<string | 'new' | null>(null);
 
   return (
     <div className="space-y-6">
@@ -32,8 +34,15 @@ export default function RiskManagementPage() {
         backLabel="プロジェクトへ戻る"
         actions={
           <>
+            {canEdit && (
+              <Button onClick={() => setEditing('new')}>
+                <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+                リスクを追加
+              </Button>
+            )}
             <HowToPanel
               steps={[
+                '自分で書くときは、右上の「リスクを追加」を押すか、一覧のいちばん上の行に書いて Enter を押します。大きさなどは、あとで行を押して決められます。',
                 '「自動の点検」には、開くだけで、期限切れの確認事項、担当のいないタスク、仮のままの決定などが並びます。押すと中身と最初の一歩が見え、「リスクに登録」で残せます。AI の料金はかかりません。',
                 '「AIで洗い出す」を押すと、記録を読んで、まだ登録していないリスクを根拠つきで出します。会議を1つ選んだり、議事録を貼り付けたりもできます。',
                 '記録が少ないときは「質問に答えて見つける」を押します。「はい・いいえ・わからない」で答えるだけで候補が出ます。',
@@ -54,7 +63,7 @@ export default function RiskManagementPage() {
         }
       />
 
-      <RiskTableBoard key={refreshKey} projectId={projectId} />
+      <RiskTableBoard key={refreshKey} projectId={projectId} editing={editing} setEditing={setEditing} />
     </div>
   );
 }

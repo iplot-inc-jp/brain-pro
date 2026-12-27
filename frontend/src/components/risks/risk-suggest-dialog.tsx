@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { PickField } from '@/components/ui/pick-field';
 import { listMeetingOccurrences, type MeetingOccurrence } from '@/lib/meeting-occurrences';
 import { occurrenceOptions } from '@/lib/pick-options';
 import { createRisk, suggestRisks, type RiskSuggestion, type RiskSuggestResult } from '@/lib/risks';
-import { suggestionToInput } from '@/lib/risk-view';
+import { ownSuggestion, suggestionToInput } from '@/lib/risk-view';
 import { RiskCandidate, planText } from './risk-candidate';
 import { ActionButton, DialogActions, DialogError, DialogWaiting } from './risk-dialog-parts';
 import { useChosen } from './use-chosen';
@@ -51,8 +51,9 @@ export function RiskSuggestDialog({
   const [meetingId, setMeetingId] = useState(meeting?.id ?? '');
   const [text, setText] = useState('');
   const [focus, setFocus] = useState('');
+  const [own, setOwn] = useState('');
   const [result, setResult] = useState<(RiskSuggestResult & { meeting?: string }) | null>(null);
-  const { items, chosen, saving, show, toggle, save } = useChosen<RiskSuggestion>();
+  const { items, chosen, saving, show, add, toggle, save } = useChosen<RiskSuggestion>();
   const [reading, setReading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -98,6 +99,11 @@ export function RiskSuggestDialog({
     setReading(false);
   };
 
+  const addOwn = () => {
+    if (!own.trim()) return;
+    add(ownSuggestion(own.trim()));
+    setOwn('');
+  };
   const register = async () => {
     setError(null);
     const { done, failed } = await save((item, n) =>
@@ -155,7 +161,7 @@ export function RiskSuggestDialog({
                         ['担当の案', item.ownerStakeholderId && personName?.(item.ownerStakeholderId)],
                         [
                           '根拠',
-                          <ul key="evidence" className="space-y-0.5">
+                          item.evidence.length > 0 && <ul key="evidence" className="space-y-0.5">
                             {item.evidence.map((e, i) => (
                               <li key={i} className="text-xs leading-5 text-gray-600">
                                 <span className="mr-1.5 rounded bg-gray-100 px-1.5 py-0.5 text-gray-700">{e.label}</span>
@@ -168,6 +174,28 @@ export function RiskSuggestDialog({
                     />
                   ))}
                 </ul>
+                <div className="mt-2 flex gap-2">
+                  <input
+                    value={own}
+                    onChange={(e) => setOwn(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) addOwn();
+                    }}
+                    disabled={saving}
+                    aria-label="自分で足す"
+                    placeholder="ほかに思いつくリスクを、自分で書いて足す"
+                    className={INPUT}
+                  />
+                  <button
+                    type="button"
+                    onClick={addOwn}
+                    disabled={saving || !own.trim()}
+                    className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  >
+                    <Plus className="h-4 w-4" />
+                    足す
+                  </button>
+                </div>
               </div>
             )}
 

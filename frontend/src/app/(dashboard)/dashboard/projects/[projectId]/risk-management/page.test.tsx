@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
@@ -94,8 +94,8 @@ async function open(canEdit = true) {
   return user;
 }
 const names = () =>
-  within(screen.getByRole('table', { name: 'リスクの一覧' })).getAllByRole('row').slice(1)
-    .map((r) => within(r).getByRole('button', { name: /を開く$/ }).textContent);
+  within(screen.getByRole('table', { name: 'リスクの一覧' })).queryAllByRole('button', { name: /を開く$/ })
+    .map((button) => button.textContent);
 
 describe('リスクマネジメント', () => {
   it('まだ1件もないときは、AI での洗い出しと、自分で書くことを案内する', async () => {
@@ -105,6 +105,52 @@ describe('リスクマネジメント', () => {
     expect(screen.getByRole('button', { name: '質問に答えて見つける' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '自分で書く' }));
     expect(screen.getByRole('dialog', { name: 'リスクを追加' })).toBeTruthy();
+  });
+
+  it('「リスクを追加」は画面の右上にあり、自動の点検を読み終える前でも押せる', async () => {
+    risks = [row('前からある')];
+    const user = await open();
+    const now = screen.getByRole('region', { name: 'いま見るもの' });
+    expect(within(now).queryByRole('button', { name: 'リスクを追加' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'リスクを追加' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'リスクを追加' }));
+    await user.type(dialog.getByRole('textbox', { name: '起きるかもしれないこと' }), '手で書いた');
+    await user.click(dialog.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(names()).toContain('手で書いた'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('一覧のいちばん上の行に書いて Enter を押すだけで、続けて追加できる', async () => {
+    risks = [row('前からある', { probabilityScore: 5, impactScore: 5 })];
+    const user = await open();
+    const event = screen.getByRole('textbox', { name: '追加するリスク' });
+    await user.type(event, '回答が遅れるおそれがある');
+    await user.type(screen.getByRole('textbox', { name: '追加するリスクの対応策' }), '今週中に聞く');
+    await pick('追加するリスクの担当', /田中/);
+    await user.type(screen.getByRole('textbox', { name: '追加するリスクの期限' }), '2027/1/15{Enter}');
+    // 書いたばかりのものは、大きさをまだ決めていなくても、いちばん上で確かめられる
+    await waitFor(() => expect(names()).toEqual(['回答が遅れるおそれがある', '前からある']));
+    expect(risks.at(-1)).toMatchObject({ responsePlan: '今週中に聞く', ownerStakeholderId: 's1', deadline: '2027/1/15' });
+    expect(event).toHaveValue('');
+    expect(event).toHaveFocus();
+    await user.type(event, '続けて書いた{Enter}');
+    await waitFor(() => expect(names()).toEqual(['続けて書いた', '回答が遅れるおそれがある', '前からある']));
+  });
+
+  it('何も書いていなければ追加しない。漢字の変換を決める Enter でも追加しない。失敗したら、書いた内容を残す', async () => {
+    risks = [row('前からある')];
+    const user = await open();
+    const event = screen.getByRole('textbox', { name: '追加するリスク' });
+    await user.type(event, '   {Enter}');
+    expect(risks).toHaveLength(1);
+    await user.clear(event);
+    await user.type(event, 'へんかん');
+    fireEvent.keyDown(event, { key: 'Enter', isComposing: true });
+    expect(risks).toHaveLength(1);
+    failCreate = 'へんかん';
+    await user.type(event, '{Enter}');
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(event).toHaveValue('へんかん');
   });
 
   it('大きいものから並べ、「いま見るもの」を押すとその分だけにする', async () => {
@@ -142,6 +188,20 @@ describe('リスクマネジメント', () => {
     expect(String(sent[1][2].note)).toContain('確認事項「桁数は？（回答待ち）」');
     expect(names()).toEqual([CANDIDATE.event]);
     expect(screen.getByRole('status').textContent).toContain('1件を登録しました');
+  });
+
+  it('AI の候補を見ながら、自分で思いついたものも足して、いっしょに登録できる', async () => {
+    const user = await open();
+    await user.click(screen.getAllByRole('button', { name: 'AIで洗い出す' })[0]);
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('textbox', { name: '自分で足す' })).toBeNull(); // 候補が出てから
+    await user.click(dialog.getByRole('button', { name: '洗い出す' }));
+    await user.type(await dialog.findByRole('textbox', { name: '自分で足す' }), '自分で思いついた{Enter}');
+    expect(dialog.getByRole('checkbox', { name: /自分で思いついた/ })).toBeChecked();
+    expect(dialog.getByRole('textbox', { name: '自分で足す' })).toHaveValue('');
+    await user.click(dialog.getByRole('button', { name: '選んだ3件を登録' }));
+    await waitFor(() => expect(risks).toHaveLength(3));
+    expect(risks.at(-1)).toMatchObject({ event: '自分で思いついた', lifecycle: 'IDENTIFIED', note: null });
   });
 
   it('洗い出しに失敗したら理由を出し、やり直せる。登録に失敗した候補は残す', async () => {
@@ -313,6 +373,7 @@ describe('リスクマネジメント', () => {
     await screen.findByText(SIGN.title);
     expect(screen.queryByRole('button', { name: 'AIで洗い出す' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'リスクを追加' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: '追加するリスク' })).toBeNull();
     expect(screen.queryByRole('button', { name: /質問に答えて|空欄を AI|見直しを始める|リスクに登録/ })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'r1を開く' }));
     const dialog = screen.getByRole('dialog');

@@ -186,6 +186,22 @@ export function signToInput({ key, title, count, items, risk }: RiskSign, order:
 }
 
 /** AI の候補を、登録する内容にする。根拠は備考に残す（あとから確かめられるように）。 */
+/** 候補の画面で、自分で書いて足したもの。大きさや対応策は、登録したあとに決める。 */
+export const ownSuggestion = (event: string): RiskSuggestion => ({
+  event,
+  reason: null,
+  evidence: [],
+  riskType: 'THREAT',
+  categoryId: null,
+  probabilityScore: null,
+  impactScore: null,
+  strategy: null,
+  responsePlan: null,
+  contingencyPlan: null,
+  trigger: null,
+  ownerStakeholderId: null,
+});
+
 export function suggestionToInput(
   { reason, evidence, ...risk }: RiskSuggestion,
   order?: number,
@@ -197,11 +213,15 @@ export function suggestionToInput(
     type: 'リスク',
     lifecycle: 'IDENTIFIED',
     order,
-    note: [
-      ...(meeting ? [`会議：${meeting}`] : []),
-      ...(reason ? [`理由：${reason}`] : []),
-      '根拠：',
-      ...evidence.map((e) => `・${e.label}「${e.text}」`),
-    ].join('\n'),
+    // 自分で足したもの（根拠も理由もない）には、備考を付けない
+    note:
+      evidence.length || reason
+        ? [
+            ...(meeting ? [`会議：${meeting}`] : []),
+            ...(reason ? [`理由：${reason}`] : []),
+            '根拠：',
+            ...evidence.map((e) => `・${e.label}「${e.text}」`),
+          ].join('\n')
+        : null,
   };
 }

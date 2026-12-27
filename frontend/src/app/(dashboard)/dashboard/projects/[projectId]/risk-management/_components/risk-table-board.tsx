@@ -5,10 +5,11 @@
  *
  * 上から「自動の点検」「いま見るもの」「大きさの分布」「一覧」。一覧は大きいものから並べる。
  * 見つけ方は3つ（自動の点検・AI での洗い出し・質問に答える）。どれも、選んだものだけを登録する。
+ * 自分で書くときは、画面の右上のボタンか、一覧のいちばん上の行から。
  */
 
 import { ResizableTable } from '@/components/ui/resizable-table';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, CalendarClock, CheckCircle2, FilterX, ListChecks, Loader2, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
 import { useReadOnly } from '@/components/read-only-context';
 import { RiskFillDialog } from '@/components/risks/risk-fill-dialog';
@@ -39,6 +40,7 @@ import {
 } from '@/lib/risks';
 import { tasksApi } from '@/lib/tasks';
 import { useTableSort } from '@/lib/use-table-sort';
+import { RiskAddRow } from './risk-add-row';
 import { RiskCategoryManager } from './risk-category-manager';
 import { RiskEditDialog } from './risk-edit-dialog';
 import { RiskHeatmap } from './risk-heatmap';
@@ -54,16 +56,26 @@ const NO_FILTER = {
   cell: null as { p: number; i: number } | null,
 };
 
-export function RiskTableBoard({ projectId }: { projectId: string }) {
+export function RiskTableBoard({
+  projectId,
+  editing,
+  setEditing,
+}: {
+  projectId: string;
+  /** 開いているリスクの id。新しく書くときは 'new'（画面の右上のボタンからも開く） */
+  editing: string | 'new' | null;
+  setEditing: (id: string | 'new' | null) => void;
+}) {
   const { canEdit } = useReadOnly();
   const data = useRiskBoardData(projectId);
   const { risks, categories, subProjects, stakeholders, meetings, tasks, reload } = data;
 
   const [filter, setFilter] = useState(NO_FILTER);
-  const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [open, setOpen] = useState<'suggest' | 'question' | 'fill' | 'review' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 一覧の行から書いたばかりのもの。並べ替えや絞り込みをするまで、いちばん上に出す */
+  const [added, setAdded] = useState<string[]>([]);
 
   const attention = useMemo(() => riskAttention(risks), [risks]);
   const blanks = useMemo(() => risks.filter(hasBlank), [risks]);
@@ -121,6 +133,9 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
   );
   const { sorted, sortKey, sortDir, toggleSort } = useTableSort(visible, accessors, { key: 'size', dir: 'desc' });
 
+  useEffect(() => setAdded([]), [filter, sortKey, sortDir]);
+  const listed = [...added.flatMap((id) => risks.find((r) => r.id === id) ?? []), ...sorted.filter((r) => !added.includes(r.id))];
+
   const editingRisk = risks.find((r) => r.id === editing) ?? null;
 
   const ownerName = (r: Risk) => personName.get(r.ownerStakeholderId ?? '') ?? r.owner?.trim();
@@ -133,6 +148,11 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
     else await createRisk(projectId, { ...input, order: risks.length });
     await reload();
     setEditing(null);
+  };
+  const addRow = async (input: RiskInput) => {
+    const risk = await createRisk(projectId, { ...input, order: risks.length });
+    data.setRisks((prev) => [...prev, risk]);
+    setAdded((prev) => [risk.id, ...prev]);
   };
   const createTask = async (input: RiskInput) => {
     if (!editingRisk) return;
@@ -188,17 +208,6 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
       質問に答えて見つける
     </button>
   );
-  const addButton = (label: string) =>
-    canEdit && (
-      <button
-        type="button"
-        onClick={() => setEditing('new')}
-        className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-      >
-        <Plus className="h-4 w-4" />
-        {label}
-      </button>
-    );
   /** 「空欄を埋める」「見直す」の案内。0件なら出さない */
   const nudge = (rows: readonly Risk[], text: string, action: string, target: 'fill' | 'review') =>
     canEdit &&
@@ -284,7 +293,16 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               {suggestButton}
               {questionButton}
-              {addButton('自分で書く')}
+              {canEdit && (
+                <button
+                  type="button"
+                  onClick={() => setEditing('new')}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  <Plus className="h-4 w-4" />
+                  自分で書く
+                </button>
+              )}
             </div>
           </div>
         )
@@ -297,7 +315,6 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
                 <div className="flex flex-wrap gap-2">
                   {suggestButton}
                   {questionButton}
-                  {addButton('リスクを追加')}
                 </div>
               </div>
               {attention.length === 0 ? (
@@ -422,7 +439,8 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
                 </tr>
               </thead>
               <tbody>
-                {sorted.map((r) => {
+                {canEdit && <RiskAddRow stakeholders={stakeholders} onAdd={addRow} />}
+                {listed.map((r) => {
                   const status = lifecycleMeta(riskLifecycle(r));
                   const plan = riskPlan(r);
                   const name = r.event?.trim() || r.code?.trim() || '（内容がまだありません）';
@@ -499,7 +517,7 @@ export function RiskTableBoard({ projectId }: { projectId: string }) {
                     </tr>
                   );
                 })}
-                {sorted.length === 0 && (
+                {listed.length === 0 && (
                   <tr>
                     <td colSpan={7} className="px-4 py-10 text-center text-sm text-gray-500">
                       条件に合うリスクはありません。

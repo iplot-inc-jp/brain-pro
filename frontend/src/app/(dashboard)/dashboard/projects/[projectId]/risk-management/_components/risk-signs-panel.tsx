@@ -68,10 +68,13 @@ export function RiskSignsPanel({
         </p>
       )}
       {!signs && !error && (
-        <p className="mt-3 flex items-center gap-2 text-sm text-gray-500">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          点検しています
-        </p>
+        // 読み終えたときに下のボタンが大きく動いて押し損ねないよう、場所を取っておく
+        <div className="mt-3 h-52">
+          <p className="flex items-center gap-2 text-sm text-gray-500">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            点検しています
+          </p>
+        </div>
       )}
       {signs?.length === 0 && (
         <p className="mt-3 flex items-center gap-2 text-sm text-emerald-700">
