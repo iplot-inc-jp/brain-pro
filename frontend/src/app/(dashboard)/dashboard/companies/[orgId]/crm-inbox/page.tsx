@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { KeyRound, Loader2, Pause, Play, Search, Trash2, X } from 'lucide-react'
+import { CompanyHeader } from '@/components/company/company-header'
 import { KeysDialog, SetupPanel, StatusLine } from '@/components/crm-inbox/connection'
 import { PreviewDialog } from '@/components/crm-inbox/preview-dialog'
 import { ProjectColumn } from '@/components/crm-inbox/project-column'
@@ -15,7 +16,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { HeaderMenuAction } from '@/components/ui/header-menu'
 import { HowToPanel } from '@/components/ui/how-to-panel'
 import { Input } from '@/components/ui/input'
-import { PageHeader } from '@/components/ui/page-header'
 import { PickField, type PickOption } from '@/components/ui/pick-field'
 import {
   applyChanges, changesBack, changesTo, crmInboxApi, describeItems, KEPT_REASONS, runToEnd,
@@ -218,11 +218,10 @@ export default function CrmInboxPageView() {
 
   return (
     <div className="space-y-4 pb-16">
-      <PageHeader
-        title="CRM受信箱"
-        description="CRM から届いたチャットと議事録を、案件ごとにプロジェクトへ振り分けます。"
-        backHref={`/dashboard/companies/${orgId}`}
-        backLabel="会社のページへ"
+      <CompanyHeader
+        orgId={orgId}
+        current="crm"
+        help="CRM から届いたチャットと議事録を、案件ごとにプロジェクトへ振り分けます。"
         actions={
           <>
             <HowToPanel

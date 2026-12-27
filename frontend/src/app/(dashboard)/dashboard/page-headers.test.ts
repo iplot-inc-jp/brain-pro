@@ -9,6 +9,9 @@ const HERE = __dirname;
 
 /** ヘッダーをほかの部品に任せているページ → その部品 */
 const DELEGATED: Record<string, string> = {
+  'companies/[orgId]/page.tsx': 'components/company/company-header.tsx',
+  'companies/[orgId]/ai-settings/page.tsx': 'components/company/company-header.tsx',
+  'companies/[orgId]/crm-inbox/page.tsx': 'components/company/company-header.tsx',
   'projects/[projectId]/knowledge/chat-history/page.tsx': 'components/knowledge/activity-history-view.tsx',
   'projects/[projectId]/knowledge/resource-history/page.tsx': 'components/knowledge/activity-history-view.tsx',
   'projects/[projectId]/overview-matrix/[matrixId]/page.tsx':
@@ -22,8 +25,8 @@ const pages = (readdirSync(HERE, { recursive: true }) as string[])
 
 describe('ページのヘッダー', () => {
   it.each(pages)('%s は共通のヘッダーを使う', (page) => {
-    const file = DELEGATED[page] ? join(SRC, DELEGATED[page]) : join(HERE, page);
-    const source = readFileSync(file, 'utf8');
+    const own = readFileSync(join(HERE, page), 'utf8');
+    const source = DELEGATED[page] ? own + readFileSync(join(SRC, DELEGATED[page]), 'utf8') : own;
     expect(/<(PageHeader|CanvasPage)\b/.test(source), 'PageHeader か CanvasPage を使う').toBe(true);
     // 「?」キーは、メニューに入った「操作方法」のボタンを押しにいくと動かない
     expect(/howto-trigger|howToRef/.test(source), '操作方法はページの状態で開く').toBe(false);

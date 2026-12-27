@@ -1,17 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 
+const nav = vi.hoisted(() => ({ query: '' }))
 vi.mock('next/navigation', () => ({
   useParams: () => ({ orgId: 'o1' }),
   useRouter: () => ({ push: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(nav.query),
 }))
+vi.mock('@/contexts/ProjectContext', () => ({ useProject: () => ({ organizations: [] }) }))
 vi.mock('@/components/company/InviteLinksPanel', () => ({ InviteLinksPanel: () => null }))
 vi.mock('@/components/company/IproBotPanel', () => ({ IproBotPanel: () => null }))
-// Radix のタブは jsdom のクリックで切り替わらないため、全タブの中身をそのまま出す
-vi.mock('@/components/ui/tabs', () => {
-  const Pass = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>
-  return { Tabs: Pass, TabsContent: Pass, TabsList: Pass, TabsTrigger: Pass }
-})
 
 import CompanySettingsPage from './page'
 
@@ -27,6 +25,7 @@ describe('会社設定', () => {
   let written: { ok: boolean; status: number; body: unknown }
 
   beforeEach(() => {
+    nav.query = ''
     isSuperAdmin = false
     written = { ok: true, status: 200, body: {} }
     fetchMock.mockReset().mockImplementation(async (url: string, init?: RequestInit) => {
@@ -48,12 +47,29 @@ describe('会社設定', () => {
     expect(screen.getByText('A社')).toBeInTheDocument()
   })
 
-  it('CRM受信箱への入口がある', async () => {
+  it('読み込んでいる間も、タブは出したままにする', async () => {
     render(<CompanySettingsPage />)
-    expect(await screen.findByRole('link', { name: 'CRM受信箱' })).toHaveAttribute('href', '/dashboard/companies/o1/crm-inbox')
+    expect(screen.getByRole('link', { name: 'CRM受信箱' })).toHaveAttribute('href', '/dashboard/companies/o1/crm-inbox')
+    expect(await screen.findByText('設定済み')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['', 'AI設定', '現在の状態'],
+    ['tab=status', 'ステータス', '会社ステータス'],
+    ['tab=members', 'メンバー', 'メールアドレスでメンバーを追加し、権限を管理します'],
+    ['tab=unknown', 'AI設定', '現在の状態'],
+  ])('住所の「%s」で「%s」のタブを開く', async (query, tab, content) => {
+    nav.query = query
+    render(<CompanySettingsPage />)
+    expect((await screen.findAllByText(content)).length).toBeGreaterThan(0)
+    expect(screen.getByRole('link', { name: tab })).toHaveAttribute('aria-current', 'page')
+    for (const other of ['現在の状態', '会社ステータス', 'メールアドレスでメンバーを追加し、権限を管理します'].filter((text) => text !== content)) {
+      expect(screen.queryByText(other)).toBeNull()
+    }
   })
 
   it('登録済みの人のパスワードは変更できず、招待中の人だけ設定できる', async () => {
+    nav.query = 'tab=members'
     render(<CompanySettingsPage />)
     const buttons = await screen.findAllByRole('button', { name: 'パスワードを設定' })
     expect(buttons.map((b) => (b as HTMLButtonElement).disabled)).toEqual([true, true, false])
@@ -65,11 +81,13 @@ describe('会社設定', () => {
     [true, false],
   ])('稼働・停止の切り替えは全体管理者だけ（全体管理者=%s）', async (superAdmin, disabled) => {
     isSuperAdmin = superAdmin
+    nav.query = 'tab=status'
     render(<CompanySettingsPage />)
     expect(((await screen.findByRole('button', { name: '停止する' })) as HTMLButtonElement).disabled).toBe(disabled)
   })
 
   it('既存アカウントを追加したら、そのまま追加したことを伝える', async () => {
+    nav.query = 'tab=members'
     written.body = { invited: false, existingAccount: true, message: '既存のアカウントをそのまま会社に追加しました' }
     render(<CompanySettingsPage />)
     fireEvent.change(await screen.findByPlaceholderText('user@example.com'), { target: { value: 'x@b.jp' } })
@@ -78,6 +96,7 @@ describe('会社設定', () => {
   })
 
   it('削除を断られたら、サーバーの説明を見せる', async () => {
+    nav.query = 'tab=members'
     vi.stubGlobal('confirm', () => true)
     written = { ok: false, status: 400, body: { message: '会社管理者（OWNER）は最低1人必要です' } }
     render(<CompanySettingsPage />)

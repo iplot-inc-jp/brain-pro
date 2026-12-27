@@ -1,8 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -13,7 +12,6 @@ import {
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   Select,
   SelectContent,
@@ -33,10 +31,8 @@ import {
   UserPlus,
   Trash2,
   KeyRound,
-  Inbox,
-  SlidersHorizontal,
 } from 'lucide-react';
-import { PageHeader } from '@/components/ui/page-header';
+import { CompanyHeader, type CompanyTab } from '@/components/company/company-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { InviteLinksPanel } from '@/components/company/InviteLinksPanel';
@@ -93,6 +89,8 @@ export default function CompanySettingsPage() {
   const params = useParams();
   const router = useRouter();
   const orgId = params?.orgId as string;
+  const wanted = useSearchParams().get('tab');
+  const tab: CompanyTab = wanted === 'status' || wanted === 'members' ? wanted : 'ai';
 
   const [org, setOrg] = useState<Organization | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
@@ -476,17 +474,6 @@ export default function CompanySettingsPage() {
     }
   };
 
-  if (loading) {
-    return (
-      <div
-        className="flex items-center justify-center h-[400px]"
-        style={{ fontFamily: '"Yu Gothic", "游ゴシック", sans-serif' }}
-      >
-        <Loader2 className="w-8 h-8 animate-spin text-blue-600" />
-      </div>
-    );
-  }
-
   if (authorized === false) {
     return (
       <div
@@ -504,39 +491,25 @@ export default function CompanySettingsPage() {
 
   return (
     <div className="space-y-6" style={{ fontFamily: '"Yu Gothic", "游ゴシック", sans-serif' }}>
-      <PageHeader
-        title={org?.name || '会社設定'}
-        description={org?.slug}
+      <CompanyHeader
+        orgId={orgId}
+        current={tab}
+        company={org}
         help="この会社のAnthropic APIキー・稼働ステータス・メンバーを管理します。APIキーは会社単位で利用され、設定の有無のみ表示されます。"
-        backHref="/dashboard/companies"
-        backLabel="会社一覧へ"
         actions={
-          <>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/dashboard/companies/${orgId}/ai-settings`}>
-              <SlidersHorizontal className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              AIモデルとプロンプト
-            </Link>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/dashboard/companies/${orgId}/crm-inbox`}>
-              <Inbox className="mr-1.5 h-4 w-4" aria-hidden="true" />
-              CRM受信箱
-            </Link>
-          </Button>
           <HowToPanel
-          open={howToOpen}
-          onOpenChange={setHowToOpen}
-          steps={[
-            '「AI設定」タブで、この会社専用のAnthropic APIキーを設定できます（設定の有無のみ表示されます）。',
-            '「AIモデルとプロンプト」で、AI を使う機能ごとの会社の標準（モデルと指示）を決められます。',
-            '「ステータス」タブで、会社の稼働 / 停止の記録を確認できます（切り替えはすべての管理者のみ。停止中でも利用は制限されません）。',
-            '「メンバー」タブで、メールアドレスと権限（会社管理者 / 会社メンバー）を指定してメンバーを追加します。',
-            '既存メンバーは権限の変更や削除ができます。会社管理者(OWNER)は最低1人必要です。本登録済みの人の氏名・パスワードは、本人だけが変更できます。',
-          ]}
-          shortcuts={[{ keys: '?', desc: 'この操作方法を開く' }]}
-        />
-          </>
+            open={howToOpen}
+            onOpenChange={setHowToOpen}
+            steps={[
+              '「AI設定」タブで、この会社専用のAnthropic APIキーを設定できます（設定の有無のみ表示されます）。',
+              '「AIモデルとプロンプト」タブで、AI を使う機能ごとの会社の標準（モデルと指示）を決められます。',
+              '「CRM受信箱」タブで、CRM から届いたチャットと議事録をプロジェクトへ振り分けます。',
+              '「ステータス」タブで、会社の稼働 / 停止の記録を確認できます（切り替えはすべての管理者のみ。停止中でも利用は制限されません）。',
+              '「メンバー」タブで、メールアドレスと権限（会社管理者 / 会社メンバー）を指定してメンバーを追加します。',
+              '既存メンバーは権限の変更や削除ができます。会社管理者(OWNER)は最低1人必要です。本登録済みの人の氏名・パスワードは、本人だけが変更できます。',
+            ]}
+            shortcuts={[{ keys: '?', desc: 'この操作方法を開く' }]}
+          />
         }
       />
 
@@ -552,24 +525,11 @@ export default function CompanySettingsPage() {
         </div>
       )}
 
-      <Tabs defaultValue="ai" className="space-y-6">
-        <TabsList className="bg-gray-100 border border-gray-200 max-w-full overflow-x-auto">
-          <TabsTrigger value="ai" className="data-[state=active]:bg-white data-[state=active]:text-gray-900">
-            <Key className="h-4 w-4 mr-2" />
-            AI設定
-          </TabsTrigger>
-          <TabsTrigger value="status" className="data-[state=active]:bg-white data-[state=active]:text-gray-900">
-            <Building2 className="h-4 w-4 mr-2" />
-            ステータス
-          </TabsTrigger>
-          <TabsTrigger value="members" className="data-[state=active]:bg-white data-[state=active]:text-gray-900">
-            <Users className="h-4 w-4 mr-2" />
-            メンバー
-          </TabsTrigger>
-        </TabsList>
+      {loading && <Loader2 className="mx-auto my-16 h-7 w-7 animate-spin text-blue-600" aria-label="読み込み中" />}
 
-        {/* AI設定 */}
-        <TabsContent value="ai">
+      {/* AI設定 */}
+      {!loading && tab === 'ai' && (
+        <div className="space-y-6">
           <Card className="bg-white border-gray-200">
             <CardHeader>
               <CardTitle className="text-gray-900 flex items-center gap-2">
@@ -648,10 +608,12 @@ export default function CompanySettingsPage() {
           </Card>
 
           <IproBotPanel orgId={orgId} />
-        </TabsContent>
+        </div>
+      )}
 
-        {/* ステータス */}
-        <TabsContent value="status">
+      {/* ステータス */}
+      {!loading && tab === 'status' && (
+        <div>
           <Card className="bg-white border-gray-200">
             <CardHeader>
               <CardTitle className="text-gray-900">会社ステータス</CardTitle>
@@ -693,10 +655,12 @@ export default function CompanySettingsPage() {
               </div>
             </CardContent>
           </Card>
-        </TabsContent>
+        </div>
+      )}
 
-        {/* メンバー */}
-        <TabsContent value="members" className="space-y-6">
+      {/* メンバー */}
+      {!loading && tab === 'members' && (
+        <div className="space-y-6">
           {/* 外部連携用の個人クレデンシャル（sk_ APIキー / ユーザー追従JWT）への導線。
               これらは会社スコープではなく各メンバー個人が「アカウント」設定で発行する（発行者の権限に追従）。 */}
           <div className="flex items-start gap-3 p-4 rounded-lg bg-blue-50 border border-blue-200">
@@ -976,8 +940,8 @@ export default function CompanySettingsPage() {
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+        </div>
+      )}
     </div>
   );
 }

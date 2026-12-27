@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   tree: vi.fn(), list: vi.fn(), preview: vi.fn(), assign: vi.fn(), ignore: vi.fn(), setDefault: vi.fn(), setDeal: vi.fn(), resume: vi.fn(), projects: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useParams: () => ({ orgId: 'o1' }) }))
+vi.mock('@/contexts/ProjectContext', () => ({ useProject: () => ({ organizations: [{ id: 'o1', name: 'A社', slug: 'a' }] }) }))
 vi.mock('@/lib/crm-inbox', async (original) => {
   const actual = await original<typeof import('@/lib/crm-inbox')>()
   Object.assign(actual.crmInboxApi, mocks)
