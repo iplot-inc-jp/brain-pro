@@ -12,6 +12,7 @@
  * 作法は constraints / stakeholder-management の各ボードに合わせる。
  */
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -741,7 +742,7 @@ function MappingEditor({
                     </select>
                   </td>
                   <td className="px-1 py-1">
-                    <input
+                    <CellInput
                       defaultValue={m.systemName ?? ''}
                       disabled={!canEdit}
                       onBlur={(e) => {
@@ -753,7 +754,7 @@ function MappingEditor({
                     />
                   </td>
                   <td className="px-1 py-1">
-                    <input
+                    <CellInput
                       defaultValue={m.value}
                       disabled={!canEdit}
                       onBlur={(e) => {
@@ -764,7 +765,7 @@ function MappingEditor({
                     />
                   </td>
                   <td className="px-1 py-1">
-                    <input
+                    <CellInput
                       defaultValue={m.note ?? ''}
                       disabled={!canEdit}
                       onBlur={(e) => {

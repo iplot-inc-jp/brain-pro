@@ -14,6 +14,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type TableHTMLAttributes,
 } from 'react';
+import { useCellText } from '@/components/ui/cell-text';
 import { dragColumn } from '@/lib/column-drag';
 import { parseTsv } from '@/lib/sheet';
 import { getTableWidths, noTableWidths, saveTableWidths, subscribeTableWidths } from '@/lib/table-widths';
@@ -72,6 +73,7 @@ const TEXT_FIELD = 'textarea:not([disabled]):not([readonly]), input:not([disable
  *
  *  - 列の境目（見出しでも、下の行でも）をドラッグすると幅が変わる。端まで引くと、表が横へ流れながら広がる。
  *    見出しの境目をダブルクリックすると、その列がもとの幅に戻る。幅はこのブラウザが `tableId` で覚える。
+ *  - 長い文字は、1行で切る（マウスを乗せると全文）か、折り返すかを、表の上で選べる。これもこのブラウザが覚える。
  *  - 書き込める表では、Excel で選んだ範囲を貼ると、右と下のセルの欄に入る。
  */
 export function ResizableTable({
@@ -91,6 +93,7 @@ export function ResizableTable({
   const [columns, setColumns] = useState<Column[] | null>(null);
   const natural = useRef(new Map<string, number>());
   const [wide, setWide] = useState(true);
+  const text = useCellText(tableId);
 
   // スマホでは縦に積む表がある。そのときは幅を当てない。
   useEffect(() => {
@@ -220,10 +223,20 @@ export function ResizableTable({
   };
 
   const sized = wide ? columns : null;
-  return (
+  const table = (
     <table
       {...props}
       ref={ref}
+      data-text={wide ? text.mode : undefined}
+      data-sized={sized ? '' : undefined}
+      onPointerOver={(e) => {
+        props.onPointerOver?.(e);
+        if (wide) text.tableProps.onPointerOver(e);
+      }}
+      onPointerLeave={(e) => {
+        props.onPointerLeave?.(e);
+        text.tableProps.onPointerLeave();
+      }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onDoubleClick={onDoubleClick}
@@ -248,5 +261,12 @@ export function ResizableTable({
       {/* 幅を当てる前と後で中身を作り直さないよう、いつも同じ形で渡す */}
       {Children.toArray(children).filter((child) => !(sized && isValidElement(child) && child.type === 'colgroup'))}
     </table>
+  );
+  return (
+    <>
+      {wide && text.choice}
+      {table}
+      {text.tip}
+    </>
   );
 }

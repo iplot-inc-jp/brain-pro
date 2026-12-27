@@ -358,3 +358,51 @@
   background: hsl(var(--brand-blue) / 0.2);
   color: hsl(var(--navy));
 }
+
+/* 表の長い文字の見せ方（components/ui/cell-text.tsx）。
+   折り返す: 各画面で切っている文字も、最後まで見せる */
+table[data-text='wrap'] > tbody .truncate,
+table[data-text='wrap'] > tbody [class*='line-clamp-'] {
+  overflow: visible;
+  text-overflow: clip;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+table[data-text='wrap'] > tbody [class*='line-clamp-'] {
+  display: block;
+  -webkit-line-clamp: none;
+}
+
+/* 1行: どの欄も1行で切る。書いている間の欄だけは、全部見せる */
+table[data-text='line'] > tbody > tr > td:not(:has(:is(input, textarea):focus)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+table[data-text='line']:not([data-sized]) > tbody > tr > td:not([colspan]) {
+  max-width: 18rem;
+}
+table[data-text='line'] > tbody > tr > td:not(:has(:is(input, textarea):focus)) * {
+  white-space: nowrap;
+}
+table[data-text='line'] > tbody > tr > td:not(:has(:is(input, textarea):focus)) :is(p, ul, li, div, a, button, .truncate, [class*='line-clamp-']) {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+table[data-text='line'] > tbody > tr > td [class*='line-clamp-'] {
+  display: block;
+  -webkit-line-clamp: none;
+}
+/* 札が並ぶ欄も1段にする。押すボタンのある欄は、隠れると押せないのでそのまま */
+table[data-text='line'] > tbody > tr > td:not(:has(button)) .flex-wrap {
+  flex-wrap: nowrap;
+}
+table[data-text='line'] > tbody > tr > td textarea:not(:focus) {
+  field-sizing: fixed;
+  height: calc(1lh + 0.75rem);
+  min-height: 0;
+  resize: none;
+  overflow: hidden;
+}

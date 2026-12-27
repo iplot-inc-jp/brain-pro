@@ -7,6 +7,7 @@
  * 最下行は追加行（source・target を選んで「追加」）。
  */
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Trash2, ArrowRight } from 'lucide-react';
@@ -123,15 +124,12 @@ function RelationRow({
         </div>
       </td>
       <td className="px-3 py-1.5">
-        <input
+        <CellInput
           className={labelInputClass}
           placeholder="ラベル..."
           value={label}
           onChange={(e) => setLabel(e.target.value)}
           onBlur={commitLabel}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          }}
         />
       </td>
       <td className="px-3 py-1.5 text-right">
@@ -264,7 +262,7 @@ export function RelationListTable({
               </select>
             </td>
             <td className="px-3 py-1.5">
-              <input
+              <CellInput
                 className={`${labelInputClass} border-gray-200`}
                 placeholder="ラベル（任意）"
                 value={newLabel}

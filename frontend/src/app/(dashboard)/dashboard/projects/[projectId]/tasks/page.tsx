@@ -1,5 +1,6 @@
 'use client';
 
+import { useCellText } from '@/components/ui/cell-text';
 import { dragColumn } from '@/lib/column-drag';
 import { useTableWidthState } from '@/lib/use-table-width-state';
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -41,7 +42,6 @@ import { ExcelAiImportDialog } from '@/components/excel-ai-import-dialog';
 import { ImportSourceDialog, type ImportSource } from '@/components/import-source-dialog';
 import { useReadOnly } from '@/components/read-only-context';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
-import { OverflowTooltipText } from '@/components/tasks/OverflowTooltipText';
 import {
   TASK_GRID_COLUMNS,
   taskGridAriaSort,
@@ -420,6 +420,7 @@ export default function TasksPage() {
   );
 
   const [taskColumnSizing, setTaskColumnSizing] = useTableWidthState('tasks');
+  const cellText = useCellText('tasks', { initial: 'line' });
   const taskGrid = useReactTable({
     data: rows,
     columns: taskGridColumnDefs,
@@ -871,8 +872,12 @@ export default function TasksPage() {
         />
       ) : (
         <Card className="bg-white border-gray-200 overflow-hidden">
+          {cellText.choice}
+          {cellText.tip}
           <div className="max-w-full overflow-x-auto">
             <table
+              {...cellText.tableProps}
+              data-sized=""
               className="table-fixed text-sm"
               style={{ width: taskGrid.getTotalSize() }}
             >
@@ -1056,15 +1061,15 @@ export default function TasksPage() {
                               href={`./tasks/${node.id}`}
                               className="min-w-0 flex-1 font-medium text-gray-900 hover:text-blue-600 hover:underline"
                             >
-                              <OverflowTooltipText text={node.title}>
+                              <span className="block truncate">
                                   {node.title}
-                              </OverflowTooltipText>
+                              </span>
                             </Link>
                             {node.category ? (
                               <span className="max-w-24 shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-500">
-                                <OverflowTooltipText text={node.category}>
+                                <span className="block truncate">
                                   {node.category}
-                                </OverflowTooltipText>
+                                </span>
                               </span>
                             ) : null}
                             {predecessorTitles.length > 0 ? (
@@ -1101,9 +1106,9 @@ export default function TasksPage() {
                           {assignee ? (
                             <span className="flex min-w-0 items-center gap-1.5">
                               <UserAvatar name={assignee} size={18} />
-                              <OverflowTooltipText text={assignee}>
+                              <span className="block truncate">
                                 {assignee}
-                              </OverflowTooltipText>
+                              </span>
                             </span>
                           ) : (
                             <span className="text-gray-300">未割当</span>
@@ -1150,11 +1155,9 @@ export default function TasksPage() {
                         {/* エピック名 */}
                         <td className="overflow-hidden px-3 py-1 align-middle text-gray-600">
                           {node.epicId && epicTitleById.get(node.epicId) ? (
-                            <OverflowTooltipText
-                              text={epicTitleById.get(node.epicId) ?? ''}
-                            >
+                            <span className="block truncate">
                               {epicTitleById.get(node.epicId)}
-                            </OverflowTooltipText>
+                            </span>
                           ) : (
                             <span className="text-gray-300">-</span>
                           )}
@@ -1173,9 +1176,9 @@ export default function TasksPage() {
                         <td className="overflow-hidden px-3 py-1 align-middle">
                           {node.sprint ? (
                             <span className="block rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] text-indigo-600">
-                              <OverflowTooltipText text={node.sprint}>
+                              <span className="block truncate">
                                 {node.sprint}
-                              </OverflowTooltipText>
+                              </span>
                             </span>
                           ) : (
                             <span className="text-gray-300">-</span>

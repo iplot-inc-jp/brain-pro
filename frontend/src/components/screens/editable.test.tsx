@@ -64,7 +64,8 @@ describe('EditableRows', () => {
     expect(screen.getByText('受注番号')).toBeInTheDocument()
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
-    expect(screen.queryByRole('button')).toBeNull()
+    // 残るのは、長い文字の見せ方を選ぶ2つだけ
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['1行', '折り返す'])
   })
 })
 

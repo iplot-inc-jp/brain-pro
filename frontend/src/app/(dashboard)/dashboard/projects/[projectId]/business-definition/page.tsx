@@ -1,5 +1,6 @@
 'use client';
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
@@ -788,7 +789,7 @@ export default function BusinessDefinitionPage() {
                           </Link>
                           <Link
                             href={flowHref}
-                            className="group inline-flex max-w-[220px] items-center gap-2"
+                            className="group inline-flex min-w-[13rem] max-w-[24rem] items-center gap-2"
                             title={row.flowName}
                           >
                             <span
@@ -820,7 +821,7 @@ export default function BusinessDefinitionPage() {
                       {/* インライン編集セル（前半: 目的・担当） */}
                       {EDITABLE_COLUMNS.map((c) => (
                         <td key={c.key} className="px-3 py-2.5">
-                          <input
+                          <CellInput
                             value={(row.definition[c.key] as string | null) ?? ''}
                             onChange={(e) => setCell(row.flowId, c.key, e.target.value)}
                             onBlur={(e) => commitCell(row.flowId, c.key, e.target.value)}
@@ -861,7 +862,7 @@ export default function BusinessDefinitionPage() {
                       {/* インライン編集セル（後半: 頻度・システム） */}
                       {EDITABLE_COLUMNS_TAIL.map((c) => (
                         <td key={c.key} className="px-3 py-2.5">
-                          <input
+                          <CellInput
                             value={(row.definition[c.key] as string | null) ?? ''}
                             onChange={(e) => setCell(row.flowId, c.key, e.target.value)}
                             onBlur={(e) => commitCell(row.flowId, c.key, e.target.value)}

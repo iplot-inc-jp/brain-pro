@@ -1,5 +1,6 @@
 'use client';
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -896,7 +897,7 @@ export default function GapItemsPage() {
                         </td>
                         {/* 担当 */}
                         <td className="min-w-[130px] px-3 py-2 align-top">
-                          <input
+                          <CellInput
                             defaultValue={item.ownerName ?? ''}
                             disabled={!canEdit}
                             placeholder="担当者"

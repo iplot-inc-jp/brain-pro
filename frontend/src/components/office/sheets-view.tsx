@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { useCellText } from '@/components/ui/cell-text';
+import type { CellText } from '@/lib/cell-text';
 import { dragColumn } from '@/lib/column-drag';
 import { readCsv, readWorkbook, type RowView, type SheetView } from '@/lib/office/workbook';
 import type { OfficeViewProps } from './office-viewer';
@@ -70,6 +72,7 @@ function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
   const [limit, setLimit] = useState(STEP);
   // 列の境目を引くと、見る幅だけが変わる（資料そのものは変えない）
   const [widths, setWidths] = useState(sheet.widths);
+  const text = useCellText('office-sheet', { initial: 'file', options: ['file', 'line', 'wrap'] });
   const rows = sheet.rows.slice(0, limit);
   const rest = sheet.rows.length - rows.length;
   // 見出しの行の固定。結合が下の行まで続く表では、固定すると崩れるので外す
@@ -82,9 +85,13 @@ function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
 
   const width = NUMBER_WIDTH + widths.reduce((sum, w) => sum + w, 0);
   return (
+    <>
+    <div className="shrink-0 border-b border-gray-200 bg-gray-50">{text.choice}</div>
     <div className="min-h-0 flex-1 overflow-auto" tabIndex={0}>
       <table
         aria-label={sheet.name}
+        data-sized=""
+        {...text.tableProps}
         className="table-fixed border-separate border-spacing-0 text-[11pt] leading-snug text-black"
         style={{ width, zoom }}
       >
@@ -115,12 +122,12 @@ function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
             ))}
           </tr>
           {rows.slice(0, frozen).map((row) => (
-            <SheetRow key={row.number} row={row} gridLines={sheet.gridLines} />
+            <SheetRow key={row.number} row={row} gridLines={sheet.gridLines} text={text.mode} />
           ))}
         </thead>
         <tbody>
           {rows.slice(frozen).map((row) => (
-            <SheetRow key={row.number} row={row} gridLines={sheet.gridLines} />
+            <SheetRow key={row.number} row={row} gridLines={sheet.gridLines} text={text.mode} />
           ))}
         </tbody>
       </table>
@@ -134,12 +141,16 @@ function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
         </button>
       )}
     </div>
+    {text.tip}
+    </>
   );
 }
 
-function SheetRow({ row, gridLines }: { row: RowView; gridLines: boolean }) {
+function SheetRow({ row, gridLines, text }: { row: RowView; gridLines: boolean; text: CellText }) {
+  // 1行・折り返すを選んだら、ファイルで決めてある折り返しと行の高さより優先する
+  const chosen: CSSProperties = text === 'file' ? {} : { whiteSpace: text === 'line' ? 'nowrap' : 'pre-wrap' };
   return (
-    <tr style={{ height: row.height }}>
+    <tr style={{ height: text === 'line' ? undefined : row.height }}>
       <th scope="row" className={`${HEAD} left-0`} style={{ borderRight: LINE, borderBottom: LINE }}>
         {row.number}
       </th>
@@ -148,14 +159,14 @@ function SheetRow({ row, gridLines }: { row: RowView; gridLines: boolean }) {
         const grid: CSSProperties = gridLines && !cell.style.backgroundColor ? { borderRight: LINE, borderBottom: LINE } : {};
         // Excel と同じく、折り返さない文字は、右のマスが空いていれば重ねて見せる
         const next = row.cells[i + (cell.colSpan ?? 1)];
-        const spills = !cell.style.whiteSpace && !cell.style.textAlign && !!next && !next.text;
+        const spills = text === 'file' && !cell.style.whiteSpace && !cell.style.textAlign && !!next && !next.text;
         return (
           <td
             key={i}
             colSpan={cell.colSpan}
             rowSpan={cell.rowSpan}
             className={`break-words px-1 py-0.5 ${spills ? 'overflow-visible' : 'overflow-hidden'}`}
-            style={{ whiteSpace: 'pre', ...grid, ...cell.style }}
+            style={{ whiteSpace: 'pre', ...grid, ...cell.style, ...chosen }}
           >
             {cell.href ? (
               <a href={cell.href} target="_blank" rel="noopener noreferrer" className="text-blue-700 underline">

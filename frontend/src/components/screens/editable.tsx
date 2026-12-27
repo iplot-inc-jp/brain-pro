@@ -1,5 +1,6 @@
 'use client'
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from 'react'
 import Link from 'next/link'
@@ -164,7 +165,7 @@ export function EditableRows<T extends object>({
                         {c.kind === 'long' ? (
                           <GrowingTextarea {...props} onChange={(e) => setDraft(change(i, c.key, e.target.value))} />
                         ) : (
-                          <input {...props} onChange={(e) => setDraft(change(i, c.key, e.target.value))} className={cell} />
+                          <CellInput {...props} onChange={(e) => setDraft(change(i, c.key, e.target.value))} className={cell} />
                         )}
                       </td>
                     )

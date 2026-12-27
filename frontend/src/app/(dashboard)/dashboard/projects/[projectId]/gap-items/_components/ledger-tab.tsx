@@ -1,5 +1,6 @@
 'use client';
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -523,7 +524,7 @@ export function LedgerTab({
                           {r.allThree ? (
                             <span className="text-xs text-gray-400">—</span>
                           ) : (
-                            <Input
+                            <CellInput
                               value={r.meta.toComplete}
                               disabled={!canEdit}
                               onChange={(e) =>
@@ -532,7 +533,7 @@ export function LedgerTab({
                                 })
                               }
                               placeholder="次回ヒアリングで埋める補完問い"
-                              className="h-8 bg-white border-gray-200 text-xs"
+                              className="min-h-8 w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs"
                             />
                           )}
                         </td>

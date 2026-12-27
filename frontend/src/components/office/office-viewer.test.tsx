@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ExcelJS from 'exceljs';
 import { describe, expect, it, vi } from 'vitest';
+import { resetCellText } from '@/lib/cell-text';
 import { OfficeViewer } from './office-viewer';
 
 const xlsx = async (fill: (book: ExcelJS.Workbook) => void) => {
@@ -36,6 +37,27 @@ describe('OfficeViewer', () => {
     await user.click(screen.getByRole('button', { name: /^100% に戻す/ }));
     expect(screen.getByRole('button', { name: /^100% に戻す/ }).textContent).toBe('100%');
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('Excel の長い文字を、元のまま・1行・折り返すから選べる', async () => {
+    localStorage.clear();
+    resetCellText();
+    const bytes = await xlsx((book) => {
+      const cell = book.addWorksheet('一覧').getCell('A1');
+      cell.value = 'とても長い説明';
+      cell.alignment = { wrapText: true };
+    });
+    show(async () => ({ bytes, kind: 'sheet' }));
+    const wrapping = () => screen.getByRole('cell', { name: 'とても長い説明' }).style.whiteSpace;
+    await screen.findByRole('table', { name: '一覧' });
+    const asInFile = wrapping();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '1行' }));
+    expect(wrapping()).toBe('nowrap');
+    await user.click(screen.getByRole('button', { name: '折り返す' }));
+    expect(wrapping()).toBe('pre-wrap');
+    await user.click(screen.getByRole('button', { name: '元のまま' }));
+    expect(wrapping()).toBe(asInFile);
   });
 
   it('行が多い表は少しずつ出す。何もないシートも、壊れたように見せない', async () => {

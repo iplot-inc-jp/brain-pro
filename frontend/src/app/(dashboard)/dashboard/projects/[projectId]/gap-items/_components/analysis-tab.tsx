@@ -1,5 +1,6 @@
 'use client';
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useMemo, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -417,11 +418,11 @@ function SensitivityTool({ projectId }: { projectId: string }) {
                     return (
                       <tr key={i} className="border-b border-gray-100">
                         <td className="px-2 py-1">
-                          <Input
+                          <CellInput
                             value={r.measure}
                             onChange={(e) => set(i, { measure: e.target.value })}
                             placeholder="例: 緊急発注ゼロ化"
-                            className="h-8 bg-white border-gray-200"
+                            className="min-h-8 w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm"
                           />
                         </td>
                         <td className="px-2 py-1">
@@ -671,11 +672,11 @@ function GapAnalysisTool({ projectId }: { projectId: string }) {
                     return (
                       <tr key={i} className="border-b border-gray-100">
                         <td className="px-1.5 py-1">
-                          <Input
+                          <CellInput
                             value={r.metric}
                             onChange={(e) => set(i, { metric: e.target.value })}
                             placeholder="値上げ転嫁率 / 規模の差"
-                            className="h-8 bg-white border-gray-200"
+                            className="min-h-8 w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm"
                           />
                         </td>
                         <td className="px-1.5 py-1">
@@ -891,11 +892,11 @@ function LeakFunnelTool({ projectId }: { projectId: string }) {
                         }`}
                       >
                         <td className="px-2 py-1">
-                          <Input
+                          <CellInput
                             value={r.stage}
                             onChange={(e) => set(i, { stage: e.target.value })}
                             placeholder="潜在顧客 / 認知 / 提案 / 受注"
-                            className="h-8 bg-white border-gray-200"
+                            className="min-h-8 w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm"
                           />
                         </td>
                         <td className="px-2 py-1">
@@ -925,13 +926,13 @@ function LeakFunnelTool({ projectId }: { projectId: string }) {
                           )}
                         </td>
                         <td className="px-2 py-1">
-                          <Input
+                          <CellInput
                             value={r.hypothesis}
                             onChange={(e) =>
                               set(i, { hypothesis: e.target.value })
                             }
                             placeholder="提案内容・価格・接触頻度 など"
-                            className="h-8 bg-white border-gray-200"
+                            className="min-h-8 w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-sm"
                           />
                         </td>
                         <td className="px-1 text-center">

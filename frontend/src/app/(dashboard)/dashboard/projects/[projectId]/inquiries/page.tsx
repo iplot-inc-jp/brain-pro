@@ -325,7 +325,7 @@ export default function InquiriesPage() {
                 {th('内容', 'title')}
                 {th('相手', 'who', 'w-[7.5rem]')}
                 {th('優先度', 'priority', 'w-[4.75rem]')}
-                {th('期限', 'dueDate', 'w-[6.25rem]')}
+                {th('期限', 'dueDate', 'w-[7rem]')}
                 {th('状態', 'status', 'w-[7.25rem]')}
                 <th className="w-[14rem] bg-gray-50 px-2 py-2 text-left text-xs font-semibold text-gray-600">回答・対応</th>
                 <th className="w-10 bg-gray-50" aria-label="操作" />

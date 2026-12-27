@@ -1,5 +1,6 @@
 'use client';
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -424,8 +425,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                               className="w-full min-w-[120px] resize-y rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-gray-900 hover:border-gray-200 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
                             />
                           ) : (
-                            <input
-                              type="text"
+                            <CellInput
                               value={(m[f.key] as string | null) ?? ''}
                               onChange={(e) =>
                                 setField(m.id, f.key, e.target.value)
@@ -618,8 +618,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                           className="min-w-[150px] border-blue-200"
                         />
                         {!r.stakeholderId && (
-                          <input
-                            type="text"
+                          <CellInput
                             value={r.reportTo ?? ''}
                             onChange={(e) =>
                               setReportField(r.id, 'reportTo', e.target.value)
@@ -668,8 +667,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                               className="w-full min-w-[120px] resize-y rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-gray-900 hover:border-gray-200 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
                             />
                           ) : (
-                            <input
-                              type="text"
+                            <CellInput
                               value={(r[f.key] as string | null) ?? ''}
                               onChange={(e) =>
                                 setReportField(r.id, f.key, e.target.value)

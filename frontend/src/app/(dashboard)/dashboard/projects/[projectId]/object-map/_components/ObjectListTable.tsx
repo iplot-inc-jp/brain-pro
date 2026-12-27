@@ -8,6 +8,7 @@
  * 名前/説明/紐づき（件数）はヘッダークリックでソート（昇順 → 降順 → 解除で元の並び）。
  */
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
@@ -93,27 +94,21 @@ function ObjectRow({
       onClick={() => onSelect(obj.id)}
     >
       <td className="px-3 py-1.5">
-        <input
+        <CellInput
           className={`${cellInput} font-medium`}
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={commitName}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          }}
           onClick={(e) => e.stopPropagation()}
         />
       </td>
       <td className="px-3 py-1.5">
-        <input
+        <CellInput
           className={cellInput}
           placeholder="説明..."
           value={description}
           onChange={(e) => setDescription(e.target.value)}
           onBlur={commitDescription}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          }}
           onClick={(e) => e.stopPropagation()}
         />
       </td>

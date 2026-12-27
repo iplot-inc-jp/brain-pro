@@ -1,5 +1,6 @@
 'use client';
 
+import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -189,8 +190,7 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
                             className="w-full min-w-[130px] resize-y rounded-md border border-transparent bg-transparent px-2 py-1.5 text-sm text-gray-900 hover:border-gray-200 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
                           />
                         ) : (
-                          <input
-                            type="text"
+                          <CellInput
                             value={(r[f.key] as string | null) ?? ''}
                             onChange={(e) =>
                               setField(r.id, f.key, e.target.value)
