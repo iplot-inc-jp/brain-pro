@@ -1433,8 +1433,9 @@ export default function DashboardLayout({
         "min-h-screen pt-[calc(3.5rem+var(--safe-top))] lg:pt-0 transition-all duration-200",
         sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
       )}>
-        {/* 図のページ（CanvasPage）は余白なしで画面いっぱいに出し、閲覧専用の帯は CanvasPage 側に任せる */}
-        <div className="p-5 pb-[calc(1.25rem+var(--safe-bottom))] sm:p-6 lg:p-8 has-[[data-canvas-page]]:!p-0 [&:has([data-canvas-page])_[data-read-only-banner]]:hidden [&:has([data-canvas-page])_[data-rag-label]]:hidden lg:[&:has([data-canvas-page])_[data-page-strip]]:top-2.5">{children}</div>
+        {/* 図のページ（CanvasPage）は余白なしで画面いっぱいに出す */}
+        {/* 閲覧専用の印と、右上の小物は、上の帯（data-page-bar / data-canvas-page）と同じ高さに並べる */}
+        <div className="p-4 pb-[calc(1rem+var(--safe-bottom))] lg:px-6 has-[[data-canvas-page]]:!p-0 [&:has([data-canvas-page],[data-page-bar])_[data-read-only-banner]]:hidden [&:has([data-canvas-page],[data-page-bar])_[data-rag-label]]:hidden lg:[&:has([data-canvas-page],[data-page-bar])_[data-page-strip]]:top-2.5">{children}</div>
       </main>
     </div>
     </SidebarFavoritesContext.Provider>

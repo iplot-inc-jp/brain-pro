@@ -37,6 +37,34 @@ export function saveCellText(tableId: string, mode: CellText) {
   listeners.forEach((notify) => notify());
 }
 
+// ---- ページの上の帯に、切り替えを1つだけ出す ----
+
+/** いま出ている帯の数と、切り替えを帯に任せている表（表の名前 → はじめの見せ方） */
+let bars = 0;
+let pageTables: readonly { tableId: string; initial: CellText }[] = [];
+const notifyAll = () => listeners.forEach((notify) => notify());
+
+export const hasPageBar = () => bars > 0;
+export const getPageTables = () => pageTables;
+
+export function addPageBar(): () => void {
+  bars += 1;
+  notifyAll();
+  return () => {
+    bars -= 1;
+    notifyAll();
+  };
+}
+
+export function addPageTable(table: { tableId: string; initial: CellText }): () => void {
+  pageTables = [...pageTables, table];
+  notifyAll();
+  return () => {
+    pageTables = pageTables.filter((one) => one !== table);
+    notifyAll();
+  };
+}
+
 /** テスト用。 */
 export function resetCellText() {
   cache.clear();

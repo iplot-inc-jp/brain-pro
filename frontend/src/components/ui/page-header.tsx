@@ -1,52 +1,83 @@
-import { ReactNode } from 'react';
-import Link from 'next/link';
-import { ChevronLeft } from 'lucide-react';
-import { HeaderMenuProvider, HeaderMenus, HeaderSlot } from './header-menu';
+'use client'
+
+import type { ReactNode } from 'react'
+import Link from 'next/link'
+import { ChevronLeft, Lock } from 'lucide-react'
+import { useReadOnly } from '@/components/read-only-context'
+import { PageTextChoice } from '@/components/ui/cell-text'
+import { cn } from '@/lib/utils'
+import { HeaderMenuProvider, HeaderMenus, HeaderSlot } from './header-menu'
+
+export interface PageBarProps {
+  title: ReactNode
+  /** 何をする画面か（1文）。題名の右に小さく出す。入りきらないときは「使い方」で読める */
+  description?: ReactNode
+  help?: string
+  /** 題名の右に置く切り替え（タブ） */
+  tabs?: ReactNode
+  /** 検索・絞り込みなど。同じ行に入りきらないときだけ、下の行に回る */
+  toolbar?: ReactNode
+  /** 主な操作。共有・エクスポートなどは「…」へ自動でまとまる */
+  actions?: ReactNode
+  backHref?: string
+  backLabel?: string
+  className?: string
+}
+
+/** 帯の左端。戻る矢印・題名・閲覧専用の札。 */
+export function BarTitle({ title, backHref, backLabel = '戻る', className }: Pick<PageBarProps, 'title' | 'backHref' | 'backLabel' | 'className'>) {
+  const { canEdit, loading } = useReadOnly()
+  return (
+    <div className="flex min-w-0 max-w-full items-center gap-1">
+      {backHref && (
+        <Link href={backHref} aria-label={backLabel} title={backLabel} className="shrink-0 rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900">
+          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+        </Link>
+      )}
+      <h1 className={cn('flex min-w-0 items-center gap-1.5 truncate font-bold text-gray-900', className)}>{title}</h1>
+      {!loading && !canEdit && (
+        <span
+          title="このプロジェクトの編集権限がありません。管理者に編集権限を依頼してください"
+          className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800"
+        >
+          <Lock className="h-3 w-3" aria-hidden="true" />
+          閲覧専用
+        </span>
+      )}
+    </div>
+  )
+}
 
 /**
- * 全ページ共通のページヘッダー。題名・説明・戻る矢印と、右側の操作を1行に並べる。
- * 右側に残すのは主な操作だけ。説明（help）・操作方法・マニュアルは「使い方」へ、
+ * 全ページ共通のヘッダー。題名・説明・検索や絞り込み・操作を、画面の上に残る細い1本の帯に並べる。
+ * 帯に出すのは主な操作だけ。説明（help）・操作方法・マニュアルは「使い方」へ、
  * 共有・エクスポート / インポート・HeaderMenuAction は「…」へ自動でまとまる。
+ *
+ * ページのまわりの余白は app/(dashboard)/layout.tsx が data-page-bar を見て詰める。
  */
-export function PageHeader({
-  title,
-  description,
-  help,
-  actions,
-  backHref,
-  backLabel = '戻る',
-}: {
-  title: ReactNode;
-  description?: ReactNode;
-  help?: string;
-  actions?: ReactNode;
-  backHref?: string;
-  backLabel?: string;
-}) {
+export function PageHeader({ title, description, help, tabs, toolbar, actions, backHref, backLabel }: PageBarProps) {
   return (
     <HeaderMenuProvider>
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-1 basis-60 items-start gap-1">
-          {backHref && (
-            <Link
-              href={backHref}
-              aria-label={backLabel}
-              title={backLabel}
-              className="-ml-1.5 mt-0.5 rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-            >
-              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-            </Link>
-          )}
-          <div className="min-w-0">
-            <h1 className="flex items-center gap-2 text-xl font-bold leading-8 text-foreground">{title}</h1>
-            {description && <p className="text-sm text-muted-foreground">{description}</p>}
-          </div>
-        </div>
-        <div className="flex max-w-full flex-wrap items-center justify-end gap-1.5">
+      <header
+        role="banner"
+        data-page-bar
+        // 右端は、右上に固定した小物（PageStrip）の分を空けておく
+        className="z-30 -mx-4 -mt-4 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 bg-white px-3 py-1.5 lg:sticky lg:top-0 lg:-mx-6 lg:pr-[calc(var(--page-strip-w,0rem)+1rem)] print:static"
+      >
+        <BarTitle title={title} backHref={backHref} backLabel={backLabel} className="text-base" />
+        {tabs}
+        {description && (
+          <p title={typeof description === 'string' ? description : undefined} className="hidden min-w-0 flex-[1_1_8rem] truncate text-xs text-gray-500 lg:block">
+            {description}
+          </p>
+        )}
+        {toolbar && <div className="order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 lg:order-none lg:w-auto">{toolbar}</div>}
+        <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5">
+          <PageTextChoice />
           <HeaderSlot>{actions}</HeaderSlot>
-          <HeaderMenus help={help} />
+          <HeaderMenus help={help ?? (typeof description === 'string' ? description : undefined)} compact />
         </div>
-      </div>
+      </header>
     </HeaderMenuProvider>
-  );
+  )
 }

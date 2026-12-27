@@ -1,10 +1,14 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HowToPanel } from './how-to-panel';
 import { ManualButton } from './manual-dialog';
 import { HeaderMenuAction } from './header-menu';
 import { PageHeader } from './page-header';
+import { ResizableTable } from './resizable-table';
+import { Dialog, DialogContent, DialogTitle } from './dialog';
+import { ReadOnlyProvider } from '@/components/read-only-context';
+import { getCellText, resetCellText } from '@/lib/cell-text';
 import { ExportImportButton } from '@/components/io/ExportImportButton';
 import { ShareLinkDialog } from '@/components/share/ShareLinkDialog';
 
@@ -97,6 +101,57 @@ describe('PageHeader の操作', () => {
   it('戻る先は、名前つきの矢印で出す', () => {
     render(<PageHeader title="表" backHref="/list" backLabel="一覧へ戻る" />);
     expect(screen.getByRole('link', { name: '一覧へ戻る' }).getAttribute('href')).toBe('/list');
+  });
+});
+
+describe('ページの上は、1本の帯にまとめる', () => {
+  afterEach(() => {
+    localStorage.clear();
+    resetCellText();
+  });
+  const bar = () => screen.getByRole('banner');
+  const table = (id: string) => (
+    <ResizableTable tableId={id} aria-label={id}>
+      <thead><tr><th>名前</th></tr></thead>
+      <tbody><tr><td>在庫</td></tr></tbody>
+    </ResizableTable>
+  );
+
+  it('題名・説明・検索などの道具・操作を、同じ帯に並べる', () => {
+    render(<PageHeader title="用語集" description="言葉の意味をそろえます" toolbar={<input aria-label="検索" />} actions={<button>追加</button>} />);
+    expect(within(bar()).getByRole('heading', { name: '用語集' })).toBeTruthy();
+    expect(within(bar()).getByText('言葉の意味をそろえます')).toBeTruthy();
+    expect(within(bar()).getByLabelText('検索')).toBeTruthy();
+    expect(within(bar()).getByRole('button', { name: '追加' })).toBeTruthy();
+  });
+
+  it('説明は幅が狭いと隠れるので、「使い方」からも読める', async () => {
+    render(<PageHeader title="用語集" description="言葉の意味をそろえます" />);
+    await userEvent.click(screen.getByRole('button', { name: '使い方' }));
+    expect(within(await screen.findByRole('menu')).getByText('言葉の意味をそろえます')).toBeTruthy();
+  });
+
+  it('長い文字の見せ方は帯に1つだけ出し、ページの表すべてに効く', async () => {
+    render(<><PageHeader title="用語集" />{table('a')}{table('b')}</>);
+    expect(screen.getAllByRole('group', { name: '長い文字の見せ方' })).toHaveLength(1);
+    await userEvent.click(within(bar()).getByRole('button', { name: '1行' }));
+    expect([getCellText('a'), getCellText('b')]).toEqual(['line', 'line']);
+    expect(within(bar()).getByRole('button', { name: '1行' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('表の無いページには、長い文字の見せ方を出さない。帯の無い画面とモーダルでは、表の上に出す', () => {
+    const { rerender } = render(<PageHeader title="設定" />);
+    expect(screen.queryByRole('group', { name: '長い文字の見せ方' })).toBeNull();
+    rerender(<><PageHeader title="設定" /><Dialog open><DialogContent><DialogTitle>一覧</DialogTitle>{table('c')}</DialogContent></Dialog></>);
+    expect(within(screen.getByRole('dialog')).getByRole('group', { name: '長い文字の見せ方' })).toBeTruthy();
+    expect(screen.getAllByRole('group', { name: '長い文字の見せ方', hidden: true })).toHaveLength(1);
+    rerender(table('d'));
+    expect(screen.getByRole('group', { name: '長い文字の見せ方' })).toBeTruthy();
+  });
+
+  it('編集できない人には、帯に「閲覧専用」と出す', () => {
+    render(<ReadOnlyProvider value={{ canEdit: false, level: 'VIEW', loading: false }}><PageHeader title="用語集" /></ReadOnlyProvider>);
+    expect(within(bar()).getByText('閲覧専用')).toBeTruthy();
   });
 });
 

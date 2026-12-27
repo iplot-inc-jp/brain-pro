@@ -9,12 +9,12 @@
 
 import { PageHistoryControls } from '@/components/history/page-history'
 import * as React from 'react'
-import Link from 'next/link'
 import { createPortal } from 'react-dom'
-import { ChevronLeft, Lock, type LucideIcon } from 'lucide-react'
-import { useReadOnly } from '@/components/read-only-context'
+import type { LucideIcon } from 'lucide-react'
+import { PageTextChoice } from '@/components/ui/cell-text'
 import { cn } from '@/lib/utils'
 import { HeaderMenuProvider, HeaderMenus, HeaderSlot } from './header-menu'
+import { BarTitle } from './page-header'
 
 const ToolbarSlotContext = React.createContext<HTMLElement | null>(null)
 
@@ -24,7 +24,7 @@ export function CanvasPage({
   actions,
   tabs,
   backHref,
-  backLabel = '戻る',
+  backLabel,
   notice,
   hideToolbar = false,
   children,
@@ -43,7 +43,6 @@ export function CanvasPage({
   hideToolbar?: boolean
   children: React.ReactNode
 }) {
-  const { canEdit, loading } = useReadOnly()
   const [toolbarSlot, setToolbarSlot] = React.useState<HTMLElement | null>(null)
 
   return (
@@ -58,34 +57,14 @@ export function CanvasPage({
             role="banner"
             className="z-30 flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 xl:flex-nowrap border-b border-gray-200 bg-white px-2 py-1.5 lg:pr-[calc(var(--page-strip-w,4rem)+1rem)]"
           >
-            <div className="flex min-w-0 max-w-full items-center gap-1">
-              {backHref && (
-                <Link
-                  href={backHref}
-                  aria-label={backLabel}
-                  title={backLabel}
-                  className="shrink-0 rounded p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900"
-                >
-                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                </Link>
-              )}
-              <h1 className="flex min-w-0 items-center gap-1.5 truncate text-sm font-bold text-gray-900">{title}</h1>
-              {!loading && !canEdit && (
-                <span
-                  title="このプロジェクトの編集権限がありません。管理者に編集権限を依頼してください"
-                  className="inline-flex shrink-0 items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800"
-                >
-                  <Lock className="h-3 w-3" aria-hidden="true" />
-                  閲覧専用
-                </span>
-              )}
-            </div>
+            <BarTitle title={title} backHref={backHref} backLabel={backLabel} className="text-sm" />
             {tabs}
             <div
               ref={setToolbarSlot}
               className={cn('order-last w-full min-w-0 flex-wrap items-center gap-0.5 empty:hidden lg:order-none lg:w-auto xl:shrink-0', hideToolbar ? 'hidden' : 'flex')}
             />
             <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1">
+              <PageTextChoice />
               <HeaderSlot>{actions}</HeaderSlot>
               <HeaderMenus help={help} compact />
             </div>

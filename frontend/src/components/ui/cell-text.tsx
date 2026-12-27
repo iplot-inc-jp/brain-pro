@@ -1,8 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { getCellText, saveCellText, subscribeCellText, type CellText } from '@/lib/cell-text';
+import {
+  addPageBar,
+  addPageTable,
+  getCellText,
+  getPageTables,
+  hasPageBar,
+  saveCellText,
+  subscribeCellText,
+  type CellText,
+} from '@/lib/cell-text';
 import { cn } from '@/lib/utils';
 
 const REST_MS = 250;
@@ -60,13 +69,75 @@ interface Tip {
   bottom?: number;
 }
 
+const NO_TABLES: ReturnType<typeof getPageTables> = [];
+const never = () => false;
+
+function TextButtons({ mode, options, onPick }: { mode: CellText; options: readonly CellText[]; onPick: (mode: CellText) => void }) {
+  return (
+    <span className="inline-flex shrink-0 overflow-hidden rounded border border-gray-300 bg-white">
+      {CHOICES.filter((item) => options.includes(item.mode)).map((item) => (
+        <button
+          key={item.mode}
+          type="button"
+          title={item.title}
+          aria-pressed={mode === item.mode}
+          onClick={() => onPick(item.mode)}
+          className={cn('whitespace-nowrap px-2 py-0.5', mode === item.mode ? 'bg-blue-50 font-medium text-blue-700' : 'hover:bg-gray-50')}
+        >
+          {item.label}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** 表の上に置く切り替え。ページの上の帯があるときは、そちらに任せて何も出さない（モーダルの中の表は、その場に出す）。 */
+function TextChoice({ tableId, mode, initial, options }: { tableId: string; mode: CellText; initial: CellText; options: readonly CellText[] }) {
+  const mark = useRef<HTMLSpanElement>(null);
+  const bar = useSyncExternalStore(subscribeCellText, hasPageBar, never);
+  const [inPage, setInPage] = useState(false);
+  useLayoutEffect(() => setInPage(!options.includes('file') && !mark.current?.closest('[role=dialog]')), [options]);
+  const inBar = bar && inPage;
+  useLayoutEffect(() => (inBar ? addPageTable({ tableId, initial }) : undefined), [inBar, tableId, initial]);
+  return (
+    <>
+      <span ref={mark} hidden />
+      {!inBar && (
+        <div role="group" aria-label="長い文字の見せ方" className="flex items-center gap-1.5 px-3 py-1 text-xs text-gray-600 print:hidden">
+          <span aria-hidden="true">長い文字</span>
+          <TextButtons mode={mode} options={options} onPick={(next) => saveCellText(tableId, next)} />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** ページの上の帯に置く切り替え。そのページの表すべてに効く。表が無ければ何も出さない。 */
+export function PageTextChoice() {
+  useLayoutEffect(addPageBar, []);
+  const tables = useSyncExternalStore(subscribeCellText, getPageTables, () => NO_TABLES);
+  const saved = useSyncExternalStore(subscribeCellText, () => (tables[0] ? getCellText(tables[0].tableId) : null), () => null);
+  if (tables.length === 0) return null;
+  return (
+    <div role="group" aria-label="長い文字の見せ方" title="長い文字の見せ方" className="hidden text-xs text-gray-600 md:block print:hidden">
+      <TextButtons
+        mode={saved ?? tables[0].initial}
+        options={LINE_OR_WRAP}
+        onPick={(mode) => tables.forEach(({ tableId }) => saveCellText(tableId, mode))}
+      />
+    </div>
+  );
+}
+
+const LINE_OR_WRAP: CellText[] = ['line', 'wrap'];
+
 /**
  * 表の長い文字を「1行で切る」か「折り返す」かを選べるようにする。
  * choice を表の上に置き、tableProps を <table> に渡し、tip をどこかに置く。
  */
 export function useCellText(
   tableId: string,
-  { initial = 'wrap', options = ['line', 'wrap'] }: { initial?: CellText; options?: CellText[] } = {},
+  { initial = 'wrap', options = LINE_OR_WRAP }: { initial?: CellText; options?: CellText[] } = {},
 ) {
   const saved = useSyncExternalStore(
     subscribeCellText,
@@ -110,29 +181,9 @@ export function useCellText(
     waiting.current = { cell, timer };
   };
 
-  const choice: ReactNode = (
-    <div role="group" aria-label="長い文字の見せ方" className="flex items-center gap-1.5 px-3 py-1 text-xs text-gray-600 print:hidden">
-      <span aria-hidden="true">長い文字</span>
-      <span className="inline-flex overflow-hidden rounded border border-gray-300 bg-white">
-        {CHOICES.filter((item) => options.includes(item.mode)).map((item) => (
-          <button
-            key={item.mode}
-            type="button"
-            title={item.title}
-            aria-pressed={mode === item.mode}
-            onClick={() => saveCellText(tableId, item.mode)}
-            className={cn('px-2 py-0.5', mode === item.mode ? 'bg-blue-50 font-medium text-blue-700' : 'hover:bg-gray-50')}
-          >
-            {item.label}
-          </button>
-        ))}
-      </span>
-    </div>
-  );
-
   return {
     mode,
-    choice,
+    choice: <TextChoice tableId={tableId} mode={mode} initial={initial} options={options} />,
     tableProps: { 'data-text': mode, onPointerOver, onPointerLeave: hide },
     tip:
       tip &&
