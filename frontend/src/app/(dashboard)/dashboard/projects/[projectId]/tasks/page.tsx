@@ -1,5 +1,6 @@
 'use client';
 
+import { dragColumn } from '@/lib/column-drag';
 import { useTableWidthState } from '@/lib/use-table-width-state';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -937,12 +938,21 @@ export default function TasksPage() {
                               type="button"
                               aria-label={`${label}列の幅を変更`}
                               title="ドラッグで列幅変更・ダブルクリックで初期幅に戻す"
-                              onMouseDown={header.getResizeHandler()}
-                              onTouchStart={header.getResizeHandler()}
+                              onPointerDown={(e) => {
+                                e.preventDefault();
+                                const resize = (width: number) =>
+                                  setTaskColumnSizing((now) => ({ ...now, [columnId]: width }));
+                                dragColumn({
+                                  within: e.currentTarget,
+                                  startX: e.clientX,
+                                  from: header.getSize(),
+                                  min: header.column.columnDef.minSize ?? 48,
+                                  onWidth: resize,
+                                  onEnd: resize,
+                                });
+                              }}
                               onDoubleClick={() => header.column.resetSize()}
-                              className={`absolute -right-1 top-0 z-10 h-full w-2 cursor-col-resize touch-none select-none after:absolute after:left-1/2 after:top-1 after:h-7 after:w-px after:bg-gray-300 hover:after:bg-blue-500 ${
-                                header.column.getIsResizing() ? 'after:bg-blue-600' : ''
-                              }`}
+                              className="absolute -right-1 top-0 z-10 h-full w-2 cursor-col-resize touch-none select-none after:absolute after:left-1/2 after:top-1 after:h-7 after:w-px after:bg-gray-300 hover:after:bg-blue-500 active:after:bg-blue-600"
                             />
                           ) : null}
                         </th>

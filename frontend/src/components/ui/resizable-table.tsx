@@ -14,6 +14,7 @@ import {
   type MouseEvent as ReactMouseEvent,
   type TableHTMLAttributes,
 } from 'react';
+import { dragColumn } from '@/lib/column-drag';
 import { parseTsv } from '@/lib/sheet';
 import { getTableWidths, noTableWidths, saveTableWidths, subscribeTableWidths } from '@/lib/table-widths';
 import { cn } from '@/lib/utils';
@@ -22,6 +23,8 @@ const MIN_WIDTH = 48;
 /** 境目からこの距離までを「つかめる」とみなす（指のときは広め）。 */
 const GRAB = 6;
 const GRAB_TOUCH = 14;
+/** 見出しではない行では、文字の欄を押すじゃまをしないよう狭くする。 */
+const GRAB_ROW = 4;
 
 interface Column {
   key: string;
@@ -67,8 +70,8 @@ const TEXT_FIELD = 'textarea:not([disabled]):not([readonly]), input:not([disable
 /**
  * 列の幅を変えられる表。`<table>` の代わりに置く（中身はそのまま）。
  *
- *  - 見出しの境目をドラッグすると幅が変わる。ダブルクリックで、その列がもとの幅に戻る。
- *    幅はユーザーごとに `tableId` で覚える。
+ *  - 列の境目（見出しでも、下の行でも）をドラッグすると幅が変わる。端まで引くと、表が横へ流れながら広がる。
+ *    見出しの境目をダブルクリックすると、その列がもとの幅に戻る。幅はこのブラウザが `tableId` で覚える。
  *  - 書き込める表では、Excel で選んだ範囲を貼ると、右と下のセルの欄に入る。
  */
 export function ResizableTable({
@@ -130,8 +133,16 @@ export function ResizableTable({
   const edgeAt = (e: { target: EventTarget; clientX: number }, reach: number): number | null => {
     const table = ref.current;
     const cell = (e.target as Element).closest?.('th,td') as HTMLTableCellElement | null;
-    if (!wide || !table || !cell || !table.tHead?.contains(cell)) return null;
+    if (!wide || !table || !cell || cell.closest('table') !== table) return null;
     const cells = headerCells(table);
+    if (!table.tHead?.contains(cell)) {
+      // 下の行。見出しが見えない所まで進んでいても、列の線の位置は見出しと同じ
+      const near = (x: number) => Math.abs(x - e.clientX) <= Math.min(reach, GRAB_ROW);
+      const box = cell.getBoundingClientRect();
+      if (box.width === 0 || (!near(box.right) && !near(box.left))) return null;
+      const at = cells.findLastIndex((head) => head && near(head.getBoundingClientRect().right));
+      return at >= 0 ? at : null;
+    }
     const box = cell.getBoundingClientRect();
     if (box.right - e.clientX <= reach) return cells.lastIndexOf(cell);
     const first = cells.indexOf(cell);
@@ -142,33 +153,24 @@ export function ResizableTable({
 
   const onPointerDown = (e: ReactPointerEvent<HTMLTableElement>) => {
     props.onPointerDown?.(e);
-    const at = e.button === 0 ? edgeAt(e, e.pointerType === 'touch' ? GRAB_TOUCH : GRAB) : null;
+    const table = ref.current;
+    const touch = e.pointerType === 'touch';
+    // 指で下の行に触れるのは、スクロールのため
+    if (!table || e.button !== 0 || (touch && !table.tHead?.contains(e.target as Node))) return;
+    const at = edgeAt(e, touch ? GRAB_TOUCH : GRAB);
     if (at === null) return;
     e.preventDefault();
     const start = columns ?? measure();
     if (!columns) start.forEach((c) => natural.current.set(c.key, c.width));
-    let next = start;
-    const move = (ev: PointerEvent) => {
-      const width = Math.max(MIN_WIDTH, Math.round(start[at].width + ev.clientX - e.clientX));
-      next = start.map((c, i) => (i === at ? { ...c, width } : c));
-      setColumns(next);
-    };
-    const end = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', end);
-      window.removeEventListener('pointercancel', end);
-      document.body.style.removeProperty('cursor');
-      if (next[at].width === start[at].width) return;
-      store(next);
-      // つかんだまま離した所のボタン（並べ替え）を押したことにしない。
-      const stop = (ev: MouseEvent) => ev.stopPropagation();
-      window.addEventListener('click', stop, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 0);
-    };
-    document.body.style.cursor = 'col-resize';
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', end);
-    window.addEventListener('pointercancel', end);
+    const sized = (width: number) => start.map((c, i) => (i === at ? { ...c, width } : c));
+    dragColumn({
+      within: table,
+      startX: e.clientX,
+      from: start[at].width,
+      min: MIN_WIDTH,
+      onWidth: (width) => setColumns(sized(width)),
+      onEnd: (width) => store(sized(width)),
+    });
   };
 
   const onPointerMove = (e: ReactPointerEvent<HTMLTableElement>) => {
@@ -179,7 +181,7 @@ export function ResizableTable({
 
   const onDoubleClick = (e: ReactMouseEvent<HTMLTableElement>) => {
     props.onDoubleClick?.(e);
-    const at = edgeAt(e, GRAB);
+    const at = ref.current?.tHead?.contains(e.target as Node) ? edgeAt(e, GRAB) : null;
     if (at === null || !columns) return;
     const next = columns.map((c, i) => (i === at ? { ...c, width: natural.current.get(c.key) ?? c.width } : c));
     const back = next.every((c) => c.width === (natural.current.get(c.key) ?? c.width));
@@ -232,7 +234,7 @@ export function ResizableTable({
         'md:[&>thead>tr>*:not(:last-child)]:border-r md:[&>thead>tr>*:not(:last-child)]:border-r-gray-300 md:[&>tbody>tr>td:not(:last-child)]:border-r md:[&>tbody>tr>td:not(:last-child)]:border-r-gray-200',
         // 文章の欄は、書いた分だけ高くなる（途中で切れて見えないようにする）
         '[&>tbody_textarea]:[field-sizing:content]',
-        '[&[data-edge]>thead_*]:cursor-col-resize [&>thead]:select-none',
+        '[&[data-edge]_*]:cursor-col-resize [&>thead]:select-none',
       )}
       style={sized ? { ...style, tableLayout: 'fixed', width: sized.reduce((sum, c) => sum + c.width, 0), minWidth: 0 } : style}
     >

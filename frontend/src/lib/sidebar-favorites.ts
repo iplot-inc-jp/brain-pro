@@ -11,7 +11,6 @@
 // 表示スコープは「開いているプロジェクトのお気に入り＋プロジェクト非依存項目」。
 // href に /dashboard/projects/<id> を含むかどうかで判定する（favoriteProjectId 参照）。
 
-import { hydrateTableWidths } from '@/lib/table-widths'
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021'
@@ -88,7 +87,6 @@ export function useSidebarFavoritesState(): SidebarFavoritesValue {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return
-        hydrateTableWidths(data.settings)
         const raw = (data.settings as Record<string, unknown> | null)?.[SIDEBAR_FAVORITES_KEY]
         if (Array.isArray(raw)) setFavorites(raw.filter(isValidFavorite))
       })

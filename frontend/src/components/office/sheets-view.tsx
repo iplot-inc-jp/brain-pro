@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { dragColumn } from '@/lib/column-drag';
 import { readCsv, readWorkbook, type RowView, type SheetView } from '@/lib/office/workbook';
 import type { OfficeViewProps } from './office-viewer';
 
@@ -67,6 +68,8 @@ export function SheetsView({ bytes, sheet: opened, zoom, onReady, onError }: Off
 
 function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
   const [limit, setLimit] = useState(STEP);
+  // 列の境目を引くと、見る幅だけが変わる（資料そのものは変えない）
+  const [widths, setWidths] = useState(sheet.widths);
   const rows = sheet.rows.slice(0, limit);
   const rest = sheet.rows.length - rows.length;
   // 見出しの行の固定。結合が下の行まで続く表では、固定すると崩れるので外す
@@ -77,7 +80,7 @@ function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
   }, [sheet]);
   if (rows.length === 0) return <p className="flex-1 p-6 text-sm text-gray-600">このシートには何もありません。</p>;
 
-  const width = NUMBER_WIDTH + sheet.widths.reduce((sum, w) => sum + w, 0);
+  const width = NUMBER_WIDTH + widths.reduce((sum, w) => sum + w, 0);
   return (
     <div className="min-h-0 flex-1 overflow-auto" tabIndex={0}>
       <table
@@ -87,16 +90,27 @@ function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
       >
         <colgroup>
           <col style={{ width: NUMBER_WIDTH }} />
-          {sheet.widths.map((w, i) => (
+          {widths.map((w, i) => (
             <col key={i} style={{ width: w }} />
           ))}
         </colgroup>
         <thead className="sticky top-0 z-20 bg-white">
           <tr>
             <th className={`${HEAD} left-0`} style={{ borderRight: LINE, borderBottom: LINE }} aria-label="行" />
-            {sheet.columns.map((name) => (
+            {sheet.columns.map((name, i) => (
               <th key={name} scope="col" className={HEAD} style={{ borderRight: LINE, borderBottom: LINE }}>
                 {name}
+                <span
+                  aria-hidden="true"
+                  title="ドラッグで幅を変える。ダブルクリックでもとの幅に戻す"
+                  className="absolute -right-1 top-0 h-full w-2 cursor-col-resize touch-none select-none hover:bg-blue-300"
+                  onDoubleClick={() => setWidths((now) => now.map((w, at) => (at === i ? sheet.widths[i] : w)))}
+                  onPointerDown={(e) => {
+                    e.preventDefault();
+                    const resize = (px: number) => setWidths((now) => now.map((w, at) => (at === i ? px / zoom : w)));
+                    dragColumn({ within: e.currentTarget, startX: e.clientX, from: widths[i] * zoom, min: 16, onWidth: resize, onEnd: resize });
+                  }}
+                />
               </th>
             ))}
           </tr>
