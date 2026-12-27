@@ -1,10 +1,8 @@
 'use client';
 
-import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
-import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -25,106 +23,31 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Ban,
-  Plus,
-  Loader2,
-  GitCompareArrows,
-  Trash2,
-  Check,
-  RotateCcw,
-  GitBranch,
-  ExternalLink,
-  BarChart3,
-  ClipboardList,
-} from 'lucide-react';
+import { Plus, Loader2, GitCompareArrows, BarChart3, ClipboardList } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { NameField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
 import { flowOptions, nodeOptions } from '@/lib/pick-options';
-import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
-import { SortableTh } from '@/components/ui/sortable-th';
 import { useTableSort } from '@/lib/use-table-sort';
 import { ManualButton } from '@/components/ui/manual-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useKeptFilter } from '@/hooks/use-kept-filter';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
+import { putItem } from '@/hooks/use-sheet-save';
 import { useTabParam } from '@/hooks/use-tab-param';
 import { AnalysisTab } from './_components/analysis-tab';
+import { GapSheet, type FlowSummary, type GapItem, type Priority } from './_components/gap-sheet';
 import { LedgerTab } from './_components/ledger-tab';
 import { useReadOnly } from '@/components/read-only-context';
-import { createKeyedQueue } from '@/lib/keyed-queue';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
-type Priority = 'HIGH' | 'MEDIUM' | 'LOW';
-type GapStatus = 'OPEN' | 'RESOLVED';
-
-type GapItem = {
-  id: string;
-  projectId: string;
-  phaseId: string | null;
-  businessArea: string;
-  asisDescription: string | null;
-  tobeDescription: string | null;
-  gapDescription: string | null;
-  priority: Priority;
-  status: GapStatus;
-  ownerName: string | null;
-  order: number;
-  outOfScope: boolean;
-  asisFlowId: string | null;
-  asisNodeId: string | null;
-  tobeFlowId: string | null;
-  tobeNodeId: string | null;
-  issueTreeId: string | null;
-  subProjectId: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-const priorityMeta: Record<Priority, { label: string; badge: string; row: string }> = {
-  HIGH: {
-    label: 'HIGH',
-    badge: 'text-red-700 bg-red-50 border-red-300',
-    row: 'border-l-red-500',
-  },
-  MEDIUM: {
-    label: 'MEDIUM',
-    badge: 'text-amber-700 bg-amber-50 border-amber-300',
-    row: 'border-l-amber-500',
-  },
-  LOW: {
-    label: 'LOW',
-    badge: 'text-green-700 bg-green-50 border-green-300',
-    row: 'border-l-green-500',
-  },
-};
-
-const statusMeta: Record<GapStatus, { label: string; badge: string }> = {
-  OPEN: { label: 'OPEN', badge: 'text-blue-700 bg-blue-50 border-blue-200' },
-  RESOLVED: { label: 'RESOLVED', badge: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-};
-
 // 優先度ソート用の序列（昇順 = HIGH → MEDIUM → LOW）
 const priorityRank: Record<Priority, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
-
-type EditableField =
-  | 'businessArea'
-  | 'asisDescription'
-  | 'tobeDescription'
-  | 'gapDescription'
-  | 'ownerName';
-
-type FlowSummary = {
-  id: string;
-  name: string;
-  kind: 'ASIS' | 'TOBE';
-  subProjectId?: string | null;
-};
 
 type FlowNodeSummary = {
   id: string;
@@ -143,7 +66,6 @@ const SCOPE_FILTERS: { value: ScopeFilter; label: string }[] = [
 
 export default function GapItemsPage() {
   const params = useParams();
-  const router = useRouter();
   const projectId = params.projectId as string;
   const { canEdit } = useReadOnly();
 
@@ -154,13 +76,8 @@ export default function GapItemsPage() {
   const [items, setItems] = useState<GapItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // 行の保存・削除の失敗（一覧は残したまま上部に表示する）
-  const [saveError, setSaveError] = useState<string | null>(null);
-  // 同じ行への保存は、操作した順に1件ずつ送る
-  const [runInOrder] = useState(createKeyedQueue);
-
-  // 課題ツリー作成中のGAP id
-  const [creatingTreeId, setCreatingTreeId] = useState<string | null>(null);
+  /** 一覧を読み直した回数。読み直したら、絞り込みと並びを当て直す */
+  const [loads, setLoads] = useState(0);
 
   // フィルタ
   const [priorityFilter, setPriorityFilter] = useKeptState<string>('priorityFilter', ALL);
@@ -175,12 +92,12 @@ export default function GapItemsPage() {
 
   // キーボードショートカット
   // - mod+Enter / n : GAP追加ダイアログを開く
-  // - mod+s         : 既定の保存挙動を抑止（各セルは blur で自動保存されるため）
+  // - mod+s         : 既定の保存挙動を抑止（表は書いたそばから保存されるため）
   // - shift+/（?）   : 操作方法ダイアログを開く
   useKeyboardShortcuts([
     { combo: 'mod+enter', handler: () => { if (canEdit) setIsCreateOpen(true); } },
     { combo: 'n', handler: () => { if (canEdit) setIsCreateOpen(true); } },
-    { combo: 'mod+s', handler: () => { /* blur で自動保存。ブラウザ保存ダイアログを抑止 */ }, whenTyping: true },
+    { combo: 'mod+s', handler: () => { /* 自動で保存している。ブラウザの保存画面だけを止める */ }, whenTyping: true },
     { combo: 'shift+/', handler: () => setHowToOpen(true) },
   ]);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -233,6 +150,7 @@ export default function GapItemsPage() {
         const data: GapItem[] = await res.json();
         data.sort((a, b) => a.order - b.order);
         setItems(data);
+        setLoads((n) => n + 1);
       } else {
         setError('GAP一覧の取得に失敗しました');
       }
@@ -288,7 +206,6 @@ export default function GapItemsPage() {
     [getHeaders],
   );
 
-  // フロー名 → フロー の解決マップ（一覧チップ表示用）
   const flowById = new Map(flows.map((f) => [f.id, f]));
   const asisFlowOptions = flowOptions(flows.filter((f) => f.kind === 'ASIS'));
   const tobeFlowOptions = flowOptions(flows.filter((f) => f.kind === 'TOBE'));
@@ -371,135 +288,34 @@ export default function GapItemsPage() {
     }
   };
 
-  // 1行の保存（部分更新・解決・再オープン）。失敗したら入力内容を残したまま知らせる
-  const saveRow = async (id: string, method: 'PUT' | 'POST', path: string, body?: unknown) => {
-    setSaveError(null);
-    try {
-      const updated = await runInOrder(id, async () => {
-        const res = await fetch(`${API_URL}/api/gap-items/${id}${path}`, {
-          method,
-          headers: getHeaders(),
-          body: body === undefined ? undefined : JSON.stringify(body),
-        });
-        if (!res.ok) throw new Error(`status ${res.status}`);
-        return (await res.json()) as GapItem;
-      });
-      setItems((prev) => prev.map((it) => (it.id === id ? updated : it)));
-      return true;
-    } catch (err) {
-      console.error('Failed to save gap item:', err);
-      setSaveError('保存に失敗しました。通信状態を確認して、もう一度操作してください。');
-      return false;
-    }
-  };
-
-  const patchItem = (id: string, body: Record<string, unknown>) => saveRow(id, 'PUT', '', body);
-
-  // セル inline 編集（blur 時に値が変わっていれば PUT）
-  const handleCellBlur = (item: GapItem, field: EditableField, value: string) => {
-    const next = value.trim() === '' ? null : value;
-    const current = item[field] ?? null;
-    if (next === current) return;
-    if (field === 'businessArea' && next === null) {
-      setSaveError('業務・項目は空にできません。');
-      return;
-    }
-    patchItem(item.id, { [field]: next });
-  };
-
-  const handlePriorityChange = (item: GapItem, priority: Priority) => {
-    if (item.priority === priority) return;
-    patchItem(item.id, { priority });
-  };
-
-  // スコープ外トグル（既存のGAP更新経路 PUT /api/gap-items/:id で保存）
-  const handleToggleOutOfScope = (item: GapItem) => {
-    patchItem(item.id, { outOfScope: !item.outOfScope });
-  };
-
-  // 解決 / 再オープン（status: OPEN ⇄ RESOLVED）
-  const setStatus = async (item: GapItem, action: 'resolve' | 'reopen') => {
-    const saved = await saveRow(item.id, 'POST', `/${action}`);
-    if (saved && statusFilter !== ALL) await fetchItems();
-  };
-  const handleResolve = (item: GapItem) => setStatus(item, 'resolve');
-  const handleReopen = (item: GapItem) => setStatus(item, 'reopen');
-
-  const handleDelete = async (id: string) => {
-    if (!confirm('このGAP（課題）を削除してもよろしいですか？')) return;
-    setSaveError(null);
-    try {
-      const headers = getHeaders();
-      const res = await fetch(`${API_URL}/api/gap-items/${id}`, {
-        method: 'DELETE',
-        headers,
-      });
-      if (res.ok || res.status === 204) {
-        setItems((prev) => prev.filter((it) => it.id !== id));
-      } else {
-        setSaveError('GAPの削除に失敗しました。');
-      }
-    } catch (err) {
-      console.error('Failed to delete gap item:', err);
-      setSaveError('GAPの削除に失敗しました。');
-    }
-  };
-
-  // GAPを起点に課題ツリー（原因と打ち手）を作成して開く
-  const handleCreateIssueTree = async (item: GapItem) => {
-    setCreatingTreeId(item.id);
-    try {
-      const headers = getHeaders();
-      const res = await fetch(`${API_URL}/api/projects/${projectId}/issue-trees`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          pattern: 'WHY',
-          name: `${item.businessArea} 課題ツリー`,
-          rootQuestion: item.gapDescription || undefined,
-          gapItemId: item.id,
-        }),
-      });
-      if (res.ok) {
-        const tree: { id: string } = await res.json();
-        router.push(`/dashboard/projects/${projectId}/issue-trees/${tree.id}`);
-      } else {
-        alert('課題ツリーの作成に失敗しました');
-        setCreatingTreeId(null);
-      }
-    } catch (err) {
-      console.error('Failed to create issue tree:', err);
-      alert('エラーが発生しました');
-      setCreatingTreeId(null);
-    }
-  };
-
   const openCount = items.filter((it) => it.status === 'OPEN').length;
   const resolvedCount = items.filter((it) => it.status === 'RESOLVED').length;
   const outOfScopeCount = items.filter((it) => it.outOfScope).length;
 
   // スコープフィルタ適用後の表示行（GAP一覧タブのみ。分析・台帳タブは全件のまま）
-  const visibleItems = useMemo(
-    () =>
-      scopeFilter === 'ALL'
-        ? items
-        : items.filter((it) => (scopeFilter === 'OUT' ? it.outOfScope : !it.outOfScope)),
-    [items, scopeFilter],
+  const visibleItems = useKeptFilter(
+    items,
+    (it) => scopeFilter === 'ALL' || it.outOfScope === (scopeFilter === 'OUT'),
+    `${scopeFilter}:${loads}`,
   );
+  const filtered = priorityFilter !== ALL || statusFilter !== ALL || scopeFilter !== 'ALL';
 
   // ヘッダークリックソート（表示用の派生値で比較。解除時は手動順＝order 昇順に戻る）。
-  // ASIS / TOBE セルはフロー選択 Select のため、選択中のフロー名で比較する。
+  // 並び順の名前は、表の列の key と同じ。
   const sortAccessors = useMemo(() => {
     const flowNameById = new Map(flows.map((f) => [f.id, f.name]));
     return {
-      subProject: (it: GapItem) => subProjects.find((s) => s.id === it.subProjectId)?.name,
+      subProjectId: (it: GapItem) => subProjects.find((s) => s.id === it.subProjectId)?.name,
       businessArea: (it: GapItem) => it.businessArea,
-      asis: (it: GapItem) => (it.asisFlowId ? (flowNameById.get(it.asisFlowId) ?? '') : ''),
-      tobe: (it: GapItem) => (it.tobeFlowId ? (flowNameById.get(it.tobeFlowId) ?? '') : ''),
-      gap: (it: GapItem) => it.gapDescription,
+      asisDescription: (it: GapItem) => it.asisDescription,
+      asisFlowId: (it: GapItem) => flowNameById.get(it.asisFlowId ?? ''),
+      tobeDescription: (it: GapItem) => it.tobeDescription,
+      tobeFlowId: (it: GapItem) => flowNameById.get(it.tobeFlowId ?? ''),
+      gapDescription: (it: GapItem) => it.gapDescription,
       priority: (it: GapItem) => priorityRank[it.priority] ?? priorityRank.MEDIUM,
-      owner: (it: GapItem) => it.ownerName,
-      status: (it: GapItem) => statusMeta[it.status]?.label ?? it.status,
+      ownerName: (it: GapItem) => it.ownerName,
+      status: (it: GapItem) => it.status,
+      scope: (it: GapItem) => Number(it.outOfScope),
     };
   }, [flows, subProjects]);
   const { sorted: sortedItems, sortKey, sortDir, toggleSort } = useTableSort(
@@ -523,15 +339,20 @@ export default function GapItemsPage() {
             steps={[
               '「GAP追加」で、領域と業務・項目ごとに ASIS（現状・数値込み）と TOBE（あるべき姿）を入力します。',
               'その差分＝本当の課題を「GAP」欄に書きます（例: 14分/件のロス）。',
-              '表の各セルはその場で編集でき、欄外をクリック（blur）すると自動保存されます。',
+              '表は Excel と同じように使えます。マスを選んで打つと書き換わり、Enter で下、Tab で右へ進みます。書いたものはすぐ保存されます。',
+              'いちばん下の空いている行に「業務・項目」を書くと、GAPが1行増えます。Excel の表をコピーして、まとめて貼り付けることもできます。',
+              '領域・フロー・優先度・担当などの選ぶ列は、ダブルクリックするか文字を打つと、探して選ぶ画面が開きます。名前を貼り付けても選べます。',
               '優先度（HIGH/MEDIUM/LOW）と担当を設定し、上部のフィルタで絞り込めます。',
-              '解決したらチェックで RESOLVED に。「課題ツリーを作成」でこのGAPを起点にした打ち手の検討（なぜ型/どうやって型）へ展開できます。',
-              '今回の取り組み範囲から外すGAPは、状態列の「対象/スコープ外」バッジをクリックしてスコープ外にします（行がグレーになり、ロードマップのGAP表示から除外されます）。',
+              '解決したら、行の右端のチェックで RESOLVED に。課題ツリーの列の「作成する」でこのGAPを起点にした打ち手の検討（なぜ型/どうやって型）へ展開できます。',
+              '今回の取り組み範囲から外すGAPは、「対象」の列を押してスコープ外にします（行がグレーになり、ロードマップのGAP表示から除外されます）。',
             ]}
             shortcuts={[
               { keys: '⌘/Ctrl+Enter', desc: 'GAP追加を開く' },
               { keys: 'n', desc: 'GAP追加を開く' },
-              { keys: '⌘/Ctrl+S', desc: '保存（セルは blur で自動保存）' },
+              { keys: '⌘/Ctrl+S', desc: '保存（表は書いたそばから保存されます）' },
+              { keys: 'F2', desc: '選んでいるマスを直す' },
+              { keys: 'Alt/⌘+Enter', desc: 'マスの中で改行する' },
+              { keys: '⌘/Ctrl+Z', desc: '元に戻す（貼り付けは1回で戻ります）' },
               { keys: '?', desc: 'この操作方法を開く' },
             ]}
           />
@@ -580,11 +401,6 @@ export default function GapItemsPage() {
         </TabsList>
 
         <TabsContent value="list" className="space-y-6">
-      {saveError && (
-        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {saveError}
-        </div>
-      )}
       {/* フィルタ + 集計（閲覧専用でも使える。編集する欄だけを個別に無効にする） */}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex items-center gap-2">
@@ -661,385 +477,33 @@ export default function GapItemsPage() {
             </Button>
           </CardContent>
         </Card>
-      ) : items.length === 0 ? (
-        <Card className="bg-white border-gray-200">
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center mb-4">
-              <GitCompareArrows className="h-8 w-8 text-gray-400" />
-            </div>
-            <p className="text-gray-700 font-medium mb-2">GAP（課題）がありません</p>
-            <p className="text-sm text-gray-500 mb-1">
-              GAP は <span className="font-semibold">TOBE（あるべき姿）</span> から{' '}
-              <span className="font-semibold">ASIS（現状）</span> を引いた差分です。
-            </p>
-            <p className="text-sm text-gray-500 mb-4">
-              この差分＝本当の課題を1行ずつ洗い出していきましょう。
-            </p>
-            <Button
-              onClick={() => setIsCreateOpen(true)}
-              disabled={!canEdit}
-              className="bg-blue-600 hover:bg-blue-700"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              最初のGAPを追加
-            </Button>
-          </CardContent>
-        </Card>
-      ) : visibleItems.length === 0 ? (
-        <Card className="bg-white border-gray-200">
-          <CardContent className="py-10 text-center text-sm text-gray-500">
-            スコープフィルタ（
-            {SCOPE_FILTERS.find((f) => f.value === scopeFilter)?.label}
-            ）に一致するGAPがありません。
-          </CardContent>
-        </Card>
       ) : (
-        <Card className="bg-white border-gray-200 overflow-hidden">
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <ResizableTable tableId="gap-list" className="w-full min-w-[96rem] border-collapse text-sm">
-                <thead>
-                  <tr className="bg-gray-50 text-left text-gray-600">
-                    <SortableTh
-                      label="領域"
-                      sortKey="subProject"
-                      current={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                      className="font-medium w-[130px] border-b border-gray-200"
-                    />
-                    <SortableTh
-                      label="業務・項目"
-                      sortKey="businessArea"
-                      current={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                      className="font-medium w-[200px] border-b border-gray-200"
-                    />
-                    <SortableTh
-                      label="ASIS（現状・数値込み）"
-                      sortKey="asis"
-                      current={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                      className="font-medium border-b border-gray-200"
-                    >
-                      <HelpTooltip text="ASIS＝現状。今どうなっているかを、できるだけ数値（件数・時間・コスト等）込みで事実ベースに記述します。" />
-                    </SortableTh>
-                    <SortableTh
-                      label="TOBE（あるべき姿）"
-                      sortKey="tobe"
-                      current={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                      className="font-medium border-b border-gray-200"
-                    >
-                      <HelpTooltip text="TOBE＝あるべき姿。施策後に実現したい理想の状態を、これも数値目標込みで記述します。" />
-                    </SortableTh>
-                    <SortableTh
-                      label="GAP（差分＝本当の課題）"
-                      sortKey="gap"
-                      current={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                      className="font-medium border-b border-gray-200 bg-amber-50/50"
-                    >
-                      <HelpTooltip text="GAP＝TOBE − ASIS。理想と現状の差分が、実際に解決すべき本当の課題です。この行を起点に打ち手を検討します。" />
-                    </SortableTh>
-                    <SortableTh
-                      label="優先度"
-                      sortKey="priority"
-                      current={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                      className="font-medium w-[120px] border-b border-gray-200"
-                    />
-                    <SortableTh
-                      label="担当"
-                      sortKey="owner"
-                      current={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                      className="font-medium w-[120px] border-b border-gray-200"
-                    />
-                    <SortableTh
-                      label="状態"
-                      sortKey="status"
-                      current={sortKey}
-                      dir={sortDir}
-                      onToggle={toggleSort}
-                      className="font-medium w-[110px] border-b border-gray-200"
-                    />
-                    <th className="px-3 py-2 font-medium w-[160px] border-b border-gray-200">
-                      <span className="inline-flex items-center gap-1">
-                        課題ツリー
-                        <HelpTooltip text="このGAPを起点に、「なぜ起きるのか（なぜ型）」と「どう解決するか（打ち手/どうやって型）」をツリー状に分解して検討する画面へ展開できます。" />
-                      </span>
-                    </th>
-                    <th className="px-3 py-2 font-medium w-[90px] border-b border-gray-200 text-center">
-                      操作
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {sortedItems.map((item) => {
-                    const pm = priorityMeta[item.priority] ?? priorityMeta.MEDIUM;
-                    const sm = statusMeta[item.status] ?? statusMeta.OPEN;
-                    const resolved = item.status === 'RESOLVED';
-                    const outOfScope = item.outOfScope;
-                    return (
-                      <tr
-                        key={item.id}
-                        className={`border-b border-gray-100 border-l-4 ${
-                          outOfScope ? 'border-l-gray-300' : pm.row
-                        } align-top ${
-                          outOfScope
-                            ? 'bg-gray-50/80 opacity-60 hover:opacity-90'
-                            : resolved
-                              ? 'bg-emerald-50/30'
-                              : 'hover:bg-gray-50/60'
-                        }`}
-                      >
-                        {/* 領域 */}
-                        <td className="px-3 py-2 align-top">
-                          <SubProjectPicker
-                            subProjects={subProjects}
-                            value={item.subProjectId ?? ''}
-                            onChange={(v) => void patchItem(item.id, { subProjectId: v || null })}
-                            placeholder="領域を選択"
-                            disabled={!canEdit}
-                          />
-                        </td>
-                        {/* 業務・項目 */}
-                        <td className="px-3 py-2 align-top">
-                          <textarea
-                            defaultValue={item.businessArea}
-                            disabled={!canEdit}
-                            onBlur={(e) =>
-                              handleCellBlur(item, 'businessArea', e.target.value)
-                            }
-                            rows={2}
-                            className="w-full resize-none bg-transparent text-gray-900 font-medium outline-none focus:bg-white focus:ring-1 focus:ring-blue-300 rounded px-1 py-0.5"
-                          />
-                          {/* ASIS / TOBE フロー名チップ（クリックでフロー編集へ） */}
-                          {(item.asisFlowId || item.tobeFlowId) && (
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {item.asisFlowId && (
-                                <Link
-                                  href={`/dashboard/projects/${projectId}/flows/${item.asisFlowId}`}
-                                  className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded border border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors"
-                                  title="ASISフローを開く"
-                                >
-                                  ASIS:{' '}
-                                  {flowById.get(item.asisFlowId)?.name ?? 'フロー'}
-                                </Link>
-                              )}
-                              {item.tobeFlowId && (
-                                <Link
-                                  href={`/dashboard/projects/${projectId}/flows/${item.tobeFlowId}`}
-                                  className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
-                                  title="TOBEフローを開く"
-                                >
-                                  TOBE:{' '}
-                                  {flowById.get(item.tobeFlowId)?.name ?? 'フロー'}
-                                </Link>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        {/* ASIS: 現状の説明 + 既存ASISフローから選択 */}
-                        <td className="min-w-[180px] space-y-1 px-3 py-2 align-top">
-                          <textarea
-                            defaultValue={item.asisDescription ?? ''}
-                            placeholder="現状（数値込み）"
-                            aria-label="ASIS（現状）"
-                            disabled={!canEdit}
-                            onBlur={(e) =>
-                              handleCellBlur(item, 'asisDescription', e.target.value)
-                            }
-                            rows={2}
-                            className="w-full resize-y bg-transparent text-gray-900 outline-none focus:bg-white focus:ring-1 focus:ring-blue-300 rounded px-1 py-0.5 placeholder:text-gray-400"
-                          />
-                          <PickField
-                            label="ASISフロー"
-                            options={asisFlowOptions}
-                            value={item.asisFlowId ?? ''}
-                            onChange={(id) => patchItem(item.id, { asisFlowId: id || null })}
-                            emptyLabel="（未設定）"
-                            disabled={!canEdit}
-                            className="text-xs"
-                          />
-                        </td>
-                        {/* TOBE: あるべき姿の説明 + 既存TOBEフローから選択 */}
-                        <td className="min-w-[180px] space-y-1 px-3 py-2 align-top">
-                          <textarea
-                            defaultValue={item.tobeDescription ?? ''}
-                            placeholder="あるべき姿"
-                            aria-label="TOBE（あるべき姿）"
-                            disabled={!canEdit}
-                            onBlur={(e) =>
-                              handleCellBlur(item, 'tobeDescription', e.target.value)
-                            }
-                            rows={2}
-                            className="w-full resize-y bg-transparent text-gray-900 outline-none focus:bg-white focus:ring-1 focus:ring-blue-300 rounded px-1 py-0.5 placeholder:text-gray-400"
-                          />
-                          <PickField
-                            label="TOBEフロー"
-                            options={tobeFlowOptions}
-                            value={item.tobeFlowId ?? ''}
-                            onChange={(id) => patchItem(item.id, { tobeFlowId: id || null })}
-                            emptyLabel="（未設定）"
-                            disabled={!canEdit}
-                            className="text-xs"
-                          />
-                        </td>
-                        {/* GAP（差分＝本当の課題） */}
-                        <td className="min-w-[200px] px-3 py-2 align-top bg-amber-50/40">
-                          <textarea
-                            defaultValue={item.gapDescription ?? ''}
-                            disabled={!canEdit}
-                            rows={4}
-                            placeholder="差分＝本当の課題（TOBE − ASIS）"
-                            onBlur={(e) =>
-                              handleCellBlur(item, 'gapDescription', e.target.value)
-                            }
-                            className="w-full resize-y bg-transparent text-gray-900 outline-none focus:bg-white focus:ring-1 focus:ring-amber-400 rounded px-1 py-1 placeholder:text-gray-400"
-                          />
-                        </td>
-                        {/* 優先度 */}
-                        <td className="px-3 py-2 align-top">
-                          <Select
-                            value={item.priority}
-                            disabled={!canEdit}
-                            onValueChange={(v) =>
-                              handlePriorityChange(item, v as Priority)
-                            }
-                          >
-                            <SelectTrigger
-                              className={`h-8 border ${pm.badge} font-semibold text-xs`}
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent className="bg-white">
-                              <SelectItem value="HIGH">HIGH</SelectItem>
-                              <SelectItem value="MEDIUM">MEDIUM</SelectItem>
-                              <SelectItem value="LOW">LOW</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        </td>
-                        {/* 担当 */}
-                        <td className="min-w-[130px] px-3 py-2 align-top">
-                          <NameField
-                            projectId={projectId}
-                            from="person"
-                            label="担当"
-                            value={item.ownerName}
-                            onChange={(v) => handleCellBlur(item, 'ownerName', v)}
-                            disabled={!canEdit}
-                            className="border-transparent bg-transparent hover:border-gray-200"
-                          />
-                        </td>
-                        {/* 状態 + スコープ外トグルバッジ */}
-                        <td className="px-3 py-2 align-top">
-                          <div className="flex flex-col items-start gap-1">
-                            <span
-                              className={`inline-block text-xs px-2 py-0.5 rounded border ${sm.badge}`}
-                            >
-                              {sm.label}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleToggleOutOfScope(item)}
-                              disabled={!canEdit}
-                              title={
-                                outOfScope
-                                  ? 'スコープ外（クリックで対応対象に戻す）'
-                                  : '対応対象（クリックでスコープ外にする）'
-                              }
-                              className={`inline-flex items-center gap-1 whitespace-nowrap rounded border px-2 py-0.5 text-xs transition-colors ${
-                                outOfScope
-                                  ? 'border-gray-400 bg-gray-200 text-gray-700 hover:bg-gray-300'
-                                  : 'border-gray-200 bg-white text-gray-400 hover:border-gray-300 hover:text-gray-600'
-                              }`}
-                            >
-                              <Ban className="h-3 w-3" />
-                              {outOfScope ? 'スコープ外' : '対象'}
-                            </button>
-                          </div>
-                        </td>
-                        {/* 課題ツリー */}
-                        <td className="px-3 py-2 align-top">
-                          {item.issueTreeId ? (
-                            <Link
-                              href={`/dashboard/projects/${projectId}/issue-trees/${item.issueTreeId}`}
-                              className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs px-2 py-1 rounded border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                              ツリーを開く
-                            </Link>
-                          ) : (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 text-xs border-blue-300 text-blue-700 hover:bg-blue-50"
-                              onClick={() => handleCreateIssueTree(item)}
-                              disabled={!canEdit || creatingTreeId === item.id}
-                            >
-                              {creatingTreeId === item.id ? (
-                                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                              ) : (
-                                <GitBranch className="h-3.5 w-3.5 mr-1.5" />
-                              )}
-                              課題ツリーを作成
-                            </Button>
-                          )}
-                        </td>
-                        {/* 操作 */}
-                        <td className="px-3 py-2 align-top">
-                          <div className="flex items-center justify-center gap-1">
-                            {resolved ? (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-8 p-0 text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                                onClick={() => handleReopen(item)}
-                                disabled={!canEdit}
-                                title="再オープン（OPENに戻す）"
-                              >
-                                <RotateCcw className="h-4 w-4" />
-                              </Button>
-                            ) : (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-8 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                                onClick={() => handleResolve(item)}
-                                disabled={!canEdit}
-                                title="解決済みにする"
-                              >
-                                <Check className="h-4 w-4" />
-                              </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 w-8 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
-                              onClick={() => handleDelete(item.id)}
-                              disabled={!canEdit}
-                              title="削除"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </ResizableTable>
-            </div>
-          </CardContent>
-        </Card>
+        <>
+          {items.length === 0 && !filtered && (
+            <p className="text-sm text-gray-600">
+              GAP は <span className="font-semibold">TOBE（あるべき姿）</span> から{' '}
+              <span className="font-semibold">ASIS（現状）</span> を引いた差分です。この差分＝本当の課題を、1行ずつ書き出しましょう。
+            </p>
+          )}
+          <Card className="bg-white border-gray-200">
+            <CardContent className="p-3">
+              <GapSheet
+                projectId={projectId}
+                items={sortedItems}
+                flows={flows}
+                subProjects={subProjects}
+                sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
+                orderKey={`${sortKey}:${sortDir}:${scopeFilter}:${loads}`}
+                emptyText={filtered ? '絞り込みに当てはまるGAPはありません。' : canEdit ? undefined : 'GAP（課題）はまだありません。'}
+                onSaved={(item) => setItems((prev) => putItem(prev, item))}
+                onRemoved={(id) => setItems((prev) => prev.filter((it) => it.id !== id))}
+                onStatusSettled={() => {
+                  if (statusFilter !== ALL) void fetchItems();
+                }}
+              />
+            </CardContent>
+          </Card>
+        </>
       )}
         </TabsContent>
 

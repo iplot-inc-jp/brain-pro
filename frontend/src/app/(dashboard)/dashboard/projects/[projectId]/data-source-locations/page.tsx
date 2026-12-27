@@ -6,21 +6,20 @@
  * まだ構造化・取り込みされていない生データの置き場（Box・共有ドライブ・個人マイドライブ・
  * Chatスペース等）の登録簿。「実際に取り込む」ことは目的にせず、
  * 「どこに何があり、誰が見られるか」を横断的に示す。
- * 一覧（ヘッダークリックソート）+ 作成フォーム + 各行インライン編集（onBlur 保存）+ 削除。
+ * 作成フォーム + Excel のように直せる一覧（書いたそばから保存）。
  * 作法は constraints ページに合わせる。
  */
 
-import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Loader2, Plus, Trash2, MapPin } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EditGate } from '@/components/edit-gate';
 import { useReadOnly } from '@/components/read-only-context';
-import { SortableTh } from '@/components/ui/sortable-th';
+import { SheetTable, type SheetColumn } from '@/components/ui/sheet-table';
 import { useTableSort } from '@/lib/use-table-sort';
 import {
   dataSourceLocationApi,
@@ -29,17 +28,14 @@ import {
   type SubProjectMaster,
 } from '@/lib/masters';
 import { PickField } from '@/components/ui/pick-field';
-import { SubProjectPicker } from '@/components/ui/sub-project-picker';
+import { subProjectOptions } from '@/components/ui/sub-project-picker';
 import { textOptions } from '@/lib/pick-options';
 import { ApprovalStatusView } from '@/components/ui/approval-status';
-import { useSyncedDraft } from '@/hooks/use-synced-draft';
+import { emptyToNull, putItem, useSheetSave } from '@/hooks/use-sheet-save';
 
 const CATEGORY_EXAMPLES = ['共有ドライブ', '個人マイドライブ', 'Chat', '議事録', 'Box'];
 
-/** textarea の複数行テキスト ⇔ URL配列 の変換（前後空白除去・空行除去）。 */
-function linksToText(links: string[]): string {
-  return links.join('\n');
-}
+/** 1行に1つの URL を、配列にする（前後空白除去・空行除去）。 */
 function textToLinks(text: string): string[] {
   return text
     .split('\n')
@@ -56,6 +52,9 @@ export default function DataSourceLocationsPage() {
   const [subProjects, setSubProjects] = useState<SubProjectMaster[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** 読み直した回数。読み直したら、並びを当て直す */
+  const [loads, setLoads] = useState(0);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
 
   // 作成フォーム（name + category）。それ以外の項目は作成後に各行で編集する。
   const [newName, setNewName] = useState('');
@@ -71,6 +70,7 @@ export default function DataSourceLocationsPage() {
       ]);
       setLocations(ls);
       setSubProjects(sps);
+      setLoads((n) => n + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : '読み込みに失敗しました');
     }
@@ -115,7 +115,7 @@ export default function DataSourceLocationsPage() {
       category: (l: DataSourceLocationMaster) => l.category,
       path: (l: DataSourceLocationMaster) => l.path,
       visibility: (l: DataSourceLocationMaster) => l.visibility,
-      subProject: (l: DataSourceLocationMaster) =>
+      subProjectId: (l: DataSourceLocationMaster) =>
         l.subProjectId ? (subProjectNameById.get(l.subProjectId) ?? '') : '',
       approval: (l: DataSourceLocationMaster) => (l.approvalStatus === 'APPROVED' ? 1 : 0),
     };
@@ -126,6 +126,69 @@ export default function DataSourceLocationsPage() {
   );
 
   const categoryWords = [...CATEGORY_EXAMPLES, ...locations.flatMap((l) => l.category ?? [])];
+
+  const put = (item: DataSourceLocationMaster) => setLocations((now) => putItem(now, item));
+  /** リンクは、表の中では1行に1つの文字で持つ */
+  const toBody = ({ links, ...cells }: Record<string, unknown>) => ({
+    ...cells,
+    ...(links !== undefined && { sourceLinks: textToLinks(String(links)) }),
+  });
+  const { sheet, alert, itemOf } = useSheetSave<DataSourceLocationMaster>({
+    name: 'data-source-locations',
+    items: sortedLocations,
+    toRow: (l) => ({ ...l, links: l.sourceLinks.join('\n') }),
+    required: 'name',
+    create: (cells) => dataSourceLocationApi.create(projectId, toBody(cells) as Parameters<typeof dataSourceLocationApi.create>[1]),
+    update: (id, cells) => dataSourceLocationApi.update(id, emptyToNull(toBody(cells))),
+    remove: dataSourceLocationApi.delete,
+    onSaved: put,
+    onRemoved: (id) => setLocations((now) => now.filter((l) => l.id !== id)),
+  });
+
+  const approve = async (id: string) => {
+    setApprovingId(id);
+    setError(null);
+    try {
+      put(await dataSourceLocationApi.approve(id));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '承認に失敗しました');
+    } finally {
+      setApprovingId(null);
+    }
+  };
+
+  const columns: SheetColumn[] = [
+    { key: 'name', label: '名前', width: '12rem', sortable: true, required: true, className: 'font-medium', example: '例：共有ドライブ' },
+    { key: 'category', label: 'カテゴリ', width: '8.5rem', sortable: true, choice: { options: textOptions(categoryWords), allowNew: true, emptyLabel: '（なし）' } },
+    { key: 'path', label: 'パス・URL', width: '12rem', sortable: true, example: '例：フォルダの場所やURL' },
+    { key: 'description', label: '説明', width: '15rem', example: '例：中身の説明' },
+    { key: 'visibility', label: '誰が見られるか', width: '10rem', sortable: true, example: '例：PJメンバー全員' },
+    { key: 'freshnessNote', label: '鮮度・注意点', width: '11rem', example: '例：週次更新' },
+    { key: 'links', label: '元の情報リソース（リンク）', width: '14rem', className: 'break-all', help: '1行に1つのURLを書きます。マスの中の改行は Alt（⌘）+ Enter です。' },
+    { key: 'subProjectId', label: '領域', width: '9rem', sortable: true, choice: { options: subProjectOptions(subProjects) } },
+    {
+      key: 'approval',
+      label: '承認状態',
+      width: '11rem',
+      sortable: true,
+      readOnly: true,
+      text: (row) => (row.approvalStatus ? (row.approvalStatus === 'APPROVED' ? '承認済み' : '未承認') : ''),
+      render: (row) => {
+        const item = itemOf(row);
+        return item ? (
+          <ApprovalStatusView
+            status={item.approvalStatus}
+            approvedAt={item.approvedAt}
+            approvedByEmail={item.approvedByEmail}
+            updatedAt={item.updatedAt}
+            onApprove={() => void approve(item.id)}
+            busy={approvingId === item.id}
+            canEdit={canEdit}
+          />
+        ) : null;
+      },
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -139,8 +202,9 @@ export default function DataSourceLocationsPage() {
           <HowToPanel
             steps={[
               '上のフォームに置き場の名前・カテゴリ（任意）を入力して「追加」します。',
-              '各行のカテゴリ・パス／URL・説明・誰が見られるか・鮮度の注意点・リンクはその場で編集でき、入力欄から離れると自動保存されます。',
-              'リンク欄は1行に1つのURLを入力すると、複数のリンクをまとめて登録できます。',
+              '一覧は Excel と同じように使えます。マスを選んで打つと書き換わり、書いたものはすぐ保存されます。いちばん下の空いている行に書いても増えます。',
+              'Excel の表をコピーして、まとめて貼り付けることもできます。カテゴリと領域は、名前を貼り付けると選ばれます。',
+              'リンクのマスには、1行に1つのURLを書きます。マスの中の改行は Alt（⌘）+ Enter です。',
               '「領域」を選ぶと、その行を特定の領域（サブプロジェクト）に紐づけられます。',
               '不要になった行はゴミ箱ボタンで削除します。',
             ]}
@@ -184,6 +248,7 @@ export default function DataSourceLocationsPage() {
         </Card>
       </EditGate>
 
+      {alert}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
       )}
@@ -193,275 +258,23 @@ export default function DataSourceLocationsPage() {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : (
-        <EditGate dim={false}>
-          <Card className="bg-white border-gray-200">
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <ResizableTable tableId="data-source-locations" className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="border-b border-gray-200 bg-gray-50">
-                      <th className="w-10 px-2 py-2 text-left text-xs font-medium text-gray-400">#</th>
-                      <SortableTh label="名前" sortKey="name" current={sortKey} dir={sortDir} onToggle={toggleSort} className="min-w-[180px] text-left text-xs font-semibold text-gray-600" />
-                      <SortableTh label="カテゴリ" sortKey="category" current={sortKey} dir={sortDir} onToggle={toggleSort} className="min-w-[130px] text-left text-xs font-semibold text-gray-600" />
-                      <SortableTh label="パス・URL" sortKey="path" current={sortKey} dir={sortDir} onToggle={toggleSort} className="min-w-[180px] text-left text-xs font-semibold text-gray-600" />
-                      <th className="min-w-[220px] px-3 py-2 text-left text-xs font-semibold text-gray-600">説明</th>
-                      <SortableTh label="誰が見られるか" sortKey="visibility" current={sortKey} dir={sortDir} onToggle={toggleSort} className="min-w-[140px] text-left text-xs font-semibold text-gray-600" />
-                      <th className="min-w-[200px] px-3 py-2 text-left text-xs font-semibold text-gray-600">鮮度・注意点</th>
-                      <th className="min-w-[180px] px-3 py-2 text-left text-xs font-semibold text-gray-600">元の情報リソース（リンク）</th>
-                      <SortableTh label="領域" sortKey="subProject" current={sortKey} dir={sortDir} onToggle={toggleSort} className="min-w-[170px] text-left text-xs font-semibold text-gray-600" />
-                      <SortableTh label="承認状態" sortKey="approval" current={sortKey} dir={sortDir} onToggle={toggleSort} className="min-w-[170px] text-left text-xs font-semibold text-gray-600" />
-                      <th className="w-12 px-2 py-2" aria-label="操作" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sortedLocations.map((l, i) => (
-                      <LocationRow
-                        key={l.id}
-                        index={i + 1}
-                        location={l}
-                        subProjects={subProjects}
-                        categoryWords={categoryWords}
-                        onChanged={load}
-                        onError={setError}
-                      />
-                    ))}
-                    {locations.length === 0 && (
-                      <tr>
-                        <td colSpan={11} className="px-4 py-10 text-center text-sm text-gray-400">
-                          まだ一次データ所在がありません。上のフォームから追加してください。
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </ResizableTable>
-              </div>
-            </CardContent>
-          </Card>
-        </EditGate>
+        <Card className="bg-white border-gray-200">
+          <CardContent className="p-3">
+            <SheetTable
+              {...sheet}
+              title="一次データ所在"
+              hideTitle
+              tableId="data-source-locations"
+              minWidth="108rem"
+              columns={columns}
+              sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
+              orderKey={`${sortKey}:${sortDir}:${loads}`}
+              emptyText={canEdit ? undefined : 'まだ一次データ所在がありません。'}
+              confirmDelete={(row) => `一次データ所在「${row.name}」を削除しますか？`}
+            />
+          </CardContent>
+        </Card>
       )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 1行（インライン編集 + onBlur 保存 + 削除）
-// ---------------------------------------------------------------------------
-
-function LocationRow({
-  index,
-  location,
-  subProjects,
-  categoryWords,
-  onChanged,
-  onError,
-}: {
-  index: number;
-  location: DataSourceLocationMaster;
-  subProjects: SubProjectMaster[];
-  categoryWords: string[];
-  onChanged: () => Promise<void> | void;
-  onError: (msg: string | null) => void;
-}) {
-  // 再読込されると最新値に追従する（入力中の欄はそのまま残す）
-  const [name, setName] = useSyncedDraft(location.name);
-  const [path, setPath] = useSyncedDraft(location.path ?? '');
-  const [description, setDescription] = useSyncedDraft(location.description ?? '');
-  const [visibility, setVisibility] = useSyncedDraft(location.visibility ?? '');
-  const [freshnessNote, setFreshnessNote] = useSyncedDraft(location.freshnessNote ?? '');
-  const [linksText, setLinksText] = useSyncedDraft(linksToText(location.sourceLinks));
-  const [busy, setBusy] = useState(false);
-  const [approving, setApproving] = useState(false);
-  const { canEdit } = useReadOnly();
-
-  const saveField = useCallback(
-    async (patch: Record<string, unknown>) => {
-      setBusy(true);
-      onError(null);
-      try {
-        await dataSourceLocationApi.update(location.id, patch);
-        await onChanged();
-      } catch (e) {
-        onError(e instanceof Error ? e.message : '保存に失敗しました');
-      } finally {
-        setBusy(false);
-      }
-    },
-    [location.id, onChanged, onError],
-  );
-
-  const saveText = useCallback(
-    (key: 'name' | 'category' | 'path' | 'description' | 'visibility' | 'freshnessNote', raw: string, current: string) => {
-      const value = raw.trim();
-      if (key === 'name') {
-        if (!value || value === location.name) {
-          setName(location.name);
-          return;
-        }
-        void saveField({ name: value });
-        return;
-      }
-      if (value === current) return;
-      void saveField({ [key]: value === '' ? null : value });
-    },
-    [location.name, saveField, setName],
-  );
-
-  const saveLinks = useCallback(
-    (raw: string) => {
-      const next = textToLinks(raw);
-      const current = location.sourceLinks;
-      if (next.length === current.length && next.every((v, i) => v === current[i])) return;
-      void saveField({ sourceLinks: next });
-    },
-    [location.sourceLinks, saveField],
-  );
-
-  const saveSubProject = useCallback(
-    (value: string) => {
-      const next = value === '' ? null : value;
-      if (next === location.subProjectId) return;
-      void saveField({ subProjectId: next });
-    },
-    [location.subProjectId, saveField],
-  );
-
-  const handleDelete = useCallback(async () => {
-    if (!confirm(`一次データ所在「${location.name}」を削除しますか？`)) return;
-    setBusy(true);
-    onError(null);
-    try {
-      await dataSourceLocationApi.delete(location.id);
-      await onChanged();
-    } catch (e) {
-      onError(e instanceof Error ? e.message : '削除に失敗しました');
-    } finally {
-      setBusy(false);
-    }
-  }, [location.id, location.name, onChanged, onError]);
-
-  const handleApprove = useCallback(async () => {
-    setApproving(true);
-    onError(null);
-    try {
-      await dataSourceLocationApi.approve(location.id);
-      await onChanged();
-    } catch (e) {
-      onError(e instanceof Error ? e.message : '承認に失敗しました');
-    } finally {
-      setApproving(false);
-    }
-  }, [location.id, onChanged, onError]);
-
-  const cellInput =
-    'w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-sm text-gray-800 hover:border-gray-200 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary';
-
-  return (
-    <tr className="border-b border-gray-100 align-top hover:bg-blue-50/30">
-      <td className="px-2 py-2 text-xs text-gray-400">
-        <span className="inline-flex items-center gap-1">
-          {busy ? <Loader2 className="h-3 w-3 animate-spin text-primary" /> : <MapPin className="h-3 w-3 text-gray-300" />}
-          {index}
-        </span>
-      </td>
-      <td className="px-3 py-2">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onBlur={(e) => saveText('name', e.target.value, location.name)}
-          placeholder="置き場の名前"
-          className={`${cellInput} font-medium text-[#050f3e]`}
-        />
-      </td>
-      <td className="px-3 py-2">
-        <PickField
-          label="カテゴリ"
-          options={textOptions(categoryWords)}
-          value={location.category ?? ''}
-          onChange={(v) => saveText('category', v, location.category ?? '')}
-          emptyLabel="（なし）"
-          allowNew
-          disabled={!canEdit}
-          className="border-transparent hover:border-gray-200"
-        />
-      </td>
-      <td className="px-3 py-2">
-        <input
-          value={path}
-          onChange={(e) => setPath(e.target.value)}
-          onBlur={(e) => saveText('path', e.target.value, location.path ?? '')}
-          placeholder="パス・URL"
-          className={cellInput}
-        />
-      </td>
-      <td className="px-3 py-2">
-        <textarea
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          onBlur={(e) => saveText('description', e.target.value, location.description ?? '')}
-          rows={1}
-          placeholder="中身の説明"
-          className={`${cellInput} resize-y`}
-        />
-      </td>
-      <td className="px-3 py-2">
-        <input
-          value={visibility}
-          onChange={(e) => setVisibility(e.target.value)}
-          onBlur={(e) => saveText('visibility', e.target.value, location.visibility ?? '')}
-          placeholder="例：PJメンバー全員"
-          className={cellInput}
-        />
-      </td>
-      <td className="px-3 py-2">
-        <input
-          value={freshnessNote}
-          onChange={(e) => setFreshnessNote(e.target.value)}
-          onBlur={(e) => saveText('freshnessNote', e.target.value, location.freshnessNote ?? '')}
-          placeholder="例：週次更新"
-          className={cellInput}
-        />
-      </td>
-      <td className="px-3 py-2">
-        <textarea
-          value={linksText}
-          onChange={(e) => setLinksText(e.target.value)}
-          onBlur={(e) => saveLinks(e.target.value)}
-          rows={1}
-          placeholder="1行に1つURL"
-          className={`${cellInput} resize-y font-mono text-xs`}
-        />
-      </td>
-      <td className="px-3 py-2">
-        <SubProjectPicker
-          subProjects={subProjects}
-          value={location.subProjectId ?? ''}
-          onChange={(v) => saveSubProject(v)}
-          placeholder="領域を選択"
-        />
-      </td>
-      <td className="px-3 py-2">
-        <ApprovalStatusView
-          status={location.approvalStatus}
-          approvedAt={location.approvedAt}
-          approvedByEmail={location.approvedByEmail}
-          updatedAt={location.updatedAt}
-          onApprove={() => void handleApprove()}
-          busy={approving}
-          canEdit={canEdit}
-        />
-      </td>
-      <td className="px-2 py-2 text-center">
-        <button
-          type="button"
-          onClick={() => void handleDelete()}
-          disabled={busy}
-          className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
-          title="この一次データ所在を削除"
-          aria-label="この一次データ所在を削除"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
-      </td>
-    </tr>
   );
 }

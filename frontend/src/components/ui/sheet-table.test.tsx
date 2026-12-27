@@ -254,4 +254,225 @@ describe('SheetTable（Excel 風の表）', () => {
     expect(within(grid()).queryByRole('textbox')).toBeNull();
     expect(within(grid()).queryByRole('button')).toBeNull();
   });
+
+  it('書きかけのまま表のほかのボタンを押しても、書いた内容を保存する', async () => {
+    const { user, onChange } = setup([A, B]);
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await user.click(cell(1, 1));
+    await user.keyboard('書きかけ');
+    await user.click(screen.getByRole('button', { name: '2行目を削除' }));
+    expect(onChange).toHaveBeenCalledWith([{ id: 'a', goal: '書きかけ' }]);
+  });
+});
+
+describe('選ぶ列', () => {
+  const PEOPLE = [
+    { value: 'p1', label: '佐藤', full: '営業部 / 佐藤' },
+    { value: 'p2', label: '佐藤', full: '総務部 / 佐藤' },
+    { value: 'p3', label: '鈴木' },
+  ];
+  const RANK = [{ value: 'HIGH', label: '高' }, { value: 'LOW', label: '低' }];
+  const columns: SheetColumn[] = [
+    { key: 'goal', label: '目標', width: '40%', required: true },
+    { key: 'rank', label: '優先度', width: '20%', required: true, choice: { options: RANK, aliases: { 重要: 'HIGH' } } },
+    { key: 'person', label: '担当', width: '20%', choice: { options: PEOPLE } },
+    { key: 'place', label: '場所', width: '20%', choice: { options: async () => [{ value: '本社', label: '本社' }], allowNew: true } },
+  ];
+  const row = { id: 'a', goal: 'A', rank: 'HIGH', person: 'p3', place: '本社' };
+  const other = { ...row, id: 'b', goal: 'B' };
+  const texts = (at: number) => within(within(grid()).getAllByRole('row')[at]).getAllByRole('gridcell').slice(0, 4).map((c) => c.textContent);
+  const start = (rows: Record<string, unknown>[] = [row, other]) => setup(rows as never, { columns });
+
+  it('選んだものの名前を見せ、探せる画面から選び直す。空にもできる', async () => {
+    const { user, onChange } = start();
+    expect(texts(1)).toEqual(['A', '高', '鈴木', '本社']);
+    await user.dblClick(cell(1, 3));
+    const dialog = screen.getByRole('dialog', { name: '1行目の担当を選ぶ' });
+    await user.type(within(dialog).getByRole('combobox'), '佐藤');
+    await user.click(within(dialog).getAllByRole('option')[1]);
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'a', person: 'p2' }]);
+    expect(texts(1)[2]).toBe('総務部 / 佐藤');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.dblClick(cell(1, 3));
+    await user.click(screen.getByRole('option', { name: '（未設定）' }));
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'a', person: '' }]);
+  });
+
+  it('打ち始めた文字で、候補を探し始める', async () => {
+    const { user, onChange } = start();
+    await user.click(cell(1, 2));
+    fireEvent.change(input(), { target: { value: '低' } });
+    expect(screen.getByRole('combobox')).toHaveValue('低');
+    await user.keyboard('{Enter}');
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'a', rank: 'LOW' }]);
+  });
+
+  it('一覧にない名前も入れられる列では、書いた名前をそのまま入れる', async () => {
+    const { user, onChange } = start();
+    await user.dblClick(cell(1, 4));
+    await user.type(await screen.findByRole('combobox'), '倉庫');
+    await user.click(await screen.findByRole('option', { name: /「倉庫」/ }));
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'a', place: '倉庫' }]);
+    paste('支店');
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'a', place: '支店' }]);
+  });
+
+  it('名前を貼ると、同じ名前のものが選ばれる（親の名前つき・全角・値でもよい）', async () => {
+    const { user, onChange } = start();
+    await user.click(cell(1, 1));
+    paste('A1\t低\t営業部 / 佐藤\nB1\thigh\t鈴木\nC1\tＬＯＷ\t\nD1\t重要');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0][0]).toEqual([
+      { id: 'a', goal: 'A1', rank: 'LOW', person: 'p1' },
+      { id: 'b', goal: 'B1' },
+      expect.objectContaining({ goal: 'C1', rank: 'LOW' }),
+      expect.objectContaining({ goal: 'D1', rank: 'HIGH' }),
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('一覧にない名前・決められない名前は入れず、どのマスかを知らせる。ほかのマスは入る', async () => {
+    const { user, onChange } = start();
+    await user.click(cell(1, 1));
+    paste('A1\t至急\t佐藤\nB1\t低\t田中');
+    expect(onChange.mock.calls[0][0]).toEqual([{ id: 'a', goal: 'A1' }, { id: 'b', goal: 'B1', rank: 'LOW' }]);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('1行目の優先度：「至急」は選べません（高・低から選びます）');
+    expect(alert).toHaveTextContent('1行目の担当：「佐藤」が2つあり');
+    expect(alert).toHaveTextContent('2行目の担当：「田中」は一覧にありません');
+    expect(texts(1)).toEqual(['A1', '高', '鈴木', '本社']);
+    await user.click(within(alert).getByRole('button', { name: '閉じる' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('空にできない列は、消そうとしても残し、そのことを知らせる', async () => {
+    const { user, onChange } = start();
+    await user.click(cell(1, 1));
+    await user.keyboard('{Shift>}{ArrowRight}{ArrowRight}{/Shift}{Delete}');
+    expect(onChange).toHaveBeenCalledWith([{ id: 'a', person: '' }]);
+    expect(screen.getByRole('alert')).toHaveTextContent('1行目の目標：空にはできません');
+    expect(screen.getByRole('alert')).toHaveTextContent('1行目の優先度：空にはできません');
+    await user.click(cell(4, 1));
+    await user.keyboard('{Delete}');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('必ず入れる欄が空の行には、入れると保存することを書いておく', async () => {
+    start([{ ...row, goal: '' }]);
+    expect(cell(1, 1)).toHaveTextContent('入れると保存します');
+    expect(cell(2, 1).textContent).toBe('');
+  });
+});
+
+describe('一覧の表としての使い方', () => {
+  type Item = { id: string; goal: string; due: string };
+  const pressed = vi.fn();
+  const columns: SheetColumn[] = [
+    { ...COLUMNS[0], sortable: true, help: '目標の説明' },
+    { ...COLUMNS[1], sortable: true },
+    {
+      key: 'tree', label: 'ツリー', width: '20%', readOnly: true,
+      text: (row) => (row.goal ? 'あり' : ''),
+      render: (row) => (row.goal ? <button onClick={() => pressed(row.id)}>開く</button> : null),
+    },
+  ];
+  const onChange = vi.fn();
+  const props = { title: '測れる目標', columns, onChange, onDelete: vi.fn() };
+  const show = (extra: Partial<Parameters<typeof SheetTable>[0]> = {}, canEdit = true) => {
+    const ui = (more: Partial<Parameters<typeof SheetTable>[0]>) => (
+      <ReadOnlyProvider value={{ canEdit, level: canEdit ? 'EDIT' : 'VIEW', loading: false }}>
+        <SheetTable {...props} rows={[A, B]} {...extra} {...more} />
+      </ReadOnlyProvider>
+    );
+    const { rerender } = render(ui({}));
+    return { user: userEvent.setup(), update: (more: Partial<Parameters<typeof SheetTable>[0]>) => rerender(ui(more)) };
+  };
+  const names = () => table().map(([goal]) => goal);
+  afterEach(() => vi.clearAllMocks());
+
+  it('見出しを押して並べ替える。押せない表と閲覧だけの人にも、見出しの名前は同じに出る', async () => {
+    const onToggle = vi.fn();
+    const { user } = show({ sort: { current: 'goal', dir: 'asc', onToggle } }, false);
+    expect(screen.getByRole('columnheader', { name: /目標/ })).toHaveAttribute('aria-sort', 'ascending');
+    await user.click(screen.getByRole('button', { name: '期限' }));
+    expect(onToggle).toHaveBeenCalledWith('due');
+  });
+
+  it('並べ替えたときだけ並び直し、書いている途中では行を動かさない', () => {
+    const { update } = show({ orderKey: 'goal:asc' });
+    update({ rows: [{ ...B, goal: '0' }, A], orderKey: 'goal:asc' });
+    expect(names()).toEqual(['A', '0']);
+    update({ rows: [{ ...B, goal: '0' }, A], orderKey: 'goal:desc' });
+    expect(names()).toEqual(['0', 'A']);
+  });
+
+  it('ほかの方法で足された行は、空いている行の上に入る', () => {
+    const { update } = show();
+    const added: Item = { id: 'c', goal: 'C', due: '' };
+    update({ rows: [A, B, added] });
+    expect(names()).toEqual(['A', 'B', 'C']);
+    expect(cell(3, 1)).toHaveTextContent('C');
+  });
+
+  it('直せない列は、打っても貼っても変わらず、貼れなかったことを知らせる。中のボタンは押せる', async () => {
+    const { user } = show();
+    await user.click(cell(1, 3));
+    await user.keyboard('字{F2}{Delete}');
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(cell(2, 1));
+    paste('B1\t3月\tほか');
+    expect(onChange).toHaveBeenCalledWith([{ id: 'b', goal: 'B1', due: '3月' }]);
+    expect(screen.getByRole('alert')).toHaveTextContent('「ツリー」の列には貼り付けできません');
+    await user.click(within(cell(1, 3)).getByRole('button', { name: '開く' }));
+    expect(pressed).toHaveBeenCalledWith('a');
+  });
+
+  it('行ごとの操作・行の見た目・行の下の詳しい内容・消すときの文を、画面ごとに決められる', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user } = show({
+      tableId: 'my-table',
+      rowClass: (row) => (row.id === 'a' ? 'mark' : undefined),
+      rowActions: (row) => <button onClick={() => pressed(`解決 ${row.id}`)}>解決</button>,
+      rowDetail: (row) => (row.id === 'b' ? <p>Bの詳しい内容</p> : null),
+      confirmDelete: (row) => `「${row.goal}」を消しますか？`,
+    });
+    const rows = within(grid()).getAllByRole('row');
+    expect(rows[1]).toHaveClass('mark');
+    expect(rows[2]).not.toHaveClass('mark');
+    expect(rows[3]).toHaveTextContent('Bの詳しい内容');
+    expect(screen.getAllByRole('button', { name: '解決' })).toHaveLength(2);
+    await user.click(screen.getAllByRole('button', { name: '解決' })[1]);
+    expect(pressed).toHaveBeenCalledWith('解決 b');
+    await user.click(screen.getByRole('button', { name: '1行目を削除' }));
+    expect(confirm).toHaveBeenCalledWith('「A」を消しますか？');
+    expect(props.onDelete).toHaveBeenCalledWith(['a']);
+  });
+
+  it('行の数が決まっている表には、空いている行も削除も出さず、はみ出した行は知らせる', async () => {
+    const { user } = show({ fixedRows: true });
+    expect(within(grid()).getAllByRole('row')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: '1行目を削除' })).toBeNull();
+    await user.click(cell(2, 1));
+    paste('B1\nC1\nD1');
+    expect(onChange).toHaveBeenCalledWith([{ id: 'b', goal: 'B1' }]);
+    expect(screen.getByRole('alert')).toHaveTextContent('行が足りないため、下の2行は入れていません');
+    await user.click(cell(2, 1));
+    await user.keyboard('最後{Enter}');
+    expect(input()).toHaveAccessibleName('2行目の目標');
+  });
+
+  it('まだ保存していない入力があれば、画面の「戻す」より先に、それを戻す', async () => {
+    const onUndo = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    const { user } = show({ onUndo });
+    const seen = vi.fn((e: KeyboardEvent) => e.defaultPrevented);
+    window.addEventListener('keydown', seen);
+    await user.click(cell(1, 1));
+    fireEvent.keyDown(input(), { key: 'z', metaKey: true });
+    expect(seen).toHaveLastReturnedWith(true);
+    fireEvent.keyDown(input(), { key: 'z', metaKey: true });
+    expect(seen).toHaveLastReturnedWith(false);
+    fireEvent.keyDown(input(), { key: 'z', metaKey: true, shiftKey: true });
+    expect(onUndo).toHaveBeenCalledTimes(2);
+    window.removeEventListener('keydown', seen);
+  });
 });

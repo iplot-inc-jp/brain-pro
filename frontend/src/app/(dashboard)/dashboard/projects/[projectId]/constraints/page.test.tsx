@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
 import ConstraintsPage from './page';
@@ -14,7 +15,7 @@ vi.mock('@/components/io/FeatureSectionIo', () => ({ FeatureSectionIo: () => nul
 vi.mock('@/lib/masters', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/masters')>()),
   constraintApi: api,
-  subProjectApi: { list: async () => [] },
+  subProjectApi: { list: async () => [{ id: 'd1', name: '受注', parentId: null, order: 0 }] },
 }));
 
 const row = {
@@ -33,33 +34,55 @@ const renderPage = async (canEdit = true) => {
       <ConstraintsPage />
     </ReadOnlyProvider>,
   );
-  await screen.findByDisplayValue('題名');
+  await screen.findByText('題名');
+  return userEvent.setup();
 };
+
+const cellAt = (columns: string[]) => (row: number, column: string) =>
+  within(within(screen.getByRole('grid')).getAllByRole('row')[row]).getAllByRole('gridcell')[columns.indexOf(column)];
+const paste = (text: string) => fireEvent.paste(document.activeElement!, { clipboardData: { getData: () => text } });
+const cell = cellAt(['種別', 'タイトル', 'カテゴリ', '説明', '領域']);
 
 describe('制約条件ページ', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.list.mockResolvedValue([row]);
     api.create.mockResolvedValue({});
+    api.update.mockImplementation(async (_, patch) => ({ ...row, ...patch }));
   });
 
-  it('ある項目の保存・再読込で、入力中の別の項目を消さない', async () => {
+  it('ある項目を保存している間に別の項目を書いても、消さない', async () => {
     let finish = () => {};
-    api.update.mockImplementation(() => new Promise<void>((r) => (finish = () => r())));
-    await renderPage();
-
-    const title = screen.getByDisplayValue('題名');
-    fireEvent.change(title, { target: { value: '新しい題名' } });
-    fireEvent.blur(title);
-    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
-
-    fireEvent.change(screen.getByDisplayValue('説明'), { target: { value: '入力の途中' } });
-    api.list.mockResolvedValue([{ ...row, title: '新しい題名' }]);
+    api.update.mockImplementationOnce((_, patch) => new Promise((r) => (finish = () => r({ ...row, ...patch }))));
+    const user = await renderPage();
+    await user.click(cell(1, 'タイトル'));
+    await user.keyboard('新しい題名{Enter}');
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith('c1', { title: '新しい題名' }));
+    await user.dblClick(cell(1, '説明'));
+    await user.keyboard('の途中');
     await act(async () => finish());
+    expect(document.activeElement).toHaveValue('説明の途中');
+    expect(cell(1, 'タイトル')).toHaveTextContent('新しい題名');
+  });
 
-    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
-    expect(screen.getByDisplayValue('入力の途中')).toBeTruthy();
-    expect(screen.getByDisplayValue('新しい題名')).toBeTruthy();
+  it('種別は1回押すと切り替わる。領域とカテゴリは名前を貼っても選べる', async () => {
+    const user = await renderPage();
+    await user.click(screen.getByRole('button', { name: /種別を切り替え/ }));
+    await waitFor(() => expect(api.update).toHaveBeenLastCalledWith('c1', { kind: 'ASSUMPTION' }));
+    await user.click(cell(1, '種別'));
+    paste('制約\t題名\t社内規定\t\t受注');
+    await waitFor(() => expect(api.update).toHaveBeenLastCalledWith('c1', { kind: 'CONSTRAINT', category: '社内規定', description: null, subProjectId: 'd1' }));
+  });
+
+  it('前提条件に絞っているときに足した行は、前提条件になる', async () => {
+    api.create.mockImplementation(async (_, body) => ({ ...row, category: null, description: null, ...body, id: 'c2' }));
+    const user = await renderPage();
+    await user.click(screen.getByRole('tab', { name: /前提条件/ }));
+    expect(screen.getByText('この種別の行はありません。')).toBeTruthy();
+    await user.click(cell(1, 'タイトル'));
+    await user.keyboard('人は増やさない{Enter}');
+    await waitFor(() => expect(cell(1, '種別')).toHaveTextContent('前提条件'));
+    expect(api.create).toHaveBeenCalledWith('p1', { kind: 'ASSUMPTION', title: '人は増やさない' });
   });
 
   it('日本語変換を確定する Enter では追加しない', async () => {
@@ -76,9 +99,9 @@ describe('制約条件ページ', () => {
 
   it('閲覧専用でも並べ替えはでき、行の編集だけが無効になる', async () => {
     await renderPage(false);
-    expect(screen.getByDisplayValue('題名').matches(':disabled')).toBe(true);
-    expect(screen.getByLabelText('この制約条件を削除').matches(':disabled')).toBe(true);
-    const sort = screen.getAllByRole('columnheader', { name: /タイトル/ })[0];
-    expect(sort.closest('fieldset')).toBeNull();
+    expect(within(screen.getByRole('grid')).queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: '1行目を削除' })).toBeNull();
+    expect(screen.getByRole('button', { name: /種別を切り替え/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'タイトル' })).toBeEnabled();
   });
 });

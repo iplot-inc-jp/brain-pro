@@ -66,6 +66,23 @@ export function subProjectPath(
   return parts.join(' / ');
 }
 
+/** 領域の候補。子を親のすぐ下に、字下げして並べる */
+export function subProjectOptions(subProjects: SubProjectMaster[]): PickOption[] {
+  const rows: PickOption[] = [];
+  const walk = (node: TreeNode, depth: number, parents: string[]) => {
+    rows.push({
+      value: node.id,
+      label: node.name,
+      full: [...parents, node.name].join(' / '),
+      sub: parents.join(' / ') || null,
+      depth,
+    });
+    node.children.forEach((c) => walk(c, depth + 1, [...parents, node.name]));
+  };
+  buildTree(subProjects).forEach((n) => walk(n, 0, []));
+  return rows;
+}
+
 /** 指定領域の子孫 id 集合（自身を含む）。親で絞ると配下も含めたい場面で使う */
 export function collectSubProjectDescendants(
   id: string,
@@ -102,21 +119,10 @@ export function SubProjectPicker({
   className = '',
   disabled = false,
 }: SubProjectPickerProps) {
-  const options = useMemo(() => {
-    const rows: PickOption[] = noneValue ? [{ value: noneValue, label: '（未設定）' }] : [];
-    const walk = (node: TreeNode, depth: number, parents: string[]) => {
-      rows.push({
-        value: node.id,
-        label: node.name,
-        full: [...parents, node.name].join(' / '),
-        sub: parents.join(' / ') || null,
-        depth,
-      });
-      node.children.forEach((c) => walk(c, depth + 1, [...parents, node.name]));
-    };
-    buildTree(subProjects).forEach((n) => walk(n, 0, []));
-    return rows;
-  }, [subProjects, noneValue]);
+  const options = useMemo(
+    () => [...(noneValue ? [{ value: noneValue, label: '（未設定）' }] : []), ...subProjectOptions(subProjects)],
+    [subProjects, noneValue],
+  );
 
   return (
     <div className={`inline-block max-w-full ${className}`}>

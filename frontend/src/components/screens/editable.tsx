@@ -1,13 +1,12 @@
 'use client'
 
-import { CellInput } from '@/components/ui/cell-input';
-import { ResizableTable } from '@/components/ui/resizable-table';
-import { useLayoutEffect, useRef, type TextareaHTMLAttributes } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from 'react'
 import Link from 'next/link'
-import { ArrowUp, Plus, Trash2, X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ArrowUp, X } from 'lucide-react'
+import { useReadOnly } from '@/components/read-only-context'
 import { Input } from '@/components/ui/input'
 import { PickField } from '@/components/ui/pick-field'
+import { SheetTable, type SheetChange, type SheetColumn } from '@/components/ui/sheet-table'
 import { FieldLabel } from '@/components/provenance/provenance'
 import { useSyncedDraft } from '@/hooks/use-synced-draft'
 import type { ScreenLinkOption } from '@/lib/screens'
@@ -81,158 +80,146 @@ export function EditableText({
 export interface RowColumn<T> {
   key: keyof T & string
   label: string
-  kind?: 'text' | 'long' | 'check'
-  className?: string
-  placeholder?: string
+  /** check は、押すと付いたり外れたりする印 */
+  kind?: 'check'
+  width?: string
+  example?: string
 }
 
-/** 項目・操作のような、行の一覧。行ごとに直す・足す・消す・上へ動かす。 */
+const ON = '1'
+const CHECK = { options: [{ value: ON, label: '○' }], emptyLabel: 'なし' }
+
+/** 項目・操作のような、行の一覧。Excel のように直し、上へ動かせる。全部の行をまとめて保存する。 */
 export function EditableRows<T extends object>({
+  title,
   rows,
   blank,
   columns,
   onSave,
-  canEdit,
-  addLabel,
   emptyText,
+  minWidth = '40rem',
+  hideHint,
 }: {
+  title: string
   rows: T[]
   blank: T
   columns: RowColumn<T>[]
   onSave: (rows: T[]) => void
-  canEdit: boolean
-  addLabel: string
   emptyText: string
+  minWidth?: string
+  hideHint?: boolean
 }) {
+  const { canEdit } = useReadOnly()
   const saved = JSON.stringify(rows)
-  const [draftJson, setDraftJson] = useSyncedDraft(saved)
-  const draft = JSON.parse(draftJson) as T[]
-  const setDraft = (next: T[]) => setDraftJson(JSON.stringify(next))
+  // 行に番号は無いので、この画面の中だけの番号を付ける
+  const number = () => rows.map((row) => ({ id: crypto.randomUUID(), row }))
+  const [list, setList] = useState(number)
+  const [moves, setMoves] = useState(0)
+  /** 送った内容。続けて直している間に、前の保存の返事で書いたものを戻さないために覚えておく */
+  const sent = useRef([saved])
+  useEffect(() => {
+    const at = sent.current.indexOf(saved)
+    sent.current = at >= 0 ? sent.current.slice(at) : [saved]
+    if (at < 0) setList(number())
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 保存した内容が変わったときだけ
+  }, [saved])
+
   const blankJson = JSON.stringify(blank)
-  /** 書きかけの空の行は、保存には含めない。 */
-  const commit = (next: T[]) => {
-    const filled = next.filter((r) => JSON.stringify(r) !== blankJson)
-    if (JSON.stringify(filled) !== saved) onSave(filled)
+  const apply = (next: typeof list) => {
+    setList(next)
+    const filled = next.map(({ row }) => row).filter((row) => JSON.stringify(row) !== blankJson)
+    sent.current.push(JSON.stringify(filled))
+    onSave(filled)
   }
-  const change = (index: number, key: string, value: unknown) =>
-    draft.map((r, i) => (i === index ? { ...r, [key]: value } : r))
-  const apply = (next: T[]) => {
-    setDraft(next)
-    commit(next)
+  const checks = new Set<string>(columns.filter((c) => c.kind === 'check').map((c) => c.key))
+  const change = (changes: SheetChange[]) => {
+    const next = [...list]
+    for (const { id, ...cells } of changes) {
+      const values = Object.fromEntries(Object.entries(cells).map(([key, value]) => [key, checks.has(key) ? value === ON : value]))
+      const at = next.findIndex((one) => one.id === id)
+      if (at >= 0) next[at] = { id, row: { ...next[at].row, ...values } }
+      else next.push({ id, row: { ...blank, ...values } })
+    }
+    apply(next)
   }
 
   return (
-    <div className="space-y-2">
-      {draft.length === 0 ? (
-        <p className="py-2 text-sm text-gray-400">{emptyText}</p>
-      ) : (
-        <div className="overflow-x-auto rounded-md border border-gray-200">
-          <ResizableTable tableId="editable" className="w-full border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold text-gray-600">
-                {columns.map((c) => (
-                  <th key={c.key} className={cn('px-3 py-2', c.className)}>{c.label}</th>
-                ))}
-                {canEdit && <th className="w-16 px-2 py-2" aria-label="操作" />}
-              </tr>
-            </thead>
-            <tbody>
-              {draft.map((row, i) => (
-                <tr key={i} className="border-b border-gray-100 align-top last:border-0">
-                  {columns.map((c) => {
-                    const value = row[c.key]
-                    const name = `${i + 1}行目の${c.label}`
-                    if (c.kind === 'check') {
-                      return (
-                        <td key={c.key} className="px-3 py-2">
-                          {canEdit ? (
-                            <input type="checkbox" checked={!!value} aria-label={name} onChange={(e) => apply(change(i, c.key, e.target.checked))} />
-                          ) : value ? '○' : ''}
-                        </td>
-                      )
-                    }
-                    if (!canEdit) {
-                      return <td key={c.key} className="whitespace-pre-wrap break-words px-3 py-2">{String(value ?? '')}</td>
-                    }
-                    const props = {
-                      value: String(value ?? ''),
-                      placeholder: c.placeholder,
-                      'aria-label': name,
-                      onBlur: () => commit(draft),
-                    }
-                    return (
-                      <td key={c.key} className="px-1 py-1">
-                        {c.kind === 'long' ? (
-                          <GrowingTextarea {...props} onChange={(e) => setDraft(change(i, c.key, e.target.value))} />
-                        ) : (
-                          <CellInput {...props} onChange={(e) => setDraft(change(i, c.key, e.target.value))} className={cell} />
-                        )}
-                      </td>
-                    )
-                  })}
-                  {canEdit && (
-                    <td className="whitespace-nowrap px-1 py-1.5 text-right">
-                      <RowButton
-                        label={`${i + 1}行目を上へ`}
-                        disabled={i === 0}
-                        onClick={() => apply([...draft.slice(0, i - 1), row, draft[i - 1], ...draft.slice(i + 1)])}
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </RowButton>
-                      <RowButton label={`${i + 1}行目を消す`} onClick={() => apply(draft.filter((_, j) => j !== i))}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </RowButton>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </ResizableTable>
-        </div>
-      )}
-      {canEdit && (
-        <Button type="button" variant="outline" size="sm" onClick={() => setDraft([...draft, blank])}>
-          <Plus className="mr-1 h-4 w-4" />
-          {addLabel}
-        </Button>
-      )}
-    </div>
-  )
-}
-
-function RowButton({ label, ...props }: { label: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30"
-      {...props}
+    <SheetTable
+      title={title}
+      hideTitle
+      hideHint={hideHint}
+      tableId={`screen-${title}`}
+      minWidth={minWidth}
+      columns={columns.map(({ key, label, kind, width = '100%', example }): SheetColumn => ({
+        key,
+        label,
+        width,
+        example,
+        ...(kind === 'check' && {
+          choice: { ...CHECK, aliases: { [label]: ON, 有: ON, あり: ON, はい: ON, '✓': ON, true: ON } },
+          render: (row) =>
+            canEdit && list.some((one) => one.id === row.id) ? (
+              <input
+                type="checkbox"
+                checked={row[key] === ON}
+                aria-label={`${list.findIndex((one) => one.id === row.id) + 1}行目の${label}`}
+                onChange={(e) => change([{ id: row.id, [key]: e.target.checked ? ON : '' }])}
+              />
+            ) : row[key] === ON ? '○' : '',
+        }),
+      }))}
+      rows={list.map(({ id, row }) => ({
+        ...Object.fromEntries(Object.entries(row).map(([key, value]) => [key, checks.has(key) ? (value ? ON : '') : value])),
+        id,
+      }))}
+      onChange={change}
+      onDelete={(ids) => apply(list.filter(({ id }) => !ids.includes(id)))}
+      orderKey={String(moves)}
+      emptyText={canEdit ? undefined : emptyText}
+      rowActions={(row) => {
+        const at = list.findIndex((one) => one.id === row.id)
+        return (
+          <button
+            type="button"
+            aria-label={`${at + 1}行目を上へ`}
+            title="上へ"
+            disabled={at <= 0}
+            onClick={() => {
+              setMoves((n) => n + 1)
+              apply([...list.slice(0, at - 1), list[at], list[at - 1], ...list.slice(at + 1)])
+            }}
+            className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30"
+          >
+            <ArrowUp className="h-3.5 w-3.5" />
+          </button>
+        )
+      }}
     />
   )
 }
 
 /** 決まりごと・決まっていないことのような、文の一覧。 */
 export function EditableLines({
+  label,
   values,
   onSave,
-  ...props
+  emptyText,
 }: {
+  label: string
   values: string[]
   onSave: (values: string[]) => void
-  label: string
-  canEdit: boolean
-  addLabel: string
   emptyText: string
 }) {
-  const { label, ...rest } = props
   return (
     <EditableRows
+      title={label}
       rows={values.map((text) => ({ text }))}
       blank={{ text: '' }}
-      columns={[{ key: 'text', label, kind: 'long' }]}
+      columns={[{ key: 'text', label }]}
       onSave={(rows) => onSave(rows.map((r) => r.text))}
-      {...rest}
+      emptyText={emptyText}
+      minWidth="16rem"
+      hideHint
     />
   )
 }

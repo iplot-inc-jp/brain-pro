@@ -2,7 +2,7 @@
 
 // 選ぶ欄の共通の形。押すと検索できるモーダルが開き、そこから選ぶ（プルダウンは候補が多いと探せないため）。
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { Check, ChevronsUpDown, Loader2, Plus, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -25,7 +25,8 @@ export interface PickOption {
 export type PickOptions = PickOption[] | (() => Promise<PickOption[]>);
 
 const SHOWN = 200;
-const fold = (s: string) => s.normalize('NFKC').toLowerCase();
+/** 全角と半角、大文字と小文字の違いをなくす。 */
+export const fold = (s: string) => s.normalize('NFKC').toLowerCase();
 
 export function matchOptions(options: PickOption[], query: string): PickOption[] {
   const words = fold(query).split(/\s+/).filter(Boolean);
@@ -89,7 +90,7 @@ export function PickerShell({
 }
 
 function PickModal({
-  open, onOpenChange, label, options, selected, onPick, emptyLabel, allowNew, many, spaced, footer,
+  open, onOpenChange, label, options, selected, onPick, emptyLabel, allowNew, many, spaced, footer, initialQuery = '',
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -102,8 +103,9 @@ function PickModal({
   many?: boolean;
   spaced?: boolean;
   footer?: ReactNode;
+  initialQuery?: string;
 }) {
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [active, setActive] = useState(0);
   const found = useMemo(() => matchOptions(options ?? [], query), [options, query]);
   const typed = many ? query.split(spaced ? /[、,，]+/ : /[、,，\s]+/).map((t) => t.trim()).filter(Boolean) : [query.trim()].filter(Boolean);
@@ -273,6 +275,37 @@ export function PickField({
         />
       )}
     </>
+  );
+}
+
+/** 1つ選ぶモーダルだけを出す。欄の見た目を自分で持つところ（Excel のような表）で使う。 */
+export function PickDialog({ label, options: source, value, onPick, onClose, emptyLabel, allowNew, initialQuery }: {
+  label: string;
+  options: PickOptions;
+  value: string;
+  onPick: (value: string) => void;
+  onClose: () => void;
+  emptyLabel?: string;
+  allowNew?: boolean;
+  /** 開いたときに、もう入れてある検索の言葉 */
+  initialQuery?: string;
+}) {
+  const { options, failed, load } = useOptions(source);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いたときに1回だけ読む
+  useEffect(load, []);
+  return (
+    <PickModal
+      open
+      onOpenChange={onClose}
+      label={label}
+      options={options}
+      selected={value ? [value] : []}
+      emptyLabel={emptyLabel}
+      allowNew={allowNew}
+      initialQuery={initialQuery}
+      onPick={([v]) => { onPick(v); onClose(); }}
+      footer={options ? undefined : <LoadState failed={failed} load={load} />}
+    />
   );
 }
 

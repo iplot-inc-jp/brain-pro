@@ -1,39 +1,19 @@
 'use client';
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, Trash2 } from 'lucide-react';
+import { X } from 'lucide-react';
+import { HelpTooltip } from '@/components/ui/help-tooltip';
+import { PickDialog } from '@/components/ui/pick-field';
 import { ResizableTable } from '@/components/ui/resizable-table';
+import { SortableTh } from '@/components/ui/sortable-th';
 import { useReadOnly } from '@/components/read-only-context';
 import { parseTsv, toTsv } from '@/lib/sheet';
+import type { TableSortDir } from '@/lib/use-table-sort';
 import { cn } from '@/lib/utils';
+import { picksValue, readText, textOf, type SheetChange, type SheetColumn, type SheetRow } from './sheet-columns';
+import { CONTROLS, headClass, SheetTableRow, type SheetRowEvents } from './sheet-row';
 
-export type SheetRow = { id: string } & Record<string, unknown>;
-/** 1行の変更。渡した列だけが変わる。知らない id は新しい行。 */
-export type SheetChange = { id: string } & Record<string, unknown>;
-
-export interface SheetColumn {
-  key: string;
-  label: string;
-  /** 1行も無いときに、薄く見せる例 */
-  example: string;
-  /** 列の幅（例: '30%'） */
-  width: string;
-  /** 文字をそのまま持つのではない列（人を選ぶ列など） */
-  custom?: {
-    /** コピーするときと、空かどうかを見るときの文字 */
-    text: (row: SheetRow) => string;
-    /** 貼り付けた文字を、この列の値にする。'' は空にするとき */
-    fromText: (text: string) => Record<string, unknown>;
-    render: (row: SheetRow) => React.ReactNode;
-    /** 値を選ぶ画面 */
-    editor: (props: {
-      row: SheetRow;
-      label: string;
-      onSave: (change: Record<string, unknown>) => void;
-      onClose: () => void;
-    }) => React.ReactNode;
-  };
-}
+export type { SheetChange, SheetColumn, SheetRow } from './sheet-columns';
 
 /** 選んでいる範囲。row / col がいま居るセルで、toRow / toCol が反対側の角。 */
 interface Selection {
@@ -45,14 +25,50 @@ interface Selection {
 
 const MIN_ROWS = 5;
 const MIN_BLANK = 2;
+/** 入れられなかったマスを、これより多くは並べない */
+const MAX_NOTICES = 5;
 
 const newIds = (count: number) => Array.from({ length: Math.max(0, count) }, () => crypto.randomUUID());
 const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const emptyLike = (value: unknown) => (Array.isArray(value) ? [] : '');
-const textOf = (row: SheetRow, column: SheetColumn): string =>
-  column.custom ? column.custom.text(row) : String(row[column.key] ?? '');
-const valueOf = (column: SheetColumn, text: string): Record<string, unknown> =>
-  column.custom ? column.custom.fromText(text) : { [column.key]: text };
+
+export interface SheetTableProps {
+  title: string;
+  columns: readonly SheetColumn[];
+  rows: readonly SheetRow[];
+  onChange: (changes: SheetChange[]) => void;
+  onDelete?: (ids: string[]) => void;
+  /** 行の数が決まっている表。空いている行と削除を出さない */
+  fixedRows?: boolean;
+  /** 列の幅を覚える名前。なければ題名から作る */
+  tableId?: string;
+  /** 表の上に題名を出さない（ページの見出しで分かるとき） */
+  hideTitle?: boolean;
+  /** 使い方の1行を出さない（同じページに表がいくつも並ぶとき） */
+  hideHint?: boolean;
+  /** これより狭いときは、表の中で横に動かす（例: '80rem'） */
+  minWidth?: string;
+  /** 見出しを押したときの並べ替え（useTableSort の値） */
+  sort?: { current: string | null; dir: TableSortDir; onToggle: (key: string) => void };
+  /**
+   * 並べ替えや絞り込みを表す文字。変わったときだけ、rows の順に並べ直す。
+   * 変わらない間は、値を直しても行は動かない。
+   */
+  orderKey?: string;
+  rowClass?: (row: SheetRow) => string | undefined;
+  /** 行の右端の、削除の左に置くボタン */
+  rowActions?: (row: SheetRow) => React.ReactNode;
+  /** 行のすぐ下に開いて見せる内容 */
+  rowDetail?: (row: SheetRow) => React.ReactNode;
+  /** 削除する前に確かめる文 */
+  confirmDelete?: (row: SheetRow) => string;
+  /** 1行も無いときの文。渡すと、例は出さない */
+  emptyText?: string;
+  /** 表の上の右に出す短い文（保存の途中など） */
+  note?: React.ReactNode;
+  /** まだ送っていない入力を1つ戻す。戻すものが無ければ false（画面の「戻す」に任せる） */
+  onUndo?: () => boolean;
+}
 
 /**
  * Excel のように使える表。
@@ -69,31 +85,47 @@ export function SheetTable({
   rows,
   onChange,
   onDelete,
-}: {
-  title: string;
-  columns: readonly SheetColumn[];
-  rows: readonly SheetRow[];
-  onChange: (changes: SheetChange[]) => void;
-  onDelete: (ids: string[]) => void;
-}) {
+  fixedRows,
+  tableId = `sheet-${title}`,
+  hideTitle,
+  hideHint,
+  minWidth,
+  sort,
+  orderKey,
+  rowClass,
+  rowActions,
+  rowDetail,
+  confirmDelete,
+  emptyText,
+  note,
+  onUndo,
+}: SheetTableProps) {
   const { canEdit } = useReadOnly();
+  const canAdd = canEdit && !fixedRows;
   const cellId = useId();
   const [blanks, setBlanks] = useState(() => newIds(Math.max(MIN_BLANK, MIN_ROWS - rows.length)));
   const [selection, setSelection] = useState<Selection | null>(null);
   // null のときは「選んでいるだけ」。打ち始めると文字が入る。
   const [draft, setDraftState] = useState<string | null>(null);
-  const [picking, setPicking] = useState(false);
+  // 選ぶ画面を開いている間は、始めに入れておく検索の言葉。閉じていれば null。
+  const [picking, setPicking] = useState<string | null>(null);
+  const [notices, setNotices] = useState<string[]>([]);
   const draftRef = useRef<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const movedByKey = useRef(false);
   const touch = useRef(false);
+  const events = useRef<SheetRowEvents>(null) as React.MutableRefObject<SheetRowEvents | null>;
   // 保存の順番で行が入れ替わらないよう、最初に見えた順を覚えておく（消した行も、戻す場所のために残す）。
-  const order = useRef<string[]>([]);
+  const order = useRef<{ key?: string; ids: string[] }>({ ids: [] });
 
   const saved = new Map(rows.map((row) => [row.id, row]));
-  const blankIds = canEdit ? blanks : [];
-  order.current = Array.from(new Set([...order.current, ...rows.map((row) => row.id), ...blankIds]));
-  const shown: SheetRow[] = order.current
+  const blankIds = canAdd ? blanks : [];
+  const before = order.current.key === orderKey ? order.current.ids : [];
+  // ほかの方法で足された行は、書いてある行のすぐ下（空いている行の上）に入れる。
+  const end = before.findLastIndex((id) => saved.has(id)) + 1;
+  const added = rows.map((row) => row.id).filter((id) => !before.includes(id));
+  order.current = { key: orderKey, ids: Array.from(new Set([...before.slice(0, end), ...added, ...before.slice(end), ...blankIds])) };
+  const shown: SheetRow[] = order.current.ids
     .filter((id) => saved.has(id) || blankIds.includes(id))
     .map((id) => saved.get(id) ?? { id });
 
@@ -102,15 +134,15 @@ export function SheetTable({
   while (trailing < shown.length && isBlank(shown[shown.length - 1 - trailing])) trailing++;
 
   useEffect(() => {
-    if (canEdit && trailing < MIN_BLANK) setBlanks((now) => [...now, ...newIds(MIN_BLANK - trailing)]);
-  }, [canEdit, trailing]);
+    if (canAdd && trailing < MIN_BLANK) setBlanks((now) => [...now, ...newIds(MIN_BLANK - trailing)]);
+  }, [canAdd, trailing]);
 
   // 行が減って、選んでいた場所が無くなったとき。
   const sel = selection && selection.row < shown.length ? selection : null;
   const active = sel ?? { row: 0, col: 0 };
 
   useLayoutEffect(() => {
-    if (!sel || picking) return;
+    if (!sel || picking !== null) return;
     const el = inputRef.current;
     if (!el) return;
     el.focus({ preventScroll: true });
@@ -143,25 +175,40 @@ export function SheetTable({
     if (effective.length > 0) onChange(effective);
   };
 
+  /** 書いた・貼り付けた文字を入れる。入れられなかったマスは、そのままにして知らせる。 */
+  const write = (cells: { row: SheetRow; r: number; column: SheetColumn; text: string }[], problems: string[] = []) => {
+    const changes = new Map<string, SheetChange>();
+    const locked = new Set<string>();
+    for (const { row, r, column, text } of cells) {
+      if (column.readOnly && text && text !== textOf(row, column)) locked.add(column.label);
+      const read = readText(row, column, text);
+      if ('problem' in read) problems.push(`${r + 1}行目の${column.label}：${read.problem}`);
+      else changes.set(row.id, { ...changes.get(row.id), ...read.cells, id: row.id });
+    }
+    if (locked.size > 0) problems.push(`「${Array.from(locked).join('」「')}」の列には貼り付けできません。ほかの列だけ入れました`);
+    setNotices(problems);
+    apply(Array.from(changes.values()));
+  };
+
   const commit = () => {
     const text = draftRef.current;
     if (text === null) return;
     setDraft(null);
-    apply([{ id: shown[active.row].id, ...valueOf(columns[active.col], text.trim()) }]);
+    write([{ row: shown[active.row], r: active.row, column: columns[active.col], text: text.trim() }]);
   };
 
   const remove = (row: SheetRow, label: string) => {
-    if (!isBlank(row) && !window.confirm(`${title}の${label}を削除しますか？`)) return;
+    if (!isBlank(row) && !window.confirm(confirmDelete?.(row) ?? `${title}の${label}を削除しますか？`)) return;
     setSelection(null);
     setBlanks((now) => now.filter((id) => id !== row.id));
-    if (saved.has(row.id)) onDelete([row.id]);
+    if (saved.has(row.id)) onDelete?.([row.id]);
   };
 
   // ---- 選ぶ・動く ----------------------------------------------------------------
 
   const select = (row: number, col: number) => {
     commit();
-    setPicking(false);
+    setPicking(null);
     setSelection({ row, col, toRow: row, toCol: col });
   };
   const extend = (toRow: number, toCol: number) => {
@@ -169,7 +216,8 @@ export function SheetTable({
     if (sel) setSelection({ ...sel, toRow, toCol });
   };
   const edit = (row: number, col: number) => {
-    if (columns[col].custom) setPicking(true);
+    if (columns[col].readOnly) return;
+    if (picksValue(columns[col])) setPicking('');
     else if (draftRef.current === null) setDraft(textOf(shown[row], columns[col]));
   };
 
@@ -177,7 +225,7 @@ export function SheetTable({
   const clampCol = (col: number) => Math.min(Math.max(col, 0), columns.length - 1);
   /** いちばん下の行に書いて先へ進むときは、行を1つ足して続けて書けるようにする。 */
   const growIfWritten = (): boolean => {
-    if (active.row !== shown.length - 1 || !draftRef.current?.trim()) return false;
+    if (!canAdd || active.row !== shown.length - 1 || !draftRef.current?.trim()) return false;
     setBlanks((now) => [...now, ...newIds(1)]);
     return true;
   };
@@ -204,7 +252,7 @@ export function SheetTable({
   const selectedRows = range ? shown.slice(range.top, range.bottom + 1) : [];
   const selectedColumns = range ? columns.slice(range.left, range.right + 1) : [];
   const fill = (text: string) =>
-    apply(selectedRows.map(({ id }) => Object.assign({ id }, ...selectedColumns.map((c) => valueOf(c, text)))));
+    write(selectedRows.flatMap((row, i) => selectedColumns.map((column) => ({ row, r: (range?.top ?? 0) + i, column, text }))));
 
   // ---- 入力 ---------------------------------------------------------------------
 
@@ -244,6 +292,8 @@ export function SheetTable({
       edit(active.row, active.col);
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       fill('');
+    } else if (command && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      if (!onUndo?.()) return;
     } else if (command && e.key.toLowerCase() === 'a') {
       setSelection({ row: 0, col: 0, toRow: shown.length - 1, toCol: columns.length - 1 });
     } else {
@@ -253,7 +303,8 @@ export function SheetTable({
   };
 
   const onType = (text: string) => {
-    if (draftRef.current === null && columns[active.col].custom) setPicking(true);
+    if (columns[active.col].readOnly) return;
+    if (draftRef.current === null && picksValue(columns[active.col])) setPicking(text);
     else setDraft(text);
   };
 
@@ -280,13 +331,15 @@ export function SheetTable({
     if (table.length > 1 && table[0].every((text, i) => !targets[i] || text.trim() === targets[i].label)) {
       table = table.slice(1);
     }
-    apply(
-      table.map((cells, i) =>
-        Object.assign(
-          { id: shown[range.top + i]?.id ?? crypto.randomUUID() },
-          ...cells.slice(0, targets.length).map((text, j) => valueOf(targets[j], text.trim())),
-        ),
-      ),
+    const room = fixedRows ? shown.length - range.top : table.length;
+    const over = Math.max(0, table.length - room);
+    table = table.slice(0, room);
+    write(
+      table.flatMap((cells, i) => {
+        const row = shown[range.top + i] ?? { id: crypto.randomUUID() };
+        return cells.slice(0, targets.length).map((text, j) => ({ row, r: range.top + i, column: targets[j], text: text.trim() }));
+      }),
+      over > 0 ? [`行が足りないため、下の${over}行は入れていません`] : [],
     );
     setSelection({
       row: range.top,
@@ -301,201 +354,180 @@ export function SheetTable({
   if (!canEdit && shown.length === 0) {
     return (
       <section aria-label={title} className="space-y-2">
-        <h3 className="text-xs font-semibold text-gray-700">{title}</h3>
-        <p className="text-xs text-gray-500">（未記入）</p>
+        {!hideTitle && <h3 className="text-xs font-semibold text-gray-700">{title}</h3>}
+        <p className="text-xs text-gray-500">{emptyText ?? '（未記入）'}</p>
       </section>
     );
   }
 
-  const box = 'px-2 py-1.5 text-sm leading-[1.375rem] text-gray-800 whitespace-pre-wrap break-words';
-  const line = 'border border-gray-300';
-  const head = `${line} bg-gray-100 text-xs font-medium text-gray-600`;
-  const inRange = (r: number, c: number) =>
-    !!range && r >= range.top && r <= range.bottom && c >= range.left && c <= range.right;
-  const picked = picking && sel ? columns[sel.col].custom : undefined;
+  events.current = {
+    selectRow: (r) => {
+      commit();
+      setPicking(null);
+      setSelection({ row: r, col: 0, toRow: r, toCol: columns.length - 1 });
+    },
+    touch: (byTouch) => {
+      touch.current = byTouch;
+    },
+    press: (r, c, e) => {
+      // 隠した入力欄から、フォーカスを外さない。
+      e.preventDefault();
+      if (e.shiftKey && sel) {
+        extend(r, c);
+        return;
+      }
+      select(r, c);
+      if (touch.current && !(e.target as Element).closest(CONTROLS)) edit(r, c);
+    },
+    drag: (r, c) => {
+      if (sel && draft === null && picking === null) extend(r, c);
+    },
+    edit,
+    focus: (r, c) => {
+      if (!sel) setSelection({ row: r, col: c, toRow: r, toCol: c });
+    },
+    type: onType,
+    compose: () => {
+      if (draftRef.current === null) onType('');
+    },
+    keyDown: onKeyDown,
+    copy: onCopy,
+    paste: onPaste,
+    pick: () => setPicking(''),
+    remove,
+  };
+  const target = picking !== null && sel ? { row: shown[sel.row], column: columns[sel.col], label: `${sel.row + 1}行目の${columns[sel.col].label}` } : null;
+  const pickedChoice = target?.column.choice;
+  const hasActions = canAdd || (canEdit && !!rowActions);
 
   return (
     <section
       aria-label={title}
       className="space-y-2"
       onBlur={(e) => {
-        if (e.currentTarget.contains(e.relatedTarget)) return;
         commit();
+        if (e.currentTarget.contains(e.relatedTarget)) return;
         // 別のアプリ（Excel など）へ移っただけなら、戻ったときのために場所を覚えておく。
-        if (!picking && document.activeElement !== e.target) setSelection(null);
+        if (picking === null && document.activeElement !== e.target) setSelection(null);
       }}
     >
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h3 className="text-xs font-semibold text-gray-700">{title}</h3>
-        {canEdit && (
-          <p className="hidden text-xs text-gray-500 md:block">
-            セルを選んで打つと書き換わります。Excel からまとめて貼り付けできます。
-          </p>
-        )}
-      </div>
+      {(!hideTitle || (canEdit && !hideHint) || note) && (
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          {!hideTitle && <h3 className="text-xs font-semibold text-gray-700">{title}</h3>}
+          {canEdit && !hideHint && (
+            <p className="hidden text-xs text-gray-500 md:block">
+              セルを選んで打つと書き換わります。Excel からまとめて貼り付けできます。
+            </p>
+          )}
+          {note}
+        </div>
+      )}
+      {notices.length > 0 && (
+        <div role="alert" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <div className="min-w-0 flex-1 break-words">
+            <p className="font-medium">入れられなかったところがあります。前の値のままにしています。</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {notices.slice(0, MAX_NOTICES).map((text, i) => (
+                <li key={i}>{text}</li>
+              ))}
+            </ul>
+            {notices.length > MAX_NOTICES && <p className="mt-1">ほか{notices.length - MAX_NOTICES}か所</p>}
+          </div>
+          <button type="button" aria-label="閉じる" onClick={() => setNotices([])} className="rounded p-1 hover:bg-amber-100">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+      {emptyText && rows.length === 0 && <p className="text-sm text-gray-500">{emptyText}</p>}
       <div className="overflow-x-auto">
-        <ResizableTable tableId={`sheet-${title}`} role="grid" aria-label={title} className="w-full min-w-[52rem] table-fixed border-collapse bg-white">
+        <ResizableTable
+          tableId={tableId}
+          role="grid"
+          aria-label={title}
+          className={cn('w-full table-fixed border-collapse bg-white', !minWidth && 'min-w-[52rem]')}
+          style={minWidth ? { minWidth } : undefined}
+        >
           <colgroup>
             <col className="w-10" />
             {columns.map((column) => (
               <col key={column.key} style={{ width: column.width }} />
             ))}
-            {canEdit && <col className="w-9" />}
+            {hasActions && <col className={rowActions ? 'w-20' : 'w-9'} />}
           </colgroup>
           <thead>
             <tr>
-              <td className={head} />
-              {columns.map((column, c) => (
-                <th
-                  key={column.key}
-                  scope="col"
-                  className={cn(head, 'px-2 py-1.5 text-left', range && c >= range.left && c <= range.right && 'bg-blue-100 text-gray-800')}
-                >
-                  {column.label}
-                </th>
-              ))}
-              {canEdit && <td className={head} />}
+              <td className={headClass} />
+              {columns.map((column, c) => {
+                const className = cn(headClass, 'px-2 py-1.5 text-left', range && c >= range.left && c <= range.right && 'bg-blue-100 text-gray-800');
+                const help = column.help && <HelpTooltip text={column.help} />;
+                return sort && column.sortable ? (
+                  <SortableTh key={column.key} label={column.label} sortKey={column.key} current={sort.current} dir={sort.dir} onToggle={sort.onToggle} className={className}>
+                    {help}
+                  </SortableTh>
+                ) : (
+                  <th key={column.key} scope="col" className={className}>
+                    {help ? <span className="inline-flex items-center gap-1">{column.label}{help}</span> : column.label}
+                  </th>
+                );
+              })}
+              {hasActions && <td className={cn(headClass, rowActions && 'px-1 text-center')}>{rowActions ? '操作' : null}</td>}
             </tr>
           </thead>
           <tbody>
             {shown.map((row, r) => {
-              const rowLabel = `${r + 1}行目`;
+              const here = canEdit && r === active.row;
+              const inRange = !!range && r >= range.top && r <= range.bottom;
+              const isSaved = saved.has(row.id);
               return (
-                <tr key={row.id} className="group">
-                  <th
-                    scope="row"
-                    onMouseDown={(e) => {
-                      if (!canEdit) return;
-                      e.preventDefault();
-                      commit();
-                      setPicking(false);
-                      setSelection({ row: r, col: 0, toRow: r, toCol: columns.length - 1 });
-                    }}
-                    className={cn(
-                      head,
-                      'select-none py-1.5 text-center align-top font-normal tabular-nums leading-[1.375rem]',
-                      canEdit && 'cursor-pointer',
-                      range && r >= range.top && r <= range.bottom && 'bg-blue-100 text-gray-800',
-                    )}
-                  >
-                    {r + 1}
-                  </th>
-                  {columns.map((column, c) => {
-                    const label = `${rowLabel}の${column.label}`;
-                    const isActive = canEdit && r === active.row && c === active.col;
-                    const editing = isActive && draft !== null;
-                    return (
-                      <td
-                        key={column.key}
-                        role="gridcell"
-                        aria-selected={canEdit ? inRange(r, c) : undefined}
-                        onPointerDown={(e) => {
-                          touch.current = e.pointerType === 'touch';
-                        }}
-                        onMouseDown={(e) => {
-                          if (!canEdit || editing || e.button !== 0) return;
-                          // 隠した入力欄から、フォーカスを外さない。
-                          e.preventDefault();
-                          if (e.shiftKey && sel) {
-                            extend(r, c);
-                            return;
-                          }
-                          select(r, c);
-                          if (touch.current) edit(r, c);
-                        }}
-                        onMouseEnter={(e) => {
-                          if (e.buttons === 1 && sel && draft === null && !picking) extend(r, c);
-                        }}
-                        onDoubleClick={() => canEdit && edit(r, c)}
-                        className={cn(
-                          line,
-                          'relative scroll-mb-4 scroll-ml-10 scroll-mt-24 p-0 align-top',
-                          canEdit && !editing && 'cursor-cell select-none',
-                          isMany && inRange(r, c) && 'bg-blue-50',
-                          isActive && sel && 'shadow-[inset_0_0_0_2px_hsl(var(--primary))]',
-                        )}
-                      >
-                        <div id={isActive ? cellId : undefined} className={cn(box, 'min-h-[2.125rem]', canEdit && column.custom && 'pr-8', editing && 'invisible')}>
-                          {editing
-                            ? `${draft} `
-                            : rows.length === 0 && r === 0
-                              ? <span className="text-gray-400">{column.example}</span>
-                              : column.custom
-                                ? column.custom.render(row)
-                                : textOf(row, column)}
-                        </div>
-                        {isActive && (
-                          <textarea
-                            ref={inputRef}
-                            aria-label={label}
-                            aria-describedby={cellId}
-                            value={draft ?? ''}
-                            data-page-undo={draft === null || undefined}
-                            onFocus={() => {
-                              if (!sel) setSelection({ row: r, col: c, toRow: r, toCol: c });
-                            }}
-                            onChange={(e) => onType(e.target.value)}
-                            onCompositionStart={() => {
-                              if (draftRef.current === null) onType('');
-                            }}
-                            onKeyDown={onKeyDown}
-                            onCopy={(e) => onCopy(e, false)}
-                            onCut={(e) => onCopy(e, true)}
-                            onPaste={onPaste}
-                            className={cn(
-                              box,
-                              'absolute inset-0.5 h-[calc(100%-0.25rem)] w-[calc(100%-0.25rem)] resize-none overflow-hidden bg-white px-1.5 py-1 outline-none',
-                              !editing && 'pointer-events-none opacity-0',
-                            )}
-                          />
-                        )}
-                        {isActive && sel && column.custom && !picking && (
-                          <button
-                            type="button"
-                            tabIndex={-1}
-                            aria-label={`${label}を選ぶ`}
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                            }}
-                            onClick={() => setPicking(true)}
-                            className="absolute right-1 top-1 rounded border border-gray-300 bg-white p-0.5 text-gray-600 hover:border-primary hover:text-primary"
-                          >
-                            <ChevronDown className="h-4 w-4" />
-                          </button>
-                        )}
-                      </td>
-                    );
-                  })}
-                  {canEdit && (
-                    <td className={cn(line, 'p-0 text-center align-top')}>
-                      {saved.has(row.id) && (
-                        <button
-                          type="button"
-                          onClick={() => remove(row, rowLabel)}
-                          aria-label={`${rowLabel}を削除`}
-                          title="この行を削除"
-                          className="mt-1 rounded p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </td>
-                  )}
-                </tr>
+                <SheetTableRow
+                  key={row.id}
+                  row={row}
+                  r={r}
+                  columns={columns}
+                  canEdit={canEdit}
+                  saved={isSaved}
+                  showExample={rows.length === 0 && !emptyText && r === 0}
+                  active={here ? active.col : null}
+                  selected={here && !!sel}
+                  draft={here ? draft : null}
+                  picking={here && picking !== null}
+                  from={inRange ? range.left : -1}
+                  to={inRange ? range.right : -1}
+                  many={isMany}
+                  className={isSaved ? rowClass?.(row) : undefined}
+                  canDelete={canAdd}
+                  actions={rowActions}
+                  detail={isSaved ? rowDetail?.(row) : undefined}
+                  cellId={cellId}
+                  inputRef={inputRef}
+                  on={events}
+                />
               );
             })}
           </tbody>
         </ResizableTable>
       </div>
-      {picked &&
-        sel &&
-        picked.editor({
-          row: shown[sel.row],
-          label: `${sel.row + 1}行目の${columns[sel.col].label}`,
-          onSave: (change) => apply([{ id: shown[sel.row].id, ...change }]),
-          onClose: () => setPicking(false),
-        })}
+      {target?.column.custom?.editor({
+        row: target.row,
+        label: target.label,
+        onSave: (change) => apply([{ id: target.row.id, ...change }]),
+        onClose: () => setPicking(null),
+      })}
+      {target && pickedChoice && (
+        <PickDialog
+          label={target.label}
+          options={pickedChoice.options}
+          allowNew={pickedChoice.allowNew}
+          value={String(target.row[target.column.key] ?? '')}
+          emptyLabel={target.column.required ? undefined : (pickedChoice.emptyLabel ?? '（未設定）')}
+          initialQuery={picking ?? ''}
+          onPick={(value) => {
+            setNotices([]);
+            apply([{ id: target.row.id, [target.column.key]: value }]);
+          }}
+          onClose={() => setPicking(null)}
+        />
+      )}
     </section>
   );
 }

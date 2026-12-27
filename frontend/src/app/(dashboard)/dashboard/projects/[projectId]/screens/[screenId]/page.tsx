@@ -179,16 +179,15 @@ export default function ScreenPage() {
 
       <Section title="項目">
         <EditableRows
+          title="項目"
           rows={screen.items}
           blank={BLANK_ITEM}
           columns={[
-            { key: 'name', label: '項目名', className: 'min-w-[150px]' },
-            { key: 'type', label: '種類', className: 'min-w-[110px] w-36', placeholder: '文字・数値など' },
-            { key: 'required', label: '必須', kind: 'check', className: 'w-14 whitespace-nowrap' },
-            { key: 'description', label: '説明', kind: 'long', className: 'min-w-[240px]' },
+            { key: 'name', label: '項目名', width: '30%', example: '例：受注番号' },
+            { key: 'type', label: '種類', width: '9rem', example: '文字・数値など' },
+            { key: 'required', label: '必須', kind: 'check', width: '4rem' },
+            { key: 'description', label: '説明', width: '70%' },
           ]}
-          canEdit={canEdit}
-          addLabel="項目を足す"
           emptyText="項目はまだありません。"
           onSave={(items) => save({ items })}
         />
@@ -196,14 +195,14 @@ export default function ScreenPage() {
 
       <Section title="操作">
         <EditableRows
+          title="操作"
+          hideHint
           rows={screen.actions}
           blank={BLANK_ACTION}
           columns={[
-            { key: 'name', label: '操作名', className: 'min-w-[150px] w-56' },
-            { key: 'description', label: '何が起きるか', kind: 'long', className: 'min-w-[240px]' },
+            { key: 'name', label: '操作名', width: '14rem', example: '例：検索する' },
+            { key: 'description', label: '何が起きるか', width: '100%' },
           ]}
-          canEdit={canEdit}
-          addLabel="操作を足す"
           emptyText="操作はまだありません。"
           onSave={(actions) => save({ actions })}
         />
@@ -214,8 +213,6 @@ export default function ScreenPage() {
           <EditableLines
             label="決まりごと"
             values={screen.rules}
-            canEdit={canEdit}
-            addLabel="決まりを足す"
             emptyText="決まりごとはまだありません。"
             onSave={(rules) => save({ rules })}
           />
@@ -224,8 +221,6 @@ export default function ScreenPage() {
           <EditableLines
             label="決まっていないこと"
             values={screen.openQuestions}
-            canEdit={canEdit}
-            addLabel="未決を足す"
             emptyText="決まっていないことはありません。"
             onSave={(openQuestions) => save({ openQuestions })}
           />

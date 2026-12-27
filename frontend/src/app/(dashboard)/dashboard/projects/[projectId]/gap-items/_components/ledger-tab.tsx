@@ -1,22 +1,12 @@
 'use client';
 
-import { CellInput } from '@/components/ui/cell-input';
-import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { PickField } from '@/components/ui/pick-field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { useReadOnly } from '@/components/read-only-context';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
-import { SortableTh } from '@/components/ui/sortable-th';
-import { Check, X, Loader2, ClipboardList } from 'lucide-react';
+import { SheetTable, type SheetChange, type SheetColumn, type SheetRow } from '@/components/ui/sheet-table';
+import { useWholeSave } from '@/hooks/use-whole-save';
+import { cn } from '@/lib/utils';
+import { Loader2, ClipboardList } from 'lucide-react';
 import { useTableSort } from '@/lib/use-table-sort';
 import { diffLedgerRows, gapLedgerApi } from '@/lib/gap-ledger';
 import {
@@ -25,7 +15,6 @@ import {
   resolvePhase,
   type RoadmapPhase,
 } from '@/lib/roadmap-phases';
-import { SheetToolbar } from './sheet-toolbar';
 
 type Priority = 'HIGH' | 'MEDIUM' | 'LOW';
 type GapStatus = 'OPEN' | 'RESOLVED';
@@ -122,16 +111,11 @@ const ledgerSortAccessors: Record<
   check: (r) => (r.asisOk ? 1 : 0) + (r.tobeOk ? 1 : 0) + (r.gapOk ? 1 : 0),
 };
 
-/**
- * GapLedger テーブルを ScoreRow[] として読み書きするローカルフック。
- * 旧 useRecordSheet<ScoreRow>(projectId, 'gap-ledger-meta', []) の返り値面
- * （rows/setRows/save/saving/savedAt）をそのまま再現し、コンポーネント本体は無改変で済む。
- */
+/** 台帳の追加の値を読み、変えたらすぐ保存する。送るのは、変えた GAP の変えた項目だけ。 */
 function useGapLedgerMeta(projectId: string) {
   const [rows, setRows] = useState<ScoreRow[]>([]);
-  const [saving, setSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   // サーバーに保存済みの値（gapId → 行）。保存時はここからの差分だけを送り、
   // 他の人・ロードマップ画面が変えた GAP やキーを上書きしない。
   const savedRef = useRef<Record<string, ScoreRow>>({});
@@ -139,22 +123,23 @@ function useGapLedgerMeta(projectId: string) {
   useEffect(() => {
     let active = true;
     (async () => {
-      setError(null);
+      setLoadError(null);
       try {
         const fetched = await gapLedgerApi.list(projectId);
         if (!active) return;
-        const loaded = fetched.map((r) => ({
+        const next = fetched.map((r) => ({
           gapId: r.gapId,
           impact: r.impact ?? DEFAULT_SCORE.impact,
           difficulty: r.difficulty ?? DEFAULT_SCORE.difficulty,
           phase: r.phase ?? DEFAULT_SCORE.phase,
           toComplete: r.toComplete ?? DEFAULT_SCORE.toComplete,
         }));
-        savedRef.current = Object.fromEntries(loaded.map((r) => [r.gapId, r]));
-        setRows(loaded);
+        savedRef.current = Object.fromEntries(next.map((r) => [r.gapId, r]));
+        setRows(next);
+        setLoaded(true);
       } catch (err) {
         console.error('Failed to load gap ledger:', err);
-        if (active) setError('GAP台帳の読み込みに失敗しました。再読み込みしてください');
+        if (active) setLoadError('GAP台帳の読み込みに失敗しました。再読み込みしてください');
       }
     })();
     return () => {
@@ -162,32 +147,87 @@ function useGapLedgerMeta(projectId: string) {
     };
   }, [projectId]);
 
-  const update = useCallback((updater: (prev: ScoreRow[]) => ScoreRow[]) => {
-    setRows((prev) => updater(prev));
-    setSavedAt(null);
-  }, []);
+  const { status, changed, retry } = useWholeSave(async () => {
+    const changes = diffLedgerRows(savedRef.current, rows, DEFAULT_SCORE);
+    if (changes.length > 0) await gapLedgerApi.save(projectId, changes);
+    savedRef.current = { ...savedRef.current, ...Object.fromEntries(rows.map((r) => [r.gapId, r])) };
+  }, 0);
 
-  const save = useCallback(async () => {
-    const changed = diffLedgerRows(savedRef.current, rows, DEFAULT_SCORE);
-    setSaving(true);
-    setError(null);
-    try {
-      if (changed.length > 0) await gapLedgerApi.save(projectId, changed);
-      savedRef.current = {
-        ...savedRef.current,
-        ...Object.fromEntries(rows.map((r) => [r.gapId, r])),
-      };
-      setSavedAt(Date.now());
-    } catch (err) {
-      console.error('Failed to save gap ledger:', err);
-      setError(err instanceof Error ? err.message : 'GAP台帳の保存に失敗しました');
-    } finally {
-      setSaving(false);
-    }
-  }, [projectId, rows]);
+  const change = useCallback(
+    (changes: SheetChange[]) => {
+      setRows((prev) => {
+        const next = new Map(prev.map((row) => [row.gapId, row]));
+        for (const { id, ...cells } of changes) next.set(id, { ...DEFAULT_SCORE, ...next.get(id), ...cells, gapId: id });
+        return Array.from(next.values());
+      });
+      changed();
+    },
+    [changed],
+  );
 
-  return { rows, setRows: update, saving, savedAt, error, save };
+  return { rows, loaded, change, status, retry, loadError };
 }
+
+const chip = 'inline-block whitespace-nowrap rounded border px-2 py-0.5 text-xs font-semibold';
+const missing = <span className="inline-block rounded border border-dashed border-gray-300 px-1.5 py-0.5 text-xs text-gray-400">？</span>;
+
+const priorityColumn = (key: string, label: string): SheetColumn => ({
+  key,
+  label,
+  width: '5.5rem',
+  readOnly: true,
+  sortable: true,
+  text: (row) => priorityLabel[row.priority as Priority],
+  render: (row) => <span className={cn(chip, priorityBadge[row.priority as Priority])}>{priorityLabel[row.priority as Priority]}</span>,
+});
+/** GAP一覧で書く文章。ここでは見るだけ */
+const bodyColumn = (key: string, label: string, className?: string): SheetColumn => ({
+  key,
+  label,
+  className,
+  width: '12rem',
+  readOnly: true,
+  sortable: true,
+  render: (row) => (filled(row[key] as string) ? String(row[key]) : missing),
+});
+
+const checks = (row: SheetRow) => [
+  { name: 'A', ok: !!row.asisOk },
+  { name: 'T', ok: !!row.tobeOk },
+  { name: 'G', ok: !!row.gapOk },
+  { name: '揃', ok: !!row.allThree },
+];
+
+const LEDGER_COLUMNS: SheetColumn[] = [
+  { key: 'seq', label: 'ID', width: '3rem', readOnly: true, className: 'text-gray-500' },
+  { key: 'businessArea', label: '業務・領域', width: '9rem', readOnly: true, sortable: true, className: 'font-medium' },
+  bodyColumn('asis', 'ASIS'),
+  bodyColumn('tobe', 'TOBE'),
+  bodyColumn('gap', 'GAP', 'bg-amber-50/40'),
+  priorityColumn('priority', '優先度'),
+  {
+    key: 'check',
+    label: '対応表（A/T/G・揃）',
+    width: '11rem',
+    readOnly: true,
+    sortable: true,
+    help: 'ASIS/TOBE/GAPの各セルが埋まっているか（✓/✗）と、3つ揃ったか。1つでも✗なら補完すべきことを記入。',
+    text: (row) => checks(row).map(({ name, ok }) => `${name}${ok ? '✓' : '✗'}`).join(' '),
+    render: (row) => (
+      <span className="flex items-center gap-2 text-xs">
+        {checks(row).map(({ name, ok }) => (
+          <span key={name} className="inline-flex items-center gap-0.5 text-gray-500">
+            {name}
+            <span className={cn('inline-flex h-5 w-5 items-center justify-center rounded-full font-bold', ok ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600')}>
+              {ok ? '✓' : '✗'}
+            </span>
+          </span>
+        ))}
+      </span>
+    ),
+  },
+  { key: 'toComplete', label: '補完すべきこと', width: '15rem', help: '✗がある行に、次回のヒアリングで聞くことを書きます。' },
+];
 
 export function LedgerTab({
   projectId,
@@ -198,16 +238,7 @@ export function LedgerTab({
   items: LedgerGapItem[];
   loading: boolean;
 }) {
-  const {
-    rows: meta,
-    setRows: setMeta,
-    saving,
-    savedAt,
-    error,
-    save,
-  } = useGapLedgerMeta(projectId);
-
-  const { canEdit } = useReadOnly();
+  const { rows: meta, loaded, change, status, retry, loadError } = useGapLedgerMeta(projectId);
   const [onlyIncomplete, setOnlyIncomplete] = useState(false);
 
   // フェーズマスタ（RoadmapPhase）。list がバックエンドで初期3フェーズ（Q/P2/P3）をシード。
@@ -225,36 +256,17 @@ export function LedgerTab({
     };
   }, [projectId]);
 
-  // 選択肢: 未割当(NONE) + フェーズ行(order昇順、value は legacyKey ?? name)
-  const phaseOptions = useMemo(
-    () => [
-      { value: 'NONE', label: '未割当' },
-      ...phases.map((p) => ({ value: phaseStorageKey(p), label: p.name })),
-    ],
-    [phases],
-  );
-
-  // GapLedger.phase の生値 → セレクト値（legacyKey 一致 → name 一致 → NONE）
+  // GapLedger.phase の生値 → 選択肢の値（legacyKey 一致 → name 一致 → 未割当）
   const phaseValueOf = useCallback(
     (raw: string) => {
       const p = resolvePhase(raw, phases);
-      return p ? phaseStorageKey(p) : 'NONE';
+      return p ? phaseStorageKey(p) : '';
     },
     [phases],
   );
 
   const metaFor = (gapId: string): ScoreRow =>
     meta.find((m) => m.gapId === gapId) ?? { gapId, ...DEFAULT_SCORE };
-
-  const setMetaField = (gapId: string, patch: Partial<ScoreRow>) => {
-    setMeta((prev) => {
-      const exists = prev.some((m) => m.gapId === gapId);
-      if (exists) {
-        return prev.map((m) => (m.gapId === gapId ? { ...m, ...patch } : m));
-      }
-      return [...prev, { ...metaFor(gapId), ...patch }];
-    });
-  };
 
   // 各 GAP item の完備状態とスコアを導出
   const rows = useMemo<LedgerRow[]>(() => {
@@ -290,13 +302,11 @@ export function LedgerTab({
     return { total, complete, incomplete: total - complete };
   }, [rows]);
 
-  const scoreSorted = useMemo(
-    () =>
-      [...rows]
-        .filter((r) => r.score !== null)
-        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
-    [rows],
-  );
+  // スコアの高い順。まだ出ていない行は、そのあとに元の順で並べる。
+  const byScore = useMemo(() => [...rows].sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), [rows]);
+  const scored = byScore.filter((r) => r.score !== null).length;
+  /** 書いている途中で行が動かないよう、並べ直すのは押したときだけ */
+  const [reorders, setReorders] = useState(0);
 
   // 台帳テーブルのヘッダークリックソート（解除時は元の連番順に戻る）。
   // 優先度スコア表は scoreSorted（スコア降順固定）のままで対象外。
@@ -307,16 +317,81 @@ export function LedgerTab({
 
   const visible = onlyIncomplete ? sorted.filter((r) => !r.allThree) : sorted;
 
-  const CheckChip = ({ ok }: { ok: boolean }) =>
-    ok ? (
-      <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 text-emerald-700">
-        <Check className="h-3.5 w-3.5" />
-      </span>
-    ) : (
-      <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-red-100 text-red-600">
-        <X className="h-3.5 w-3.5" />
-      </span>
-    );
+  const ledgerRows = visible.map(({ item, meta: m, seq, asisOk, tobeOk, gapOk, allThree }) => ({
+    id: item.id,
+    seq,
+    businessArea: item.businessArea,
+    asis: item.asisDescription,
+    tobe: item.tobeDescription,
+    gap: item.gapDescription,
+    priority: item.priority,
+    asisOk,
+    tobeOk,
+    gapOk,
+    allThree,
+    toComplete: m.toComplete,
+  }));
+
+  const scoreRows = byScore.map(({ item, meta: m, score }, i) => {
+    // 主観=高 なのにスコア下位、または主観=低 なのにスコア上位
+    const isTop = i < Math.ceil(scored / 3);
+    return {
+      id: item.id,
+      rank: score === null ? '' : String(i + 1),
+      businessArea: item.businessArea,
+      priority: item.priority,
+      impact: m.impact,
+      difficulty: m.difficulty,
+      score: score === null ? '' : score.toFixed(1),
+      mismatch: score !== null && ((item.priority === 'HIGH' && !isTop) || (item.priority === 'LOW' && isTop)),
+      phase: phaseValueOf(m.phase),
+    };
+  });
+  const scoreColumns: SheetColumn[] = [
+    { key: 'rank', label: '順', width: '3rem', readOnly: true, className: 'text-gray-500', render: (row) => String(row.rank || '—') },
+    { key: 'businessArea', label: '業務・領域', width: '14rem', readOnly: true, className: 'font-medium' },
+    priorityColumn('priority', '主観優先度'),
+    { key: 'impact', label: 'インパクト(件/月)', width: '8rem', className: 'text-right', help: '1か月に何件へ効くか。減る数は -10 のように書きます。' },
+    {
+      key: 'difficulty',
+      label: '難易度',
+      width: '7rem',
+      required: true,
+      choice: {
+        options: Object.entries(SCORE_DIFF_LABEL).map(([value, label]) => ({ value, label })),
+        aliases: { 低: 'LOW', 中: 'MID', 高: 'HIGH' },
+      },
+    },
+    {
+      key: 'score',
+      label: 'スコア',
+      width: '6rem',
+      readOnly: true,
+      className: 'text-right',
+      render: (row) =>
+        row.score ? (
+          <span className="inline-flex items-center gap-1 font-bold text-blue-700">
+            {String(row.score)}
+            {!!row.mismatch && <span title="主観優先度と客観スコアが乖離しています" className="text-amber-500">⚠</span>}
+          </span>
+        ) : (
+          '—'
+        ),
+    },
+    {
+      key: 'phase',
+      label: 'TOBE 3段階',
+      width: '10rem',
+      choice: { options: phases.map((p) => ({ value: phaseStorageKey(p), label: p.name })), emptyLabel: '未割当' },
+      render: (row) => (
+        <span className={cn(chip, 'font-normal', phaseBadge[String(row.phase || 'NONE')] ?? customPhaseBadge)}>
+          {phases.find((p) => phaseStorageKey(p) === row.phase)?.name ?? '未割当'}
+        </span>
+      ),
+    },
+  ];
+  const changeScore = (changes: SheetChange[]) =>
+    change(changes.map((c) => (c.phase === '' ? { ...c, phase: 'NONE' } : c)));
 
   if (loading) {
     return (
@@ -354,22 +429,26 @@ export function LedgerTab({
               />
               未完備のみ
             </label>
-            <div className="ml-auto">
-              <SheetToolbar
-                onAdd={() => {}}
-                onSave={save}
-                saving={saving}
-                savedAt={savedAt}
-                error={error}
-                addLabel=""
-              />
-            </div>
+            <p role="status" className="ml-auto text-xs text-gray-500">
+              {status === 'saving' ? '保存しています…' : status === 'saved' ? '保存しました' : ''}
+            </p>
           </div>
           <p className="text-xs text-gray-400 mt-2">
-            ASIS/TOBE/GAP本文・優先度はGAP一覧タブで編集。ここで入力するインパクト/難易度/フェーズ/補完すべきことは「保存」で記録に保持されます。
+            ASIS/TOBE/GAP本文・優先度はGAP一覧タブで編集。ここで書くインパクト/難易度/フェーズ/補完すべきことは、すぐ保存されます。
           </p>
         </CardContent>
       </Card>
+
+      {(loadError || status === 'error') && (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {loadError ?? '保存できませんでした。入力は残しています。'}
+          {!loadError && (
+            <button type="button" onClick={() => void retry()} className="rounded-md border border-red-300 bg-white px-2.5 py-1 font-medium hover:bg-red-100">
+              もう一度保存する
+            </button>
+          )}
+        </div>
+      )}
 
       {items.length === 0 ? (
         <Card className="bg-white border-gray-200">
@@ -382,165 +461,21 @@ export function LedgerTab({
           {/* 台帳 + 対応表 */}
           <Card className="bg-white border-gray-200 overflow-hidden">
             <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <ResizableTable tableId="gap-ledger" className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-gray-50 text-left text-gray-600">
-                      <th className="px-2 py-2 font-medium border-b border-gray-200 w-[40px]">
-                        ID
-                      </th>
-                      <SortableTh
-                        label="業務・領域"
-                        sortKey="businessArea"
-                        current={sortKey}
-                        dir={sortDir}
-                        onToggle={toggleSort}
-                        className="font-medium border-b border-gray-200 w-[130px]"
-                      />
-                      <SortableTh
-                        label="ASIS"
-                        sortKey="asis"
-                        current={sortKey}
-                        dir={sortDir}
-                        onToggle={toggleSort}
-                        className="font-medium border-b border-gray-200"
-                      />
-                      <SortableTh
-                        label="TOBE"
-                        sortKey="tobe"
-                        current={sortKey}
-                        dir={sortDir}
-                        onToggle={toggleSort}
-                        className="font-medium border-b border-gray-200"
-                      />
-                      <SortableTh
-                        label="GAP"
-                        sortKey="gap"
-                        current={sortKey}
-                        dir={sortDir}
-                        onToggle={toggleSort}
-                        className="font-medium border-b border-gray-200 bg-amber-50/50"
-                      />
-                      <SortableTh
-                        label="優先度"
-                        sortKey="priority"
-                        current={sortKey}
-                        dir={sortDir}
-                        onToggle={toggleSort}
-                        className="px-2 font-medium border-b border-gray-200 w-[70px]"
-                      />
-                      <SortableTh
-                        label="対応表（A/T/G・揃）"
-                        sortKey="check"
-                        current={sortKey}
-                        dir={sortDir}
-                        onToggle={toggleSort}
-                        className="px-2 font-medium border-b border-gray-200 text-center w-[150px]"
-                      >
-                        <HelpTooltip text="ASIS/TOBE/GAPの各セルが埋まっているか（✓/✗）と、3つ揃ったか。1つでも✗なら補完すべきことを記入。" />
-                      </SortableTh>
-                      <th className="px-3 py-2 font-medium border-b border-gray-200 w-[200px]">
-                        補完すべきこと
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {visible.map((r) => (
-                      <tr
-                        key={r.item.id}
-                        className={`border-b border-gray-100 align-top ${
-                          r.allThree ? '' : 'bg-red-50/30'
-                        }`}
-                      >
-                        <td className="px-2 py-2 text-gray-400">{r.seq}</td>
-                        <td className="px-3 py-2 font-medium text-gray-900">
-                          {r.item.businessArea}
-                        </td>
-                        <td className="px-3 py-2 text-gray-700">
-                          {filled(r.item.asisDescription) ? (
-                            r.item.asisDescription
-                          ) : (
-                            <span className="inline-block text-xs px-1.5 py-0.5 rounded border border-dashed border-gray-300 text-gray-400">
-                              ？
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 text-gray-700">
-                          {filled(r.item.tobeDescription) ? (
-                            r.item.tobeDescription
-                          ) : (
-                            <span className="inline-block text-xs px-1.5 py-0.5 rounded border border-dashed border-gray-300 text-gray-400">
-                              ？
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-3 py-2 text-gray-900 bg-amber-50/30">
-                          {filled(r.item.gapDescription) ? (
-                            r.item.gapDescription
-                          ) : (
-                            <span className="inline-block text-xs px-1.5 py-0.5 rounded border border-dashed border-gray-300 text-gray-400">
-                              ？
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-2 py-2">
-                          <span
-                            className={`inline-block text-xs px-2 py-0.5 rounded border font-semibold ${priorityBadge[r.item.priority]}`}
-                          >
-                            {priorityLabel[r.item.priority]}
-                          </span>
-                        </td>
-                        <td className="px-2 py-2">
-                          <div className="flex items-center justify-center gap-2">
-                            <div className="flex flex-col items-center gap-0.5">
-                              <span className="text-[10px] text-gray-400">A</span>
-                              <CheckChip ok={r.asisOk} />
-                            </div>
-                            <div className="flex flex-col items-center gap-0.5">
-                              <span className="text-[10px] text-gray-400">T</span>
-                              <CheckChip ok={r.tobeOk} />
-                            </div>
-                            <div className="flex flex-col items-center gap-0.5">
-                              <span className="text-[10px] text-gray-400">G</span>
-                              <CheckChip ok={r.gapOk} />
-                            </div>
-                            <div className="flex flex-col items-center gap-0.5 ml-1 pl-2 border-l border-gray-200">
-                              <span className="text-[10px] text-gray-400">
-                                揃
-                              </span>
-                              {r.allThree ? (
-                                <span className="inline-flex items-center justify-center px-1.5 h-5 rounded bg-emerald-600 text-white text-[10px] font-bold">
-                                  ✓
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center justify-center px-1.5 h-5 rounded bg-red-500 text-white text-[10px] font-bold">
-                                  ✗
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-3 py-2">
-                          {r.allThree ? (
-                            <span className="text-xs text-gray-400">—</span>
-                          ) : (
-                            <CellInput
-                              value={r.meta.toComplete}
-                              disabled={!canEdit}
-                              onChange={(e) =>
-                                setMetaField(r.item.id, {
-                                  toComplete: e.target.value,
-                                })
-                              }
-                              placeholder="次回ヒアリングで埋める補完問い"
-                              className="min-h-8 w-full rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs"
-                            />
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </ResizableTable>
+              <div className="p-3">
+                <SheetTable
+                  title="課題一覧 / 対応表"
+                  hideTitle
+                  tableId="gap-ledger"
+                  minWidth="80rem"
+                  fixedRows
+                  columns={LEDGER_COLUMNS}
+                  rows={ledgerRows}
+                  onChange={change}
+                  sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
+                  orderKey={`${sortKey}:${sortDir}:${onlyIncomplete}`}
+                  rowClass={(row) => (row.allThree ? undefined : 'bg-red-50/30')}
+                  emptyText={onlyIncomplete ? '足りない行はありません。' : undefined}
+                />
               </div>
             </CardContent>
           </Card>
@@ -554,149 +489,29 @@ export function LedgerTab({
                   <HelpTooltip text="優先度スコア = |インパクト(件/月)| ÷ 難易度（低=1/中=3/高=5）。スコア降順で着手順。主観の優先度(高/中/低)との乖離を客観スコアで確認。TOBE3段階=3ヶ月/1年/3年のフェーズ割当。" />
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  各課題にインパクト（件/月、削減は負数）と難易度を入力 → スコアを自動計算しスコア降順で表示。フェーズ（3ヶ月/1年/3年）も割り当てられます。
+                  各課題にインパクト（件/月、削減は負数）と難易度を書くと、スコアと順位が出ます。フェーズ（3ヶ月/1年/3年）も割り当てられます。
                 </p>
               </div>
 
-              <div className="overflow-x-auto">
-                <ResizableTable tableId="gap-ledger-2" className="w-full border-collapse text-sm">
-                  <thead>
-                    <tr className="bg-gray-50 text-left text-gray-600">
-                      <th className="px-2 py-2 font-medium border-b border-gray-200 w-[40px]">
-                        順
-                      </th>
-                      <th className="px-3 py-2 font-medium border-b border-gray-200">
-                        業務・領域
-                      </th>
-                      <th className="px-2 py-2 font-medium border-b border-gray-200 w-[70px]">
-                        主観優先度
-                      </th>
-                      <th className="px-2 py-2 font-medium border-b border-gray-200 w-[120px]">
-                        インパクト(件/月)
-                      </th>
-                      <th className="px-2 py-2 font-medium border-b border-gray-200 w-[120px]">
-                        難易度
-                      </th>
-                      <th className="px-2 py-2 font-medium border-b border-gray-200 w-[90px] text-right">
-                        スコア
-                      </th>
-                      <th className="px-2 py-2 font-medium border-b border-gray-200 w-[180px]">
-                        TOBE 3段階
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(scoreSorted.length > 0 ? scoreSorted : rows).map(
-                      (r, idx) => {
-                        // スコア乖離の警告: 主観=高 なのにスコア下位、または主観=低 なのにスコア上位
-                        const objectiveRank =
-                          r.score !== null
-                            ? scoreSorted.findIndex(
-                                (x) => x.item.id === r.item.id,
-                              )
-                            : -1;
-                        const topThird = scoreSorted.length
-                          ? Math.ceil(scoreSorted.length / 3)
-                          : 0;
-                        const isObjTop =
-                          objectiveRank >= 0 && objectiveRank < topThird;
-                        const mismatch =
-                          r.score !== null &&
-                          ((r.item.priority === 'HIGH' && !isObjTop) ||
-                            (r.item.priority === 'LOW' && isObjTop));
-                        return (
-                          <tr
-                            key={r.item.id}
-                            className="border-b border-gray-100 align-middle"
-                          >
-                            <td className="px-2 py-2 text-gray-500">
-                              {r.score !== null ? idx + 1 : '—'}
-                            </td>
-                            <td className="px-3 py-2 font-medium text-gray-900">
-                              {r.item.businessArea}
-                            </td>
-                            <td className="px-2 py-2">
-                              <span
-                                className={`inline-block text-xs px-2 py-0.5 rounded border font-semibold ${priorityBadge[r.item.priority]}`}
-                              >
-                                {priorityLabel[r.item.priority]}
-                              </span>
-                            </td>
-                            <td className="px-2 py-2">
-                              <Input
-                                value={r.meta.impact}
-                                disabled={!canEdit}
-                                onChange={(e) =>
-                                  setMetaField(r.item.id, {
-                                    impact: e.target.value,
-                                  })
-                                }
-                                placeholder="-10"
-                                className="h-8 bg-white border-gray-200 text-right"
-                              />
-                            </td>
-                            <td className="px-2 py-2">
-                              <Select
-                                value={r.meta.difficulty}
-                                disabled={!canEdit}
-                                onValueChange={(v) =>
-                                  setMetaField(r.item.id, { difficulty: v })
-                                }
-                              >
-                                <SelectTrigger className="h-8 bg-white border-gray-200">
-                                  <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent className="bg-white">
-                                  <SelectItem value="LOW">
-                                    {SCORE_DIFF_LABEL.LOW}
-                                  </SelectItem>
-                                  <SelectItem value="MID">
-                                    {SCORE_DIFF_LABEL.MID}
-                                  </SelectItem>
-                                  <SelectItem value="HIGH">
-                                    {SCORE_DIFF_LABEL.HIGH}
-                                  </SelectItem>
-                                </SelectContent>
-                              </Select>
-                            </td>
-                            <td className="px-2 py-2 text-right">
-                              {r.score !== null ? (
-                                <span className="inline-flex items-center gap-1 font-bold text-blue-700">
-                                  {r.score.toFixed(1)}
-                                  {mismatch && (
-                                    <span
-                                      title="主観優先度と客観スコアが乖離しています"
-                                      className="text-amber-500"
-                                    >
-                                      ⚠
-                                    </span>
-                                  )}
-                                </span>
-                              ) : (
-                                <span className="text-gray-300">—</span>
-                              )}
-                            </td>
-                            <td className="px-2 py-2">
-                              <div className="flex items-center gap-1.5">
-                                <PickField
-                                  label="フェーズ"
-                                  options={phaseOptions}
-                                  value={phaseValueOf(r.meta.phase)}
-                                  onChange={(v) =>
-                                    setMetaField(r.item.id, { phase: v })
-                                  }
-                                  disabled={!canEdit}
-                                  className={`text-xs ${phaseBadge[phaseValueOf(r.meta.phase)] ?? customPhaseBadge}`}
-                                />
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      },
-                    )}
-                  </tbody>
-                </ResizableTable>
-              </div>
+              <SheetTable
+                title="優先度スコア"
+                hideTitle
+                tableId="gap-ledger-2"
+                fixedRows
+                columns={scoreColumns}
+                rows={scoreRows}
+                onChange={changeScore}
+                orderKey={`${loaded}:${reorders}`}
+                note={
+                  <button
+                    type="button"
+                    onClick={() => setReorders((n) => n + 1)}
+                    className="ml-auto rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
+                  >
+                    スコアの高い順に並べ直す
+                  </button>
+                }
+              />
               <p className="text-xs text-gray-400">
                 ⚠ = 主観優先度（高/中/低）と客観スコアが乖離しているサイン。難易度係数: 低=1 / 中=3 / 高=5。
               </p>

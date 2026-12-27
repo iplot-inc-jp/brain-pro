@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { ReadOnlyProvider } from '@/components/read-only-context'
 import { openPicker } from '@/components/ui/pick-field.fixture'
 import { EditableLines, EditableRows, EditableText, LinkedNames } from './editable'
 
@@ -8,13 +10,19 @@ const columns = [
   { key: 'required' as const, label: '必須', kind: 'check' as const },
 ]
 const rows = [{ name: '受注番号', required: true }, { name: '納期', required: false }]
-const table = (props: Partial<Parameters<typeof EditableRows<(typeof rows)[number]>>[0]> = {}) => {
-  const onSave = vi.fn()
-  render(
-    <EditableRows rows={rows} blank={{ name: '', required: false }} columns={columns} canEdit addLabel="足す" emptyText="なし" onSave={onSave} {...props} />,
-  )
-  return onSave
+type Row = (typeof rows)[number]
+const permit = (canEdit: boolean, node: React.ReactNode) => (
+  <ReadOnlyProvider value={{ canEdit, level: canEdit ? 'EDIT' : 'VIEW', loading: false }}>{node}</ReadOnlyProvider>
+)
+const table = ({ canEdit = true, onSave = vi.fn() } = {}) => {
+  const ui = (now: Row[]) =>
+    permit(canEdit, <EditableRows title="項目" rows={now} blank={{ name: '', required: false }} columns={columns} emptyText="なし" onSave={onSave} />)
+  const { rerender } = render(ui(rows))
+  return { user: userEvent.setup(), onSave, answer: (now: Row[]) => rerender(ui(now)) }
 }
+const cell = (row: number, col: number) => within(screen.getAllByRole('row')[row]).getAllByRole('gridcell')[col - 1]
+const paste = (text: string) => fireEvent.paste(document.activeElement!, { clipboardData: { getData: () => text } })
+const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('gridcell')[0].textContent).filter(Boolean)
 
 describe('EditableText', () => {
   it('入力欄から離れると、変わったときだけ保存する', () => {
@@ -40,28 +48,52 @@ describe('EditableText', () => {
 })
 
 describe('EditableRows', () => {
-  it('行を直す・消す・上へ動かす', () => {
-    const onSave = table()
-    const name = screen.getByLabelText('2行目の項目名')
-    fireEvent.change(name, { target: { value: '希望納期' } })
-    fireEvent.blur(name)
+  afterEach(() => vi.restoreAllMocks())
+
+  it('行を直す・上へ動かす・消す', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { user, onSave } = table()
+    await user.click(cell(2, 1))
+    await user.keyboard('希望納期{Enter}')
     expect(onSave).toHaveBeenLastCalledWith([rows[0], { name: '希望納期', required: false }])
-    fireEvent.click(screen.getByLabelText('2行目を上へ'))
+    await user.click(screen.getByRole('button', { name: '2行目を上へ' }))
     expect(onSave).toHaveBeenLastCalledWith([{ name: '希望納期', required: false }, rows[0]])
-    fireEvent.click(screen.getByLabelText('1行目を消す'))
+    expect(names()).toEqual(['希望納期', '受注番号'])
+    await user.click(screen.getByRole('button', { name: '1行目を削除' }))
     expect(onSave).toHaveBeenLastCalledWith([rows[0]])
   })
 
-  it('足しただけの空の行は保存しない', () => {
-    const onSave = table()
-    fireEvent.click(screen.getByRole('button', { name: '足す' }))
-    fireEvent.blur(screen.getByLabelText('3行目の項目名'))
-    expect(onSave).not.toHaveBeenCalled()
+  it('印は1回押すと付き、もう1回で外れる', async () => {
+    const { user, onSave } = table()
+    await user.click(screen.getByRole('checkbox', { name: '2行目の必須' }))
+    expect(onSave).toHaveBeenLastCalledWith([rows[0], { name: '納期', required: true }])
+    await user.click(screen.getByRole('checkbox', { name: '1行目の必須' }))
+    expect(onSave).toHaveBeenLastCalledWith([{ name: '受注番号', required: false }, { name: '納期', required: true }])
+  })
+
+  it('Excel の表を貼ると、足りない行を足して1回で保存する', async () => {
+    const { user, onSave } = table()
+    await user.click(cell(2, 1))
+    paste('納期\t必須\n数量\t○\n備考\t')
+    expect(onSave).toHaveBeenCalledTimes(1)
+    expect(onSave).toHaveBeenCalledWith([rows[0], { name: '納期', required: true }, { name: '数量', required: true }, { name: '備考', required: false }])
+  })
+
+  it('続けて直している間に前の保存の返事が来ても、書いたものを戻さない。ほかからの変更は反映する', async () => {
+    const { user, answer } = table()
+    await user.click(cell(1, 1))
+    await user.keyboard('一{Enter}二{Enter}')
+    answer([{ name: '一', required: true }, rows[1]])
+    expect(names()).toEqual(['一', '二'])
+    answer([{ name: '一', required: true }, { name: '二', required: false }])
+    answer([{ name: 'ほかの人', required: false }])
+    expect(names()).toEqual(['ほかの人'])
   })
 
   it('閲覧だけの人には、入力欄もボタンも出さない', () => {
     table({ canEdit: false })
     expect(screen.getByText('受注番号')).toBeInTheDocument()
+    expect(cell(1, 2)).toHaveTextContent('○')
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
     // 残るのは、長い文字の見せ方を選ぶ2つだけ
@@ -69,13 +101,12 @@ describe('EditableRows', () => {
   })
 })
 
-it('EditableLines は文字の配列で保存する', () => {
+it('EditableLines は文字の配列で保存する', async () => {
   const onSave = vi.fn()
-  render(<EditableLines label="決まりごと" values={['灰色で出す']} canEdit addLabel="足す" emptyText="なし" onSave={onSave} />)
-  fireEvent.click(screen.getByRole('button', { name: '足す' }))
-  const line = screen.getByLabelText('2行目の決まりごと')
-  fireEvent.change(line, { target: { value: '50件ずつ出す' } })
-  fireEvent.blur(line)
+  const user = userEvent.setup()
+  render(permit(true, <EditableLines label="決まりごと" values={['灰色で出す']} emptyText="なし" onSave={onSave} />))
+  await user.click(cell(2, 1))
+  await user.keyboard('50件ずつ出す{Enter}')
   expect(onSave).toHaveBeenCalledWith(['灰色で出す', '50件ずつ出す'])
 })
 
