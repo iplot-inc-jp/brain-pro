@@ -173,7 +173,7 @@ export default function IoTypesPage() {
       <PageHeader
         title="帳票一覧（input/output）"
         description="業務フローとDFDで受け渡す帳票・情報・物の一覧。どの画面でも、ここにあるものから選びます。"
-        help="帳票・情報・物を追加し、分類（情報/物体/帳票）・説明・領域をインライン編集します。カタログ表との紐付けは「データカタログ」ページで行います。"
+        help="帳票・情報・物を追加し、分類（情報/物体/帳票）・説明・領域をインライン編集します。対応するカタログ表も、各行の「紐づくカタログ表」で選べます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
