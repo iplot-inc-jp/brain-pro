@@ -1,6 +1,6 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import Link from 'next/link'
 import { ChevronLeft, Lock } from 'lucide-react'
 import { useReadOnly } from '@/components/read-only-context'
@@ -50,6 +50,30 @@ export function BarTitle({ title, backHref, backLabel = '戻る', className }: P
 }
 
 /**
+ * 1行に入りきるかを測り、入らなければ data-two-rows を付ける（検索と絞り込みが下の行に回る）。
+ * 折り返しに任せると「追加」や「使い方」だけの行ができて、帯が3行になることがある。
+ */
+function useTwoRows() {
+  const bar = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const el = bar.current
+    if (!el) return
+    const measure = () => {
+      el.removeAttribute('data-two-rows')
+      if (el.scrollWidth > el.clientWidth) el.setAttribute('data-two-rows', '')
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    // 検索の字や件数で中身の幅が変わったときも測り直す
+    Array.from(el.children).forEach((child) => observer.observe(child))
+    return () => observer.disconnect()
+  }, [])
+  return bar
+}
+
+/**
  * 全ページ共通のヘッダー。題名・説明・検索や絞り込み・操作を、画面の上に残る細い1本の帯に並べる。
  * 帯に出すのは主な操作だけ。説明（help）・操作方法・マニュアルは「使い方」へ、
  * 共有・エクスポート / インポート・HeaderMenuAction は「…」へ自動でまとまる。
@@ -57,26 +81,28 @@ export function BarTitle({ title, backHref, backLabel = '戻る', className }: P
  * ページのまわりの余白は app/(dashboard)/layout.tsx が data-page-bar を見て詰める。
  */
 export function PageHeader({ title, description, help, tabs, toolbar, actions, backHref, backLabel }: PageBarProps) {
+  const bar = useTwoRows()
   return (
     <HeaderMenuProvider>
       <header
+        ref={bar}
         role="banner"
         data-page-bar
         // 右端は、右上に固定した小物（PageStrip）の分を空けておく
-        className="z-30 -mx-4 -mt-4 flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 bg-white px-3 py-1.5 lg:sticky lg:top-0 lg:-mx-6 lg:pr-[calc(var(--page-strip-w,0rem)+1rem)] print:static"
+        className="group/bar z-30 -mx-4 -mt-4 flex min-h-12 flex-wrap items-center lg:flex-nowrap lg:data-[two-rows]:flex-wrap gap-x-3 gap-y-1 border-b border-gray-200 bg-white px-3 py-1.5 lg:sticky lg:top-0 lg:-mx-6 lg:pr-[calc(var(--page-strip-w,0rem)+1rem)] print:static"
       >
         <BarTitle title={title} backHref={backHref} backLabel={backLabel} className="text-base" />
         {tabs}
         {description && (
-          <p title={typeof description === 'string' ? description : undefined} className="hidden min-w-0 flex-[1_1_8rem] truncate text-xs text-gray-500 lg:block">
+          <p title={typeof description === 'string' ? description : undefined} className="hidden min-w-0 flex-[1_1_0%] truncate text-xs text-gray-500 lg:block">
             {description}
           </p>
         )}
-        <div className="order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 has-[>div:only-child:empty]:hidden lg:order-none lg:w-auto">
+        <div className="order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 has-[>div:only-child:empty]:hidden lg:order-none lg:w-auto lg:shrink-0 lg:flex-nowrap lg:group-data-[two-rows]/bar:order-last lg:group-data-[two-rows]/bar:w-full lg:group-data-[two-rows]/bar:shrink lg:group-data-[two-rows]/bar:flex-wrap">
           {toolbar}
           <div ref={setBarSlot} className="contents" />
         </div>
-        <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="page-bar-actions ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5 lg:flex-nowrap">
           <PageTextChoice />
           <HeaderSlot>{actions}</HeaderSlot>
           <HeaderMenus help={help ?? (typeof description === 'string' ? description : undefined)} compact />

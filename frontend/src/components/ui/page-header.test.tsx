@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HowToPanel } from './how-to-panel';
@@ -123,6 +123,18 @@ describe('ページの上は、1本の帯にまとめる', () => {
     expect(within(bar()).getByText('言葉の意味をそろえます')).toBeTruthy();
     expect(within(bar()).getByLabelText('検索')).toBeTruthy();
     expect(within(bar()).getByRole('button', { name: '追加' })).toBeTruthy();
+  });
+
+  it('1行に入りきらないときは、検索と絞り込みだけを下の行に回す。操作だけの行は作らない', () => {
+    const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1400);
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1100);
+    render(<PageHeader title="一覧" toolbar={<input aria-label="探す" />} actions={<button>追加</button>} />);
+    expect(screen.getByRole('banner')).toHaveAttribute('data-two-rows');
+    wide.mockReturnValue(1100);
+    cleanup();
+    render(<PageHeader title="一覧" toolbar={<input aria-label="探す" />} actions={<button>追加</button>} />);
+    expect(screen.getByRole('banner')).not.toHaveAttribute('data-two-rows');
+    vi.restoreAllMocks();
   });
 
   it('説明は幅が狭いと隠れるので、「使い方」からも読める', async () => {

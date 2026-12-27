@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer components {
+  /* 帯の主な操作は、どのページでも同じ高さ・同じ色にそろえる */
+  .page-bar-actions button.bg-primary,
+  .page-bar-actions button.bg-blue-600,
+  .page-bar-actions button.bg-violet-600 {
+    @apply h-8 px-2.5 text-xs;
+  }
+  .page-bar-actions button.bg-primary {
+    @apply bg-blue-600 hover:bg-blue-700;
+  }
+}
+
 @layer base {
   /* 目次などから移ったとき、上に固定した帯の下に隠れないようにする */
   html:has([data-page-bar]) {
