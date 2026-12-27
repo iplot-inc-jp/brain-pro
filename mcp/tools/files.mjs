@@ -6,6 +6,7 @@
  */
 
 import { createHash } from 'node:crypto';
+import { put } from '@vercel/blob/client';
 import { z } from 'zod';
 import { wrap } from '../lib/api.mjs';
 import { appendFile, checkLocalFile, readLocalFile, saveLocalFile } from '../lib/files.mjs';
@@ -13,14 +14,17 @@ import { fillRoute } from '../lib/route.mjs';
 
 const IMAGES = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
 const ATTACHMENT_HINT = '大きいファイルは画面から登録してください';
+/** API が一度に受け取れる大きさ。これを超える添付は、保管場所へ直接送ってから登録する */
+const DIRECT_MB = 4;
+const LARGE = { maxMb: 100, hint: '100MB を超えるファイルは、分けるか、Google ドライブなどに置いて URL を登録してください' };
 
-/** target は targetId の意味、targetField は targetId を本文に入れるときの項目名。 */
+/** target は targetId の意味、targetField は targetId を本文に入れるときの項目名。large があるものは 100MB まで送れる（field は登録するときの項目名）。 */
 export const UPLOAD_TARGETS = {
-  PROJECT: { label: 'プロジェクトの資料ファイル', route: 'POST /projects/:projectId/attachments' },
-  PHASE: { label: 'フェーズの添付', target: 'フェーズID', route: 'POST /projects/:projectId/phases/:targetId/attachments' },
-  TASK: { label: 'タスクの添付', target: 'タスクID', route: 'POST /tasks/:targetId/attachments' },
-  FLOW: { label: '業務フローの添付', target: 'フローID', route: 'POST /business-flows/:targetId/attachments' },
-  INFORMATION_TYPE: { label: '情報種別の帳票', target: '情報種別ID', route: 'POST /information-types/:targetId/attachments' },
+  PROJECT: { label: 'プロジェクトの資料ファイル', route: 'POST /projects/:projectId/attachments', large: {} },
+  PHASE: { label: 'フェーズの添付', target: 'フェーズID', route: 'POST /projects/:projectId/phases/:targetId/attachments', large: { field: 'phaseId' } },
+  TASK: { label: 'タスクの添付', target: 'タスクID', route: 'POST /tasks/:targetId/attachments', large: { field: 'taskId' } },
+  FLOW: { label: '業務フローの添付', target: 'フローID', route: 'POST /business-flows/:targetId/attachments', large: { field: 'flowId' } },
+  INFORMATION_TYPE: { label: '情報種別の帳票', target: '情報種別ID', route: 'POST /information-types/:targetId/attachments', large: { field: 'informationTypeId' } },
   SCREEN_IMAGE: {
     label: '画面一覧の画面の画像',
     target: '画面ID',
@@ -72,17 +76,42 @@ async function storage(url, init) {
   return res;
 }
 
+/** 4MB を超えるファイルを、保管場所（Vercel Blob）へ直接送ってから登録する。 */
+async function uploadLarge(call, { projectId, targetId }, { field }, file) {
+  const { clientToken } = await call('POST', `/projects/${projectId}/blob/upload-token`, {
+    body: {
+      type: 'blob.generate-client-token',
+      payload: { pathname: file.filename, clientPayload: null, multipart: false },
+    },
+  });
+  if (!clientToken) throw new Error(`この Brain Pro では ${DIRECT_MB}MB までしか受け取れません`);
+  const blob = await put(file.filename, file.bytes, {
+    access: 'public',
+    token: clientToken,
+    contentType: file.mimeType,
+  });
+  return call('POST', `/projects/${projectId}/attachments/register-blob`, {
+    body: {
+      blobUrl: blob.url,
+      filename: file.filename,
+      mimeType: file.mimeType,
+      size: file.bytes.length,
+      ...(field ? { [field]: targetId } : {}),
+    },
+  });
+}
+
 export function registerTools(server, call) {
   server.tool(
     'file_upload',
-    '手元のファイルを Brain Pro に登録する。1つ 4MB まで（INGESTION は 50MB まで）。送る前に全部を確かめ、送れないものがあれば何も送らない。' +
+    '手元のファイルを Brain Pro に登録する。1つ 100MB まで（画像は 4MB、INGESTION は 50MB まで）。送る前に全部を確かめ、送れないものがあれば何も送らない。' +
       '隠しファイル（. で始まる名前）は送れない。',
     {
       target: z
         .enum(Object.keys(UPLOAD_TARGETS))
         .describe('つける相手。' + Object.entries(UPLOAD_TARGETS).map(([key, { label }]) => `${key}=${label}`).join(' / ')),
       paths: z.array(localPath('ファイルの場所')).min(1).max(50).describe('送るファイル'),
-      projectId: z.string().optional().describe('プロジェクトID（TASK・FLOW・INFORMATION_TYPE 以外で必須）'),
+      projectId: z.string().optional().describe('プロジェクトID（TASK・FLOW・INFORMATION_TYPE で 4MB 以下のときだけ省ける）'),
       targetId: z
         .string()
         .optional()
@@ -94,18 +123,25 @@ export function registerTools(server, call) {
     },
     wrap(async ({ target, paths, caption, ...ids }) => {
       const spec = UPLOAD_TARGETS[target];
-      const { field = 'file', maxMb = 4, hint = ATTACHMENT_HINT } = spec;
+      const { field = 'file', maxMb = DIRECT_MB, hint = ATTACHMENT_HINT } = spec.large ? { ...spec, ...LARGE } : spec;
       if (spec.target && !ids.targetId) throw new Error(`${target} には targetId（${spec.target}）が必要です`);
       if (caption !== undefined && !spec.caption) throw new Error(`${target} には caption を付けられません`);
       const [method, route] = fillRoute(spec.route, ids);
       const limits = { maxMb, extensions: spec.extensions };
-      await withSizeHint(hint, () => Promise.all(paths.map((path) => checkLocalFile(path, limits))));
+      const checked = await withSizeHint(hint, () => Promise.all(paths.map((path) => checkLocalFile(path, limits))));
+      const isLarge = ({ size }) => !!spec.large && size > DIRECT_MB * 1024 * 1024;
+      if (!ids.projectId && checked.some(isLarge)) throw new Error('4MB を超えるファイルを送るには projectId が必要です');
 
       const uploaded = [];
       const failed = [];
       for (const path of paths) {
         try {
-          const body = appendFile(new FormData(), field, await readLocalFile(path, limits));
+          const local = await readLocalFile(path, limits);
+          if (isLarge({ size: local.bytes.length })) {
+            uploaded.push(await uploadLarge(call, ids, spec.large, local));
+            continue;
+          }
+          const body = appendFile(new FormData(), field, local);
           if (spec.targetField) body.append(spec.targetField, ids.targetId);
           if (caption !== undefined) body.append('caption', caption);
           const result = await withSizeHint(hint, () => call(method, route, { body }));
@@ -117,6 +153,19 @@ export function registerTools(server, call) {
       if (uploaded.length === 0) throw new Error(failed.map(({ path, error }) => `${path}: ${error}`).join('\n'));
       return { uploaded, ...(failed.length ? { failed } : {}) };
     }),
+  );
+
+  server.tool(
+    'file_text_get',
+    'Brain Pro にある資料（PowerPoint / Word / Excel / CSV / テキスト）の中身を文字で読む。保存はしない。AI の料金はかからない。' +
+      'PowerPoint はスライドごと、Excel はシートごとの表で返る。会議の資料は meeting_document_get の file.attachmentId を id に渡す。' +
+      'PDF と画像は文字で返せないので、file_download で保存して読む。Google の資料は meeting_document_fetch で読む。',
+    {
+      id: z.string().describe('ファイルのID（attachmentId）'),
+      offset: z.number().int().min(0).optional().describe('何文字目から読むか。続きは、前の結果の nextOffset を渡す（null なら終わり）'),
+      limit: z.number().int().min(1).max(200000).optional().describe('一度に読む文字数。既定50000'),
+    },
+    wrap(({ id, offset, limit }) => call('GET', `/attachments/${id}/text`, { query: { offset, limit } })),
   );
 
   server.tool(

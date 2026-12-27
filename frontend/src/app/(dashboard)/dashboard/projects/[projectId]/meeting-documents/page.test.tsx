@@ -180,7 +180,7 @@ describe('ミーティングドキュメント', () => {
   });
 
   it('その場で表示できないファイルは、開き方を伝える', async () => {
-    docs = [doc({ title: '見積の例', file: { attachmentId: 'a', filename: '見積の例.xlsx', mimeType: '', size: 100, url: '/api/attachments/a/file' } })];
+    docs = [doc({ title: '見積の例', file: { attachmentId: 'a', filename: '見積の例.zip', mimeType: '', size: 100, url: '/api/attachments/a/file' } })];
     show();
     expect(await screen.findByText(/この形式は画面に表示できません/)).toBeInTheDocument();
     expect(screen.queryByTitle('見積の例の表示')).toBeNull();

@@ -1,7 +1,7 @@
 /** 手元に立てた HTTP サーバーと本物のファイルで、送受信を確かめる。 */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -29,7 +29,13 @@ async function setup(t, respond = (req, res) => res.json({ id: 'a1' })) {
     const text = result.content[0].text;
     return { isError: !!result.isError, text, data: result.isError ? null : JSON.parse(text) };
   };
-  return { dir, api, file, run };
+  /** 中身は 0 で、大きさだけがあるファイル */
+  const sparse = async (name, size) => {
+    const path = await file(name);
+    await truncate(path, size);
+    return path;
+  };
+  return { dir, api, file, sparse, run };
 }
 
 /** multipart の本文を { 名前: 値 } にする。 */
@@ -80,11 +86,56 @@ test('取り込み用のファイルは1件ずつ送り、取り込みに渡す�
   assert.deepEqual(api.requests.map((req) => req.url), Array(2).fill('/api/projects/p1/ingestion-uploads'));
 });
 
+const MB = 1024 * 1024;
+
+test('4MB を超える添付は、保管場所へ直接送ってから登録する', async (t) => {
+  const storage = await startServer(t, (req, res) =>
+    res.json({ url: 'https://x.public.blob.vercel-storage.com/a.pptx', pathname: 'a.pptx' }),
+  );
+  process.env.VERCEL_BLOB_API_URL = storage.url;
+  t.after(() => delete process.env.VERCEL_BLOB_API_URL);
+  let token = { clientToken: 'vercel_blob_client_store_x' };
+  const { api, sparse, run } = await setup(t, (req, res) =>
+    res.json(req.url.endsWith('/upload-token') ? token : { id: 'a1' }),
+  );
+  const big = await sparse('定例資料.pptx', 5 * MB);
+  const { isError, text, data } = await run('file_upload', { target: 'TASK', targetId: 't1', projectId: 'p1', paths: [big] });
+  assert.equal(isError, false, text);
+  assert.deepEqual(data, { uploaded: [{ id: 'a1' }] });
+  assert.deepEqual(api.requests.map((req) => req.url), [
+    '/api/projects/p1/blob/upload-token',
+    '/api/projects/p1/attachments/register-blob',
+  ]);
+  assert.equal(storage.requests[0].body.length, 5 * MB);
+  assert.equal(storage.requests[0].headers['x-api-key'], undefined, '保管場所には API キーを送らない');
+  assert.deepEqual(JSON.parse(api.requests[1].body), {
+    blobUrl: 'https://x.public.blob.vercel-storage.com/a.pptx',
+    filename: '定例資料.pptx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    size: 5 * MB,
+    taskId: 't1',
+  });
+
+  token = { enabled: false };
+  const off = await run('file_upload', { target: 'PROJECT', projectId: 'p1', paths: [big] });
+  assert.match(off.text, /4MB/, '保管場所が無い環境では、送れる大きさを伝える');
+});
+
+test('資料の中身を文字で読む。続きの位置も渡せる', async (t) => {
+  const { api, run } = await setup(t, (req, res) => res.json({ text: '# スライド 1', nextOffset: null }));
+  const { data } = await run('file_text_get', { id: 'a1' });
+  assert.equal(data.text, '# スライド 1');
+  await run('file_text_get', { id: 'a1', offset: 50000, limit: 1000 });
+  assert.deepEqual(api.requests.map((req) => req.url), ['/api/attachments/a1/text', '/api/attachments/a1/text?offset=50000&limit=1000']);
+});
+
 test('送れないファイルが1つでもあれば、何も送らない', async (t) => {
-  const { api, file, run } = await setup(t);
+  const { api, file, sparse, run } = await setup(t);
   const ok = await file('a.png');
   for (const [args, message] of [
-    [{ target: 'PROJECT', projectId: 'p1', paths: [ok, await file('big.bin', Buffer.alloc(4 * 1024 * 1024 + 1))] }, /大きすぎます[\s\S]*4MB[\s\S]*画面/],
+    [{ target: 'PROJECT', projectId: 'p1', paths: [ok, await sparse('huge.bin', 100 * MB + 1)] }, /大きすぎます[\s\S]*100MB/],
+    [{ target: 'SCREEN_IMAGE', projectId: 'p1', targetId: 's1', paths: [ok, await sparse('big.png', 4 * MB + 1)] }, /大きすぎます[\s\S]*4MB[\s\S]*画面/],
+    [{ target: 'TASK', targetId: 't1', paths: [await sparse('big.pptx', 4 * MB + 1)] }, /projectId/],
     [{ target: 'SCREEN_IMAGE', projectId: 'p1', targetId: 's1', paths: [ok, await file('a.svg')] }, /png \/ jpg/],
     [{ target: 'PROJECT', paths: [ok] }, /projectId/],
     [{ target: 'SCREEN_IMAGE', projectId: 'p1', paths: [ok] }, /targetId（画面ID）/],

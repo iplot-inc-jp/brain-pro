@@ -80,6 +80,7 @@ export async function checkLocalFile(path, { maxMb, extensions }) {
   }
   return {
     real,
+    size: info.size,
     filename: basename(asked).normalize('NFC'), // mac の「が」などは2文字に分かれているので1文字に直す
     mimeType: MIME_TYPES[extension] ?? 'application/octet-stream',
   };
@@ -87,7 +88,7 @@ export async function checkLocalFile(path, { maxMb, extensions }) {
 
 /** 確かめてから中身を読む。 */
 export async function readLocalFile(path, limits) {
-  const { real, ...file } = await checkLocalFile(path, limits);
+  const { real, size: _size, ...file } = await checkLocalFile(path, limits);
   const bytes = await readFile(real).catch((error) => {
     throw new Error(`ファイルを読めません（${error.code}）: ${path}`);
   });

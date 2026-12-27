@@ -12,6 +12,8 @@ import {
   BadRequestException,
   HttpException,
   NotFoundException,
+  PayloadTooLargeException,
+  Res,
   ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
@@ -25,6 +27,7 @@ import {
 } from '@nestjs/swagger';
 import { IsString, IsOptional, IsNumber, IsIn } from 'class-validator';
 import { Prisma } from '@prisma/client';
+import type { Response } from 'express';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
 import { deleteAttachmentIfUnused, removeAttachmentFromDisk } from '../../infrastructure/services/attachment-cleanup';
@@ -107,6 +110,9 @@ type GoogleTabs = {
   kind: 'document' | 'spreadsheet' | 'other';
   tabs: { id: string; title: string; index: number; level: number }[];
 };
+
+/** Vercel の関数が返せる大きさ（約4.5MB）に収める */
+const MAX_RESPONSE_BYTES = 4.4 * 1024 * 1024;
 
 // ファイル本体（data）は読まない。
 const DOC_INCLUDE = {
@@ -316,6 +322,23 @@ export class MeetingDocumentByIdController {
     return docToResponse(doc, true);
   }
 
+  @Get(':id/google-file')
+  @ApiOperation({
+    summary: 'GOOGLE_DOC の中身を Office の形（docx / xlsx / pptx）で返す。画面での表示用（保存はしない）',
+  })
+  @ApiParam({ name: 'id', description: 'ドキュメントID' })
+  async googleFile(@CurrentUser() user: CurrentUserPayload, @Param('id') id: string, @Res() res: Response) {
+    const { projectId, googleDocUrl } = await this.assertDocAccess(id, user, 'view');
+    const file = await this.downloadGoogle(projectId, googleDocUrl);
+    if (file.bytes.length > MAX_RESPONSE_BYTES) {
+      throw new PayloadTooLargeException('ファイルが大きいため、ここには表示できません。「Google で開く」を押してください');
+    }
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.filename)}"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.send(file.bytes);
+  }
+
   @Post(':id/fetch')
   @ApiOperation({
     summary: 'GOOGLE_DOC の本文を Drive 連携経由で取得し DB に保存（要プロジェクトの Drive 連携、またはサービスアカウントの招待）',
@@ -325,26 +348,8 @@ export class MeetingDocumentByIdController {
     @CurrentUser() user: CurrentUserPayload,
     @Param('id') id: string,
   ) {
-    const { projectId } = await this.assertDocAccess(id, user, 'edit');
-    const doc = await this.prisma.meetingDocument.findUnique({ where: { id } });
-    if (!doc) throw new NotFoundException('ドキュメントが見つかりません');
-    if (doc.kind !== 'GOOGLE_DOC' || !doc.googleDocUrl) {
-      throw new BadRequestException('GOOGLE_DOC のドキュメントのみ本文を取得できます');
-    }
-    const fileId = parseDriveFileId(doc.googleDocUrl);
-    if (!fileId) {
-      throw new BadRequestException('URL から Google ファイルIDを特定できませんでした');
-    }
-
-    let download;
-    try {
-      // Google ネイティブ形式は DriveService が Office 形式（docx/xlsx/pptx）へ変換して返す。
-      download = await this.drive.downloadFile(projectId, fileId, { serviceAccount: 'ANY' });
-    } catch (e) {
-      // 生エラーを握りつぶさず、原因（未連携 / 未構成 / 共有漏れ）を具体化して返す。
-      throw await this.driveFailure(projectId, e);
-    }
-
+    const { projectId, googleDocUrl } = await this.assertDocAccess(id, user, 'edit');
+    const download = await this.downloadGoogle(projectId, googleDocUrl);
     const kind = this.fileExtraction.classify(download.mimeType, download.filename);
     const extracted = await this.fileExtraction.extractText(kind, download.bytes);
     const text =
@@ -483,7 +488,19 @@ export class MeetingDocumentByIdController {
     if (removed) removeAttachmentFromDisk(removed);
   }
 
-  /** doc をロードして projectId を求め、明示的に認可する。 */
+  /** Google ネイティブ形式（ドキュメント・シート・スライド）は、Office の形（docx / xlsx / pptx）で受け取る。 */
+  private async downloadGoogle(projectId: string, url: string | null) {
+    if (!url) throw new BadRequestException('Google の資料（GOOGLE_DOC）だけが中身を取得できます');
+    const fileId = parseDriveFileId(url);
+    if (!fileId) throw new BadRequestException('URL から Google ファイルIDを特定できませんでした');
+    try {
+      return await this.drive.downloadFile(projectId, fileId, { serviceAccount: 'ANY' });
+    } catch (e) {
+      // 生エラーを握りつぶさず、原因（未連携 / 未構成 / 共有漏れ）を具体化して返す。
+      throw await this.driveFailure(projectId, e);
+    }
+  }
+
   /** Google から読めなかった理由（未連携 / 未構成 / 共有漏れ）と、次にすることを利用者向けに返す。 */
   private async driveFailure(projectId: string, error: unknown): Promise<HttpException> {
     const accounts = await this.drive.shareAccounts(projectId);
@@ -496,6 +513,7 @@ export class MeetingDocumentByIdController {
       : new BadRequestException(info.userMessage);
   }
 
+  /** doc をロードして projectId を求め、明示的に認可する。 */
   private async assertDocAccess(
     id: string,
     principal: CurrentUserPayload,

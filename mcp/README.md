@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 235 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 236 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -558,12 +558,13 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 
 ### ファイル（tools/files.mjs）
 
-手元のファイルの場所（`/` か `~/` から始める）を渡す。送れる大きさは 4MB まで（`INGESTION` は 50MB まで。本番では約4.5MB を超えると受け取れない）。
+手元のファイルの場所（`/` か `~/` から始める）を渡す。送れる大きさは、添付が 100MB まで（4MB を超えるものは保管場所へ直接送る）、画像が 4MB まで、`INGESTION` が 50MB まで（本番では約4.5MB を超えると受け取れない）。
 隠しファイル（`.env` や `.ssh` の中など）は送らず、保存先にすでにファイルがあるときは上書きしない。
 
 | ツール | エンドポイント |
 |---|---|
 | `file_upload` | `target` で送り先を選ぶ。PROJECT / PHASE / TASK / FLOW / INFORMATION_TYPE=添付、SCREEN_IMAGE=画面一覧の画像、PAGE_SCREENSHOT=画面のスクリーンショット、INGESTION=ナレッジの取り込み用 |
+| `file_text_get` | GET /attachments/:id/text（PowerPoint・Word・Excel・CSV・テキストの中身を文字で読む。長い資料は `offset` で続きを読む） |
 | `file_download` | GET /attachments/:id/file、/screen-images/:id/file、/projects/:projectId/external-materials/:id/download-url（`kind` で選ぶ） |
 | `task_import_excel_ai` | POST /projects/:projectId/tasks/import-excel-ai（Excel を AI が読んでタスクを作る。AI の料金がかかる） |
 | `external_material_import` | POST /projects/:projectId/external-materials/prepare → 保管場所へ送信 → POST …/:importId/finalize（LINE・Slack で受け取った PDF / PPTX） |

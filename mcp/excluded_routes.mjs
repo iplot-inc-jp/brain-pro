@@ -121,11 +121,15 @@ export const EXCLUDED_ROUTES = [
     ],
   },
   {
-    reason: '画面だけが使う一時的なトークンと、ブラウザからの直接アップロードの後始末（file_upload で足りる）',
+    reason: '画面だけが使う一時的なトークン',
     routes: [
       'POST /liveblocks/token',
-      'POST /projects/:projectId/blob/upload-token',
-      'POST /projects/:projectId/attachments/register-blob',
+    ],
+  },
+  {
+    reason: 'Google の資料を画面に表示するためのファイル。中身は meeting_document_fetch で読める',
+    routes: [
+      'GET /meeting-documents/:id/google-file',
     ],
   },
   {

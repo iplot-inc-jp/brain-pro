@@ -471,6 +471,7 @@ import { CronController } from './presentation/controllers/cron.controller';
 import { CodeCatalogController } from './presentation/controllers/code-catalog.controller';
 import { DatabaseConnectionController } from './presentation/controllers/database-connection.controller';
 import { AttachmentController } from './presentation/controllers/attachment.controller';
+import { AttachmentTextController } from './presentation/controllers/attachment-text.controller';
 import {
   InformationTypeController,
   InformationTypeByIdController,
@@ -680,6 +681,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     CodeCatalogController,
     DatabaseConnectionController,
     AttachmentController,
+    AttachmentTextController,
     SubProjectController,
     AnalysisController,
     GapLedgerController,

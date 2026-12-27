@@ -173,7 +173,7 @@ export function registerTools(server, call) {
   server.tool(
     'meeting_document_get',
     '会議別ドキュメントを1件取得する。GOOGLE_DOC は、取得済みの本文が fetchedContent に入る。' +
-      '空なら meeting_document_fetch で読み込む。FILE は file にファイル名と attachmentId が入る（保存は file_download）。',
+      '空なら meeting_document_fetch で読み込む。FILE は file にファイル名と attachmentId が入る（中身は file_text_get、保存は file_download）。',
     {
       id: z.string().describe('会議別ドキュメントID'),
     },

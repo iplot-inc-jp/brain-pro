@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { OfficeViewer } from '@/components/office/office-viewer';
 import { Input } from '@/components/ui/input';
 import { RoomConnectionGuard } from '@/components/presence/RoomConnectionGuard';
 import {
@@ -477,6 +478,11 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
   useEffect(() => {
     setZoom(1);
   }, [doc.id]);
+  /** google = Google の画面を埋め込む / here = Brain Pro が Google から読んだ中身を描く */
+  const [view, setView] = useState<'google' | 'here'>('google');
+  const here = view === 'here' && isValid && canReadGoogle;
+  const loadHere = useCallback(() => meetingDocumentApi.googleFile(doc.id), [doc.id]);
+
   const zoomBy = (delta: number) =>
     setZoom((z) => Math.min(2, Math.max(0.5, Math.round((z + delta) * 100) / 100)));
 
@@ -571,7 +577,29 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
             Google で開く
           </a>
         )}
-        {isValid && (
+        {isValid && canReadGoogle && (
+          <div role="group" aria-label="表示のしかた" className="flex rounded-md border border-gray-200 bg-gray-50 p-0.5 text-xs">
+            {([
+              ['google', 'Google の画面', 'Google の画面をそのまま出します（見るには、その人の Google の権限が要ります）'],
+              ['here', 'この画面で読む', 'Google の画面で見られない人も、Brain Pro が読める資料なら中身を読めます'],
+            ] as const).map(([value, label, hint]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={view === value}
+                title={hint}
+                onClick={() => setView(value)}
+                className={cn(
+                  'rounded px-2 py-1',
+                  view === value ? 'bg-white font-medium text-[#050f3e] shadow-sm' : 'text-gray-600 hover:text-gray-900',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+        {isValid && !here && (
           <div className="ml-auto flex items-center gap-0.5 rounded-md border border-gray-200 bg-white px-1 py-0.5">
             <button
               type="button"
@@ -602,7 +630,7 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
       {/* Google タブバー（Docsのドキュメントタブ / Sheetsのシート）。
           iframe 内の Google 純正タブUIは absolute 配置で位置が使いにくいため、
           アプリ側の通常フローに横スクロール可能なタブバーを置く（?gtab= でサイドメニューとも連動）。 */}
-      {showTabBar && (
+      {showTabBar && !here && (
         <div className="flex items-center gap-1 overflow-x-auto border-b border-gray-100 bg-gray-50/60 px-2 py-1.5">
           <span className="flex-shrink-0 pr-1 text-[10px] font-semibold text-gray-400">
             {tabsInfo?.kind === 'spreadsheet' ? 'シート' : 'タブ'}
@@ -660,7 +688,14 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
         </div>
       )}
       <div className="min-h-0 flex-1 overflow-hidden bg-gray-50">
-        {isValid ? (
+        {here ? (
+          <OfficeViewer
+            key={url}
+            title={doc.title || 'Google の資料'}
+            load={loadHere}
+            sheet={sortedTabs.find((t) => t.id === gtab)?.title}
+          />
+        ) : isValid ? (
           <iframe
             // 読み取り専用プレビュー（編集権限が無くても閲覧可能。スプレッドシート/スライドも対応）。
             // 拡大率は CSS transform で実現（width/height を 1/zoom にして scale で埋める）。

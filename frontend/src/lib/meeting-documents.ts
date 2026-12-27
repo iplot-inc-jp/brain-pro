@@ -1,6 +1,7 @@
 // ミーティングドキュメント API クライアント（会議ごとに複数）。
 // FILE = アップロードしたファイル / GOOGLE_DOC = Google の URL / INTERNAL = アプリの中で書くメモ。
 // INTERNAL の本文は Liveblocks(Yjs) ルーム roomId が真実源（DBには本文を持たない）。
+import { officeKind, type OfficeKind } from '@/lib/office/office-kind';
 import { uploadProjectFile } from '@/lib/upload';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -161,6 +162,15 @@ export const meetingDocumentApi = {
       );
     }
     return res.json();
+  },
+
+  /** GOOGLE_DOC の中身を、Office の形（docx / xlsx / pptx）で受け取る。画面での表示用で、保存はしない。 */
+  async googleFile(id: string): Promise<{ bytes: ArrayBuffer; kind: OfficeKind }> {
+    const res = await fetch(`${API_URL}/api/meeting-documents/${id}/google-file`, { headers: headers() });
+    if (!res.ok) throw new Error(await messageOf(res, 'Google の資料を読み込めませんでした'));
+    const kind = officeKind('', res.headers.get('Content-Type') ?? '');
+    if (!kind) throw new Error('この形式は、ここには表示できません。「Google の画面」で見てください。');
+    return { bytes: await res.arrayBuffer(), kind };
   },
 
   /**

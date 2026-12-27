@@ -4,6 +4,9 @@ import { createPortal } from 'react-dom';
 import { X, ChevronLeft, ChevronRight, FileText, ExternalLink } from 'lucide-react';
 import { nodeAttachmentApi } from '@/lib/node-attachments';
 import { inferMediaKind } from '@/lib/diagram-media';
+import { OfficeViewer } from '@/components/office/office-viewer';
+import { loadOffice } from '@/lib/office/load-office';
+import { officeKind } from '@/lib/office/office-kind';
 
 export interface LightboxItem {
   attachmentId: string;
@@ -47,9 +50,12 @@ export function AttachmentLightbox({
     return () => window.removeEventListener('keydown', onKey);
   }, [go, onClose]);
 
-  if (typeof document === 'undefined' || count === 0) return null;
-  const item = items[Math.max(0, Math.min(index, count - 1))];
-  const url = nodeAttachmentApi.fileUrl(item.attachmentId);
+  const item = items[Math.max(0, Math.min(index, count - 1))] as LightboxItem | undefined;
+  const url = item ? nodeAttachmentApi.fileUrl(item.attachmentId) : '';
+  const office = item ? officeKind(item.filename, item.mimeType) : null;
+  const load = useCallback(() => loadOffice(url, office!), [url, office]);
+
+  if (typeof document === 'undefined' || !item) return null;
   const kind = inferMediaKind(item.mimeType);
 
   return createPortal(
@@ -108,6 +114,10 @@ export function AttachmentLightbox({
           <video src={url} controls autoPlay className="max-h-full max-w-full" />
         ) : kind === 'pdf' ? (
           <iframe src={url} title={item.filename} className="h-full w-full rounded bg-white" />
+        ) : office ? (
+          <div className="h-full w-full overflow-hidden rounded bg-white">
+            <OfficeViewer key={url} title={item.filename} load={load} />
+          </div>
         ) : (
           <a
             href={url}

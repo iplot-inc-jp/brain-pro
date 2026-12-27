@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.0",
+    "@vercel/blob": "^2.9.0",
     "zod": "^3.23.8"
   }
 }

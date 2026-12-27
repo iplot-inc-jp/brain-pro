@@ -1,13 +1,17 @@
 'use client';
 
-/** アップロードした資料の表示。PDF・画像・動画・文字はその場で、ほかの形式はダウンロードして開く。 */
+/** アップロードした資料の表示。PDF・PowerPoint・Word・Excel・画像・動画・文字はその場で、ほかの形式はダウンロードして開く。 */
 
+import { useCallback } from 'react';
 import { Download, ExternalLink, FileText } from 'lucide-react';
-import type { MeetingDocument } from '@/lib/meeting-documents';
+import { OfficeViewer } from '@/components/office/office-viewer';
+import type { MeetingDocument, MeetingDocumentFile } from '@/lib/meeting-documents';
+import { loadOffice } from '@/lib/office/load-office';
+import { isOldOffice, officeKind } from '@/lib/office/office-kind';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
-type Preview = 'frame' | 'image' | 'video' | 'none';
+type Preview = 'frame' | 'image' | 'video' | 'office' | 'none';
 
 const EXTENSIONS: Record<string, Preview> = {
   pdf: 'frame',
@@ -25,6 +29,7 @@ const EXTENSIONS: Record<string, Preview> = {
 export function previewKind(filename: string, mimeType: string): Preview {
   const known = EXTENSIONS[filename.split('.').pop()?.toLowerCase() ?? ''];
   if (known) return known;
+  if (officeKind(filename, mimeType)) return 'office';
   if (mimeType === 'application/pdf') return 'frame';
   // svg は中にスクリプトを書けるので、その場では開かない
   if (mimeType.startsWith('image/') && !mimeType.includes('svg')) return 'image';
@@ -54,7 +59,7 @@ export function MeetingFilePane({ doc }: { doc: MeetingDocument }) {
         </span>
         <span className="shrink-0 text-gray-500">{formatSize(file.size)}</span>
         <span className="ml-auto flex gap-1.5">
-          {preview !== 'none' && (
+          {preview !== 'none' && preview !== 'office' && (
             <a href={url} target="_blank" rel="noopener noreferrer" className={LINK}>
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               別の画面で開く
@@ -67,7 +72,9 @@ export function MeetingFilePane({ doc }: { doc: MeetingDocument }) {
         </span>
       </div>
       <div className="min-h-0 flex-1 overflow-auto bg-gray-100">
-        {preview === 'frame' ? (
+        {preview === 'office' ? (
+          <OfficeFilePane file={file} url={url} title={title} />
+        ) : preview === 'frame' ? (
           <iframe src={url} title={`${title}の表示`} className="h-full w-full border-0 bg-white" />
         ) : preview === 'image' ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -77,11 +84,22 @@ export function MeetingFilePane({ doc }: { doc: MeetingDocument }) {
         ) : (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-gray-600">
             <FileText className="h-8 w-8 text-gray-400" aria-hidden="true" />
-            <p>この形式は画面に表示できません。ダウンロードして開いてください。</p>
-            <p className="text-xs">PDFにして入れると、ここで読めます。</p>
+            {isOldOffice(file.filename) ? (
+              <p>古い形式の資料です。新しい形式（.pptx / .docx / .xlsx）で保存し直して入れると、ここで読めます。</p>
+            ) : (
+              <>
+                <p>この形式は画面に表示できません。ダウンロードして開いてください。</p>
+                <p className="text-xs">PDFにして入れると、ここで読めます。</p>
+              </>
+            )}
           </div>
         )}
       </div>
     </div>
   );
+}
+
+function OfficeFilePane({ file, url, title }: { file: MeetingDocumentFile; url: string; title: string }) {
+  const load = useCallback(() => loadOffice(url, officeKind(file.filename, file.mimeType)!), [url, file.filename, file.mimeType]);
+  return <OfficeViewer title={title} load={load} />;
 }
