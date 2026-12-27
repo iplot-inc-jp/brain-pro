@@ -1468,7 +1468,7 @@ export default function ProjectFlowDetailPage() {
         return created;
       } catch (err) {
         console.error('Failed to create information type:', err);
-        notifySaveError('情報種別を追加できませんでした', RETRY);
+        notifySaveError('帳票を追加できませんでした', RETRY);
         return null;
       }
     },
@@ -2488,7 +2488,7 @@ export default function ProjectFlowDetailPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-1.5 text-gray-900">
               AIで生成
-              <HelpTooltip text="Mermaid記法（flowchart / sequenceDiagram）の解析に加え、自然言語の業務説明からもAIがフローを生成できます。自然言語モードでは既存ロール・システム・情報種別を文脈として渡し、ipro-bot連携が有効な会社ではIPLoT頭脳（ASIS/TOBE業務フローの方法論）が適用されます。" />
+              <HelpTooltip text="Mermaid記法（flowchart / sequenceDiagram）の解析に加え、自然言語の業務説明からもAIがフローを生成できます。自然言語モードでは既存ロール・システム・帳票を文脈として渡し、ipro-bot連携が有効な会社ではIPLoT頭脳（ASIS/TOBE業務フローの方法論）が適用されます。" />
             </DialogTitle>
             <DialogDescription className="text-gray-500">
               {mermaidImportMode === 'mermaid'

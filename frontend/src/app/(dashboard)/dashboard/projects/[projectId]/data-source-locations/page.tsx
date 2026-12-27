@@ -28,7 +28,9 @@ import {
   type DataSourceLocationMaster,
   type SubProjectMaster,
 } from '@/lib/masters';
+import { PickField } from '@/components/ui/pick-field';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
+import { textOptions } from '@/lib/pick-options';
 import { ApprovalStatusView } from '@/components/ui/approval-status';
 import { useSyncedDraft } from '@/hooks/use-synced-draft';
 
@@ -123,6 +125,8 @@ export default function DataSourceLocationsPage() {
     sortAccessors,
   );
 
+  const categoryWords = [...CATEGORY_EXAMPLES, ...locations.flatMap((l) => l.category ?? [])];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -163,15 +167,13 @@ export default function DataSourceLocationsPage() {
             </div>
             <div className="w-44 space-y-1">
               <label className="block text-[11px] font-medium text-gray-500">カテゴリ</label>
-              <input
-                list="data-source-category-options"
+              <PickField
+                label="新しい置き場のカテゴリ"
+                options={textOptions(categoryWords)}
                 value={newCategory}
-                onChange={(e) => setNewCategory(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleCreate();
-                }}
-                placeholder="例：共有ドライブ／Chat"
-                className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                onChange={setNewCategory}
+                emptyLabel="（なし）"
+                allowNew
               />
             </div>
             <Button size="sm" onClick={() => void handleCreate()} disabled={creating || !newName.trim()}>
@@ -181,12 +183,6 @@ export default function DataSourceLocationsPage() {
           </CardContent>
         </Card>
       </EditGate>
-
-      <datalist id="data-source-category-options">
-        {CATEGORY_EXAMPLES.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
@@ -224,6 +220,7 @@ export default function DataSourceLocationsPage() {
                         index={i + 1}
                         location={l}
                         subProjects={subProjects}
+                        categoryWords={categoryWords}
                         onChanged={load}
                         onError={setError}
                       />
@@ -254,18 +251,19 @@ function LocationRow({
   index,
   location,
   subProjects,
+  categoryWords,
   onChanged,
   onError,
 }: {
   index: number;
   location: DataSourceLocationMaster;
   subProjects: SubProjectMaster[];
+  categoryWords: string[];
   onChanged: () => Promise<void> | void;
   onError: (msg: string | null) => void;
 }) {
   // 再読込されると最新値に追従する（入力中の欄はそのまま残す）
   const [name, setName] = useSyncedDraft(location.name);
-  const [category, setCategory] = useSyncedDraft(location.category ?? '');
   const [path, setPath] = useSyncedDraft(location.path ?? '');
   const [description, setDescription] = useSyncedDraft(location.description ?? '');
   const [visibility, setVisibility] = useSyncedDraft(location.visibility ?? '');
@@ -375,13 +373,15 @@ function LocationRow({
         />
       </td>
       <td className="px-3 py-2">
-        <input
-          list="data-source-category-options"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          onBlur={(e) => saveText('category', e.target.value, location.category ?? '')}
-          placeholder="共有ドライブ／Chat等"
-          className={cellInput}
+        <PickField
+          label="カテゴリ"
+          options={textOptions(categoryWords)}
+          value={location.category ?? ''}
+          onChange={(v) => saveText('category', v, location.category ?? '')}
+          emptyLabel="（なし）"
+          allowNew
+          disabled={!canEdit}
+          className="border-transparent hover:border-gray-200"
         />
       </td>
       <td className="px-3 py-2">

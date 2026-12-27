@@ -9,6 +9,7 @@ export interface GapReferences {
   tobeFlowId?: string | null;
   tobeNodeId?: string | null;
   issueTreeId?: string | null;
+  subProjectId?: string | null;
 }
 
 /**
@@ -40,6 +41,9 @@ export async function assertGapReferences(
   await assertInProject('BusinessFlow', refs.tobeFlowId, findFlow);
   await assertInProject('IssueTree', refs.issueTreeId, (id) =>
     prisma.issueTree.findUnique({ where: { id }, select }),
+  );
+  await assertInProject('SubProject', refs.subProjectId, (id) =>
+    prisma.subProject.findUnique({ where: { id }, select }),
   );
 
   for (const [flowId, nodeId] of [

@@ -308,22 +308,22 @@ export interface InformationTypeAttachment {
 export const informationTypeApi = {
   async list(projectId: string): Promise<InformationType[]> {
     const res = await fetch(`${API_URL}/api/projects/${projectId}/information-types`, { headers: headers() });
-    if (!res.ok) throw new Error('情報種別の取得に失敗しました');
+    if (!res.ok) throw new Error('帳票の取得に失敗しました');
     return res.json();
   },
   async create(projectId: string, body: { name: string; category?: InformationCategory; description?: string | null; subProjectId?: string | null; order?: number }): Promise<InformationType> {
     const res = await fetch(`${API_URL}/api/projects/${projectId}/information-types`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
-    if (!res.ok) throw new Error(await responseMessage(res, '情報種別の作成に失敗しました'));
+    if (!res.ok) throw new Error(await responseMessage(res, '帳票の作成に失敗しました'));
     return res.json();
   },
-  async update(id: string, patch: { name?: string; category?: InformationCategory; description?: string | null; subProjectId?: string | null; order?: number }): Promise<InformationType> {
+  async update(id: string, patch: { name?: string; category?: InformationCategory; description?: string | null; subProjectId?: string | null; order?: number; tableIds?: string[] }): Promise<InformationType> {
     const res = await fetch(`${API_URL}/api/information-types/${id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(patch) });
-    if (!res.ok) throw new Error(await responseMessage(res, '情報種別の更新に失敗しました'));
+    if (!res.ok) throw new Error(await responseMessage(res, '帳票の更新に失敗しました'));
     return res.json();
   },
   async delete(id: string): Promise<void> {
     const res = await fetch(`${API_URL}/api/information-types/${id}`, { method: 'DELETE', headers: headers() });
-    if (!res.ok) throw new Error(await responseMessage(res, '情報種別の削除に失敗しました'));
+    if (!res.ok) throw new Error(await responseMessage(res, '帳票の削除に失敗しました'));
   },
   async listAttachments(informationTypeId: string): Promise<InformationTypeAttachment[]> {
     const res = await fetch(`${API_URL}/api/information-types/${informationTypeId}/attachments`, { headers: headers() });

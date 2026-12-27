@@ -31,6 +31,8 @@ export interface UpdateInformationTypeInput {
   order?: number;
   // 紐づくサブ領域（共通マスタ基盤。任意）
   subProjectId?: string | null;
+  /** この帳票に結ぶカタログ表（渡すと、無いものは外れる） */
+  tableIds?: string[];
 }
 
 /**
@@ -81,6 +83,7 @@ export class UpdateInformationTypeUseCase {
 
     await assertProjectReferences(this.prisma, informationType.projectId, [
       { subProjectId: input.subProjectId },
+      ...(input.tableIds ?? []).map((tableId) => ({ tableId })),
     ]);
 
     informationType.update({
@@ -91,6 +94,13 @@ export class UpdateInformationTypeUseCase {
       subProjectId: input.subProjectId,
     });
     await this.informationTypeRepository.save(informationType);
+    if (input.tableIds) {
+      const [projectId, informationTypeId] = [informationType.projectId, informationType.id];
+      await this.prisma.$transaction([
+        this.prisma.table.updateMany({ where: { projectId, informationTypeId, id: { notIn: input.tableIds } }, data: { informationTypeId: null } }),
+        this.prisma.table.updateMany({ where: { projectId, id: { in: input.tableIds } }, data: { informationTypeId } }),
+      ]);
+    }
 
     const counts = await this.informationTypeRepository.countAttachmentsByProjectId(
       informationType.projectId,

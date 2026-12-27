@@ -43,8 +43,8 @@ import {
 } from '@/lib/asis-tobe';
 // 領域（SubProject）は ASIS と共通の SubProject マスタから取得する（@/lib/masters に統一）。
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
-import { PickField } from '@/components/ui/pick-field';
-import { flowOptions } from '@/lib/pick-options';
+import { PickField, type PickOption } from '@/components/ui/pick-field';
+import { flowOptions, NAME_SOURCES } from '@/lib/pick-options';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -182,6 +182,11 @@ export default function TobeManagementPage() {
   const [subProjects, setSubProjects] = useState<SubProject[]>([]);
   // 段階設計の「打ち手」セレクト用。あるべき姿・打ち手（TobeVision）を ID→ラベルで参照する。
   const [tobeVisions, setTobeVisions] = useState<TobeVision[]>([]);
+  // 段階設計の「フェーズ」の候補（ロードマップのフェーズ）
+  const [phaseOptions, setPhaseOptions] = useState<PickOption[]>([]);
+  useEffect(() => {
+    NAME_SOURCES.roadmapPhase(projectId).then(setPhaseOptions, () => {});
+  }, [projectId]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -567,8 +572,10 @@ export default function TobeManagementPage() {
                 { key: 'vision', label: 'あるべき姿', kind: 'multiline' },
                 { key: 'countermeasure', label: '打ち手', kind: 'multiline' },
                 { key: 'effect', label: '期待効果', kind: 'multiline' },
-                // 旧フリーテキストの領域メモ（後方互換のため残置）。
-                { key: 'area', label: '領域メモ（自由記述）', kind: 'text' },
+                // 領域を選ぶ前に書いた文。領域の名前と違うものがあるときだけ出す。
+                ...(tobeVisions.some((v) => v.area?.trim() && v.area.trim() !== subProjectName(v.subProjectId))
+                  ? [{ key: 'area' as const, label: '領域メモ（自由記述）', kind: 'text' as const }]
+                  : []),
               ]}
             />
           </section>
@@ -589,7 +596,8 @@ export default function TobeManagementPage() {
               api={tobeRoadmapApi}
               entityLabel="段階設計"
               columns={[
-                { key: 'phase', label: 'フェーズ', kind: 'text' },
+                // ロードマップのフェーズから選ぶ
+                { key: 'phase', label: 'フェーズ', kind: 'select', options: phaseOptions, emptyLabel: '未選択', allowNew: true },
                 // 「あるべき姿・打ち手」テーブルの行を選んで紐づける（データ連携）。
                 {
                   key: 'tobeVisionId',

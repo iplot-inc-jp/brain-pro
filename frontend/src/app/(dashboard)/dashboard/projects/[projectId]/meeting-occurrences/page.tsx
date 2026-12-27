@@ -26,7 +26,7 @@ import { RiskSuggestDialog } from '@/components/risks/risk-suggest-dialog';
 import { toDateTimeLocal } from '@/lib/local-date';
 import { splitLines } from '@/lib/meeting-lines';
 import { cn } from '@/lib/utils';
-import { listMeetings, type Meeting } from '@/lib/stakeholders';
+import { listMeetings, listStakeholders, type Meeting, type Stakeholder } from '@/lib/stakeholders';
 import {
   type MeetingOccurrence,
   type MeetingOccurrenceInput,
@@ -36,6 +36,7 @@ import {
   deleteMeetingOccurrence,
 } from '@/lib/meeting-occurrences';
 import { Field, RecordModal, inputClass, primaryButton, subtleButton, useGuardedClose } from '@/components/records/record-modal';
+import { NamesField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
 import { namedOptions } from '@/lib/pick-options';
 
@@ -94,6 +95,7 @@ export default function MeetingOccurrencesPage() {
   const { canEdit } = useReadOnly();
   const [occurrences, setOccurrences] = useState<MeetingOccurrence[]>([]);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [people, setPeople] = useState<Stakeholder[]>([]);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -125,6 +127,9 @@ export default function MeetingOccurrencesPage() {
     let cancelled = false;
     listMeetings(projectId)
       .then((mt) => { if (!cancelled) setMeetings(mt); })
+      .catch(() => {});
+    listStakeholders(projectId)
+      .then((list) => { if (!cancelled) setPeople(list); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [projectId]);
@@ -231,6 +236,19 @@ export default function MeetingOccurrencesPage() {
 
   const setF = <K extends keyof Draft>(key: K, value: Draft[K]) =>
     setDraft((prev) => ({ ...prev, [key]: value }));
+
+  /** 会議マスタに登録したメンバーの名前 */
+  const membersOf = (meetingId: string) => {
+    const ids = meetingById.get(meetingId)?.stakeholderIds ?? [];
+    return people.filter((s) => ids.includes(s.id)).map((s) => s.name).join('、');
+  };
+  // 出席者を自分で直していなければ、選んだ会議帯のメンバーにする
+  const pickMeeting = (meetingId: string) =>
+    setDraft((prev) => ({
+      ...prev,
+      meetingId,
+      attendees: !prev.attendees.trim() || prev.attendees === membersOf(prev.meetingId) ? membersOf(meetingId) || prev.attendees : prev.attendees,
+    }));
 
   const fmtDate = (iso: string | null): string => {
     if (!iso) return '—';
@@ -455,7 +473,7 @@ export default function MeetingOccurrencesPage() {
                     label="会議帯"
                     options={meetings.map((m) => ({ value: m.id, label: m.name }))}
                     value={draft.meetingId}
-                    onChange={(v) => setF('meetingId', v)}
+                    onChange={pickMeeting}
                     emptyLabel="（単発／例外会議）"
                   />
                 </Field>
@@ -463,13 +481,7 @@ export default function MeetingOccurrencesPage() {
                   <input type="datetime-local" value={draft.heldAt} onChange={(e) => setF('heldAt', e.target.value)} className={inputClass} />
                 </Field>
                 <Field label="出席者">
-                  <textarea
-                    value={draft.attendees}
-                    onChange={(e) => setF('attendees', e.target.value)}
-                    rows={1}
-                    placeholder="例：山田、佐藤、鈴木"
-                    className={`${inputClass} resize-y`}
-                  />
+                  <NamesField projectId={projectId} from="person" label="出席者" value={draft.attendees} onChange={(v) => setF('attendees', v)} />
                 </Field>
                 <Field label="アジェンダ">
                   <textarea value={draft.agenda} onChange={(e) => setF('agenda', e.target.value)} rows={3} className={`${inputClass} resize-y`} />

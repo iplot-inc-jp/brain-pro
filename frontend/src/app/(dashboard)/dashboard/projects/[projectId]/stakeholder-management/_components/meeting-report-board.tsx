@@ -30,6 +30,7 @@ import {
 import { confirmDeleteMeeting } from '@/lib/meeting-documents';
 import { createSaveQueue } from '@/lib/save-queue';
 import { useTableSort } from '@/lib/use-table-sort';
+import { NameField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { namedOptions, stakeholderOptions } from '@/lib/pick-options';
@@ -39,13 +40,14 @@ const MEETING_FIELDS: {
   key: keyof MeetingInput;
   label: string;
   multiline?: boolean;
+  person?: boolean;
 }[] = [
   { key: 'name', label: '会議名' },
   { key: 'purpose', label: '目的・ゴール', multiline: true },
   { key: 'frequency', label: '頻度' },
   { key: 'dayTime', label: '曜日・時刻' },
-  { key: 'decisionMaker', label: '意思決定者' },
-  { key: 'minutesOwner', label: '議事録担当' },
+  { key: 'decisionMaker', label: '意思決定者', person: true },
+  { key: 'minutesOwner', label: '議事録担当', person: true },
   { key: 'note', label: '備考', multiline: true },
 ];
 
@@ -70,14 +72,15 @@ const REPORT_FIELDS: {
   key: keyof ReportCalendarInput;
   label: string;
   multiline?: boolean;
+  person?: boolean;
 }[] = [
   { key: 'reportContent', label: '報告内容（何を）', multiline: true },
   { key: 'frequency', label: '頻度' },
   { key: 'dayTime', label: '曜日・時刻' },
   { key: 'format', label: '形式' },
   { key: 'medium', label: '媒体' },
-  { key: 'drafter', label: '起票担当' },
-  { key: 'approver', label: '承認者' },
+  { key: 'drafter', label: '起票担当', person: true },
+  { key: 'approver', label: '承認者', person: true },
   { key: 'templateRef', label: 'テンプレ・参考', multiline: true },
   { key: 'note', label: '備考', multiline: true },
 ];
@@ -302,10 +305,22 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
     }
   };
 
-  // SELECT 系（報告対象 stakeholderId / 関連会議 meetingId）は即時 PATCH。
+  const commitReportTarget = async (report: ReportCalendar, value: string) => {
+    const person = stakeholders.find((s) => s.id === value || s.name === value);
+    const patch = { stakeholderId: person?.id ?? null, reportTo: person ? null : value || null };
+    setReports((prev) => prev.map((r) => (r.id === report.id ? { ...r, ...patch } : r)));
+    try {
+      await reportCalendarsApi.update(report.id, patch);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '報告行の更新に失敗しました');
+      await reload();
+    }
+  };
+
+  // 関連会議は選んだらすぐ PATCH。
   const commitReportSelect = async (
     report: ReportCalendar,
-    key: 'stakeholderId' | 'meetingId',
+    key: 'meetingId',
     value: string,
   ) => {
     const next = value === '' ? null : value;
@@ -411,7 +426,16 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                       </td>
                       {MEETING_FIELDS.map((f) => (
                         <td key={f.key as string} className="px-1.5 py-1.5 align-middle">
-                          {f.multiline ? (
+                          {f.person ? (
+                            <NameField
+                              projectId={projectId}
+                              from="person"
+                              label={f.label}
+                              value={m[f.key] as string | null}
+                              onChange={(v) => { setField(m.id, f.key, v); void commitField(m.id, f.key, v); }}
+                              className="min-w-[120px] border-transparent bg-transparent hover:border-gray-200"
+                            />
+                          ) : f.multiline ? (
                             <textarea
                               value={(m[f.key] as string | null) ?? ''}
                               onChange={(e) =>
@@ -603,13 +627,14 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                         {i + 1}
                       </td>
 
-                      {/* 報告対象（Stakeholder SELECT + フリーテキスト fallback） */}
+                      {/* 報告対象。登録のある人は id で、ない人は名前で持つ */}
                       <td className="bg-blue-50/40 px-2 py-1.5 align-top">
                         <PickField
                           label="報告対象"
                           options={stakeholderOptions(stakeholders)}
-                          value={r.stakeholderId ?? ''}
-                          onChange={(id) => commitReportSelect(r, 'stakeholderId', id)}
+                          value={r.stakeholderId ?? r.reportTo ?? ''}
+                          onChange={(v) => commitReportTarget(r, v)}
+                          allowNew
                           emptyLabel={
                             hasStakeholders
                               ? 'ステークホルダーを選択'
@@ -617,19 +642,6 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                           }
                           className="min-w-[150px] border-blue-200"
                         />
-                        {!r.stakeholderId && (
-                          <CellInput
-                            value={r.reportTo ?? ''}
-                            onChange={(e) =>
-                              setReportField(r.id, 'reportTo', e.target.value)
-                            }
-                            onBlur={(e) =>
-                              commitReportField(r.id, 'reportTo', e.target.value)
-                            }
-                            placeholder="または自由記述（例：本部長）"
-                            className="mt-1 w-full min-w-[150px] rounded-md border border-transparent bg-transparent px-2 py-1 text-xs text-gray-700 hover:border-gray-200 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
-                          />
-                        )}
                       </td>
 
                       {/* 関連会議（Meeting SELECT） */}
@@ -653,7 +665,16 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                           key={f.key as string}
                           className="px-1.5 py-1.5 align-middle"
                         >
-                          {f.multiline ? (
+                          {f.person ? (
+                            <NameField
+                              projectId={projectId}
+                              from="person"
+                              label={f.label}
+                              value={r[f.key] as string | null}
+                              onChange={(v) => { setReportField(r.id, f.key, v); void commitReportField(r.id, f.key, v); }}
+                              className="min-w-[110px] border-transparent bg-transparent hover:border-gray-200"
+                            />
+                          ) : f.multiline ? (
                             <textarea
                               value={(r[f.key] as string | null) ?? ''}
                               onChange={(e) =>

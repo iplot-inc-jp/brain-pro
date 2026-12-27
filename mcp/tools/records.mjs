@@ -298,6 +298,11 @@ export const RECORD_LINKS = {
     route: 'PUT /kpis/:id/information-types',
     field: 'informationTypeIds',
   },
+  information_type_tables: {
+    label: '帳票に結ぶカタログ表（id=帳票（情報種別）ID, ids=テーブルID）',
+    route: 'PATCH /information-types/:id',
+    field: 'tableIds',
+  },
   flow_edge_api_endpoints: {
     label: '矢印が使うAPI（id=エッジID, ids=APIのID。record_list の api_endpoint で取得）',
     route: 'PUT /flow-edges/:id/api-links',

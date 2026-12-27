@@ -172,7 +172,7 @@ export function registerTools(server, call) {
     'GAP を作成する。ASIS/TOBE フロー・ノード・打ち手ツリー（issueTreeId）へのトレーサビリティ付き。',
     {
       projectId: z.string().describe('プロジェクトID'),
-      businessArea: z.string().describe('業務領域'),
+      businessArea: z.string().describe('何の GAP か（業務や項目の名前）。領域は subProjectId で選ぶ'),
       asisDescription: z.string().optional().describe('ASIS（現状）の説明'),
       tobeDescription: z.string().optional().describe('TOBE（あるべき姿）の説明'),
       gapDescription: z.string().optional().describe('GAP（差分＝本当の課題）の説明'),
@@ -185,6 +185,7 @@ export function registerTools(server, call) {
       tobeFlowId: z.string().optional().describe('TOBEフローID'),
       tobeNodeId: z.string().optional().describe('TOBEノードID'),
       issueTreeId: z.string().optional().describe('この GAP を改善する打ち手ツリー（SOLUTION型）のID'),
+      subProjectId: z.string().optional().describe('領域のID'),
     },
     wrap(({ projectId, ...body }) => call('POST', `/projects/${projectId}/gap-items`, { body })),
   );
@@ -196,7 +197,7 @@ export function registerTools(server, call) {
       '送った項目だけが変わる（ノードだけ送ってもフローの紐付けは残る。フローを別のものに変えると、前のフローのノードは外れる）。',
     {
       id: z.string().describe('GAP ID'),
-      businessArea: z.string().optional().describe('業務領域'),
+      businessArea: z.string().optional().describe('何の GAP か（業務や項目の名前）'),
       phaseId: z.string().nullable().optional().describe('フェーズID（null で解除）'),
       asisDescription: z.string().nullable().optional().describe('ASIS（現状）の説明'),
       tobeDescription: z.string().nullable().optional().describe('TOBE（あるべき姿）の説明'),
@@ -210,6 +211,7 @@ export function registerTools(server, call) {
       tobeFlowId: z.string().nullable().optional().describe('TOBEフローID（null で解除）'),
       tobeNodeId: z.string().nullable().optional().describe('TOBEノードID（null で解除）'),
       issueTreeId: z.string().nullable().optional().describe('打ち手ツリーID（null で解除）'),
+      subProjectId: z.string().nullable().optional().describe('領域のID（null で外す）'),
     },
     wrap(({ id, ...body }) => call('PUT', `/gap-items/${id}`, { body })),
   );

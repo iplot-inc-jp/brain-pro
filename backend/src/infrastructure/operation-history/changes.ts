@@ -13,6 +13,8 @@ export interface RowChange {
   before: Record<string, unknown> | null;
   /** 後の値。行が消えた操作では null、値を変えた操作では変わった項目だけ */
   after: Record<string, unknown> | null;
+  /** 本人が直した行ではなく、マスタの名前を変えたのに合わせて変わった行 */
+  followed?: true;
 }
 
 export type Direction = 'undo' | 'redo';
@@ -98,11 +100,11 @@ export function mergeChanges(earlier: RowChange[], later: RowChange[]): RowChang
 }
 
 function mergeOne(prev: RowChange, next: RowChange): RowChange {
-  const { model, id } = prev;
-  if (prev.before === null) return { model, id, before: null, after: next.after && { ...prev.after, ...next.after } };
-  if (next.after === null) return { model, id, before: { ...next.before, ...prev.before }, after: null };
-  if (prev.after === null) return { model, id, before: prev.before, after: next.after };
-  return { model, id, before: { ...next.before, ...prev.before }, after: { ...prev.after, ...next.after } };
+  const row = { model: prev.model, id: prev.id, ...(prev.followed && next.followed ? { followed: true as const } : {}) };
+  if (prev.before === null) return { ...row, before: null, after: next.after && { ...prev.after, ...next.after } };
+  if (next.after === null) return { ...row, before: { ...next.before, ...prev.before }, after: null };
+  if (prev.after === null) return { ...row, before: prev.before, after: next.after };
+  return { ...row, before: { ...next.before, ...prev.before }, after: { ...prev.after, ...next.after } };
 }
 
 function withoutUnchanged(change: RowChange): RowChange[] {
@@ -117,7 +119,8 @@ function withoutUnchanged(change: RowChange): RowChange[] {
 const TYPED_MIN = 6;
 
 /** 同じ欄の文章を、少し書いては自動保存している途中か。1文字ごとの操作に分けないため */
-export function isTyping(earlier: RowChange[], later: RowChange[]): boolean {
+export function isTyping(before: RowChange[], now: RowChange[]): boolean {
+  const [earlier, later] = [before, now].map((changes) => changes.filter((change) => !change.followed));
   if (earlier.length !== 1 || later.length !== 1) return false;
   const [a, b] = [earlier[0], later[0]];
   if (a.model !== b.model || a.id !== b.id || !a.after || !b.after || !a.before || !b.before) return false;

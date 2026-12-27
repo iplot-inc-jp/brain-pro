@@ -19,7 +19,7 @@ vi.mock('@/lib/masters', async (importOriginal) => ({
 }));
 vi.mock('@/lib/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api')>()),
-  tablesApi: { list: async () => [] },
+  tablesApi: { list: async () => [{ id: 't1', name: 'orders', displayName: '受注', informationTypeId: 'i1' }, { id: 't2', name: 'order_lines', displayName: '受注明細', informationTypeId: null }] },
 }));
 
 const row = {
@@ -64,12 +64,21 @@ describe('帳票一覧（input/output）', () => {
     expect(await screen.findByDisplayValue('入力の途中')).toBe(description);
   });
 
+  it('カタログ表を、ここで結べる', async () => {
+    api.update.mockResolvedValue({});
+    expect(screen.getByRole('button', { name: '受注を外す' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '「受注書」のカタログ表を選ぶ' }));
+    fireEvent.click(await screen.findByRole('option', { name: /受注明細/ }));
+    fireEvent.click(screen.getByRole('button', { name: '決定（2件）' }));
+    await waitFor(() => expect(api.update).toHaveBeenCalledWith('i1', { tableIds: ['t1', 't2'] }));
+  });
+
   it('分類を保存できなければ、理由を出して元の分類に戻す', async () => {
-    api.update.mockRejectedValue(new Error('情報種別の更新に失敗しました'));
+    api.update.mockRejectedValue(new Error('帳票の更新に失敗しました'));
     // 先頭は追加フォームの分類
     const category = screen.getAllByTitle('分類')[1] as HTMLSelectElement;
     fireEvent.change(category, { target: { value: 'OBJECT' } });
-    expect(await screen.findByText('情報種別の更新に失敗しました')).toBeTruthy();
+    expect(await screen.findByText('帳票の更新に失敗しました')).toBeTruthy();
     expect(category.value).toBe('DOCUMENT');
   });
 });

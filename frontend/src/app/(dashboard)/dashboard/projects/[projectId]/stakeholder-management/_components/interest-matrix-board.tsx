@@ -4,6 +4,7 @@ import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
+import { NamesField } from '@/components/ui/name-field';
 import { Loader2, Trash2, Plus, Grid3x3 } from 'lucide-react';
 import {
   type InterestMatrixRow,
@@ -17,10 +18,12 @@ const INTEREST_FIELDS: {
   label: string;
   multiline?: boolean;
   highlight?: boolean;
+  /** マスタから選ぶ欄 */
+  from?: 'meeting';
 }[] = [
   { key: 'phase', label: 'フェーズ' },
   { key: 'duration', label: '期間目安' },
-  { key: 'mainMeetings', label: '主要ミーティング体', multiline: true },
+  { key: 'mainMeetings', label: '主要ミーティング体', from: 'meeting' },
   { key: 'fieldStaff', label: '現場（実務担当）', multiline: true, highlight: true },
   { key: 'clientPm', label: '先方プロマネ', multiline: true, highlight: true },
   { key: 'executive', label: '役員（経営層）', multiline: true, highlight: true },
@@ -176,7 +179,16 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
                           f.highlight ? 'bg-blue-50/40' : ''
                         }`}
                       >
-                        {f.multiline ? (
+                        {f.from ? (
+                          <NamesField
+                            projectId={projectId}
+                            from={f.from}
+                            label={f.label}
+                            value={r[f.key] as string | null}
+                            onChange={(v) => { setField(r.id, f.key, v); void commitField(r.id, f.key, v); }}
+                            className="min-w-[130px] border-transparent bg-transparent hover:border-gray-200"
+                          />
+                        ) : f.multiline ? (
                           <textarea
                             value={(r[f.key] as string | null) ?? ''}
                             onChange={(e) =>

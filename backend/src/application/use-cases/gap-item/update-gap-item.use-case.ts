@@ -36,6 +36,7 @@ export interface UpdateGapItemInput {
   tobeFlowId?: string | null;
   tobeNodeId?: string | null;
   issueTreeId?: string | null;
+  subProjectId?: string | null;
 }
 
 /**
@@ -102,6 +103,7 @@ export class UpdateGapItemUseCase {
       tobeFlowId: tobe?.flowId,
       tobeNodeId: tobe?.nodeId,
       issueTreeId: input.issueTreeId,
+      subProjectId: input.subProjectId,
     });
 
     // 4. ドメインロジック適用
@@ -138,6 +140,9 @@ export class UpdateGapItemUseCase {
     if (tobe) gapItem.linkTobe(tobe.flowId, tobe.nodeId);
     if (input.issueTreeId !== undefined) {
       gapItem.linkIssueTree(input.issueTreeId);
+    }
+    if (input.subProjectId !== undefined) {
+      gapItem.changeSubProject(input.subProjectId);
     }
 
     // 5. 永続化

@@ -50,7 +50,7 @@ export function DataFlowTable({
             <th className="px-3 py-2">宛先</th>
             <th className="px-3 py-2 w-20">方向</th>
             <th className="px-3 py-2">関連処理</th>
-            <th className="px-3 py-2 w-28">情報種別</th>
+            <th className="px-3 py-2 w-28">帳票</th>
           </tr>
         </thead>
         <tbody>

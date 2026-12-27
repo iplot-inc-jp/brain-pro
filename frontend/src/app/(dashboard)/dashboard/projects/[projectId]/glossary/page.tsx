@@ -24,8 +24,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { EditGate } from '@/components/edit-gate';
 import { useReadOnly } from '@/components/read-only-context';
+import { NameField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
-import { textOptions } from '@/lib/pick-options';
+import { NAME_SOURCES, textOptions } from '@/lib/pick-options';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { useTableSort } from '@/lib/use-table-sort';
 import {
@@ -53,6 +54,12 @@ const SOURCE_OF_TRUTH_EXAMPLES = [
   '仕入先',
   '計算値（保持しない）',
 ];
+
+/** 「正」の候補。システムのマスタを先に、よく使う言葉を後に並べる */
+const sourceOptions = (projectId: string) => async () => {
+  const systems = await NAME_SOURCES.system(projectId);
+  return [...systems, ...textOptions(SOURCE_OF_TRUTH_EXAMPLES.filter((word) => !systems.some((s) => s.value === word)))];
+};
 
 export default function GlossaryPage() {
   const params = useParams();
@@ -274,15 +281,14 @@ export default function GlossaryPage() {
             </div>
             <div className="w-56 space-y-1">
               <label className="block text-[11px] font-medium text-gray-500">正（どこを信じるか）</label>
-              <input
-                list="glossary-sot-options"
+              <PickField
+                label="新しい用語の正"
+                options={sourceOptions(projectId)}
                 value={newSourceOfTruth}
-                onChange={(e) => setNewSourceOfTruth(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleCreate();
-                }}
+                onChange={setNewSourceOfTruth}
+                emptyLabel="（未設定）"
                 placeholder="例：基幹システム"
-                className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                allowNew
               />
             </div>
             <Button size="sm" onClick={() => void handleCreate()} disabled={creating || !newName.trim()}>
@@ -296,12 +302,6 @@ export default function GlossaryPage() {
           </CardContent>
         </Card>
       </EditGate>
-
-      <datalist id="glossary-sot-options">
-        {SOURCE_OF_TRUTH_EXAMPLES.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
@@ -423,6 +423,7 @@ export default function GlossaryPage() {
                         return (
                           <TermRow
                             key={term.id}
+                            projectId={projectId}
                             term={term}
                             status={status}
                             isOpen={isOpen}
@@ -450,6 +451,7 @@ export default function GlossaryPage() {
 
 /** 用語1行（インライン編集 + 用語対応の展開）。 */
 function TermRow({
+  projectId,
   term,
   status,
   isOpen,
@@ -461,6 +463,7 @@ function TermRow({
   onReload,
   onError,
 }: {
+  projectId: string;
   term: GlossaryTermMaster;
   status: GlossaryTermStatus;
   isOpen: boolean;
@@ -525,16 +528,15 @@ function TermRow({
           />
         </td>
         <td className="px-2 py-2">
-          <input
-            list="glossary-sot-options"
-            defaultValue={term.sourceOfTruth ?? ''}
+          <PickField
+            label="正"
+            options={sourceOptions(projectId)}
+            value={term.sourceOfTruth ?? ''}
+            onChange={(v) => void onPatch(term.id, { sourceOfTruth: v || null })}
+            emptyLabel="（未設定）"
+            allowNew
             disabled={!canEdit}
-            onBlur={(e) => {
-              const v = e.target.value.trim();
-              if (v !== (term.sourceOfTruth ?? '')) void onPatch(term.id, { sourceOfTruth: v || null });
-            }}
-            placeholder="例：倉庫管理システム"
-            className={inputCls}
+            className="border-transparent hover:border-gray-200"
           />
           <input
             defaultValue={term.sourceOfTruthNote ?? ''}
@@ -602,6 +604,7 @@ function TermRow({
           <td />
           <td colSpan={8} className="px-2 pb-4 pt-1">
             <MappingEditor
+              projectId={projectId}
               term={term}
               canEdit={canEdit}
               onReload={onReload}
@@ -632,11 +635,13 @@ function TermRow({
 
 /** 用語対応（名前の対応）の編集領域。 */
 function MappingEditor({
+  projectId,
   term,
   canEdit,
   onReload,
   onError,
 }: {
+  projectId: string;
   term: GlossaryTermMaster;
   canEdit: boolean;
   onReload: () => Promise<void>;
@@ -743,15 +748,14 @@ function MappingEditor({
                     </select>
                   </td>
                   <td className="px-1 py-1">
-                    <CellInput
-                      defaultValue={m.systemName ?? ''}
+                    <NameField
+                      projectId={projectId}
+                      from="system"
+                      label="システム"
+                      value={m.systemName}
+                      onChange={(v) => void patchMapping(m.id, { systemName: v || null })}
                       disabled={!canEdit}
-                      onBlur={(e) => {
-                        const v = e.target.value.trim();
-                        if (v !== (m.systemName ?? '')) void patchMapping(m.id, { systemName: v || null });
-                      }}
-                      placeholder="例：基幹DB / WMS電文"
-                      className={`${cellCls} text-xs`}
+                      className="border-transparent text-xs hover:border-gray-200"
                     />
                   </td>
                   <td className="px-1 py-1">

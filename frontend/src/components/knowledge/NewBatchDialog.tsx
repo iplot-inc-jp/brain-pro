@@ -452,7 +452,7 @@ export function NewBatchDialog({
             <TabsContent value="materials" className="space-y-3 pt-2">
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 取り込む資料を追加・選択します（プロジェクト共通）。
-                <HelpTooltip text="上のエリアにドロップ／クリックで新規アップロードできます（ZIP は自動展開）。アップロードしたファイルや、このプロジェクトの他の場所（背景・目的の関連資料、タスク添付、業務フロー添付、情報種別の具体データ など）にある資料が下の一覧に出るので、取り込むものにチェックを入れてください。" />
+                <HelpTooltip text="上のエリアにドロップ／クリックで新規アップロードできます（ZIP は自動展開）。アップロードしたファイルや、このプロジェクトの他の場所（背景・目的の関連資料、タスク添付、業務フロー添付、帳票の具体データ など）にある資料が下の一覧に出るので、取り込むものにチェックを入れてください。" />
               </p>
 
               <FileDropZone

@@ -2,10 +2,14 @@
 
 import { createElement } from 'react';
 import type { PickOption } from '@/components/ui/pick-field';
+import { productsApi, suppliersApi } from './catalog-masters';
 import { INFORMATION_CATEGORY_LABELS, type InformationCategory } from './dfd';
+import { systemApi } from './masters';
 import type { MeetingOccurrence } from './meeting-occurrences';
 import { shortDate } from './record-fields';
+import { phaseStorageKey, roadmapPhaseApi } from './roadmap-phases';
 import { screenApi } from './screens';
+import { listMeetings, listStakeholders } from './stakeholders';
 import { issueNodeKindOptionLabel, type IssueNodeRef } from './tasks';
 
 /** 言葉そのものが値になる候補。重なりと空は除き、今の値が一覧になければ先頭に足す（登録を消しても見えるように）。 */
@@ -108,3 +112,23 @@ export const flowOptions = (flows: readonly { id: string; name: string; parentId
     [...flows].sort((a, b) => Number(a.kind === 'TOBE') - Number(b.kind === 'TOBE')),
     (f) => f.kind,
   );
+
+/** 「、」や改行で並べた名前を分ける。かっこの中の「、」では分けない。 */
+export const splitNames = (text: string | null | undefined): string[] =>
+  Array.from(new Set((text ?? '').split(/[、\n](?![^(（]*[)）])/).map((name) => name.trim()).filter(Boolean)));
+
+/** 名前そのものを値にする候補。同じ名前は1つにする。 */
+const named = (items: readonly { name: string; sub?: string | null }[]): PickOption[] =>
+  Array.from(new Map(items.filter((i) => i.name).map((i) => [i.name, { value: i.name, label: i.name, sub: i.sub || null }])).values());
+
+/** 名前で持つ欄が、どのマスタから選ぶか。 */
+export const NAME_SOURCES = {
+  person: async (projectId: string) =>
+    named((await listStakeholders(projectId)).map((s) => ({ name: s.name, sub: joined(s.affiliation, s.role) }))),
+  meeting: async (projectId: string) => named((await listMeetings(projectId)).map((m) => ({ name: m.name, sub: m.purpose }))),
+  system: async (projectId: string) => systemOptions(await systemApi.list(projectId)).map((o) => ({ ...o, value: o.label })),
+  supplier: async (projectId: string) => named(await suppliersApi.list(projectId)),
+  product: async (projectId: string) => named((await productsApi.list(projectId)).map((p) => ({ name: p.name, sub: p.supplierName }))),
+  roadmapPhase: async (projectId: string) =>
+    (await roadmapPhaseApi.list(projectId)).map((p) => ({ value: phaseStorageKey(p), label: p.name })),
+} satisfies Record<string, (projectId: string) => Promise<PickOption[]>>;

@@ -97,4 +97,9 @@ export class CreateGapItemRequestDto {
   @IsOptional()
   @IsUUID()
   issueTreeId?: string;
+
+  @ApiPropertyOptional({ example: 'uuid-subproject-xxxx', description: '領域のID' })
+  @IsOptional()
+  @IsUUID()
+  subProjectId?: string;
 }

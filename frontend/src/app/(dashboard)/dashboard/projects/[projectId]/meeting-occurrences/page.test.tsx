@@ -1,12 +1,16 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
+import { pick } from '@/components/ui/pick-field.fixture';
 import MeetingOccurrencesPage from './page';
 
 const { nav } = vi.hoisted(() => ({ nav: { query: '' } }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }), useSearchParams: () => new URLSearchParams(nav.query) }));
 vi.mock('@/components/google/GoogleShareGuide', () => ({ GoogleShareGuide: () => null }));
-vi.mock('@/lib/stakeholders', () => ({ listMeetings: async () => [] }));
+vi.mock('@/lib/stakeholders', () => ({
+  listMeetings: async () => [{ id: 'k1', name: '定例', stakeholderIds: ['s2', 's1'] }, { id: 'k2', name: '分科会', stakeholderIds: ['s1'] }],
+  listStakeholders: async () => [{ id: 's1', name: '佐藤' }, { id: 's2', name: '田中' }],
+}));
 vi.mock('@/lib/meeting-occurrences', () => ({
   updateMeetingOccurrence: vi.fn(async () => ({})),
   listMeetingOccurrences: async () => [
@@ -95,6 +99,36 @@ describe('実会議から決定の記録・タスクを作る', () => {
     fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     ask.mockRestore();
+  });
+});
+
+describe('出席者', () => {
+  const chips = () => screen.queryAllByRole('button', { name: /を外す$/ }).map((b) => b.getAttribute('aria-label')?.replace('を外す', ''));
+  const openNew = async () => {
+    render(
+      <ReadOnlyProvider value={{ canEdit: true, level: 'EDIT', loading: false }}>
+        <MeetingOccurrencesPage />
+      </ReadOnlyProvider>,
+    );
+    await screen.findByText('第3回 定例会');
+    fireEvent.click(screen.getAllByRole('button', { name: '実会議を追加' })[0]);
+  };
+
+  it('会議帯を選ぶと、その会議のメンバーが入る。別の会議帯に変えると入れ替わる', async () => {
+    await openNew();
+    await pick('会議帯', '定例');
+    await waitFor(() => expect(chips()).toEqual(['佐藤', '田中']));
+    await pick('会議帯', '分科会');
+    await waitFor(() => expect(chips()).toEqual(['佐藤']));
+  });
+
+  it('自分で直した出席者は、会議帯を変えても残す', async () => {
+    await openNew();
+    await pick('会議帯', '定例');
+    await waitFor(() => expect(chips()).toEqual(['佐藤', '田中']));
+    fireEvent.click(screen.getByRole('button', { name: '佐藤を外す' }));
+    await pick('会議帯', '分科会');
+    expect(chips()).toEqual(['田中']);
   });
 });
 

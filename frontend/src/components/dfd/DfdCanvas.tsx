@@ -1765,7 +1765,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
               </div>
             </div>
             <div>
-              <label className="block text-[10px] text-gray-400 mb-0.5">情報種別</label>
+              <label className="block text-[10px] text-gray-400 mb-0.5">帳票（input/output）</label>
               {/* 共通の InformationTypePicker（選択＋その場で新規追加）。 */}
               <InformationTypePicker
                 projectId={projectId}

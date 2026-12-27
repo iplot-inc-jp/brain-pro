@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { PageHeader } from '@/components/ui/page-header';
+import { NameField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
 import { gapOptions, issueNodeOptions } from '@/lib/pick-options';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
@@ -611,13 +612,12 @@ export default function TaskDetailPage() {
               </div>
 
               <DetailField label="担当">
-                <Input
-                  placeholder="例：山田"
+                <NameField
+                  projectId={projectId}
+                  from="person"
+                  label="担当"
                   value={edit.assigneeName}
-                  onChange={(e) =>
-                    setEdit({ ...edit, assigneeName: e.target.value })
-                  }
-                  className="bg-white border-gray-300"
+                  onChange={(assigneeName) => setEdit({ ...edit, assigneeName })}
                 />
               </DetailField>
 

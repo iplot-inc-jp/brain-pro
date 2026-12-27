@@ -104,7 +104,7 @@ export function InformationTypeRegistry({ projectId, onInformationTypesChange }:
     <div className="rounded-lg border border-gray-200 bg-white">
       <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5">
         <FileText className="h-4 w-4 text-emerald-600" />
-        <h3 className="text-sm font-semibold text-gray-800">情報種別</h3>
+        <h3 className="text-sm font-semibold text-gray-800">帳票（input/output）</h3>
         <span className="text-xs text-gray-400">
           データフローが参照する情報・物体・帳票の種別と具体帳票ファイル
         </span>
@@ -131,7 +131,7 @@ export function InformationTypeRegistry({ projectId, onInformationTypesChange }:
             onKeyDown={(e) => {
               if (e.key === 'Enter') void handleCreate();
             }}
-            placeholder="情報種別名（例：受注書）"
+            placeholder="帳票の名前（例：受注書）"
             className="flex-1 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
           />
           <Button size="sm" onClick={() => void handleCreate()} disabled={creating || !newName.trim()}>
@@ -152,7 +152,7 @@ export function InformationTypeRegistry({ projectId, onInformationTypesChange }:
           </div>
         ) : informationTypes.length === 0 ? (
           <p className="py-4 text-center text-sm text-gray-400">
-            情報種別がありません。上のフォームから追加してください。
+            帳票がありません。上のフォームから追加してください。
           </p>
         ) : (
           <ul className="divide-y divide-gray-100 rounded border border-gray-100">
@@ -241,7 +241,7 @@ function InformationTypeRow({
   }, [name, category, informationType.id, informationType.name, informationType.category, onChanged]);
 
   const handleDelete = useCallback(async () => {
-    if (!confirm(`情報種別「${informationType.name}」を削除しますか？（具体帳票も削除されます）`)) return;
+    if (!confirm(`帳票「${informationType.name}」を削除しますか？（入れてあるファイルも削除されます）`)) return;
     setBusy(true);
     setRowError(null);
     try {

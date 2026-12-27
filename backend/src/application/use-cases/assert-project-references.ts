@@ -12,6 +12,7 @@ export interface ProjectReferences {
   supplierId?: string | null;
   flowId?: string | null;
   flowNodeId?: string | null;
+  tableId?: string | null;
 }
 
 type IdQuery = {
@@ -35,6 +36,7 @@ const TARGETS: Array<{
     find: (p, q) => p.informationType.findMany(q),
   },
   { key: 'supplierId', entity: 'Supplier', find: (p, q) => p.supplier.findMany(q) },
+  { key: 'tableId', entity: 'Table', find: (p, q) => p.table.findMany(q) },
   { key: 'flowId', entity: 'BusinessFlow', find: (p, q) => p.businessFlow.findMany(q) },
   {
     key: 'flowNodeId',

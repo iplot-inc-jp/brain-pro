@@ -7,6 +7,7 @@ import {
   ErrorNote, Field, RecordModal, SharedFields, inputClass, primaryButton, subtleButton, type SharedDraft,
 } from '@/components/records/record-modal';
 import { useReadOnly } from '@/components/read-only-context';
+import { NamesField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
 import {
   DECISION_STATUSES, DECISION_STATUS_META, decisionApi, decisionChain,
@@ -273,7 +274,7 @@ export function DecisionForm({
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="決めた日"><input type="date" value={draft.decidedAt} onChange={(e) => set('decidedAt', e.target.value)} className={inputClass} /></Field>
-        <Field label="決めた人"><input value={draft.decidedBy} onChange={(e) => set('decidedBy', e.target.value)} placeholder="例：山田" className={inputClass} /></Field>
+        <Field label="決めた人"><NamesField projectId={projectId} from="person" label="決めた人" value={draft.decidedBy} onChange={(v) => set('decidedBy', v)} /></Field>
         <Field label="状態">
           <select value={draft.status} onChange={(e) => set('status', e.target.value as DecisionStatus)} disabled={!!decision?.supersededBy.length} className={inputClass}>
             {DECISION_STATUSES.map((s) => <option key={s} value={s}>{DECISION_STATUS_META[s].label}</option>)}

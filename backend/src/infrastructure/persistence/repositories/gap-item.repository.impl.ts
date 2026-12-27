@@ -27,6 +27,7 @@ function toColumns(gapItem: GapItem) {
     tobeFlowId: gapItem.tobeFlowId,
     tobeNodeId: gapItem.tobeNodeId,
     issueTreeId: gapItem.issueTreeId,
+    subProjectId: gapItem.subProjectId,
   };
 }
 
@@ -57,6 +58,7 @@ export class GapItemRepositoryImpl implements IGapItemRepository {
     tobeFlowId: string | null;
     tobeNodeId: string | null;
     issueTreeId: string | null;
+    subProjectId: string | null;
     createdAt: Date;
     updatedAt: Date;
   }): GapItem {
@@ -78,6 +80,7 @@ export class GapItemRepositoryImpl implements IGapItemRepository {
       tobeFlowId: data.tobeFlowId,
       tobeNodeId: data.tobeNodeId,
       issueTreeId: data.issueTreeId,
+      subProjectId: data.subProjectId,
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
     });

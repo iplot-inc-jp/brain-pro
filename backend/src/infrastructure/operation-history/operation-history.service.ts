@@ -7,6 +7,7 @@ import { diffSnapshots, isTyping, mergeChanges, planRestore, type Direction, typ
 import { chooseGoTo, chooseRedo, chooseUndo, scopeOf, visibleOn, type HistoryTarget } from './choose';
 import { describeChanges } from './describe';
 import { isDiagram, isPartial } from './diagrams';
+import { followNames } from './names';
 import { combine, readArea, readCurrent, readDependents, readDiagram, readSame, type Reading } from './read';
 import type { HistoryRoute } from './routes';
 import { modelFields, referencesOf, table, type Db } from './schema';
@@ -141,7 +142,8 @@ export class OperationHistoryService {
       const continues =
         last && !last.undoneAt && last.userId === actor.id && last.viaApi === actor.viaApi &&
         (gap < SAME_ACTION_MS || (gap < TYPING_MS && isTyping(earlier, changes)));
-      const all = continues ? mergeChanges(earlier, changes) : changes;
+      const made = mergeChanges(changes, await followNames(db, place.projectId, changes));
+      const all = continues ? mergeChanges(earlier, made) : made;
       if (continues && all.length === 0) {
         await db.operationRecord.delete({ where: { id: last.id } });
         return false;
@@ -152,7 +154,7 @@ export class OperationHistoryService {
         return false;
       }
       const data = {
-        scope: scopeOf(place.kind, all),
+        scope: scopeOf(place.kind, all.filter((change) => !change.followed)),
         label: describeChanges(all, names),
         changes: all as unknown as Prisma.InputJsonValue,
         touches: continues ? Array.from(new Set([...last.touches, ...touches])) : touches,

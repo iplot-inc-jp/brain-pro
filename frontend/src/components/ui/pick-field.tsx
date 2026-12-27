@@ -89,7 +89,7 @@ export function PickerShell({
 }
 
 function PickModal({
-  open, onOpenChange, label, options, selected, onPick, emptyLabel, allowNew, many, footer,
+  open, onOpenChange, label, options, selected, onPick, emptyLabel, allowNew, many, spaced, footer,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -100,12 +100,13 @@ function PickModal({
   emptyLabel?: string | null;
   allowNew?: boolean;
   many?: boolean;
+  spaced?: boolean;
   footer?: ReactNode;
 }) {
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const found = useMemo(() => matchOptions(options ?? [], query), [options, query]);
-  const typed = many ? query.split(/[、,，\s]+/).filter(Boolean) : [query.trim()].filter(Boolean);
+  const typed = many ? query.split(spaced ? /[、,，]+/ : /[、,，\s]+/).map((t) => t.trim()).filter(Boolean) : [query.trim()].filter(Boolean);
   const fresh = allowNew ? typed.filter((t) => !selected.includes(t) && !options?.some((o) => o.value === t)) : [];
   const rows: { key: string; values: string[]; disabled?: boolean; on?: boolean; node: ReactNode; depth?: number }[] = [
     ...(emptyLabel && !query.trim()
@@ -277,13 +278,15 @@ export function PickField({
 
 /** いくつも選ぶ欄。選んだものは札で並ぶ。 */
 export function PickManyField({
-  label, options: source, values, onChange, allowNew, renderChip, dense, disabled, className,
+  label, options: source, values, onChange, allowNew, spaced, renderChip, dense, disabled, className,
 }: {
   label: string;
   options: PickOptions;
   values: string[];
   onChange: (values: string[]) => void;
   allowNew?: boolean;
+  /** 書いて足すとき、空白では分けない（人の名前など） */
+  spaced?: boolean;
   /** 札の中身。押せる札にしたいときなどに渡す。なければ名前 */
   renderChip?: (value: string) => ReactNode;
   /** 表のマスに置くとき。選ぶボタンを右上の印だけにして、行を高くしない */
@@ -333,6 +336,7 @@ export function PickManyField({
           ]}
           selected={draft}
           allowNew={allowNew}
+          spaced={spaced}
           onPick={(picked) => setDraft(picked.every((v) => draft.includes(v)) ? draft.filter((v) => !picked.includes(v)) : [...draft, ...picked.filter((v) => !draft.includes(v))])}
           footer={
             <>

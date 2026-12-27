@@ -61,6 +61,9 @@ export class GapItemResponseDto {
   @ApiProperty({ example: 'uuid-issuetree-xxxx', nullable: true })
   issueTreeId: string | null;
 
+  @ApiProperty({ example: 'uuid-subproject-xxxx', nullable: true })
+  subProjectId: string | null;
+
   @ApiProperty({ example: '2026-06-06T00:00:00.000Z' })
   createdAt: Date;
 

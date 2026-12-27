@@ -19,6 +19,7 @@ const prisma = {
   }),
   issueTree: table({ t1: { projectId: 'p1' }, tx: { projectId: 'p2' } }),
   projectPhase: table({ ph1: { projectId: 'p1' }, phx: { projectId: 'p2' } }),
+  subProject: table({ s1: { projectId: 'p1' }, sx: { projectId: 'p2' } }),
 } as any;
 
 function make(existing: GapItem[] = []) {
@@ -65,12 +66,21 @@ describe('GAP の紐付け', () => {
     expect(await update.execute({ ...who, asisFlowId: 'f1' })).toMatchObject({ asisNodeId: 'n1' });
   });
 
+  it('領域を選べて、外せる', async () => {
+    const { create, update } = make([gap()]);
+    expect(await create.execute({ userId: 'u1', projectId: 'p1', businessArea: 'x', subProjectId: 's1' })).toMatchObject({ subProjectId: 's1' });
+    expect(await update.execute({ ...who, subProjectId: 's1' })).toMatchObject({ subProjectId: 's1' });
+    expect(await update.execute({ ...who, priority: 'LOW' })).toMatchObject({ subProjectId: 's1' });
+    expect(await update.execute({ ...who, subProjectId: null })).toMatchObject({ subProjectId: null });
+  });
+
   it.each([
     { asisFlowId: 'fx' },
     { tobeFlowId: 'missing' },
     { asisNodeId: 'nx' },
     { issueTreeId: 'tx' },
     { phaseId: 'phx' },
+    { subProjectId: 'sx' },
     { asisFlowId: 'f1', asisNodeId: 'n2' },
   ])('別プロジェクト・存在しない・フローと合わない ID は保存しない: %o', async (refs) => {
     const { update, create, repo } = make([gap()]);

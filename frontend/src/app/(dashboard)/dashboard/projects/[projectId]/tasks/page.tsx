@@ -30,6 +30,7 @@ import {
 import { TaskViewNav } from '@/components/tasks/TaskViewNav';
 import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { PageHeader } from '@/components/ui/page-header';
+import { NameField } from '@/components/ui/name-field';
 import { PickField, PickManyField } from '@/components/ui/pick-field';
 import { issueNodeOptions, roleOptions, textOptions } from '@/lib/pick-options';
 import { UserAvatar } from '@/components/ui/user-avatar';
@@ -1396,13 +1397,12 @@ export default function TasksPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <Field label="担当（氏名）">
-                <Input
-                  placeholder="例：山田"
+                <NameField
+                  projectId={projectId}
+                  from="person"
+                  label="担当（氏名）"
                   value={form.assigneeName}
-                  onChange={(e) =>
-                    setForm({ ...form, assigneeName: e.target.value })
-                  }
-                  className="bg-white border-gray-300"
+                  onChange={(assigneeName) => setForm({ ...form, assigneeName })}
                 />
               </Field>
 
@@ -1483,13 +1483,13 @@ export default function TasksPage() {
 
             <div className="grid grid-cols-2 gap-4">
               <Field label="カテゴリ">
-                <Input
-                  placeholder="例：設計"
+                <PickField
+                  label="カテゴリ"
+                  options={textOptions(categoryOptions)}
                   value={form.category}
-                  onChange={(e) =>
-                    setForm({ ...form, category: e.target.value })
-                  }
-                  className="bg-white border-gray-300"
+                  onChange={(category) => setForm({ ...form, category })}
+                  emptyLabel="（なし）"
+                  allowNew
                 />
               </Field>
               <Field

@@ -31,6 +31,7 @@ export interface CreateGapItemInput {
   tobeFlowId?: string | null;
   tobeNodeId?: string | null;
   issueTreeId?: string | null;
+  subProjectId?: string | null;
 }
 
 export interface GapItemOutput {
@@ -51,6 +52,7 @@ export interface GapItemOutput {
   tobeFlowId: string | null;
   tobeNodeId: string | null;
   issueTreeId: string | null;
+  subProjectId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -74,6 +76,7 @@ export function toGapItemOutput(gapItem: GapItem): GapItemOutput {
     tobeFlowId: gapItem.tobeFlowId,
     tobeNodeId: gapItem.tobeNodeId,
     issueTreeId: gapItem.issueTreeId,
+    subProjectId: gapItem.subProjectId,
     createdAt: gapItem.createdAt,
     updatedAt: gapItem.updatedAt,
   };
@@ -141,6 +144,7 @@ export class CreateGapItemUseCase {
         tobeFlowId: input.tobeFlowId,
         tobeNodeId: input.tobeNodeId,
         issueTreeId: input.issueTreeId,
+        subProjectId: input.subProjectId,
       },
       id,
     );

@@ -536,6 +536,7 @@ export const SECTIONS: SectionSpec[] = [
           { field: 'tobeFlowId', required: false },
           { field: 'tobeNodeId', required: false },
           { field: 'issueTreeId', required: false },
+          { field: 'subProjectId', required: false },
         ],
       },
       {

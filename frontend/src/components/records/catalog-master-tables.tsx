@@ -5,20 +5,15 @@
 // 専用テーブル API（de-JSON 化 No.3）を直接読み書きする。
 //
 // 各エディタは「行追加 / 編集 / 削除 / 保存」を備える表。
-// 商品（Product）の仕入先列は既存 Supplier の SELECT（supplierId FK）で、
-// 一覧に無い仕入先はフリーテキスト入力にフォールバックできる。
+// 商品の仕入先は仕入先マスタから、過去需要の商品は商品マスタから選ぶ。一覧に無い名前も書ける。
 
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { NameField } from '@/components/ui/name-field';
+import { PickField } from '@/components/ui/pick-field';
+import { textOptions } from '@/lib/pick-options';
 import { Loader2, Plus, Trash2, Save, Check } from 'lucide-react';
 import {
   suppliersApi,
@@ -31,9 +26,6 @@ import {
   type DemandData,
   type DemandDataInput,
 } from '@/lib/catalog-masters';
-
-// 仕入先のフリーテキスト入力を選ぶための番兵値（Radix Select は空文字を許可しない）
-const FREE_TEXT_VALUE = '__free_text__';
 
 // ========== 共通ヘルパー ==========
 
@@ -383,9 +375,6 @@ function ProductRow({
   suppliers: Supplier[];
   onChanged: () => void;
 }) {
-  // 既存 supplierId を持つ場合は SELECT、無ければ（supplierName のみ等）フリーテキスト
-  const initialFreeText =
-    !product.supplierId && (product.supplierName ?? '') !== '';
   const [form, setForm] = useState<ProductInput>({
     code: product.code,
     name: product.name,
@@ -395,27 +384,10 @@ function ProductRow({
     unitPrice: product.unitPrice,
     note: product.note,
   });
-  const [freeText, setFreeText] = useState(initialFreeText);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [saved, flash] = useSavedFlash();
   const [err, setErr] = useState<string | null>(null);
-
-  const onSelectSupplier = (value: string) => {
-    if (value === FREE_TEXT_VALUE) {
-      // フリーテキストへ切替（FK は外す）
-      setFreeText(true);
-      setForm((f) => ({ ...f, supplierId: null }));
-      return;
-    }
-    setFreeText(false);
-    const picked = suppliers.find((s) => s.id === value);
-    setForm((f) => ({
-      ...f,
-      supplierId: value,
-      supplierName: picked ? picked.name : f.supplierName,
-    }));
-  };
 
   const save = async () => {
     setSaving(true);
@@ -443,10 +415,6 @@ function ProductRow({
     }
   };
 
-  const selectValue = freeText
-    ? FREE_TEXT_VALUE
-    : form.supplierId ?? FREE_TEXT_VALUE;
-
   return (
     <tr className="border-t border-gray-100">
       <td className="px-2 py-1">
@@ -466,29 +434,14 @@ function ProductRow({
         />
       </td>
       <td className="px-2 py-1 min-w-[200px]">
-        <Select value={selectValue} onValueChange={onSelectSupplier}>
-          <SelectTrigger className="h-8 bg-white border-gray-300 text-gray-900">
-            <SelectValue placeholder="仕入先を選択" />
-          </SelectTrigger>
-          <SelectContent className="bg-white">
-            {suppliers.map((s) => (
-              <SelectItem key={s.id} value={s.id}>
-                {s.name || s.code || '(無名の仕入先)'}
-              </SelectItem>
-            ))}
-            <SelectItem value={FREE_TEXT_VALUE}>その他（手入力）</SelectItem>
-          </SelectContent>
-        </Select>
-        {freeText && (
-          <Input
-            value={form.supplierName ?? ''}
-            onChange={(e) =>
-              setForm({ ...form, supplierName: strOrNull(e.target.value) })
-            }
-            className={`${cellInput} mt-1`}
-            placeholder="仕入先名を入力"
-          />
-        )}
+        <PickField
+          label="仕入先"
+          options={textOptions(suppliers.map((s) => s.name))}
+          value={suppliers.find((s) => s.id === form.supplierId)?.name ?? form.supplierName ?? ''}
+          onChange={(name) => setForm({ ...form, supplierName: name || null, supplierId: suppliers.find((s) => s.name === name)?.id ?? null })}
+          emptyLabel="（未設定）"
+          allowNew
+        />
       </td>
       <td className="px-2 py-1">
         <Input
@@ -660,12 +613,7 @@ function DemandDataRow({
   return (
     <tr className="border-t border-gray-100">
       <td className="px-2 py-1">
-        <Input
-          value={form.productName ?? ''}
-          onChange={(e) => setForm({ ...form, productName: strOrNull(e.target.value) })}
-          className={cellInput}
-          placeholder="商品A"
-        />
+        <NameField projectId={demand.projectId} from="product" label="商品" value={form.productName} onChange={(name) => setForm({ ...form, productName: name || null })} />
       </td>
       <td className="px-2 py-1">
         <Input

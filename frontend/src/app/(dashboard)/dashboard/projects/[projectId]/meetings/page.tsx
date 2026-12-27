@@ -50,6 +50,7 @@ import {
   setMeetingSubProjects,
   listStakeholders,
 } from '@/lib/stakeholders';
+import { NameField } from '@/components/ui/name-field';
 import { PickField, PickManyField } from '@/components/ui/pick-field';
 import { stakeholderOptions, treeOptions } from '@/lib/pick-options';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
@@ -865,26 +866,10 @@ export default function MeetingsPage() {
                 />
               </Field>
               <Field label="議事録担当">
-                <input
-                  type="text"
-                  value={draft.minutesOwner}
-                  onChange={(e) =>
-                    setDraftField('minutesOwner', e.target.value)
-                  }
-                  placeholder="議事録担当"
-                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <NameField projectId={projectId} from="person" label="議事録担当" value={draft.minutesOwner} onChange={(v) => setDraftField('minutesOwner', v)} />
               </Field>
               <Field label="意思決定者">
-                <input
-                  type="text"
-                  value={draft.decisionMaker}
-                  onChange={(e) =>
-                    setDraftField('decisionMaker', e.target.value)
-                  }
-                  placeholder="意思決定者"
-                  className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                />
+                <NameField projectId={projectId} from="person" label="意思決定者" value={draft.decisionMaker} onChange={(v) => setDraftField('decisionMaker', v)} />
               </Field>
             </div>
 

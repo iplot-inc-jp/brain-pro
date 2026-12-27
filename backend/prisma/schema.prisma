@@ -1805,6 +1805,7 @@ model GapItem {
   tobeNodeId      String?     @map("tobe_node_id")
   // この GAP を改善する打ち手ツリー（SOLUTION型 IssueTree, 任意）
   issueTreeId     String?     @map("issue_tree_id")
+  subProjectId    String?     @map("sub_project_id") // 領域
   createdAt       DateTime    @default(now()) @map("created_at")
   updatedAt       DateTime    @updatedAt @map("updated_at")
 
@@ -1814,6 +1815,7 @@ model GapItem {
   asisNode  FlowNode?     @relation("GapAsisNode", fields: [asisNodeId], references: [id], onDelete: SetNull)
   tobeNode  FlowNode?     @relation("GapTobeNode", fields: [tobeNodeId], references: [id], onDelete: SetNull)
   issueTree IssueTree?    @relation(fields: [issueTreeId], references: [id], onDelete: SetNull)
+  subProject SubProject? @relation(fields: [subProjectId], references: [id], onDelete: SetNull)
   ledger    GapLedger?
   // このGAPに紐づくタスク（打ち手の実行）
   tasks     Task[]
@@ -2106,6 +2108,7 @@ model SubProject {
   tobeVisions      TobeVision[]
   tobeRoadmaps     TobeRoadmap[]
   risks            Risk[]
+  gapItems         GapItem[]
   stakeholderAssignments StakeholderSubProject[]
   lessons          LessonLearned[]
   meetingLinks     MeetingSubProject[]

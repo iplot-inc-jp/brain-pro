@@ -107,4 +107,9 @@ export class UpdateGapItemRequestDto {
   @IsOptional()
   @IsString()
   issueTreeId?: string | null;
+
+  @ApiPropertyOptional({ example: 'uuid-subproject-xxxx', description: '領域のID（null で外す）' })
+  @IsOptional()
+  @IsString()
+  subProjectId?: string | null;
 }

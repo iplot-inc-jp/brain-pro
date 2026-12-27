@@ -28,6 +28,7 @@ export interface CreateGapItemProps {
   tobeFlowId?: string | null;
   tobeNodeId?: string | null;
   issueTreeId?: string | null;
+  subProjectId?: string | null;
 }
 
 export interface ReconstructGapItemProps {
@@ -48,6 +49,7 @@ export interface ReconstructGapItemProps {
   tobeFlowId: string | null;
   tobeNodeId: string | null;
   issueTreeId: string | null;
+  subProjectId: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -73,6 +75,7 @@ export class GapItem extends BaseEntity {
   private _tobeFlowId: string | null;
   private _tobeNodeId: string | null;
   private _issueTreeId: string | null;
+  private _subProjectId: string | null;
 
   private constructor(
     id: string,
@@ -92,6 +95,7 @@ export class GapItem extends BaseEntity {
     tobeFlowId: string | null,
     tobeNodeId: string | null,
     issueTreeId: string | null,
+    subProjectId: string | null,
     createdAt: Date,
     updatedAt: Date,
   ) {
@@ -112,6 +116,7 @@ export class GapItem extends BaseEntity {
     this._tobeFlowId = tobeFlowId;
     this._tobeNodeId = tobeNodeId;
     this._issueTreeId = issueTreeId;
+    this._subProjectId = subProjectId;
   }
 
   /**
@@ -149,6 +154,7 @@ export class GapItem extends BaseEntity {
       props.tobeFlowId ?? null,
       props.tobeNodeId ?? null,
       props.issueTreeId ?? null,
+      props.subProjectId ?? null,
       now,
       now,
     );
@@ -176,6 +182,7 @@ export class GapItem extends BaseEntity {
       props.tobeFlowId,
       props.tobeNodeId,
       props.issueTreeId,
+      props.subProjectId,
       props.createdAt,
       props.updatedAt,
     );
@@ -254,6 +261,11 @@ export class GapItem extends BaseEntity {
     this.touch();
   }
 
+  changeSubProject(subProjectId: string | null): void {
+    this._subProjectId = subProjectId ?? null;
+    this.touch();
+  }
+
   reorder(order: number): void {
     this._order = order;
     this.touch();
@@ -328,5 +340,9 @@ export class GapItem extends BaseEntity {
 
   get issueTreeId(): string | null {
     return this._issueTreeId;
+  }
+
+  get subProjectId(): string | null {
+    return this._subProjectId;
   }
 }

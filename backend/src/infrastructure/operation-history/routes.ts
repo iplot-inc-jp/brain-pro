@@ -114,7 +114,7 @@ const AREA_RULES: AreaRule[] = [
   ['PUT', `roles/project/${ID}/order`, 'ROLE', ['role'], 'project'],
   ['PUT|PATCH|DELETE', `roles/${ID}(?:/lane-height)?`, 'ROLE', ['role']],
   ...crud('systems', 'SYSTEM', ['system']),
-  ...crud('information-types', 'INFORMATION_TYPE', ['informationType']),
+  ...crud('information-types', 'INFORMATION_TYPE', ['informationType', 'table']),
   ...crud('sub-projects', 'SUB_PROJECT', ['subProject']),
   ...crud('constraints', 'CONSTRAINT', ['constraint']),
   ...crud('data-source-locations', 'DATA_SOURCE', ['dataSourceLocation'], '(?:/approve)?'),

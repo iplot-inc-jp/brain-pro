@@ -36,9 +36,11 @@ import {
   type ConstraintMaster,
   type SubProjectMaster,
 } from '@/lib/masters';
+import { PickField } from '@/components/ui/pick-field';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
+import { textOptions } from '@/lib/pick-options';
 
-// カテゴリ入力のプレースホルダ例（自由文字列なので候補を datalist で補助する）。
+// カテゴリの候補。これと、もう使っている言葉から選べる。
 const CATEGORY_EXAMPLES = ['法令', '社内規定', '技術', '予算'];
 
 export default function ConstraintsPage() {
@@ -133,6 +135,8 @@ export default function ConstraintsPage() {
     sortAccessors,
   );
 
+  const categoryWords = [...CATEGORY_EXAMPLES, ...constraints.flatMap((c) => c.category ?? [])];
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -201,16 +205,14 @@ export default function ConstraintsPage() {
             <label className="block text-[11px] font-medium text-gray-500">
               カテゴリ
             </label>
-            <input
-              list="constraint-category-options"
-              value={newCategory}
-              onChange={(e) => setNewCategory(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.nativeEvent.isComposing) void handleCreate();
-              }}
-              placeholder="例：法令／社内規定／技術／予算"
-              className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            />
+              <PickField
+                label="新しい制約のカテゴリ"
+                options={textOptions(categoryWords)}
+                value={newCategory}
+                onChange={setNewCategory}
+                emptyLabel="（なし）"
+                allowNew
+              />
           </div>
           <Button
             size="sm"
@@ -227,13 +229,6 @@ export default function ConstraintsPage() {
         </CardContent>
       </Card>
       </EditGate>
-
-      {/* カテゴリ候補（自由文字列の補助） */}
-      <datalist id="constraint-category-options">
-        {CATEGORY_EXAMPLES.map((c) => (
-          <option key={c} value={c} />
-        ))}
-      </datalist>
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -337,6 +332,7 @@ export default function ConstraintsPage() {
                       index={i + 1}
                       constraint={c}
                       subProjects={subProjects}
+                      categoryWords={categoryWords}
                       onChanged={load}
                       onError={setError}
                     />
@@ -371,12 +367,14 @@ function ConstraintRow({
   index,
   constraint,
   subProjects,
+  categoryWords,
   onChanged,
   onError,
 }: {
   index: number;
   constraint: ConstraintMaster;
   subProjects: SubProjectMaster[];
+  categoryWords: string[];
   onChanged: () => Promise<void> | void;
   onError: (msg: string | null) => void;
 }) {
@@ -384,7 +382,6 @@ function ConstraintRow({
   // 再読込された値には項目ごとに追従し、入力中の項目は消さない。
   const { canEdit } = useReadOnly();
   const [title, setTitle] = useSyncedDraft(constraint.title);
-  const [category, setCategory] = useSyncedDraft(constraint.category ?? '');
   const [description, setDescription] = useSyncedDraft(constraint.description ?? '');
   const [busy, setBusy] = useState(false);
   // この行への保存は、操作した順に1件ずつ送る。
@@ -512,14 +509,15 @@ function ConstraintRow({
         />
       </td>
       <td className="px-3 py-2">
-        <input
-          list="constraint-category-options"
-          value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          onBlur={(e) => void saveText('category', e.target.value)}
+        <PickField
+          label="カテゴリ"
+          options={textOptions(categoryWords)}
+          value={constraint.category ?? ''}
+          onChange={(v) => void saveText('category', v)}
+          emptyLabel="（なし）"
+          allowNew
           disabled={!canEdit}
-          placeholder="例：法令／社内規定／技術／予算"
-          className="w-full rounded-md border border-transparent bg-transparent px-2 py-1 text-sm text-gray-800 hover:border-gray-200 focus:border-primary focus:bg-white focus:outline-none focus:ring-1 focus:ring-primary"
+          className="border-transparent hover:border-gray-200"
         />
       </td>
       <td className="px-3 py-2">

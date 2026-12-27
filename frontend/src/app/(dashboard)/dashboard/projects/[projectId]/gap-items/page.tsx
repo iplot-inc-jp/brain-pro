@@ -1,6 +1,5 @@
 'use client';
 
-import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -40,7 +39,10 @@ import {
   ClipboardList,
 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
+import { NameField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
+import { SubProjectPicker } from '@/components/ui/sub-project-picker';
+import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
 import { flowOptions, nodeOptions } from '@/lib/pick-options';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -79,6 +81,7 @@ type GapItem = {
   tobeFlowId: string | null;
   tobeNodeId: string | null;
   issueTreeId: string | null;
+  subProjectId: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -120,6 +123,7 @@ type FlowSummary = {
   id: string;
   name: string;
   kind: 'ASIS' | 'TOBE';
+  subProjectId?: string | null;
 };
 
 type FlowNodeSummary = {
@@ -182,6 +186,7 @@ export default function GapItemsPage() {
   const [createError, setCreateError] = useState<string | null>(null);
   const [newItem, setNewItem] = useState({
     businessArea: '',
+    subProjectId: '',
     asisDescription: '',
     tobeDescription: '',
     gapDescription: '',
@@ -196,6 +201,10 @@ export default function GapItemsPage() {
 
   // 業務フロー（対象業務 / ASIS / TOBE 選択用）
   const [flows, setFlows] = useState<FlowSummary[]>([]);
+  const [subProjects, setSubProjects] = useState<SubProjectMaster[]>([]);
+  useEffect(() => {
+    subProjectApi.list(projectId).then(setSubProjects, () => {});
+  }, [projectId]);
   // 選択中の ASIS / TOBE フローのノード一覧（フォーム内のノード選択用）
   const [asisNodes, setAsisNodes] = useState<FlowNodeSummary[]>([]);
   const [tobeNodes, setTobeNodes] = useState<FlowNodeSummary[]>([]);
@@ -291,6 +300,7 @@ export default function GapItemsPage() {
       ...prev,
       targetFlowId: value,
       businessArea: flow ? flow.name : prev.businessArea,
+      subProjectId: flow?.subProjectId || prev.subProjectId,
     }));
   };
 
@@ -316,6 +326,7 @@ export default function GapItemsPage() {
         headers,
         body: JSON.stringify({
           businessArea: newItem.businessArea.trim(),
+          subProjectId: newItem.subProjectId || undefined,
           asisDescription: newItem.asisDescription || undefined,
           tobeDescription: newItem.tobeDescription || undefined,
           gapDescription: newItem.gapDescription || undefined,
@@ -332,6 +343,7 @@ export default function GapItemsPage() {
         setIsCreateOpen(false);
         setNewItem({
           businessArea: '',
+          subProjectId: '',
           asisDescription: '',
           tobeDescription: '',
           gapDescription: '',
@@ -389,7 +401,7 @@ export default function GapItemsPage() {
     const current = item[field] ?? null;
     if (next === current) return;
     if (field === 'businessArea' && next === null) {
-      setSaveError('業務領域は空にできません。');
+      setSaveError('業務・項目は空にできません。');
       return;
     }
     patchItem(item.id, { [field]: next });
@@ -480,6 +492,7 @@ export default function GapItemsPage() {
   const sortAccessors = useMemo(() => {
     const flowNameById = new Map(flows.map((f) => [f.id, f.name]));
     return {
+      subProject: (it: GapItem) => subProjects.find((s) => s.id === it.subProjectId)?.name,
       businessArea: (it: GapItem) => it.businessArea,
       asis: (it: GapItem) => (it.asisFlowId ? (flowNameById.get(it.asisFlowId) ?? '') : ''),
       tobe: (it: GapItem) => (it.tobeFlowId ? (flowNameById.get(it.tobeFlowId) ?? '') : ''),
@@ -488,7 +501,7 @@ export default function GapItemsPage() {
       owner: (it: GapItem) => it.ownerName,
       status: (it: GapItem) => statusMeta[it.status]?.label ?? it.status,
     };
-  }, [flows]);
+  }, [flows, subProjects]);
   const { sorted: sortedItems, sortKey, sortDir, toggleSort } = useTableSort(
     visibleItems,
     sortAccessors,
@@ -508,7 +521,7 @@ export default function GapItemsPage() {
             open={howToOpen}
             onOpenChange={setHowToOpen}
             steps={[
-              '「GAP追加」で業務領域ごとに ASIS（現状・数値込み）と TOBE（あるべき姿）を入力します。',
+              '「GAP追加」で、領域と業務・項目ごとに ASIS（現状・数値込み）と TOBE（あるべき姿）を入力します。',
               'その差分＝本当の課題を「GAP」欄に書きます（例: 14分/件のロス）。',
               '表の各セルはその場で編集でき、欄外をクリック（blur）すると自動保存されます。',
               '優先度（HIGH/MEDIUM/LOW）と担当を設定し、上部のフィルタで絞り込めます。',
@@ -684,16 +697,24 @@ export default function GapItemsPage() {
         <Card className="bg-white border-gray-200 overflow-hidden">
           <CardContent className="p-0">
             <div className="overflow-x-auto">
-              <ResizableTable tableId="gap-list" className="w-full min-w-[80rem] border-collapse text-sm">
+              <ResizableTable tableId="gap-list" className="w-full min-w-[96rem] border-collapse text-sm">
                 <thead>
                   <tr className="bg-gray-50 text-left text-gray-600">
                     <SortableTh
-                      label="業務領域"
+                      label="領域"
+                      sortKey="subProject"
+                      current={sortKey}
+                      dir={sortDir}
+                      onToggle={toggleSort}
+                      className="font-medium w-[130px] border-b border-gray-200"
+                    />
+                    <SortableTh
+                      label="業務・項目"
                       sortKey="businessArea"
                       current={sortKey}
                       dir={sortDir}
                       onToggle={toggleSort}
-                      className="font-medium w-[140px] border-b border-gray-200"
+                      className="font-medium w-[200px] border-b border-gray-200"
                     />
                     <SortableTh
                       label="ASIS（現状・数値込み）"
@@ -779,7 +800,17 @@ export default function GapItemsPage() {
                               : 'hover:bg-gray-50/60'
                         }`}
                       >
-                        {/* 業務領域 */}
+                        {/* 領域 */}
+                        <td className="px-3 py-2 align-top">
+                          <SubProjectPicker
+                            subProjects={subProjects}
+                            value={item.subProjectId ?? ''}
+                            onChange={(v) => void patchItem(item.id, { subProjectId: v || null })}
+                            placeholder="領域を選択"
+                            disabled={!canEdit}
+                          />
+                        </td>
+                        {/* 業務・項目 */}
                         <td className="px-3 py-2 align-top">
                           <textarea
                             defaultValue={item.businessArea}
@@ -898,12 +929,14 @@ export default function GapItemsPage() {
                         </td>
                         {/* 担当 */}
                         <td className="min-w-[130px] px-3 py-2 align-top">
-                          <CellInput
-                            defaultValue={item.ownerName ?? ''}
+                          <NameField
+                            projectId={projectId}
+                            from="person"
+                            label="担当"
+                            value={item.ownerName}
+                            onChange={(v) => handleCellBlur(item, 'ownerName', v)}
                             disabled={!canEdit}
-                            placeholder="担当者"
-                            onBlur={(e) => handleCellBlur(item, 'ownerName', e.target.value)}
-                            className="w-full bg-transparent text-gray-700 outline-none focus:bg-white focus:ring-1 focus:ring-blue-300 rounded px-1 py-1 placeholder:text-gray-300"
+                            className="border-transparent bg-transparent hover:border-gray-200"
                           />
                         </td>
                         {/* 状態 + スコープ外トグルバッジ */}
@@ -1030,7 +1063,7 @@ export default function GapItemsPage() {
               GAPを追加
             </DialogTitle>
             <DialogDescription className="text-gray-500">
-              業務領域ごとに ASIS（現状）と TOBE（あるべき姿）を書き、その差分＝本当の課題を整理します。
+              業務・項目ごとに ASIS（現状）と TOBE（あるべき姿）を書き、その差分＝本当の課題を整理します。
             </DialogDescription>
           </DialogHeader>
 
@@ -1045,13 +1078,23 @@ export default function GapItemsPage() {
                 emptyLabel="選択しない（自由入力）"
               />
               <p className="text-xs text-gray-400">
-                フローを選ぶと業務領域にフロー名が入ります。未選択でも下の欄に自由入力できます。
+                フローを選ぶと、領域と業務・項目が入ります。
               </p>
             </div>
 
             <div className="space-y-2">
+              <Label className="text-gray-700">領域（任意）</Label>
+              <SubProjectPicker
+                subProjects={subProjects}
+                value={newItem.subProjectId}
+                onChange={(subProjectId) => setNewItem({ ...newItem, subProjectId })}
+                placeholder="領域を選択"
+              />
+            </div>
+
+            <div className="space-y-2">
               <Label className="text-gray-700">
-                業務領域 <span className="text-red-500">*</span>
+                業務・項目 <span className="text-red-500">*</span>
               </Label>
               <Input
                 placeholder="例: 受発注業務"
@@ -1162,14 +1205,7 @@ export default function GapItemsPage() {
               </div>
               <div className="space-y-2">
                 <Label className="text-gray-700">担当</Label>
-                <Input
-                  placeholder="例: 山田太郎"
-                  value={newItem.ownerName}
-                  onChange={(e) =>
-                    setNewItem({ ...newItem, ownerName: e.target.value })
-                  }
-                  className="bg-white border-gray-300"
-                />
+                <NameField projectId={projectId} from="person" label="担当" value={newItem.ownerName} onChange={(ownerName) => setNewItem({ ...newItem, ownerName })} />
               </div>
             </div>
 

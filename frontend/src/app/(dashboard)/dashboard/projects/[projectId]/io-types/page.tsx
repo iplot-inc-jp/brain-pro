@@ -41,6 +41,7 @@ import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 import { useSyncedDraft } from '@/hooks/use-synced-draft';
 import { tablesApi, type Table } from '@/lib/api';
+import { PickManyField, type PickOption } from '@/components/ui/pick-field';
 
 /** 分類バッジ（情報/物体/帳票）。InformationTypeRegistry と同じ配色。 */
 function CategoryBadge({ category }: { category: InformationCategory }) {
@@ -140,6 +141,15 @@ export default function IoTypesPage() {
     return map;
   }, [tables]);
 
+  // ほかの帳票に結んであるテーブルは、その帳票の名前も出す（選ぶとこちらに移る）
+  const tableOptions = useMemo(() => {
+    const nameOf = new Map(ioTypes.map((t) => [t.id, t.name]));
+    return tables.map((t): PickOption => {
+      const linked = t.informationTypeId ? nameOf.get(t.informationTypeId) : undefined;
+      return { value: t.id, label: t.displayName || t.name, sub: [t.displayName ? t.name : '', linked ? `「${linked}」に結び付け済み` : ''].filter(Boolean).join(' / ') || null };
+    });
+  }, [tables, ioTypes]);
+
   const handleCreate = useCallback(async () => {
     const name = newName.trim();
     if (!name) return;
@@ -172,7 +182,7 @@ export default function IoTypesPage() {
                 '下の追加フォームに名前を入力し、分類（情報／物体／帳票）を選んで「追加」します。',
                 '各行はクリックではなくフォーカスを外す（onBlur）と自動保存されます。名前・説明・分類・領域を編集できます。',
                 '行末のゴミ箱で削除します（紐づく具体帳票も削除されます）。',
-                '「紐づくカタログ表」は読み取り表示です。紐付けは「データカタログ」ページの各表で設定します。',
+                '「紐づくカタログ表」で、この帳票の中身が入るテーブルを選びます。「データカタログ」の各表からも選べます。',
                 '行頭の「>」（📎件数）をクリックすると展開し、具体データ（PDF・画像）をアップロード・閲覧・削除できます。',
                 '具体データはフォルダごとに整理できます。鉛筆アイコンで表示名を編集、select でフォルダ移動（「＋ 新しいフォルダ…」で新規作成）、アップロード時も振り分け先フォルダを指定できます。',
               ]}
@@ -193,9 +203,6 @@ export default function IoTypesPage() {
         <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5">
           <ArrowRightLeft className="h-4 w-4 text-emerald-600" />
           <h2 className="text-sm font-semibold text-gray-800">登録済みの帳票・情報・物</h2>
-          <span className="text-xs text-gray-400">
-            業務フロー・DFD が参照する物体・情報・帳票のマスタ
-          </span>
         </div>
 
         <div className="space-y-3 p-4">
@@ -253,6 +260,7 @@ export default function IoTypesPage() {
                   ioType={it}
                   subProjects={subProjects}
                   linkedTables={tablesByIoType.get(it.id) ?? []}
+                  tableOptions={tableOptions}
                   expanded={expandedIds.has(it.id)}
                   onToggle={() => toggleExpanded(it.id)}
                   onChanged={load}
@@ -273,6 +281,7 @@ function IoTypeRow({
   ioType,
   subProjects,
   linkedTables,
+  tableOptions,
   expanded,
   onToggle,
   onChanged,
@@ -283,6 +292,7 @@ function IoTypeRow({
   ioType: InformationType;
   subProjects: SubProjectMaster[];
   linkedTables: Table[];
+  tableOptions: PickOption[];
   expanded: boolean;
   onToggle: () => void;
   onChanged: () => Promise<void> | void;
@@ -312,7 +322,7 @@ function IoTypeRow({
 
   /** 指定パッチで保存。変更が無ければ何もしない。 */
   const save = useCallback(
-    async (patch: { name?: string; category?: InformationCategory; description?: string | null; subProjectId?: string | null }) => {
+    async (patch: { name?: string; category?: InformationCategory; description?: string | null; subProjectId?: string | null; tableIds?: string[] }) => {
       setBusy(true);
       setRowError(null);
       try {
@@ -393,8 +403,8 @@ function IoTypeRow({
         <CategoryBadge category={category} />
 
         <div className="min-w-0 flex-1 space-y-1.5">
-          {/* 1行目: 名前 + 分類 + 領域 + 削除 */}
-          <div className="flex items-center gap-2">
+          {/* 1行目: 名前 + 分類 + 領域 + 削除（狭い画面では、名前だけで1行使う） */}
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -403,7 +413,7 @@ function IoTypeRow({
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
               placeholder="名前"
-              className="min-w-0 flex-1 rounded border border-transparent px-1.5 py-1 text-sm font-medium text-gray-800 hover:border-gray-200 focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
+              className="w-full min-w-0 rounded border border-transparent px-1.5 py-1 text-sm font-medium sm:w-auto sm:flex-1 text-gray-800 hover:border-gray-200 focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
             />
             <select
               value={category}
@@ -448,27 +458,19 @@ function IoTypeRow({
             className="w-full rounded border border-transparent px-1.5 py-1 text-xs text-gray-600 hover:border-gray-200 focus:border-blue-400 focus:outline-none focus:ring-1 focus:ring-blue-400"
           />
 
-          {/* 3行目: 紐づくカタログ表（読み取り表示） */}
-          <div className="flex flex-wrap items-center gap-1.5 px-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] text-gray-400">
+          {/* 3行目: 紐づくカタログ表 */}
+          <div className="flex items-center gap-1.5 px-1.5">
+            <span className="inline-flex shrink-0 items-center gap-1 text-xs text-gray-500">
               <Table2 className="h-3 w-3" />
-              紐づくカタログ表:
+              紐づくカタログ表
             </span>
-            {linkedTables.length === 0 ? (
-              <span className="text-[11px] text-gray-400">
-                なし（紐付けは「データカタログ」ページで設定）
-              </span>
-            ) : (
-              linkedTables.map((t) => (
-                <span
-                  key={t.id}
-                  className="inline-flex items-center rounded border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[11px] text-indigo-700"
-                  title={t.description || undefined}
-                >
-                  {t.displayName || t.name}
-                </span>
-              ))
-            )}
+            <PickManyField
+              label={`「${ioType.name}」のカタログ表`}
+              options={tableOptions}
+              values={linkedTables.map((t) => t.id)}
+              onChange={(tableIds) => void save({ tableIds })}
+              className="flex-1 border-transparent text-xs hover:border-gray-200"
+            />
           </div>
 
           {rowError && <p className="px-1.5 text-[11px] text-red-600">{rowError}</p>}

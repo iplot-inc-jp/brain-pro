@@ -38,6 +38,8 @@ export interface MemoColumn<T> {
   kind?: 'text' | 'multiline' | 'select';
   /** kind='select' の選択肢。先頭に「未選択(空文字)」相当を含めず、本体が自動で付与する。 */
   options?: PickOption[];
+  /** 一覧にない言葉も、書いて入れられる */
+  allowNew?: boolean;
   /** select の「未選択」表示ラベル（既定: 「未選択」）。 */
   emptyLabel?: string;
 }
@@ -237,7 +239,7 @@ export function EditableMemoBoard<T extends MemoRow, TInput>({
                       const display =
                         col.kind === 'select'
                           ? (col.options?.find((o) => o.value === raw)?.label ??
-                            '')
+                            (col.allowNew ? raw : ''))
                           : raw;
                       return (
                         <td

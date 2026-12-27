@@ -55,7 +55,7 @@ export default function StakeholderManagementPage() {
   const { canEdit } = useReadOnly();
   // タブを URL ?tab= で駆動し、左サイドメニューのアコーディオン子項目と双方向同期。
   const [activeTab, setActive] = useTabParam('stakeholders');
-  const active = activeTab as TabKey;
+  const active = TABS.find((t) => t.key === activeTab)?.key ?? 'stakeholders';
   const [refreshKey, setRefreshKey] = useState(0);
 
   return (

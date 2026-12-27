@@ -56,10 +56,12 @@ import {
   setDomainAssignments,
 } from '@/lib/stakeholders';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
+import { NameField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
 import { textOptions } from '@/lib/pick-options';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 import { listRisks, type Risk } from '@/lib/risks';
+import { kpiApi, type KpiDto } from '@/lib/kpis';
 import { useTableSort } from '@/lib/use-table-sort';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { RaciMatrix } from './raci-matrix';
@@ -71,7 +73,7 @@ const STAKEHOLDER_FIELDS: {
   key: keyof StakeholderInput;
   label: string;
   multiline?: boolean;
-  kind?: 'influence' | 'support' | 'role' | 'side' | 'text';
+  kind?: 'influence' | 'support' | 'role' | 'side' | 'person' | 'text';
 }[] = [
   { key: 'name', label: '氏名' },
   { key: 'side', label: '側（内部/外部）', kind: 'side' },
@@ -86,8 +88,8 @@ const STAKEHOLDER_FIELDS: {
   { key: 'engagement', label: '巻き込み方', multiline: true },
   { key: 'reportFrequency', label: '報告頻度' },
   { key: 'contactMethod', label: '連絡手段' },
-  { key: 'owner', label: '主担当' },
-  { key: 'reportLine', label: '上司（報告ライン）' },
+  { key: 'owner', label: '主担当', kind: 'person' },
+  { key: 'reportLine', label: '上司（報告ライン）', kind: 'person' },
   { key: 'note', label: '備考', multiline: true },
 ];
 
@@ -189,6 +191,11 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
     setAssignments,
   } = useStakeholderData(projectId);
 
+  // 「役割と責任」に出す、そのロールが担当している KPI
+  const [kpis, setKpis] = useState<KpiDto[]>([]);
+  useEffect(() => {
+    kpiApi.list(projectId).then(setKpis, () => {});
+  }, [projectId]);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -1075,6 +1082,17 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
                       ))}
                     </div>
 
+                    {kpis.some((k) => k.ownerRoleId === role.id) && (
+                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                        <span className="text-gray-500">担当しているKPI</span>
+                        {kpis.filter((k) => k.ownerRoleId === role.id).map((k) => (
+                          <Link key={k.id} href={`/dashboard/projects/${projectId}/${k.category === 'BUSINESS' ? 'business-kpi' : 'ai-accuracy'}`} className="rounded-full border border-gray-200 bg-white px-2 py-0.5 text-gray-800 hover:border-blue-300 hover:text-blue-700">
+                            {k.name}
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+
                     <div className="rounded-md border border-gray-100 bg-gray-50/60 p-2.5">
                       <p className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-gray-500">
                         <Users className="h-3.5 w-3.5" />
@@ -1185,6 +1203,16 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
                         </button>
                       ))}
                     </div>
+                  </div>
+                );
+              }
+              if (f.kind === 'person') {
+                return (
+                  <div key={f.key as string} className="space-y-1">
+                    <label className="block text-[11px] font-medium text-gray-500">
+                      {f.label}
+                    </label>
+                    <NameField projectId={projectId} from="person" label={f.label} value={value} onChange={(v) => setDraftField(f.key as string, v)} />
                   </div>
                 );
               }

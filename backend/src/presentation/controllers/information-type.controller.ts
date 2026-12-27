@@ -18,7 +18,7 @@ import {
   ApiParam,
   ApiProperty,
 } from '@nestjs/swagger';
-import { IsString, IsOptional, IsInt, IsIn } from 'class-validator';
+import { IsArray, IsString, IsOptional, IsInt, IsIn } from 'class-validator';
 import {
   CreateInformationTypeUseCase,
   GetInformationTypesUseCase,
@@ -105,6 +105,12 @@ class UpdateInformationTypeDto {
   @IsOptional()
   @IsString()
   subProjectId?: string | null;
+
+  @ApiProperty({ description: '結ぶカタログ表のID。渡すと、無いものは外れる', required: false, type: [String] })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  tableIds?: string[];
 }
 
 @ApiTags('情報種別')
@@ -187,6 +193,7 @@ export class InformationTypeByIdController {
       description: dto.description,
       order: dto.order,
       subProjectId: dto.subProjectId,
+      tableIds: dto.tableIds,
     });
   }
 

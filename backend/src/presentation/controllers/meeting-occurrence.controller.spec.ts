@@ -82,12 +82,12 @@ describe('MeetingOccurrenceController.list（検索）', () => {
     expect(lastWhere(prisma).heldAt).toBeUndefined();
   });
 
-  it('新しい開催順（heldAt desc）で並べる', async () => {
+  it('新しい開催順で並べる。同じ日の会議の並びは、直しても変わらない', async () => {
     const prisma = makePrisma();
     const c = new MeetingOccurrenceController(prisma);
     await c.list('p1');
     const arg = prisma.meetingOccurrence.findMany.mock.calls.at(-1)[0];
-    expect(arg.orderBy).toEqual([{ heldAt: 'desc' }, { createdAt: 'desc' }]);
+    expect(arg.orderBy).toEqual([{ heldAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }]);
   });
 });
 

@@ -53,7 +53,7 @@ export default function ProjectDfdPage() {
 const TABS = [
   { key: 'diagram', label: '図' },
   { key: 'table', label: '一覧表' },
-  { key: 'types', label: '情報種別' },
+  { key: 'types', label: '帳票（input/output）' },
 ] as const;
 
 function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: string | null; extraId: string | null }) {
@@ -502,10 +502,10 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
             steps={[
               '左上の図の名前か、左のメニューの「DFD」を開くと、このプロジェクトのDFDを切り替えられます。「新しいDFD」で何枚でも増やせます。',
               '上の帯の「処理」「外部実体」「オブジェクト」で要素を足し、4辺の点をドラッグしてデータの流れをつなぎます。',
-              '矢印をダブルクリックすると、流れるデータの名前を書けます。矢印を選ぶと、情報種別を選べます。',
+              '矢印をダブルクリックすると、流れるデータの名前を書けます。矢印を選ぶと、流れる帳票を選べます。',
               '全体の図では、処理をダブルクリックすると、その業務フローの図へ移ります。',
               '業務フローを直したあとは、「…」の「業務フローから作り直す」で図に反映します。',
-              '「一覧表」でデータの流れを表で確認できます。情報種別は「情報種別」で編集します。',
+              '「一覧表」でデータの流れを表で確認できます。帳票は「帳票（input/output）」で編集します。',
               '「…」から、画像での保存・共有・書き出しができます。',
             ]}
           />

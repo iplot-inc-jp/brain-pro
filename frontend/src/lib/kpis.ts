@@ -238,7 +238,7 @@ export const kpiApi = {
     const res = await fetch(`${API_URL}/api/kpis/${id}/information-types`, {
       method: 'PUT', headers: headers(), body: JSON.stringify({ informationTypeIds }),
     });
-    if (!res.ok) throw new Error('情報種別の紐づけに失敗しました');
+    if (!res.ok) throw new Error('帳票の紐づけに失敗しました');
     return res.json();
   },
 

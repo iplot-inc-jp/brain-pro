@@ -112,6 +112,7 @@ export class GapItemController {
       tobeFlowId: dto.tobeFlowId,
       tobeNodeId: dto.tobeNodeId,
       issueTreeId: dto.issueTreeId,
+      subProjectId: dto.subProjectId,
     });
   }
 }
@@ -177,6 +178,7 @@ export class GapItemByIdController {
       tobeFlowId: dto.tobeFlowId,
       tobeNodeId: dto.tobeNodeId,
       issueTreeId: dto.issueTreeId,
+      subProjectId: dto.subProjectId,
     });
   }
 

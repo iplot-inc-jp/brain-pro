@@ -672,7 +672,7 @@ function FavoritesSection({
               className="flex items-center gap-3 flex-1 min-w-0"
             >
               <Icon className="h-5 w-5 flex-shrink-0" />
-              <span className="text-sm truncate">{name}</span>
+              <span className="min-w-0 break-words text-sm leading-snug">{name}</span>
             </Link>
             <FavoriteStar item={f} />
           </div>
@@ -836,7 +836,7 @@ function ProjectNavItem({
           className="flex items-center gap-3 flex-1 min-w-0"
         >
           <item.icon className="h-5 w-5 flex-shrink-0" />
-          <span className="text-sm truncate">{item.name}</span>
+          <span className="min-w-0 break-words text-sm leading-snug">{item.name}</span>
         </Link>
         <FavoriteStar item={{ href: item.href, name: item.name, kind: 'page' }} />
         {isActive && <ChevronRight className="h-4 w-4 text-primary" />}
@@ -859,7 +859,7 @@ function ProjectNavItem({
           className="flex items-center gap-3 flex-1 min-w-0"
         >
           <item.icon className="h-5 w-5 flex-shrink-0" />
-          <span className="text-sm truncate">{item.name}</span>
+          <span className="min-w-0 break-words text-sm leading-snug">{item.name}</span>
         </Link>
         <FavoriteStar item={{ href: item.href, name: item.name, kind: 'page' }} />
         <button
@@ -1186,7 +1186,7 @@ export default function DashboardLayout({
                     className="flex items-center gap-3 flex-1 min-w-0"
                   >
                     <item.icon className="h-5 w-5 flex-shrink-0" />
-                    <span className="text-sm truncate">{item.name}</span>
+                    <span className="min-w-0 break-words text-sm leading-snug">{item.name}</span>
                   </Link>
                   <FavoriteStar item={{ href: item.href, name: item.name, kind: 'page' }} />
                   {isActive && <ChevronRight className="h-4 w-4 text-primary" />}
@@ -1284,7 +1284,7 @@ export default function DashboardLayout({
                       className="flex items-center gap-3 flex-1 min-w-0"
                     >
                       <item.icon className="h-5 w-5 flex-shrink-0" />
-                      <span className="text-sm truncate">{item.name}</span>
+                      <span className="min-w-0 break-words text-sm leading-snug">{item.name}</span>
                     </Link>
                     <FavoriteStar item={{ href: item.href, name: item.name, kind: 'page' }} />
                     {isActive && <ChevronRight className="h-4 w-4 text-primary" />}

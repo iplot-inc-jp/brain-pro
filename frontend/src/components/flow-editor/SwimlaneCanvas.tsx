@@ -5143,7 +5143,7 @@ function InformationTypeMultiSelect({
       </div>
       {informationTypes.length === 0 ? (
         <p className="text-[11px] text-gray-400 px-1 py-1.5">
-          情報種別マスタが空です。参考マスタで情報種別を登録してください。
+          帳票がまだありません。「帳票一覧（input/output）」で登録してください。
         </p>
       ) : (
         <PickManyField label={title} options={informationTypeOptions(informationTypes)} values={selectedIds} onChange={onChange} />
@@ -5400,7 +5400,7 @@ function EdgePropertyPanel({
 
         <div>
           <label className="block text-[11px] font-medium text-gray-500 mb-1">
-            運ぶ情報（情報種別）
+            運ぶ帳票（input/output）
           </label>
           <PickField
             label="運ぶ情報"
