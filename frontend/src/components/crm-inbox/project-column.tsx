@@ -24,7 +24,7 @@ export function ProjectColumn({
   const [over, setOver] = useState<string | null>(null)
   const active = dragging.length > 0
   return (
-    <aside aria-label="プロジェクト" className="sticky top-2 hidden max-h-[calc(100dvh-6rem)] flex-col self-start rounded-lg border border-gray-200 bg-white lg:flex">
+    <aside aria-label="プロジェクト" className="sticky top-14 hidden max-h-[calc(100dvh-6rem)] flex-col self-start rounded-lg border border-gray-200 bg-white lg:flex">
       <div className="space-y-2 border-b border-gray-200 px-3 py-2">
         <h2 className="text-sm font-semibold text-gray-900">プロジェクト</h2>
         {/* つかんだ瞬間に下のプロジェクトが動かないよう、いつも2行ぶん空けておく */}

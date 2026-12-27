@@ -121,7 +121,7 @@ describe('ActivityHistoryView', () => {
     await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(2))
     expect(mocks.search.mock.calls[1][2]).toEqual(expect.objectContaining({ q: '見積' }))
 
-    await userEvent.click(screen.getByRole('button', { name: '過去7日' }))
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '受信期間で絞り込む' }), '7d')
     await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(3))
     expect(mocks.search.mock.calls[2][2]).toEqual(expect.objectContaining({ period: '7d' }))
   })

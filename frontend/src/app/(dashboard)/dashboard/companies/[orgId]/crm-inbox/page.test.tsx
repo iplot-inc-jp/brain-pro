@@ -326,7 +326,7 @@ describe('CRM受信箱: 案件で振り分ける', () => {
     await waitFor(() => expect(mocks.ignore).toHaveBeenLastCalledWith('o1', ['t1'], false))
 
     rowsIn({ d1: [row({ state: 'IGNORED' })] })
-    fireEvent.click(screen.getByRole('radio', { name: '取り込まない' }))
+    fireEvent.click(screen.getByRole('tab', { name: '取り込まない' }))
     await waitFor(() => expect(mocks.tree).toHaveBeenLastCalledWith('o1', { state: 'ignored', q: '' }))
     fireEvent.click(await screen.findByRole('button', { name: '「発注の相談」を取り込みに戻す' }))
     await waitFor(() => expect(mocks.ignore).toHaveBeenCalledTimes(3))

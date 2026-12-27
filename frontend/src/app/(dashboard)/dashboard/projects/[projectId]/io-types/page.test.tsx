@@ -75,8 +75,7 @@ describe('帳票一覧（input/output）', () => {
 
   it('分類を保存できなければ、理由を出して元の分類に戻す', async () => {
     api.update.mockRejectedValue(new Error('帳票の更新に失敗しました'));
-    // 先頭は追加フォームの分類
-    const category = screen.getAllByTitle('分類')[1] as HTMLSelectElement;
+    const category = screen.getAllByTitle('分類')[0] as HTMLSelectElement;
     fireEvent.change(category, { target: { value: 'OBJECT' } });
     expect(await screen.findByText('帳票の更新に失敗しました')).toBeTruthy();
     expect(category.value).toBe('DOCUMENT');

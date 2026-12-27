@@ -11,6 +11,7 @@
  * - ヘッダークリックで列ソート（昇順 → 降順 → 解除で新しい順に戻る）。
  */
 
+import { BarFilter } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -367,10 +368,34 @@ export default function HistoryPage() {
             変更履歴
           </span>
         }
-        description="このプロジェクトに対する作成・更新・削除の操作が自動で記録されます。「いつ・誰が・何を・どんな内容で」変更したかを確認できます（会社管理者・すべての管理者のみ閲覧可）。"
+        description="作成・更新・削除の操作が、自動で記録されます（会社の管理者だけが見られます）。"
         help="各画面での書き込み操作（作成・更新・削除）はサーバー側で自動記録されます（操作者・リクエスト内容を含む。パスワード等の機微情報は[REDACTED]でマスク）。「内容を表示」で送信内容を展開できます。失敗した操作（4xx/5xx）はグレーの打消し表示になります。閲覧は会社管理者・すべての管理者に限定されています。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        toolbar={
+          <>
+            <BarFilter
+              label="対象種別"
+              value={entityFilter}
+              onChange={setEntityFilter}
+              items={[{ value: '', label: 'すべて' }, ...entityOptions.map((e) => ({ value: e, label: entityLabel(e) }))]}
+            />
+            <BarFilter
+              label="アクション"
+              value={actionFilter}
+              onChange={setActionFilter}
+              items={[
+                { value: '', label: 'すべて' },
+                { value: 'CREATE', label: '作成' },
+                { value: 'UPDATE', label: '更新' },
+                { value: 'DELETE', label: '削除' },
+              ]}
+            />
+            <span className="text-xs text-gray-500" title="最新 300 件まで">
+              {filtered.length} / {logs.length} 件
+            </span>
+          </>
+        }
         actions={
           <>
             <HowToPanel
@@ -399,45 +424,6 @@ export default function HistoryPage() {
           </>
         }
       />
-
-      {/* フィルタ */}
-      <Card className="bg-white border-gray-200">
-        <CardContent className="flex flex-wrap items-end gap-3 p-4">
-          <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-gray-500">対象種別</label>
-            <select
-              value={entityFilter}
-              onChange={(e) => setEntityFilter(e.target.value)}
-              className="min-w-[180px] rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              aria-label="対象種別で絞り込み"
-            >
-              <option value="">すべて</option>
-              {entityOptions.map((e) => (
-                <option key={e} value={e}>
-                  {entityLabel(e)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-gray-500">アクション</label>
-            <select
-              value={actionFilter}
-              onChange={(e) => setActionFilter(e.target.value)}
-              className="min-w-[120px] rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              aria-label="アクションで絞り込み"
-            >
-              <option value="">すべて</option>
-              <option value="CREATE">作成</option>
-              <option value="UPDATE">更新</option>
-              <option value="DELETE">削除</option>
-            </select>
-          </div>
-          <p className="ml-auto text-xs text-gray-400">
-            {filtered.length} / {logs.length} 件（最新 300 件まで）
-          </p>
-        </CardContent>
-      </Card>
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

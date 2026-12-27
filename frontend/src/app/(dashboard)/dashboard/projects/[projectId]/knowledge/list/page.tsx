@@ -13,6 +13,7 @@
 //
 // API クライアントは lib/knowledge.ts の knowledgeGraphApi / knowledgeEditApi を使う。
 
+import { BarTabs } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useParams } from 'next/navigation'
@@ -26,7 +27,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
 import {
   Dialog,
   DialogContent,
@@ -162,8 +163,23 @@ export default function KnowledgeListPage() {
         }
         description="抽出したノード・文書・関係を表で一覧し、ラベルや種別の修正・統合・削除を行います。"
         help="行クリックで編集。ノードは別ノードへ統合（merge）できます。各操作後に表は自動更新されます。"
+        tabs={
+          !loading &&
+          !isEmpty && (
+            <BarTabs
+              label="表示"
+              value={tab}
+              onChange={setTab}
+              items={[
+                { value: 'nodes', label: 'ノード', count: nodes.length },
+                { value: 'documents', label: '文書', count: documents.length },
+                { value: 'relations', label: '関係', count: edges.length },
+              ]}
+            />
+          )
+        }
         actions={
-          <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+          <Button variant="outline" size="sm" className="h-8" onClick={load} disabled={loading}>
             <RefreshCw className={cn('h-4 w-4 mr-1.5', loading && 'animate-spin')} />
             更新
           </Button>
@@ -199,12 +215,6 @@ export default function KnowledgeListPage() {
         </Card>
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsList>
-            <TabsTrigger value="nodes">ノード（{nodes.length}）</TabsTrigger>
-            <TabsTrigger value="documents">文書（{documents.length}）</TabsTrigger>
-            <TabsTrigger value="relations">関係（{edges.length}）</TabsTrigger>
-          </TabsList>
-
           <TabsContent value="nodes">
             <NodesTab
               nodes={nodes}

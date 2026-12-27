@@ -11,9 +11,10 @@
 // - ソート: ヘッダクリックで 昇順 → 降順 → 解除（解除で元の並びに戻る）。
 //   段階はファネル順、最終接触日は日付文字列、テキストは表示値で比較。
 
+import { BarTools } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2, Rocket, X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { PickField } from '@/components/ui/pick-field';
 import { SortableTh } from '@/components/ui/sortable-th';
@@ -242,13 +243,7 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      {/* 説明 + フィルタ（対象システム / 側） */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm text-gray-500">
-          <Rocket className="h-4 w-4 text-emerald-600" />
-          システムごとに、誰がどこまで使えているか（定着度）を追跡します。
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
+      <BarTools>
           {/* 側フィルタ */}
           <div className="flex gap-1">
             {([['', '全員'], ['EXTERNAL', sideMeta.EXTERNAL.short], ['INTERNAL', sideMeta.INTERNAL.short]] as [Side | '', string][]).map(
@@ -282,8 +277,7 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
               className="w-56 text-xs"
             />
           </label>
-        </div>
-      </div>
+      </BarTools>
 
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">

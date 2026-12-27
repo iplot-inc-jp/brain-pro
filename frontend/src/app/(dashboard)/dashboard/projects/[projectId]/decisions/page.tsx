@@ -5,6 +5,8 @@
  * 決め直したときは新しい決定で置き換え、前の決定・次の決定へたどれる。
  */
 
+import { Button } from '@/components/ui/button';
+import { BarSearch, BarTabs } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -96,8 +98,29 @@ export default function DecisionsPage() {
         help="あとから「なぜこうなったか」をたどるための記録です。決め直したときは、前の決定を消さずに新しい決定で置き換えます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        toolbar={
+          <>
+            <BarTabs
+              label="状態"
+              value={status}
+              onChange={setStatus}
+              items={(['', ...DECISION_STATUSES] as const).map((s) => ({
+                value: s,
+                label: s ? DECISION_STATUS_META[s].label : 'すべて',
+                count: s ? found.filter((r) => r.status === s).length : found.length,
+              }))}
+            />
+            <BarSearch label="検索" value={q} onChange={setQ} placeholder="決めたこと・理由・やめた案で検索" />
+          </>
+        }
         actions={
           <>
+            {canEdit && (
+              <Button size="sm" className="h-8" onClick={() => setForm({ decision: null, supersedes: null })}>
+                <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
+                追加
+              </Button>
+            )}
             <HowToPanel
               steps={[
                 '「追加」で、決めたこと・理由・やめた案を残します。',
@@ -110,41 +133,6 @@ export default function DecisionsPage() {
           </>
         }
       />
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="状態">
-          {(['', ...DECISION_STATUSES] as const).map((s) => (
-            <button
-              key={s || 'all'}
-              type="button"
-              role="tab"
-              aria-selected={status === s}
-              onClick={() => setStatus(s)}
-              className={cn('rounded-md px-3 py-1.5 text-sm font-medium transition-colors', status === s ? 'bg-primary text-white' : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50')}
-            >
-              {s ? DECISION_STATUS_META[s].label : 'すべて'}
-              <span className="ml-1.5 text-xs opacity-70">{s ? found.filter((r) => r.status === s).length : found.length}</span>
-            </button>
-          ))}
-        </div>
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="決めたこと・理由・やめた案で検索"
-            aria-label="検索"
-            className="w-full rounded-md border border-gray-300 bg-white py-1.5 pl-8 pr-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
-        {canEdit && (
-          <button type="button" onClick={() => setForm({ decision: null, supersedes: null })} className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">
-            <Plus className="h-4 w-4" />
-            追加
-          </button>
-        )}
-      </div>
 
       <ErrorNote>{error ?? (missing ? 'お探しの決定は見つかりませんでした。消された可能性があります' : null)}</ErrorNote>
 

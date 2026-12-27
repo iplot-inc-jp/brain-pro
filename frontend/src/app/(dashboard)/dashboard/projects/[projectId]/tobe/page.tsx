@@ -1,5 +1,7 @@
 'use client';
 
+import { HeaderMenuAction } from '@/components/ui/header-menu';
+import { BarAdd } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -382,6 +384,9 @@ export default function TobeManagementPage() {
         help="このページであるべき姿（TOBE）の業務フローを選んで開き、打ち手・段階設計（3ヶ月/1年/3年）を一箇所で管理します。"
         actions={
           <>
+            <BarAdd label="あるべき姿を追加" onClick={() => setIsCreateOpen(true)} />
+            <HeaderMenuAction label="親子マップ" icon={FolderTree} href={`/dashboard/projects/${projectId}/flows/hierarchy`} />
+            <HeaderMenuAction label="領域を管理" icon={Layers} href={`/dashboard/projects/${projectId}/domains`} />
             <HowToPanel
               title="TOBE管理の使い方"
               steps={[
@@ -416,42 +421,13 @@ export default function TobeManagementPage() {
         <EditGate dim={false}>
           {/* ── Section: TOBE業務フロー ───────────────────────── */}
           <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-                  <GitBranch className="h-5 w-5 text-emerald-600" />
-                  TOBE業務フロー
-                  <span className="text-sm font-normal text-muted-foreground">
-                    （{tobeFlows.length}）
-                  </span>
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  あるべき姿の業務フローを選んで開く / 新規作成する
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/dashboard/projects/${projectId}/domains`}
-                  className="text-xs text-emerald-600 hover:underline"
-                >
-                  領域を管理
-                </Link>
-                <Link href={`/dashboard/projects/${projectId}/flows/hierarchy`}>
-                  <Button variant="outline" size="sm" className="gap-1.5">
-                    <FolderTree className="h-4 w-4" />
-                    階層
-                  </Button>
-                </Link>
-                <Button
-                  size="sm"
-                  onClick={() => setIsCreateOpen(true)}
-                  className="gap-1.5 bg-emerald-600 hover:bg-emerald-700"
-                >
-                  <Plus className="h-4 w-4" />
-                  あるべき姿を追加
-                </Button>
-              </div>
-            </div>
+            <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+              <GitBranch className="h-5 w-5 text-emerald-600" />
+              TOBE業務フロー
+              <span className="text-sm font-normal text-muted-foreground">
+                （{tobeFlows.length}）
+              </span>
+            </h2>
 
             {tobeFlows.length === 0 ? (
               <Card className="border-dashed border-emerald-200 bg-emerald-50/40">

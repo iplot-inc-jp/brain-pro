@@ -1,12 +1,13 @@
 'use client';
 
+import { BarFilter, BarTools } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { SheetTable, type SheetChange, type SheetColumn, type SheetRow } from '@/components/ui/sheet-table';
 import { useWholeSave } from '@/hooks/use-whole-save';
 import { cn } from '@/lib/utils';
-import { Loader2, ClipboardList } from 'lucide-react';
+import { Loader2, } from 'lucide-react';
 import { useTableSort } from '@/lib/use-table-sort';
 import { diffLedgerRows, gapLedgerApi } from '@/lib/gap-ledger';
 import {
@@ -405,41 +406,21 @@ export function LedgerTab({
 
   return (
     <div className="space-y-4">
-      {/* サマリー + ツールバー */}
-      <Card className="bg-white border-gray-200">
-        <CardContent className="p-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2 text-gray-700 font-medium">
-              <ClipboardList className="h-5 w-5 text-blue-600" />
-              課題一覧 / 対応表
-              <HelpTooltip text="既存GAP itemsを1業務1行の台帳として表示。対応表=ASIS/TOBE/GAPが全て埋まっているか（✓/✗）の自己チェックと補完すべきこと。優先度スコア=|インパクト|÷難易度。" />
-            </div>
-            <div className="flex items-center gap-2 text-sm">
-              <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                3要素揃い {completeness.complete}
-              </span>
-              <span className="text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded">
-                要補完 {completeness.incomplete}
-              </span>
-            </div>
-            <label className="flex items-center gap-2 text-sm text-gray-600 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={onlyIncomplete}
-                onChange={(e) => setOnlyIncomplete(e.target.checked)}
-                className="rounded border-gray-300"
-              />
-              未完備のみ
-            </label>
-            <p role="status" className="ml-auto text-xs text-gray-500">
-              {status === 'saving' ? '保存しています…' : status === 'saved' ? '保存しました' : ''}
-            </p>
-          </div>
-          <p className="text-xs text-gray-400 mt-2">
-            ASIS/TOBE/GAP本文・優先度はGAP一覧タブで編集。ここで書くインパクト/難易度/フェーズ/補完すべきことは、すぐ保存されます。
-          </p>
-        </CardContent>
-      </Card>
+      <BarTools>
+        <BarFilter
+          label="対応表"
+          value={onlyIncomplete ? 'incomplete' : 'all'}
+          onChange={(value) => setOnlyIncomplete(value === 'incomplete')}
+          items={[
+            { value: 'all', label: 'すべて', count: completeness.complete + completeness.incomplete },
+            { value: 'incomplete', label: '要補完のみ', count: completeness.incomplete },
+          ]}
+        />
+        <HelpTooltip text="1業務1行の台帳です。対応表は、ASIS・TOBE・GAPが全て埋まっているかの確認です。本文と優先度は「GAP一覧」で直します。ここで書くインパクト・難易度・フェーズ・補完すべきことは、すぐ保存されます。優先度スコアは、インパクトの大きさ ÷ 難易度です。" />
+        <p role="status" className="text-xs text-gray-500">
+          {status === 'saving' ? '保存しています…' : status === 'saved' ? '保存しました' : ''}
+        </p>
+      </BarTools>
 
       {(loadError || status === 'error') && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

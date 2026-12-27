@@ -1,6 +1,7 @@
 'use client';
 
 // 会議の画面に置く案内: Google のファイルを読み込めるように、どのアカウントを招待すればよいか。
+import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, Copy, HardDrive } from 'lucide-react';
@@ -73,5 +74,24 @@ export function GoogleShareGuide({ projectId, className }: { projectId: string; 
         </>
       )}
     </section>
+  );
+}
+
+/** ページの上の帯に置くボタン。押すと、招待するアドレスの案内が出る。 */
+export function GoogleShareButton({ projectId }: { projectId: string }) {
+  return (
+    <Popover.Root>
+      <Popover.Trigger asChild>
+        <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs text-gray-600" title="Google のファイルを読み込むための、招待するアドレス">
+          <HardDrive className="h-4 w-4" aria-hidden="true" />
+          <span className="ml-1">Google共有</span>
+        </Button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content align="end" sideOffset={6} collisionPadding={8} className="z-50 w-[min(28rem,calc(100vw-1rem))] rounded-lg border border-gray-200 bg-white p-2 shadow-xl">
+          <GoogleShareGuide projectId={projectId} className="border-0" />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

@@ -7,16 +7,17 @@
  * - ipro-agent が録画の文字起こしから自動投入するのと同じ API を、この画面の手動追加でも使う。
  */
 
+import { BAR_FIELD, BarAdd, BarSearch } from '@/components/ui/page-bar-tools';
 import Link from 'next/link';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
-import { CalendarRange, CheckCheck, ListTodo, Loader2, Plus, Trash2, X, Save, FileText, Search, ShieldAlert } from 'lucide-react';
+import { CalendarRange, CheckCheck, ListTodo, Loader2, Plus, Trash2, X, Save, FileText, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { MeetingTranscript } from '@/components/meetings/MeetingTranscript';
 import { OccurrenceDocuments } from '@/components/meetings/OccurrenceDocuments';
-import { GoogleShareGuide } from '@/components/google/GoogleShareGuide';
+import { GoogleShareButton } from '@/components/google/GoogleShareGuide';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { EditGate } from '@/components/edit-gate';
 import { Card, CardContent } from '@/components/ui/card';
@@ -265,7 +266,48 @@ export default function MeetingOccurrencesPage() {
         help="会議帯（会議マスタ）が“定義”なのに対し、こちらは“実際に開催された1回”です。会議帯に紐づけるのが基本ですが、どの会議帯にも属さない単発／例外会議は会議帯を未選択で作成できます。録画の文字起こしから ipro-agent が自動で議事録を投入するのと同じデータです。"
         backHref={`/dashboard/projects/${projectId}/meetings`}
         backLabel="会議マスタへ戻る"
+        toolbar={
+          <>
+            {/* 題名・議事録・全文・決定・ネクストアクション・出席者・アジェンダを横断して探す */}
+            <BarSearch label="実会議をキーワードで検索" value={q} onChange={setQ} placeholder="議事録・決定・ネクストアクション・出席者を横断検索" />
+            {searching && <Loader2 className="h-4 w-4 animate-spin text-gray-400" aria-label="検索しています" />}
+          <PickField
+            label="絞り込む会議帯"
+            options={namedOptions(meetings)}
+            value={filterMeetingId}
+            onChange={setFilterMeetingId}
+            emptyLabel="会議帯：すべて"
+            className="h-8 w-auto max-w-[12rem] text-xs"
+          />
+          <input
+            type="date"
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+            className={BAR_FIELD}
+            aria-label="開催日（開始）"
+            title="開催日：これ以降"
+          />
+          <span className="text-xs text-gray-400">〜</span>
+          <input
+            type="date"
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className={BAR_FIELD}
+            aria-label="開催日（終了）"
+            title="開催日：これ以前"
+          />
+          {hasFilter && (
+            <button type="button" onClick={clearFilters} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100">
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+              クリア
+            </button>
+          )}
+            <GoogleShareButton projectId={projectId} />
+          </>
+        }
         actions={
+          <>
+          <BarAdd label="実会議を追加" onClick={openCreate} />
           <HowToPanel
             steps={[
               '「実会議を追加」から開催回を作成します。',
@@ -276,73 +318,11 @@ export default function MeetingOccurrencesPage() {
               'ネクストアクションの「タスクにする」で、1 行ずつ選んでタスクに足せます。ipro-agent を使っているときは自動でもタスクになります。',
             ]}
           />
+          </>
         }
       />
 
-      <GoogleShareGuide projectId={projectId} />
-
       <EditGate dim={false}>
-        {/* 検索バー：キーワードは題名・議事録・全文・決定・ネクストアクション・出席者・アジェンダを横断。 */}
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="relative min-w-[220px] flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            {searching ? (
-              <Loader2 className="absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-gray-300" />
-            ) : null}
-            <input
-              type="search"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="議事録・決定・ネクストアクション・出席者を横断検索"
-              className="w-full rounded-md border border-gray-300 py-1.5 pl-8 pr-8 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              aria-label="実会議をキーワードで検索"
-            />
-          </div>
-          <PickField
-            label="絞り込む会議帯"
-            options={namedOptions(meetings)}
-            value={filterMeetingId}
-            onChange={setFilterMeetingId}
-            emptyLabel="会議帯：すべて"
-            className="w-auto max-w-[16rem]"
-          />
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className="rounded-md border border-gray-300 px-2.5 py-1.5 text-sm text-gray-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            aria-label="開催日（開始）"
-            title="開催日：これ以降"
-          />
-          <span className="pb-1.5 text-xs text-gray-400">〜</span>
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="rounded-md border border-gray-300 px-2.5 py-1.5 text-sm text-gray-700 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-            aria-label="開催日（終了）"
-            title="開催日：これ以前"
-          />
-          {hasFilter && (
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="flex items-center gap-1 rounded-md border border-gray-200 px-2.5 py-1.5 text-sm text-gray-500 hover:bg-gray-50"
-            >
-              <X className="h-3.5 w-3.5" />
-              クリア
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={openCreate}
-            className="ml-auto flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" />
-            実会議を追加
-          </button>
-        </div>
-
         {error && (
           <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
         )}

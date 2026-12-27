@@ -133,10 +133,21 @@ function BackgroundContent({ projectId }: { projectId: string }) {
             背景・目的
           </span>
         }
-        description="なぜやるのか・何を達成するのか・何をもって成功とするかを書きます。会社の人・もの・金のいまと目標もここにまとめます。"
+        description="なぜやるのか・何を達成するのか・何をもって成功とするかを書きます。"
         help="プロジェクトの土台になる項目を1ページにまとめた画面です。すべて埋める必要はありません。分かるところから書き、分かったら足してください。入力欄から離れると自動で保存されます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        toolbar={
+          !data.loading &&
+          !data.loadError && (
+            <nav aria-label="記入のようす" className="flex flex-wrap items-center gap-1">
+              {sections.map((s) => (
+                <ProgressLink key={s.id} {...s} />
+              ))}
+              <SaveStatus saving={data.saving} />
+            </nav>
+          )
+        }
         actions={
           <>
             <HowToPanel
@@ -171,13 +182,6 @@ function BackgroundContent({ projectId }: { projectId: string }) {
         </div>
       ) : (
         <>
-          <div className="sticky top-[calc(3.8rem+var(--safe-top))] z-20 -mx-1 space-y-2 bg-background px-1 py-2 lg:top-0">
-            <nav aria-label="記入のようす" className="flex gap-2 overflow-x-auto pb-1">
-              {sections.map((s) => (
-                <ProgressLink key={s.id} {...s} />
-              ))}
-              <SaveStatus saving={data.saving} />
-            </nav>
             {data.error && (
               <Alert
                 message={
@@ -189,7 +193,6 @@ function BackgroundContent({ projectId }: { projectId: string }) {
                 onAction={data.retry}
               />
             )}
-          </div>
 
           <EditGate dim={false} className="space-y-6">
             <Section id="background" title="背景" help="なぜこのプロジェクトを始めるのかを書きます。">
@@ -337,7 +340,7 @@ function ProgressLink({
   return (
     <a
       href={`#${id}`}
-      className="shrink-0 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs text-gray-700 hover:border-primary"
+      className="shrink-0 rounded-md border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 hover:border-primary"
     >
       <span className="whitespace-nowrap">
         {label}
@@ -345,7 +348,7 @@ function ProgressLink({
           {`${progress.filled}/${progress.total}`}
         </span>
       </span>
-      <span className="mt-1 block h-1 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
+      <span className="mt-0.5 block h-0.5 overflow-hidden rounded-full bg-gray-100" aria-hidden="true">
         <span
           className="block h-full rounded-full bg-primary"
           style={{ width: `${(progress.filled / progress.total) * 100}%` }}
@@ -382,7 +385,7 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <Card id={id} className="scroll-mt-[calc(8.5rem+var(--safe-top))] border-gray-200 bg-white lg:scroll-mt-20">
+    <Card id={id} className="border-gray-200 bg-white lg:scroll-mt-20">
       <CardContent className="space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h2 className="text-sm font-semibold text-[#050f3e]">{title}</h2>

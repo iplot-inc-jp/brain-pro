@@ -1,11 +1,12 @@
 'use client';
 
+import { BarAdd, BarTools } from '@/components/ui/page-bar-tools';
 import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useState } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { NamesField } from '@/components/ui/name-field';
-import { Loader2, Trash2, Plus, Grid3x3 } from 'lucide-react';
+import { Loader2, Trash2, Plus, } from 'lucide-react';
 import {
   type InterestMatrixRow,
   type InterestMatrixRowInput,
@@ -114,20 +115,9 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[#050f3e]">
-          <Grid3x3 className="h-4 w-4 text-blue-600" />
-          関心ごとマトリクス（フェーズ × 視点）
-        </h3>
-        <button
-          type="button"
-          onClick={handleAdd}
-          className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
-          フェーズ行を追加
-        </button>
-      </div>
+      <BarTools>
+        <BarAdd label="フェーズ行を追加" onClick={() => void handleAdd()} />
+      </BarTools>
 
       {error && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">

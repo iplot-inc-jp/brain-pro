@@ -10,6 +10,7 @@
  * 一覧はカード形式（本文が長文になりうるため、Constraint/一次データ所在の表形式とは分ける）。
  */
 
+import { AddPopover } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
@@ -102,21 +103,10 @@ export default function DailyDigestsPage() {
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
-          <HowToPanel
-            steps={[
-              '対象日とタイトル（任意）を指定して「追加」すると、その日のカードが作られます。',
-              'カードをクリックして開き、本文・出典メモ・リンクを編集します。入力欄から離れると自動保存されます。',
-              'リンク欄は1行に1つのURLを入力すると、複数のリンクをまとめて登録できます。',
-              '同じ日の分は2件目を作れません（すでにある場合は既存カードを編集してください）。',
-              '不要になったカードはゴミ箱ボタンで削除します。',
-            ]}
-          />
-        }
-      />
-
-      <EditGate>
-        <Card className="bg-white border-gray-200">
-          <CardContent className="flex flex-wrap items-end gap-2 p-4">
+          <>
+            <AddPopover label="追加" wide>
+              {() => (
+                <div className="flex flex-wrap items-end gap-2">
             <div className="w-40 space-y-1">
               <label className="block text-[11px] font-medium text-gray-500">
                 対象日<span className="ml-1 text-rose-500">*</span>
@@ -144,9 +134,21 @@ export default function DailyDigestsPage() {
               {creating ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}
               追加
             </Button>
-          </CardContent>
-        </Card>
-      </EditGate>
+                </div>
+              )}
+            </AddPopover>
+          <HowToPanel
+            steps={[
+              '対象日とタイトル（任意）を指定して「追加」すると、その日のカードが作られます。',
+              'カードをクリックして開き、本文・出典メモ・リンクを編集します。入力欄から離れると自動保存されます。',
+              'リンク欄は1行に1つのURLを入力すると、複数のリンクをまとめて登録できます。',
+              '同じ日の分は2件目を作れません（すでにある場合は既存カードを編集してください）。',
+              '不要になったカードはゴミ箱ボタンで削除します。',
+            ]}
+          />
+          </>
+        }
+      />
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
@@ -159,7 +161,7 @@ export default function DailyDigestsPage() {
       ) : digests.length === 0 ? (
         <Card className="bg-white border-gray-200">
           <CardContent className="px-4 py-10 text-center text-sm text-gray-400">
-            まだ日次ダイジェストがありません。上のフォームから追加してください。
+            まだ日次ダイジェストがありません。右上の「追加」から足してください。
           </CardContent>
         </Card>
       ) : (

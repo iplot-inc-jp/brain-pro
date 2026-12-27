@@ -4,27 +4,26 @@
 //   上の欄は、題名・要約・出どころをその場で絞り込む。「全文から探す」を押すと、文書の中まで探して
 //   見つかった章へのリンクを出す。
 
+import { BarFilter, BarSearch } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useParams } from 'next/navigation'
 import { useKeptState } from '@/components/history/page-history'
 import Link from 'next/link'
-import { FileText, Loader2, Search, X } from 'lucide-react'
+import { FileText, Loader2, } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { HowToPanel } from '@/components/ui/how-to-panel'
-import { Input } from '@/components/ui/input'
 import { ManualButton } from '@/components/ui/manual-dialog'
 import { PageHeader } from '@/components/ui/page-header'
 import { SortableTh } from '@/components/ui/sortable-th'
-import { ConfidencePill, selectClass } from '@/components/provenance/provenance'
+import { ConfidencePill, } from '@/components/provenance/provenance'
 import { LatestPill } from '@/components/knowledge/document-info'
 import { SearchMatches } from '@/components/knowledge/search-matches'
 import { knowledgeDocumentApi, documentHref, type KnowledgeDocumentListItem } from '@/lib/knowledge-documents'
 import { knowledgeLibraryApi, type KnowledgeLibraryResultItem } from '@/lib/knowledge-library'
 import { CONFIDENCES, CONFIDENCE_LABEL, sourceText } from '@/lib/provenance'
 import { useTableSort } from '@/lib/use-table-sort'
-import { cn } from '@/lib/utils'
 
 const ACCESSORS = {
   title: (d: KnowledgeDocumentListItem) => d.title,
@@ -124,6 +123,34 @@ export default function KnowledgeDocumentsPage() {
         description="取り込んだ文書を、全文で読みます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        toolbar={
+          <form onSubmit={searchFullText} className="flex flex-wrap items-center gap-1.5">
+            <BarSearch
+              label="文書を探す"
+              value={query}
+              onChange={(next) => {
+                setQuery(next)
+                if (!next) setFound(null)
+              }}
+              placeholder="題名・要約・出どころ"
+            />
+            <Button type="submit" size="sm" variant="outline" className="h-8 text-xs" disabled={!query.trim() || searching}>
+              {searching && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+              全文から探す
+            </Button>
+            <BarFilter
+              label="確かさ"
+              value={confidence}
+              onChange={setConfidence}
+              items={[{ value: '', label: 'すべて' }, ...CONFIDENCES.map((c) => ({ value: c as string, label: CONFIDENCE_LABEL[c] }))]}
+            />
+            <label className="inline-flex items-center gap-1.5 text-xs text-gray-600">
+              <input type="checkbox" checked={latestOnly} onChange={(e) => setLatestOnly(e.target.checked)} />
+              旧版を隠す
+            </label>
+            {!found && <span className="text-xs text-gray-500">{sorted.length} 件</span>}
+          </form>
+        }
         actions={
           <>
             <HowToPanel
@@ -138,54 +165,6 @@ export default function KnowledgeDocumentsPage() {
           </>
         }
       />
-
-      <form onSubmit={searchFullText} className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="題名・要約・出どころ"
-            aria-label="文書を探す"
-            className="h-9 bg-white pl-8 pr-8"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('')
-                setFound(null)
-              }}
-              aria-label="検索を消す"
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-        <Button type="submit" size="sm" variant="outline" disabled={!query.trim() || searching}>
-          {searching && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-          全文から探す
-        </Button>
-        <select
-          value={confidence}
-          onChange={(e) => setConfidence(e.target.value)}
-          aria-label="確かさで絞り込む"
-          className={cn(selectClass, 'w-auto')}
-        >
-          <option value="">確かさ: すべて</option>
-          {CONFIDENCES.map((c) => (
-            <option key={c} value={c}>
-              {CONFIDENCE_LABEL[c]}
-            </option>
-          ))}
-        </select>
-        <label className="inline-flex items-center gap-1.5 text-sm text-gray-600">
-          <input type="checkbox" checked={latestOnly} onChange={(e) => setLatestOnly(e.target.checked)} />
-          旧版を隠す
-        </label>
-        {!found && <span className="text-xs text-muted-foreground">{sorted.length} 件</span>}
-      </form>
 
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

@@ -3,14 +3,18 @@
 /**
  * リスクマネジメントの本体。
  *
- * 上から「自動の点検」「いま見るもの」「大きさの分布」「一覧」。一覧は大きいものから並べる。
+ * 上から「自動の点検」（1行。押すと開く）「いま見るもの」「一覧」。一覧は大きいものから並べる。
+ * 検索と絞り込みは画面の上の帯に置く。「大きさの分布」は「くわしく絞り込む」の中。
  * 見つけ方は3つ（自動の点検・AI での洗い出し・質問に答える）。どれも、選んだものだけを登録する。
  * 自分で書くときは、画面の右上のボタンか、一覧のいちばん上の行から。
  */
 
+import { cn } from '@/lib/utils';
+import * as Popover from '@radix-ui/react-popover';
+import { BAR_FIELD, BarFilter, BarSearch, BarTools } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, CalendarClock, CheckCircle2, FilterX, ListChecks, Loader2, Plus, Search, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, FilterX, ListChecks, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useReadOnly } from '@/components/read-only-context';
 import { RiskFillDialog } from '@/components/risks/risk-fill-dialog';
 import { RiskQuestionDialog } from '@/components/risks/risk-question-dialog';
@@ -192,7 +196,7 @@ export function RiskTableBoard({
     <button
       type="button"
       onClick={() => setOpen('suggest')}
-      className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-white hover:opacity-90"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-medium text-white hover:opacity-90"
     >
       <Sparkles className="h-4 w-4" />
       AIで洗い出す
@@ -202,7 +206,7 @@ export function RiskTableBoard({
     <button
       type="button"
       onClick={() => setOpen('question')}
-      className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+      className="inline-flex h-8 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
     >
       <ListChecks className="h-4 w-4" />
       質問に答えて見つける
@@ -212,18 +216,18 @@ export function RiskTableBoard({
   const nudge = (rows: readonly Risk[], text: string, action: string, target: 'fill' | 'review') =>
     canEdit &&
     rows.length > 0 && (
-      <p className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-blue-50 px-3 py-2 text-sm text-gray-800">
-        {text}
-        <button
-          type="button"
-          onClick={() => setOpen(target)}
-          className="rounded-md border border-blue-300 bg-white px-2.5 py-1 text-sm font-medium text-blue-800 hover:bg-blue-100"
-        >
-          {action}（{rows.length}件）
-        </button>
-      </p>
+      <button
+        type="button"
+        title={text}
+        onClick={() => setOpen(target)}
+        className="rounded-full border border-blue-300 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100"
+      >
+        {action}（{rows.length}件）
+      </button>
     );
   const failed = data.error ?? error;
+  /** 帯の「くわしく絞り込む」の中で選んでいる数 */
+  const detailed = [filter.category, filter.owner, filter.subProject, filter.type, filter.riskType, filter.cell].filter(Boolean).length;
   const filtered = JSON.stringify(filter) !== JSON.stringify(NO_FILTER);
   const pick = (
     key: 'lifecycle' | 'type' | 'riskType',
@@ -266,7 +270,7 @@ export function RiskTableBoard({
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {notice && (
         <p role="status" className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -308,108 +312,89 @@ export function RiskTableBoard({
         )
       ) : (
         <>
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <section aria-label="いま見るもの" className="rounded-lg border border-gray-200 bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#050f3e]">いま見るもの</h2>
-                <div className="flex flex-wrap gap-2">
-                  {suggestButton}
-                  {questionButton}
-                </div>
-              </div>
-              {attention.length === 0 ? (
-                <p className="mt-3 flex items-center gap-2 text-sm text-emerald-700">
-                  <CheckCircle2 className="h-4 w-4" />
-                  大きいリスクには対応策があり、担当も決まっています。
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-1.5">
-                  {attention.map(({ key, label, ids }) => (
-                    <li key={key}>
-                      <button
-                        type="button"
-                        aria-pressed={filter.attention === key}
-                        onClick={() => setFilter({ ...NO_FILTER, attention: filter.attention === key ? null : key })}
-                        className={`flex w-full items-center gap-3 rounded-md border px-3 py-2 text-left text-sm ${
-                          filter.attention === key ? 'border-blue-400 bg-blue-50' : 'border-gray-200 hover:bg-gray-50'
-                        }`}
-                      >
-                        <AlertTriangle
-                          className={`h-4 w-4 shrink-0 ${key === 'noOwner' || key === 'unscored' ? 'text-amber-500' : 'text-red-500'}`}
-                        />
-                        <span className="flex-1 text-gray-800">{label}</span>
-                        <span className="font-bold tabular-nums text-gray-900">{ids.length}件</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-3 space-y-2 empty:hidden">
-                {nudge(toReview, '1週間以上、見直していないリスクがあります。1件ずつ押すだけで終わります。', '見直しを始める', 'review')}
-                {nudge(blanks, '大きさや対応策が空いているリスクがあります。', '空欄を AI で埋める', 'fill')}
-              </div>
-            </section>
-            <RiskHeatmap
-              counts={heatCounts}
-              selected={filter.cell}
-              onSelect={(p, i) =>
-                setFilter({ ...filter, cell: filter.cell?.p === p && filter.cell.i === i ? null : { p, i } })
-              }
+          <BarTools>
+            <BarSearch label="言葉で探す" value={filter.word} onChange={(word) => setFilter({ ...filter, word })} placeholder="内容・対応策・担当" />
+            <BarFilter
+              label="状態"
+              value={filter.lifecycle}
+              onChange={(lifecycle) => setFilter({ ...filter, lifecycle })}
+              items={[{ value: '', label: 'すべて' }, ...RISK_LIFECYCLES.map((v) => ({ value: v as string, label: riskLifecycleMeta[v].label }))]}
             />
-          </div>
-
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="relative block w-full sm:w-64">
-              <Search className="pointer-events-none absolute bottom-2.5 left-2.5 h-4 w-4 text-gray-400" />
-              <span className="text-xs text-gray-500">言葉で探す</span>
-              <input
-                type="search"
-                value={filter.word}
-                onChange={(e) => setFilter({ ...filter, word: e.target.value })}
-                placeholder="内容・対応策・担当"
-                className="mt-0.5 h-9 w-full rounded-md border border-gray-300 bg-white pl-8 pr-2 text-sm focus:border-primary focus:outline-none"
-              />
-            </label>
-            {pick('lifecycle', '状態', RISK_LIFECYCLES.map((v) => ({ value: v, label: riskLifecycleMeta[v].label })))}
-            {search('category', '種別', namedOptions(categories), '（未分類）')}
-            <details className="group">
-              <summary className="flex h-9 cursor-pointer items-center rounded-md px-2 text-sm text-blue-700 hover:bg-blue-50">
-                くわしく絞り込む
-              </summary>
-              <div className="mt-1 flex flex-wrap items-end gap-2">
-                {search('owner', '担当', stakeholderOptions(stakeholders), '（まだ決めていない）')}
-                <label className="block text-xs text-gray-500">
-                  領域（親を選ぶと、その下も含む）
-                  <SubProjectPicker
-                    subProjects={subProjects}
-                    value={filter.subProject}
-                    onChange={(subProject) => setFilter({ ...filter, subProject })}
-                    noneValue={NONE}
-                    allowAll
-                    placeholder="すべて"
+            <Popover.Root>
+              <Popover.Trigger asChild>
+                <button type="button" className={cn(BAR_FIELD, 'hover:bg-gray-50', detailed > 0 && 'border-blue-300 bg-blue-50 text-blue-800')}>
+                  くわしく絞り込む{detailed > 0 && `（${detailed}）`}
+                </button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content align="start" sideOffset={6} collisionPadding={8} className="z-50 grid max-h-[80vh] w-[min(40rem,calc(100vw-1rem))] items-start gap-4 overflow-y-auto rounded-lg border border-gray-200 bg-white p-3 shadow-xl sm:grid-cols-2">
+                  <div className="space-y-3">
+                    {search('category', '種別', namedOptions(categories), '（未分類）')}
+                    {search('owner', '担当', stakeholderOptions(stakeholders), '（まだ決めていない）')}
+                    <label className="block text-xs text-gray-500">
+                      領域（親を選ぶと、その下も含む）
+                      <SubProjectPicker
+                        subProjects={subProjects}
+                        value={filter.subProject}
+                        onChange={(subProject) => setFilter({ ...filter, subProject })}
+                        noneValue={NONE}
+                        allowAll
+                        placeholder="すべて"
+                      />
+                    </label>
+                    {pick('type', '区分', RISK_TYPES.map((t) => ({ value: t, label: t })), '（まだ決めていない）')}
+                    {pick('riskType', '影響の向き', [
+                      { value: 'THREAT', label: '悪い影響' },
+                      { value: 'OPPORTUNITY', label: '良い影響' },
+                    ])}
+                  </div>
+                  <RiskHeatmap
+                    counts={heatCounts}
+                    selected={filter.cell}
+                    onSelect={(p, i) => setFilter({ ...filter, cell: filter.cell?.p === p && filter.cell.i === i ? null : { p, i } })}
                   />
-                </label>
-                {pick('type', '区分', RISK_TYPES.map((t) => ({ value: t, label: t })), '（まだ決めていない）')}
-                {pick('riskType', '影響の向き', [
-                  { value: 'THREAT', label: '悪い影響' },
-                  { value: 'OPPORTUNITY', label: '良い影響' },
-                ])}
-              </div>
-            </details>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
             {filtered && (
-              <button
-                type="button"
-                onClick={() => setFilter(NO_FILTER)}
-                className="inline-flex h-9 items-center gap-1 rounded-md border border-gray-300 bg-white px-2.5 text-sm text-gray-600 hover:bg-gray-50"
-              >
-                <FilterX className="h-4 w-4" />
+              <button type="button" onClick={() => setFilter(NO_FILTER)} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100">
+                <FilterX className="h-3.5 w-3.5" />
                 絞り込みを外す
               </button>
             )}
-            <p className="ml-auto text-sm text-gray-500">
-              {filtered ? `${risks.length}件中 ${sorted.length}件` : `${risks.length}件`}
-            </p>
-          </div>
+            <span className="text-xs text-gray-500">{filtered ? `${risks.length}件中 ${sorted.length}件` : `${risks.length}件`}</span>
+          </BarTools>
+
+          <section aria-label="いま見るもの" className="flex flex-wrap items-center gap-1.5">
+            {attention.length === 0 && (
+              <p className="flex items-center gap-1.5 text-xs text-emerald-700">
+                <CheckCircle2 className="h-4 w-4" />
+                大きいリスクには対応策があり、担当も決まっています。
+              </p>
+            )}
+            {attention.map(({ key, label, ids }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={filter.attention === key}
+                onClick={() => setFilter({ ...NO_FILTER, attention: filter.attention === key ? null : key })}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
+                  filter.attention === key ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white hover:bg-gray-50',
+                )}
+              >
+                <AlertTriangle className={cn('h-3.5 w-3.5 shrink-0', key === 'noOwner' || key === 'unscored' ? 'text-amber-500' : 'text-red-500')} />
+                <span className="text-gray-800">{label}</span>
+                <span className="font-bold tabular-nums text-gray-900">{ids.length}件</span>
+              </button>
+            ))}
+            {nudge(toReview, '1週間以上、見直していないリスクがあります。1件ずつ押すだけで終わります。', '見直しを始める', 'review')}
+            {nudge(blanks, '大きさや対応策が空いているリスクがあります。', '空欄を AI で埋める', 'fill')}
+            <span className="ml-auto flex flex-wrap items-center gap-1.5">
+              {suggestButton}
+              {questionButton}
+            </span>
+          </section>
 
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
             <ResizableTable tableId="risk-table-board" aria-label="リスクの一覧" className="w-full min-w-[860px] border-collapse text-sm">

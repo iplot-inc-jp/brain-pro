@@ -1,5 +1,6 @@
 'use client';
 
+import { BarSearch } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -31,7 +32,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Database, Plus, Search, Table as TableIcon, Loader2, Upload, Download, FileText, Check, AlertCircle, Sparkles, Server, Trash2, ScanLine } from 'lucide-react';
+import {
+  ChevronDown, Database, Plus, Table as TableIcon, Loader2, Upload, Download, FileText, Check, AlertCircle, Sparkles, Server, Trash2, ScanLine } from 'lucide-react';
 import { informationTypeApi, type InformationType } from '@/lib/dfd';
 import { InformationTypePicker } from '@/components/masters/InformationTypePicker';
 import { dataObjectApi, type DataObjectDto } from '@/lib/data-objects';
@@ -121,6 +123,8 @@ export default function ProjectCatalogPage() {
   // DB直結（複数）
   const [dbConnections, setDbConnections] = useState<DatabaseConnection[]>([]);
   const [dbLoading, setDbLoading] = useState(false);
+  /** 表の一覧がすぐ見えるよう、ふだんは1行にたたむ */
+  const [openDb, setOpenDb] = useState(false);
   const [isAddDbDialogOpen, setIsAddDbDialogOpen] = useState(false);
   const [newDbConn, setNewDbConn] = useState({ name: '', dialect: 'postgres', connString: '' });
   const [savingDb, setSavingDb] = useState(false);
@@ -516,6 +520,7 @@ export default function ProjectCatalogPage() {
         help="システムが扱うデータの「設計図の一覧」です。テーブル（データのまとまり）とカラム（項目）のメタデータを一元管理し、CRUD表やER図の元データになります。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        toolbar={<BarSearch label="テーブルを検索" value={searchQuery} onChange={setSearchQuery} inputRef={searchInputRef} />}
         actions={
           <>
           <HowToPanel
@@ -817,27 +822,23 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
       <div className="space-y-6">
       {/* DB直結（複数）（閲覧専用時は編集系を無効化） */}
       <EditGate dim={false}>
-      <Card className="bg-white border-gray-200">
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
-                <Server className="h-5 w-5 text-emerald-600" />
-              </div>
-              <div>
-                <CardTitle className="text-gray-900 text-lg flex items-center gap-2">
-                  DB直結（複数）
-                  <HelpTooltip text="既存DBに接続文字列で直接つなぎ、解析(introspect)で実テーブル定義をそのまま取り込む方法。実装済みのDBが正解なので最も正確ですが、稼働中DBへの接続情報が必要です。一方「スキーマから取り込み(AI)」はDDL/SQLテキストを貼るだけで、接続不要・設計段階でも使えます。" />
-                </CardTitle>
-                <p className="text-xs text-gray-500">接続文字列を登録し、解析(introspect)でスキーマを取り込みます（解析は postgres / mysql に対応）</p>
-              </div>
-            </div>
+      <details open={openDb} onToggle={(e) => setOpenDb(e.currentTarget.open)} className="group rounded-lg border border-gray-200 bg-white">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-gray-400 transition-transform group-open:rotate-0" />
+          <Server className="h-4 w-4 text-emerald-600" />
+          <h2 className="font-semibold text-gray-900">DB直結</h2>
+          <span className="text-xs text-gray-500">{dbConnections.length}件</span>
+          <HelpTooltip text="既存DBに接続文字列で直接つなぎ、解析(introspect)で実テーブル定義をそのまま取り込む方法。実装済みのDBが正解なので最も正確ですが、稼働中DBへの接続情報が必要です。一方「スキーマから取り込み(AI)」はDDL/SQLテキストを貼るだけで、接続不要・設計段階でも使えます。" />
+        </summary>
+        <div className="border-t border-gray-100 px-3 py-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-gray-500">接続文字列を登録し、解析(introspect)でスキーマを取り込みます（解析は postgres / mysql に対応）</p>
             <Dialog open={isAddDbDialogOpen} onOpenChange={(open) => {
               setIsAddDbDialogOpen(open);
               if (open) setDbDialogError(null);
             }}>
               <DialogTrigger asChild>
-                <Button variant="outline" className="border-emerald-300 text-emerald-700 hover:bg-emerald-50">
+                <Button variant="outline" size="sm" className="border-emerald-300 text-emerald-700 hover:bg-emerald-50">
                   <Plus className="h-4 w-4 mr-2" />
                   DB接続を追加
                 </Button>
@@ -916,8 +917,6 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
               </DialogContent>
             </Dialog>
           </div>
-        </CardHeader>
-        <CardContent>
           {dbLoading ? (
             <div className="flex items-center justify-center py-6">
               <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
@@ -993,21 +992,9 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
               DB接続がありません。「DB接続を追加」から登録してください。
             </p>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </details>
       </EditGate>
-
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-        <Input
-          ref={searchInputRef}
-          placeholder="テーブルを検索...（/ でフォーカス）"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-10 bg-white border-gray-300 text-gray-900 placeholder:text-gray-400"
-        />
-      </div>
 
       {/* Tables Grid */}
       {filteredTables.length > 0 ? (

@@ -6,7 +6,7 @@ import MeetingOccurrencesPage from './page';
 
 const { nav, held } = vi.hoisted(() => ({ nav: { query: '' }, held: { none: false } }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }), useSearchParams: () => new URLSearchParams(nav.query) }));
-vi.mock('@/components/google/GoogleShareGuide', () => ({ GoogleShareGuide: () => null }));
+vi.mock('@/components/google/GoogleShareGuide', () => ({ GoogleShareButton: () => null }));
 vi.mock('@/lib/stakeholders', () => ({
   listMeetings: async () => [{ id: 'k1', name: '定例', stakeholderIds: ['s2', 's1'] }, { id: 'k2', name: '分科会', stakeholderIds: ['s1'] }],
   listStakeholders: async () => [{ id: 's1', name: '佐藤' }, { id: 's2', name: '田中' }],

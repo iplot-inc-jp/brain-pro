@@ -2,12 +2,13 @@
 
 // 画面一覧。システムの画面を並べ、1画面ごとの仕様（/screens/:id）へつなぐ。
 
+import { AddPopover, BarFilter, BarSearch } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useParams } from 'next/navigation'
 import { useKeptState } from '@/components/history/page-history'
 import Link from 'next/link'
-import { ImagePlus, Loader2, Plus, Search } from 'lucide-react'
+import { ImagePlus, Loader2, Plus, } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { HowToPanel } from '@/components/ui/how-to-panel'
@@ -19,7 +20,7 @@ import { PickField } from '@/components/ui/pick-field'
 import { SortableTh } from '@/components/ui/sortable-th'
 import { useReadOnly } from '@/components/read-only-context'
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo'
-import { ConfidencePill, FieldLabel, Pill, selectClass } from '@/components/provenance/provenance'
+import { ConfidencePill, FieldLabel, Pill, } from '@/components/provenance/provenance'
 import { ImageAssignDialog } from '@/components/screens/image-assign-dialog'
 import { ScreenImageView } from '@/components/screens/screen-image-view'
 import {
@@ -36,7 +37,6 @@ import {
 import { textOptions } from '@/lib/pick-options'
 import { CONFIDENCES } from '@/lib/provenance'
 import { useTableSort } from '@/lib/use-table-sort'
-import { cn } from '@/lib/utils'
 
 const ACCESSORS = {
   code: (s: ScreenSpec) => s.code,
@@ -121,32 +121,33 @@ export default function ScreensPage() {
         description="システムの画面を並べ、1画面ごとに仕様を書きます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
-        actions={
+        toolbar={
           <>
-            {canEdit && (
-              <Button size="sm" onClick={() => setAssigning(true)} disabled={screens.length === 0}>
-                <ImagePlus className="mr-1.5 h-4 w-4" />
-                画像をまとめて登録
-              </Button>
-            )}
-            <HowToPanel
-              steps={[
-                '画面 ID と画面名を入れて「追加」を押します。画面 ID を空にすると、次の番号が付きます。',
-                '画面名を押すと仕様が開きます。目的・項目・操作・決まりごとを、その場で書けます。',
-                '上の欄で文字・状態・使う人を選ぶと絞り込めます。見出しを押すと並べ替わります。',
-                '「画像をまとめて登録」では、ファイル名の頭の画面 ID（例: S-01_一覧.png）で自動で振り分けます。',
-                '画像を押すと全画面で開きます。← → で前後の画像へ送れます。URL を書いた画面の画像は、同じ URL をつないだ業務フローの工程にも出ます。',
+            <BarSearch label="画面を探す" value={query} onChange={setQuery} placeholder="画面名・目的・項目など" />
+            <BarFilter
+              label="状態"
+              value={status}
+              onChange={setStatus}
+              items={[
+                { value: '', label: 'すべて' },
+                ...SCREEN_STATUSES.map((s) => ({ value: s, label: SCREEN_STATUS_LABEL[s], count: screens.filter((x) => x.status === s).length })),
               ]}
             />
-            <ManualButton feature="screens" />
-            <FeatureSectionIo projectId={projectId} sectionKey="screens" label="画面一覧" canEdit={canEdit} onDone={() => void load()} />
+        <PickField
+          label="絞り込む使う人"
+          options={textOptions(roles)}
+          value={role}
+          onChange={setRole}
+          emptyLabel="使う人: すべて"
+          className="h-8 w-auto max-w-[12rem] text-xs"
+        />
+            <span className="text-xs text-gray-500">{sorted.length} 画面</span>
           </>
         }
-      />
-
-      {canEdit && (
-        <Card className="border-gray-200 bg-white">
-          <CardContent className="p-4">
+        actions={
+          <>
+            <AddPopover label="追加">
+              {() => (
             <form onSubmit={create} className="flex flex-wrap items-end gap-2">
               <FieldLabel label="画面 ID" className="w-32">
                 <Input value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder="自動" className="h-9" />
@@ -159,44 +160,28 @@ export default function ScreensPage() {
                 追加
               </Button>
             </form>
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="画面名・目的・項目など"
-            aria-label="画面を探す"
-            className="h-9 bg-white pl-8"
-          />
-        </div>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value as ScreenStatus | '')}
-          aria-label="状態で絞り込む"
-          className={cn(selectClass, 'w-auto')}
-        >
-          <option value="">状態: すべて</option>
-          {SCREEN_STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {SCREEN_STATUS_LABEL[s]}（{screens.filter((x) => x.status === s).length}）
-            </option>
-          ))}
-        </select>
-        <PickField
-          label="絞り込む使う人"
-          options={textOptions(roles)}
-          value={role}
-          onChange={setRole}
-          emptyLabel="使う人: すべて"
-          className="w-auto max-w-[14rem]"
-        />
-        <span className="text-xs text-muted-foreground">{sorted.length} 画面</span>
-      </div>
+              )}
+            </AddPopover>
+            {canEdit && (
+              <Button size="sm" variant="outline" className="h-8" onClick={() => setAssigning(true)} disabled={screens.length === 0}>
+                <ImagePlus className="mr-1.5 h-4 w-4" />
+                画像をまとめて登録
+              </Button>
+            )}
+            <HowToPanel
+              steps={[
+                '「追加」を押し、画面 ID と画面名を入れて足します。画面 ID を空にすると、次の番号が付きます。',
+                '画面名を押すと仕様が開きます。目的・項目・操作・決まりごとを、その場で書けます。',
+                '上の欄で文字・状態・使う人を選ぶと絞り込めます。見出しを押すと並べ替わります。',
+                '「画像をまとめて登録」では、ファイル名の頭の画面 ID（例: S-01_一覧.png）で自動で振り分けます。',
+                '画像を押すと全画面で開きます。← → で前後の画像へ送れます。URL を書いた画面の画像は、同じ URL をつないだ業務フローの工程にも出ます。',
+              ]}
+            />
+            <ManualButton feature="screens" />
+            <FeatureSectionIo projectId={projectId} sectionKey="screens" label="画面一覧" canEdit={canEdit} onDone={() => void load()} />
+          </>
+        }
+      />
 
       {error && (
         <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>

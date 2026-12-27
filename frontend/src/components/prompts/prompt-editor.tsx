@@ -200,7 +200,7 @@ export function PromptEditor({ api, promptKey, projectId, canEdit, onBack }: {
           </section>
         </div>
 
-        <aside className="xl:sticky xl:top-5 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-y-auto">
+        <aside className="xl:sticky xl:top-16 xl:max-h-[calc(100vh-6rem)] xl:self-start xl:overflow-y-auto">
           <h3 className="mb-2 text-sm font-semibold text-gray-900">変更の履歴</h3>
           {history.length === 0 && <p className="text-sm text-gray-600">まだ変えていません。</p>}
           <ol className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">

@@ -2,10 +2,11 @@
 
 /** CRM受信箱。CRM から届いたチャットの部屋と会議を、案件ごとにプロジェクトへ振り分ける（会社の管理者だけ）。 */
 
+import { BarSearch, BarTabs, BarTools } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { Loader2, Pause, Play, Search, Trash2, X } from 'lucide-react'
+import { Loader2, Pause, Play, Trash2, X } from 'lucide-react'
 import { CompanyHeader } from '@/components/company/company-header'
 import { ApiKeyLine } from '@/components/crm-inbox/api-key'
 import { KeysDialog, SetupPanel, StatusLine } from '@/components/crm-inbox/connection'
@@ -16,7 +17,6 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { HeaderMenuAction } from '@/components/ui/header-menu'
 import { HowToPanel } from '@/components/ui/how-to-panel'
-import { Input } from '@/components/ui/input'
 import { PickField, type PickOption } from '@/components/ui/pick-field'
 import {
   applyChanges, changesBack, changesTo, crmInboxApi, describeItems, KEPT_REASONS, runToEnd,
@@ -24,7 +24,6 @@ import {
   type KeptMeeting,
 } from '@/lib/crm-inbox'
 import { ApiError } from '@/lib/api'
-import { cn } from '@/lib/utils'
 
 const UNASSIGN = 'unassign'
 const FILTERS: Array<{ state: CrmInboxState; label: string }> = [
@@ -279,36 +278,20 @@ export default function CrmInboxPageView() {
             onShowKeys={() => void showCurrentKeys()}
             onRotate={() => setConfirming('rotate')}
           />
+          <BarTools>
+            <BarTabs
+              label="絞り込み"
+              value={filter}
+              onChange={(state) => changeView(() => setFilter(state))}
+              items={FILTERS.map(({ state, label }) => ({ value: state, label, count: state === 'unassigned' ? tree?.unassigned || undefined : undefined }))}
+            />
+            <BarSearch
+              label="お客様・案件・部屋の名前か案件の ID で探す"
+              value={query}
+              onChange={(next) => changeView(() => setQuery(next))}
+            />
+          </BarTools>
           <ApiKeyLine orgId={orgId} status={status} onChanged={() => void loadStatus().catch(() => {})} />
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div role="radiogroup" aria-label="絞り込み" className="flex rounded-md border border-gray-300 bg-white p-0.5">
-              {FILTERS.map(({ state, label }) => (
-                <button
-                  key={state}
-                  type="button"
-                  role="radio"
-                  aria-checked={filter === state}
-                  onClick={() => changeView(() => setFilter(state))}
-                  className={cn('whitespace-nowrap rounded px-3 py-1 text-sm', filter === state ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100')}
-                >
-                  {label}
-                  {state === 'unassigned' && !!tree?.unassigned && ` ${tree.unassigned}`}
-                </button>
-              ))}
-            </div>
-            <div className="relative min-w-52 flex-1 sm:max-w-md">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true" />
-              <Input
-                type="search"
-                value={query}
-                onChange={(event) => changeView(() => setQuery(event.target.value))}
-                placeholder="お客様・案件・部屋の名前か案件の ID で探す"
-                aria-label="お客様・案件・部屋の名前か案件の ID で探す"
-                className="pl-8"
-              />
-            </div>
-          </div>
 
           {!busy && stuck > 0 && (
             <p className="flex flex-wrap items-center gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -337,7 +320,7 @@ export default function CrmInboxPageView() {
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
               <div className="min-w-0 space-y-3">
                 {selected.length > 0 && (
-                  <div className="sticky top-[calc(3.8rem+var(--safe-top))] z-10 flex flex-wrap items-center gap-2 rounded-md border border-blue-200 lg:top-0 bg-blue-50 px-3 py-2 text-sm">
+                  <div className="sticky top-[calc(3.8rem+var(--safe-top))] z-10 flex flex-wrap items-center gap-2 rounded-md border border-blue-200 lg:top-14 bg-blue-50 px-3 py-2 text-sm">
                     <span className="font-medium text-gray-900">{describeItems(selected)}を選んでいます</span>
                     <div className="w-64 max-w-full">
                       <PickField

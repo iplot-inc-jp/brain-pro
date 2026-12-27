@@ -1,5 +1,6 @@
 'use client';
 
+import { BarAdd, BarTools } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import {
   Fragment,
@@ -15,8 +16,7 @@ import {
   Loader2,
   Trash2,
   Plus,
-  UserPlus,
-  Pencil,
+    Pencil,
     Save,
   UserCog,
   Users,
@@ -529,19 +529,9 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-gray-500">
-          関係者を一覧から管理します。行をクリックすると全項目を編集できます。
-        </p>
-        <button
-          type="button"
-          onClick={() => openCreate()}
-          className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          <UserPlus className="h-4 w-4" />
-          ステークホルダーを追加
-        </button>
-      </div>
+      <BarTools>
+        <BarAdd label="ステークホルダーを追加" onClick={() => openCreate()} />
+      </BarTools>
 
       {(error || actionError) && (
         <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">

@@ -138,11 +138,12 @@ it('見出しで並べ替え、スコープで絞り込む。直した行は、�
   const user = await open();
   await user.click(screen.getByRole('button', { name: '優先度' }));
   expect(areas()).toEqual(['照合', '転記']);
-  await user.click(screen.getByRole('button', { name: '対応対象のみ' }));
+  const scope = screen.getByRole('combobox', { name: 'スコープで絞り込む' });
+  await user.selectOptions(scope, 'IN');
   await user.click(within(cell(1, '対象')).getByRole('button'));
   await waitFor(() => expect(cell(1, '対象')).toHaveTextContent('スコープ外'));
   expect(areas()).toEqual(['照合', '転記']);
-  await user.click(screen.getByRole('button', { name: 'スコープ外のみ' }));
+  await user.selectOptions(scope, 'OUT');
   expect(areas()).toEqual(['照合']);
 });
 

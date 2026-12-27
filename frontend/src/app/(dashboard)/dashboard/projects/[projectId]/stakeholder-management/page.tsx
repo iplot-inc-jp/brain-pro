@@ -1,5 +1,6 @@
 'use client';
 
+import { BarScope, BarTabs } from '@/components/ui/page-bar-tools';
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useTabParam } from '@/hooks/use-tab-param';
@@ -66,6 +67,7 @@ export default function StakeholderManagementPage() {
         help="「ステークホルダー」タブで関係者を一覧・マトリクス・役割で管理し、「関心ごと」でフェーズ×ロールの関心を整理、「会議・報告」で会議体と報告連絡を設計、「導入状況」でシステムごとの定着度を追跡します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        tabs={<BarTabs label="表示" value={active} onChange={setActive} items={TABS.map((t) => ({ value: t.key, label: t.label }))} />}
         actions={
           <>
             <HowToPanel
@@ -90,49 +92,34 @@ export default function StakeholderManagementPage() {
         }
       />
 
-      {/* タブ */}
-      <div className="flex flex-wrap gap-1 border-b border-gray-200">
-        {TABS.map((t) => {
-          const Icon = t.icon;
-          const isActive = active === t.key;
-          return (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setActive(t.key)}
-              className={`-mb-px flex items-center gap-1.5 rounded-t-lg border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
-                isActive
-                  ? 'border-primary text-primary bg-primary/5'
-                  : 'border-transparent text-gray-500 hover:text-gray-800 hover:bg-gray-50'
-              }`}
-            >
-              <Icon className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
-
       <EditGate dim={false}>
         {/* ステークホルダー（テーブル + マトリクス + 役割と責任） */}
+        <BarScope active={active === 'stakeholders'}>
         <div className={active === 'stakeholders' ? '' : 'hidden'}>
           <StakeholderTableBoard key={refreshKey} projectId={projectId} />
         </div>
+        </BarScope>
 
         {/* 関心ごと（InterestMatrixRow テーブル：フェーズ×視点） */}
+        <BarScope active={active === 'interests'}>
         <div className={active === 'interests' ? '' : 'hidden'}>
           <InterestMatrixBoard key={refreshKey} projectId={projectId} />
         </div>
+        </BarScope>
 
         {/* 会議・報告（Meeting テーブル + 報告連絡カレンダー テーブル） */}
+        <BarScope active={active === 'meetings'}>
         <div className={active === 'meetings' ? '' : 'hidden'}>
           <MeetingReportBoard key={refreshKey} projectId={projectId} />
         </div>
+        </BarScope>
 
         {/* 導入状況（AdoptionStatus テーブル：人 × システム の定着度） */}
+        <BarScope active={active === 'adoption'}>
         <div className={active === 'adoption' ? '' : 'hidden'}>
           <AdoptionBoard key={refreshKey} projectId={projectId} />
         </div>
+        </BarScope>
       </EditGate>
     </div>
   );

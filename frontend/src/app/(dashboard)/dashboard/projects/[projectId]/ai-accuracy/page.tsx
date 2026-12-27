@@ -13,6 +13,7 @@
  * 参照マスタは共有フック useKpiMasters に集約。
  */
 
+import { AddPopover } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import {
@@ -267,46 +268,10 @@ export default function AiAccuracyPage() {
         backLabel="プロジェクトへ戻る"
         actions={
           <>
-            <EditGate dim={false}>
-              <Button
-                size="sm"
-                onClick={() => setAiOpen(true)}
-                className="bg-violet-600 hover:bg-violet-700"
-              >
-                <Sparkles className="mr-1 h-4 w-4" />
-                AIで生成
-              </Button>
-            </EditGate>
-            <HowToPanel
-              steps={[
-                '「AIで生成」で対象システムを選び、追加指示を添えて精度指標（認識精度・自動化率など）の下書きをAIで生成できます。',
-                '「プリセットから追加」で対象システムを選び、精度指標をワンクリックで下書き追加できます。',
-                '「＋手動で追加」で自由にAI精度指標を新規作成します（区分はAI精度指標に固定）。',
-                '各カードをクリックすると、SMART採点・対象システム/IO紐づけを含め全項目を編集できます。',
-              ]}
-            />
-            <FeatureSectionIo
-              projectId={projectId}
-              sectionKey="kpis"
-              label="KPI"
-              canEdit={canEdit}
-              onDone={() => void loadKpis()}
-            />
-          </>
-        }
-      />
-
-      {/* プリセットから追加（AI不要） */}
-      <EditGate dim={false}>
-        <div className="space-y-3 rounded-lg border border-indigo-100 bg-indigo-50/40 p-4">
-          <div className="flex items-center gap-1.5">
-            <Plus className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-sm font-semibold text-gray-800">プリセットから追加</h2>
-            <span className="text-xs text-gray-400">
-              対象システムを選び、よく使う精度指標をワンクリックで下書き追加（AI不要）
-            </span>
-          </div>
-
+            <AddPopover label="プリセットから追加" wide>
+              {() => (
+        <div className="space-y-3">
+          <p className="text-xs text-gray-500">対象システムを選び、よく使う精度指標を1回押すだけで足せます。AIは使いません。</p>
           {/* 対象システム選択 + 任意フロー */}
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1.5">
@@ -413,7 +378,36 @@ export default function AiAccuracyPage() {
             </p>
           )}
         </div>
-      </EditGate>
+              )}
+            </AddPopover>
+            <EditGate dim={false}>
+              <Button
+                size="sm"
+                onClick={() => setAiOpen(true)}
+                className="bg-violet-600 hover:bg-violet-700"
+              >
+                <Sparkles className="mr-1 h-4 w-4" />
+                AIで生成
+              </Button>
+            </EditGate>
+            <HowToPanel
+              steps={[
+                '「AIで生成」で対象システムを選び、追加指示を添えて精度指標（認識精度・自動化率など）の下書きをAIで生成できます。',
+                '「プリセットから追加」で対象システムを選び、精度指標をワンクリックで下書き追加できます。',
+                '「＋手動で追加」で自由にAI精度指標を新規作成します（区分はAI精度指標に固定）。',
+                '各カードをクリックすると、SMART採点・対象システム/IO紐づけを含め全項目を編集できます。',
+              ]}
+            />
+            <FeatureSectionIo
+              projectId={projectId}
+              sectionKey="kpis"
+              label="KPI"
+              canEdit={canEdit}
+              onDone={() => void loadKpis()}
+            />
+          </>
+        }
+      />
 
       {/* AI精度指標一覧（category 固定） */}
       <EditGate dim={false}>

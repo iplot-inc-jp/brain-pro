@@ -1,5 +1,6 @@
 'use client';
 
+import { BarFilter, BarTabs } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
@@ -23,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Plus, Loader2, GitCompareArrows, BarChart3, ClipboardList } from 'lucide-react';
+import { Plus, Loader2, GitCompareArrows, } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { NameField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
@@ -33,7 +34,7 @@ import { flowOptions, nodeOptions } from '@/lib/pick-options';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { useTableSort } from '@/lib/use-table-sort';
 import { ManualButton } from '@/components/ui/manual-dialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tabs, TabsContent, } from '@/components/ui/tabs';
 import { useKeptFilter } from '@/hooks/use-kept-filter';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
 import { putItem } from '@/hooks/use-sheet-save';
@@ -331,6 +332,51 @@ export default function GapItemsPage() {
         help="GAP = TOBE（あるべき姿）− ASIS（現状）。理想と現実の差分こそが「本当に解くべき課題」です。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        tabs={
+          <BarTabs
+            label="表示"
+            value={tab}
+            onChange={setTab}
+            items={[
+              { value: 'list', label: 'GAP一覧' },
+              { value: 'analysis', label: '分析' },
+              { value: 'ledger', label: '課題一覧 / 対応表' },
+            ]}
+          />
+        }
+        toolbar={
+          tab === 'list' && (
+            <>
+              <BarFilter
+                label="優先度"
+                value={priorityFilter}
+                onChange={setPriorityFilter}
+                items={[
+                  { value: ALL, label: 'すべて' },
+                  { value: 'HIGH', label: 'HIGH' },
+                  { value: 'MEDIUM', label: 'MEDIUM' },
+                  { value: 'LOW', label: 'LOW' },
+                ]}
+              />
+              <BarFilter
+                label="状態"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                items={[
+                  { value: ALL, label: 'すべて' },
+                  { value: 'OPEN', label: 'OPEN', count: openCount },
+                  { value: 'RESOLVED', label: 'RESOLVED', count: resolvedCount },
+                ]}
+              />
+              <BarFilter
+                label="スコープ"
+                value={scopeFilter}
+                onChange={setScopeFilter}
+                items={SCOPE_FILTERS.map((opt) => (opt.value === 'OUT' ? { ...opt, count: outOfScopeCount } : opt))}
+              />
+            </>
+          )
+        }
         actions={
           <>
           <HowToPanel
@@ -342,7 +388,7 @@ export default function GapItemsPage() {
               '表は Excel と同じように使えます。マスを選んで打つと書き換わり、Enter で下、Tab で右へ進みます。書いたものはすぐ保存されます。',
               'いちばん下の空いている行に「業務・項目」を書くと、GAPが1行増えます。Excel の表をコピーして、まとめて貼り付けることもできます。',
               '領域・フロー・優先度・担当などの選ぶ列は、ダブルクリックするか文字を打つと、探して選ぶ画面が開きます。名前を貼り付けても選べます。',
-              '優先度（HIGH/MEDIUM/LOW）と担当を設定し、上部のフィルタで絞り込めます。',
+              '優先度（HIGH/MEDIUM/LOW）と担当を設定し、上の帯で絞り込めます。',
               '解決したら、行の右端のチェックで RESOLVED に。課題ツリーの列の「作成する」でこのGAPを起点にした打ち手の検討（なぜ型/どうやって型）へ展開できます。',
               '今回の取り組み範囲から外すGAPは、「対象」の列を押してスコープ外にします（行がグレーになり、ロードマップのGAP表示から除外されます）。',
             ]}
@@ -365,8 +411,8 @@ export default function GapItemsPage() {
             onDone={() => void fetchItems()}
           />
           {canEdit && (
-            <Button onClick={() => setIsCreateOpen(true)} className="bg-blue-600 hover:bg-blue-700">
-              <Plus className="h-4 w-4 mr-2" />
+            <Button size="sm" onClick={() => setIsCreateOpen(true)} className="h-8">
+              <Plus className="mr-1 h-4 w-4" />
               GAP追加
             </Button>
           )}
@@ -376,93 +422,7 @@ export default function GapItemsPage() {
 
       {/* タブ: GAP一覧（既定） / 分析 / 課題一覧・対応表（URL ?tab= で駆動・サイドメニュー連動） */}
       <Tabs value={tab} onValueChange={setTab} className="space-y-4">
-        <TabsList className="bg-gray-100 border border-gray-200">
-          <TabsTrigger
-            value="list"
-            className="data-[state=active]:bg-white data-[state=active]:text-gray-900"
-          >
-            <GitCompareArrows className="h-4 w-4 mr-1.5" />
-            GAP一覧
-          </TabsTrigger>
-          <TabsTrigger
-            value="analysis"
-            className="data-[state=active]:bg-white data-[state=active]:text-gray-900"
-          >
-            <BarChart3 className="h-4 w-4 mr-1.5" />
-            分析
-          </TabsTrigger>
-          <TabsTrigger
-            value="ledger"
-            className="data-[state=active]:bg-white data-[state=active]:text-gray-900"
-          >
-            <ClipboardList className="h-4 w-4 mr-1.5" />
-            課題一覧 / 対応表
-          </TabsTrigger>
-        </TabsList>
-
         <TabsContent value="list" className="space-y-6">
-      {/* フィルタ + 集計（閲覧専用でも使える。編集する欄だけを個別に無効にする） */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <div className="flex items-center gap-2">
-              <Label className="whitespace-nowrap text-xs text-gray-600">優先度</Label>
-              <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-                <SelectTrigger className="h-8 w-28 bg-white border-gray-300 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="bg-white">
-                  <SelectItem value={ALL}>すべて</SelectItem>
-                  <SelectItem value="HIGH">HIGH</SelectItem>
-                  <SelectItem value="MEDIUM">MEDIUM</SelectItem>
-                  <SelectItem value="LOW">LOW</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label className="whitespace-nowrap text-xs text-gray-600">状態</Label>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="h-8 w-28 bg-white border-gray-300 text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="bg-white">
-                  <SelectItem value={ALL}>すべて</SelectItem>
-                  <SelectItem value="OPEN">OPEN</SelectItem>
-                  <SelectItem value="RESOLVED">RESOLVED</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            {/* スコープフィルタ（チップ。既定「すべて」） */}
-            <div className="flex items-center gap-2">
-              <Label className="whitespace-nowrap text-xs text-gray-600">スコープ</Label>
-              <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5">
-                {SCOPE_FILTERS.map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setScopeFilter(opt.value)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                      scopeFilter === opt.value
-                        ? 'bg-gray-700 text-white'
-                        : 'text-gray-600 hover:bg-gray-50'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="ml-auto flex items-center gap-2 whitespace-nowrap text-xs">
-              <span className="text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded">
-                OPEN {openCount}
-              </span>
-              <span className="text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
-                RESOLVED {resolvedCount}
-              </span>
-              <span className="text-gray-600 bg-gray-100 border border-gray-300 px-2 py-0.5 rounded">
-                スコープ外 {outOfScopeCount}
-              </span>
-            </div>
-      </div>
-
       {/* 本体 */}
       {loading ? (
         <div className="flex items-center justify-center h-[300px]">

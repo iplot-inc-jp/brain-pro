@@ -1,5 +1,6 @@
 'use client'
 
+import { BarFilter, BarSearch } from '@/components/ui/page-bar-tools';
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -13,12 +14,10 @@ import {
   MessageSquareText,
   Paperclip,
   RefreshCw,
-  Search,
-} from 'lucide-react'
+  } from 'lucide-react'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
 import { cn } from '@/lib/utils'
 import {
@@ -351,6 +350,38 @@ export function ActivityHistoryView({
           </span>
         }
         description={copy.description}
+        toolbar={
+          <form onSubmit={submitSearch} aria-label="受信履歴の絞り込み" className="flex flex-wrap items-center gap-1.5">
+            <BarSearch label="受信履歴を検索" value={draftQuery} onChange={setDraftQuery} placeholder={kind === 'chat' ? '発言・ルーム・発言者を検索' : 'タイトル・本文を検索'} />
+            <Button type="submit" variant="outline" size="sm" className="h-8 text-xs" aria-label="検索する">検索</Button>
+            <BarFilter
+              label="受信期間"
+              value={filters.period ?? 'all'}
+              onChange={(period) => setFilters((current) => ({ ...current, period }))}
+              items={PERIODS.map(({ value, label }) => ({ value, label }))}
+            />
+            <BarFilter
+              label={copy.filterLabel}
+              value={(kind === 'chat' ? filters.platform : filters.source) ?? ''}
+              onChange={(value) => setFilters((current) => ({ ...current, [kind === 'chat' ? 'platform' : 'source']: value || undefined }))}
+              items={[
+                { value: '', label: 'すべて' },
+                ...(kind === 'chat'
+                  ? facets.platforms.map((facet) => ({ value: facet.key as string, label: platformLabel(facet.key), count: facet.count }))
+                  : sourceOptions.map((option) => ({ value: option.key as string, label: option.label, count: option.count ?? undefined }))),
+              ]}
+            />
+            <label className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+              <input
+                type="checkbox"
+                checked={filters.hasMedia === true}
+                onChange={(event) => setFilters((current) => ({ ...current, hasMedia: event.target.checked ? true : undefined }))}
+                className="h-3.5 w-3.5 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+              />
+              添付ありのみ
+            </label>
+          </form>
+        }
         actions={
           <div className="flex items-center gap-3">
             {fetchedAt && (
@@ -366,101 +397,6 @@ export function ActivityHistoryView({
           </div>
         }
       />
-
-      <section aria-label="受信履歴の絞り込み" className="border-y border-slate-200 bg-slate-50/70 px-4 py-4 sm:px-5">
-        <form onSubmit={submitSearch} className="flex flex-col gap-3 lg:flex-row lg:items-end">
-          <label className="min-w-0 flex-1">
-            <span className="mb-1.5 block text-xs font-semibold text-slate-700">全文検索</span>
-            <span className="relative block">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                type="search"
-                role="searchbox"
-                aria-label="受信履歴を検索"
-                value={draftQuery}
-                onChange={(event) => setDraftQuery(event.target.value)}
-                placeholder={kind === 'chat' ? '発言・ルーム・発言者を検索' : 'タイトル・本文を検索'}
-                className="bg-white pl-9"
-              />
-            </span>
-          </label>
-          <Button type="submit" className="lg:self-end" aria-label="検索する">
-            <Search className="mr-1.5 h-4 w-4" /> 検索
-          </Button>
-        </form>
-
-        <div className="mt-4 flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-          <fieldset>
-            <legend className="mb-1.5 text-xs font-semibold text-slate-700">受信期間</legend>
-            <div className="inline-flex max-w-full overflow-x-auto rounded-md border border-slate-200 bg-white p-1">
-              {PERIODS.map((period) => (
-                <button
-                  key={period.value}
-                  type="button"
-                  aria-label={period.label}
-                  aria-pressed={(filters.period ?? 'all') === period.value}
-                  onClick={() => setFilters((current) => ({ ...current, period: period.value }))}
-                  className={cn(
-                    'min-h-9 whitespace-nowrap rounded px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2',
-                    (filters.period ?? 'all') === period.value
-                      ? 'bg-[#050f3e] text-white'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950',
-                  )}
-                >
-                  {period.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <label className="min-w-48">
-              <span className="mb-1.5 block text-xs font-semibold text-slate-700">{copy.filterLabel}</span>
-              {kind === 'chat' ? (
-                <select
-                  aria-label={copy.filterLabel}
-                  value={filters.platform ?? ''}
-                  onChange={(event) => setFilters((current) => ({ ...current, platform: event.target.value || undefined }))}
-                  className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <option value="">すべて</option>
-                  {facets.platforms.map((facet) => (
-                    <option key={facet.key} value={facet.key}>
-                      {platformLabel(facet.key)} ({facet.count})
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <select
-                  aria-label={copy.filterLabel}
-                  value={filters.source ?? ''}
-                  onChange={(event) => setFilters((current) => ({ ...current, source: event.target.value || undefined }))}
-                  className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <option value="">すべて</option>
-                  {sourceOptions.map((option) => (
-                    <option key={option.key} value={option.key}>
-                      {option.label}{option.count != null ? ` (${option.count})` : ''}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </label>
-            <label className="flex min-h-10 items-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700">
-              <input
-                type="checkbox"
-                checked={filters.hasMedia === true}
-                onChange={(event) => setFilters((current) => ({
-                  ...current,
-                  hasMedia: event.target.checked ? true : undefined,
-                }))}
-                className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
-              />
-              <Paperclip className="h-4 w-4 text-slate-500" /> 添付ありのみ
-            </label>
-          </div>
-        </div>
-      </section>
 
       {error && items.length === 0 ? (
         <section className="flex min-h-72 flex-col items-center justify-center border border-rose-200 bg-rose-50/60 px-6 py-12 text-center">
@@ -579,7 +515,7 @@ export function ActivityHistoryView({
             )}
           </section>
 
-          <aside aria-label="選択した受信履歴の詳細" className="self-start border border-slate-200 bg-white xl:sticky xl:top-5">
+          <aside aria-label="選択した受信履歴の詳細" className="self-start border border-slate-200 bg-white xl:sticky xl:top-16">
             <div className="border-b border-slate-200 px-5 py-3">
               <h2 className="text-sm font-semibold text-slate-900">
                 {kind === 'chat' ? '会話の前後' : '受信内容'}

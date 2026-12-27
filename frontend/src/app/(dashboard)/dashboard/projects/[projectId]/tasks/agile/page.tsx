@@ -10,19 +10,13 @@
 //
 // データは既存 tasksApi.list（TasksResponse）を流用。表示専用（編集はタスク管理側）。
 
+import { BarFilter } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { TaskViewNav } from '@/components/tasks/TaskViewNav';
 import { PageHeader } from '@/components/ui/page-header';
 import { PickField } from '@/components/ui/pick-field';
@@ -216,6 +210,35 @@ export default function AgileBoardPage() {
         description="エピックごとに、ストーリーとタスクの進み具合を見ます。"
         help="issueType=EPIC のタスクをグループにし、配下（同じエピックに属する）のストーリー・タスク・サブタスク・バグをツリー表示します。スプリント・種別でフィルタでき、エピックごとに SP 合計と状態別の進捗を集計します。エピック未割当のタスクは「エピック未割当」にまとまります。"
         backHref={`/dashboard/projects/${projectId}`}
+        tabs={<TaskViewNav projectId={projectId} current="agile" />}
+        toolbar={
+          <>
+            <PickField
+              label="絞り込むスプリント"
+              options={textOptions(sprintOptions)}
+              value={filterSprint === ALL ? '' : filterSprint}
+              onChange={(v) => setFilterSprint(v || ALL)}
+              emptyLabel="すべてのスプリント"
+              className="h-8 w-auto max-w-[12rem] text-xs"
+            />
+            <BarFilter
+              label="種別"
+              value={filterIssueType}
+              onChange={setFilterIssueType}
+              items={[{ value: ALL, label: 'すべて' }, ...TASK_ISSUE_TYPES.map((it) => ({ value: it as string, label: taskIssueTypeLabels[it].label }))]}
+            />
+            {hasActiveFilters && (
+              <button type="button" onClick={resetFilters} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100">
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                クリア
+              </button>
+            )}
+            <span className="text-xs text-gray-500">
+              エピック {visibleEpics.length} 件
+              {unassignedCount > 0 && `・未割当 ${unassignedCount} 件`}
+            </span>
+          </>
+        }
         actions={
           <>
             <HowToPanel
@@ -227,57 +250,9 @@ export default function AgileBoardPage() {
                 'エピック未割当のタスクは「エピック未割当」グループにまとまります。',
               ]}
             />
-            <TaskViewNav projectId={projectId} current="agile" />
           </>
         }
       />
-
-      {/* フィルタバー */}
-      <Card className="bg-white border-gray-200">
-        <CardContent className="p-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <PickField
-              label="絞り込むスプリント"
-              options={textOptions(sprintOptions)}
-              value={filterSprint === ALL ? '' : filterSprint}
-              onChange={(v) => setFilterSprint(v || ALL)}
-              emptyLabel="すべてのスプリント"
-              className="h-10 w-[200px]"
-            />
-
-            <Select value={filterIssueType} onValueChange={setFilterIssueType}>
-              <SelectTrigger className="w-[170px] bg-white border-gray-300 h-10">
-                <SelectValue placeholder="種別" />
-              </SelectTrigger>
-              <SelectContent className="bg-white">
-                <SelectItem value={ALL}>すべての種別</SelectItem>
-                {TASK_ISSUE_TYPES.map((it) => (
-                  <SelectItem key={it} value={it}>
-                    {taskIssueTypeLabels[it].label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={resetFilters}
-                className="text-gray-500 gap-1"
-              >
-                <X className="h-3.5 w-3.5" />
-                クリア
-              </Button>
-            )}
-
-            <span className="ml-auto text-xs text-gray-400">
-              エピック {visibleEpics.length} 件
-              {unassignedCount > 0 && `・未割当 ${unassignedCount} 件`}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
 
       {/* 本体 */}
       {!hasAnyContent ? (

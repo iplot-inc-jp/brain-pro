@@ -1,5 +1,6 @@
 'use client'
 
+import { BarTabs } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -8,8 +9,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ArrowLeft, FolderCog, Users, Loader2, Trash2, AlertTriangle } from 'lucide-react'
+import { Tabs, TabsContent, } from '@/components/ui/tabs'
+import { ArrowLeft, Loader2, Trash2, AlertTriangle } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { HelpTooltip } from '@/components/ui/help-tooltip'
 import { HowToPanel } from '@/components/ui/how-to-panel'
@@ -213,6 +214,7 @@ export default function ProjectSettingsPage() {
       <PageHeader
         title="プロジェクト設定"
         description={project.name}
+        tabs={<BarTabs label="設定" value={tab} onChange={setTab} items={[{ value: 'general', label: '基本設定' }, { value: 'roles', label: 'ロール' }]} />}
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -258,17 +260,6 @@ export default function ProjectSettingsPage() {
       )}
 
       <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-        <TabsList className="bg-gray-100 border border-gray-200">
-          <TabsTrigger value="general" className="data-[state=active]:bg-white data-[state=active]:text-gray-900">
-            <FolderCog className="h-4 w-4 mr-2" />
-            基本設定
-          </TabsTrigger>
-          <TabsTrigger value="roles" className="data-[state=active]:bg-white data-[state=active]:text-gray-900">
-            <Users className="h-4 w-4 mr-2" />
-            ロール
-          </TabsTrigger>
-        </TabsList>
-
         {/* General Tab */}
         <TabsContent value="general">
           <EditGate dim={false}>

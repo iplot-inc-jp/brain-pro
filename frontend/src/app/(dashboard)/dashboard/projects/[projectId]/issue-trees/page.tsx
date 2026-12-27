@@ -1,5 +1,6 @@
 'use client';
 
+import { BarFilter } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
@@ -271,6 +272,7 @@ export default function IssueTreesPage() {
         help="問題をツリー状に分解して構造化する道具です。「原因と打ち手」は、問題 → 原因 → 打ち手 → タスクを1本でつなぎます。ほかに、論点・対象の分割・行動の洗い出し・KPI の型があります。GAP（課題）を起点に紐づけられます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        toolbar={trees.length > 0 && <BarFilter label="型" value={filter} onChange={setFilter} items={filterTabs} />}
         actions={
           <>
           <HowToPanel
@@ -283,7 +285,7 @@ export default function IssueTreesPage() {
                 'パターンは「開始テンプレ」です。作成後はノード種別を混在させたり、後から変更できます。',
                 '必要なら GAP（課題）を起点に選ぶと、その課題にツリーが紐づきます。',
                 'カードをクリックするとマインドマップ編集画面が開きます。',
-                '上部のタブでパターン別に一覧を絞り込めます。',
+                '上の帯の「型」で、一覧を型ごとに絞り込めます。',
               ]}
               shortcuts={[
                 { keys: 'N', desc: 'ツリー作成ダイアログを開く' },
@@ -295,9 +297,10 @@ export default function IssueTreesPage() {
           {canEdit && (
             <Button
               onClick={() => openCreate('WHY')}
-              className="bg-blue-600 hover:bg-blue-700"
+              size="sm"
+              className="h-8"
             >
-              <Plus className="h-4 w-4 mr-2" />
+              <Plus className="mr-1 h-4 w-4" />
               ツリー作成
             </Button>
           )}
@@ -336,30 +339,6 @@ export default function IssueTreesPage() {
         })}
       </div>
       )}
-
-      {/* フィルタ */}
-      <div className="flex flex-wrap items-center gap-2">
-        {filterTabs.map((tab) => (
-          <button
-            key={tab.value}
-            onClick={() => setFilter(tab.value)}
-            className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${
-              filter === tab.value
-                ? 'bg-gray-900 text-white border-gray-900'
-                : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
-            }`}
-          >
-            {tab.label}
-            <span
-              className={`ml-2 text-xs ${
-                filter === tab.value ? 'text-gray-300' : 'text-gray-400'
-              }`}
-            >
-              {tab.count}
-            </span>
-          </button>
-        ))}
-      </div>
 
       {/* エラー */}
       {error && (

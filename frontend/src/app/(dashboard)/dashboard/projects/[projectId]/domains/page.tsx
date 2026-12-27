@@ -13,6 +13,7 @@
  * - 削除
  */
 
+import { AddPopover } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -291,28 +292,8 @@ export default function DomainsPage() {
         backLabel="プロジェクトへ戻る"
         actions={
           <>
-            <HowToPanel
-              steps={[
-                '「領域を追加」フォームに名前を入れて追加します（最上位の分類軸）。',
-                '「サブ領域を追加」で名前を入れ、親領域を選んで追加します（領域の下に入れ子表示）。',
-                '各行の名前をクリックして編集し、フォーカスを外すと保存されます。',
-                'ゴミ箱アイコンで削除できます。領域を削除すると、その下のサブ領域もまとめて削除されます。',
-              ]}
-            />
-            <FeatureSectionIo
-              projectId={projectId}
-              sectionKey="domains"
-              label="領域"
-              canEdit={canEdit}
-              onDone={() => void load()}
-            />
-          </>
-        }
-      />
-
-      {/* 追加フォーム（閲覧専用時は無効化） */}
-      <EditGate>
-      <Card className="p-4">
+            <AddPopover label="追加" wide>
+              {() => (
         <div className="space-y-3">
           {/* 領域の追加 */}
           <div className="flex items-center gap-2">
@@ -363,10 +344,28 @@ export default function DomainsPage() {
             </Button>
           </div>
         </div>
+              )}
+            </AddPopover>
+            <HowToPanel
+              steps={[
+                '右上の「追加」を押し、名前を入れて「領域を追加」を押します（最上位の分類軸）。',
+                'サブ領域は、同じ欄で親領域を選び、名前を入れて足します（領域の下に入れ子表示）。',
+                '各行の名前をクリックして編集し、フォーカスを外すと保存されます。',
+                'ゴミ箱アイコンで削除できます。領域を削除すると、その下のサブ領域もまとめて削除されます。',
+              ]}
+            />
+            <FeatureSectionIo
+              projectId={projectId}
+              sectionKey="domains"
+              label="領域"
+              canEdit={canEdit}
+              onDone={() => void load()}
+            />
+          </>
+        }
+      />
 
-        {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
-      </Card>
-      </EditGate>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       {/* 一覧（親子インデント） */}
       <Card className="p-0">
@@ -376,7 +375,7 @@ export default function DomainsPage() {
           </div>
         ) : items.length === 0 ? (
           <p className="py-10 text-center text-sm text-gray-400">
-            領域がありません。上のフォームから領域を追加してください。
+            領域がありません。右上の「追加」から領域を足してください。
           </p>
         ) : (
           <EditGate dim={false}>

@@ -1,5 +1,7 @@
 'use client';
 
+import { HeaderMenuAction } from '@/components/ui/header-menu';
+import { BarAdd } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -326,15 +328,20 @@ export default function AsisManagementPage() {
         description="現状（ASIS）の業務フロー・データ・課題・状態を一元管理"
         help="このページで現状（ASIS）の業務フローを選んで開き、現状のデータ・課題・状態メモを一箇所で管理します。"
         actions={
-          <HowToPanel
-            title="ASIS管理の使い方"
-            steps={[
-              'ASIS業務フローのカードをクリックすると、そのフローを開いて編集できます。',
-              '「ASISフロー作成」で新しい現状フローを作成し、そのまま編集画面に移動します。',
-              '現状のデータはデータカタログ、課題はGAP一覧へのリンクから確認・編集できます。',
-              '現状メモ（状態）の表に、項目ごとの現状・課題・制約を自由に書き留めます。',
-            ]}
-          />
+          <>
+            <BarAdd label="ASISフロー作成" onClick={() => setIsCreateOpen(true)} />
+            <HeaderMenuAction label="親子マップ" icon={FolderTree} href={`/dashboard/projects/${projectId}/flows/hierarchy`} />
+            <HeaderMenuAction label="領域を管理" icon={Layers} href={`/dashboard/projects/${projectId}/domains`} />
+            <HowToPanel
+              title="ASIS管理の使い方"
+              steps={[
+                'ASIS業務フローのカードをクリックすると、そのフローを開いて編集できます。',
+                '「ASISフロー作成」で新しい現状フローを作成し、そのまま編集画面に移動します。',
+                '現状のデータはデータカタログ、課題はGAP一覧へのリンクから確認・編集できます。',
+                '現状メモ（状態）の表に、項目ごとの現状・課題・制約を自由に書き留めます。',
+              ]}
+            />
+          </>
         }
       />
 
@@ -352,42 +359,13 @@ export default function AsisManagementPage() {
         <EditGate dim={false}>
           {/* ── Section: ASIS業務フロー ───────────────────────── */}
           <section className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-                  <GitBranch className="h-5 w-5 text-amber-600" />
-                  ASIS業務フロー
-                  <span className="text-sm font-normal text-muted-foreground">
-                    （{asisFlows.length}）
-                  </span>
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  現状の業務フローを選んで開く / 新規作成する
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/dashboard/projects/${projectId}/domains`}
-                  className="text-xs text-amber-600 hover:underline"
-                >
-                  領域を管理
-                </Link>
-                <Link href={`/dashboard/projects/${projectId}/flows/hierarchy`}>
-                  <Button variant="outline" size="sm" className="gap-1.5">
-                    <FolderTree className="h-4 w-4" />
-                    階層
-                  </Button>
-                </Link>
-                <Button
-                  size="sm"
-                  onClick={() => setIsCreateOpen(true)}
-                  className="gap-1.5 bg-amber-600 hover:bg-amber-700"
-                >
-                  <Plus className="h-4 w-4" />
-                  ASISフロー作成
-                </Button>
-              </div>
-            </div>
+            <h2 className="flex items-center gap-2 text-base font-bold text-foreground">
+              <GitBranch className="h-5 w-5 text-amber-600" />
+              ASIS業務フロー
+              <span className="text-sm font-normal text-muted-foreground">
+                （{asisFlows.length}）
+              </span>
+            </h2>
 
             {asisFlows.length === 0 ? (
               <Card className="border-dashed border-amber-200 bg-amber-50/40">

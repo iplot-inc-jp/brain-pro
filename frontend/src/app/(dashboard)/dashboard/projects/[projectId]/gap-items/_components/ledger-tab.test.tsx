@@ -52,7 +52,7 @@ it('足りない欄が分かり、補完すべきことを打つとすぐ保存�
   await user.keyboard('何分かかるか{Enter}');
   await waitFor(() => expect(api.save).toHaveBeenCalledWith('p1', [{ gapId: 'g2', toComplete: '何分かかるか' }]));
   expect(api.save).toHaveBeenCalledTimes(1);
-  await user.click(screen.getByRole('checkbox', { name: '未完備のみ' }));
+  await user.selectOptions(screen.getByRole('combobox', { name: '対応表で絞り込む' }), 'incomplete');
   expect(within(grid('課題一覧 / 対応表')).getAllByRole('row')).toHaveLength(2);
 });
 

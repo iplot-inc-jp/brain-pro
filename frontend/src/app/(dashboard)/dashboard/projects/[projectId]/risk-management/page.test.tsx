@@ -166,7 +166,8 @@ describe('リスクマネジメント', () => {
     expect(names()).toEqual(['担当がいない']);
     await user.click(screen.getByRole('button', { name: '絞り込みを外す' }));
     expect(names()).toHaveLength(3);
-    await user.type(screen.getByRole('searchbox'), '策が');
+    // 検索は上の帯にある
+    await user.type(within(screen.getByRole('banner')).getByRole('searchbox', { name: '言葉で探す' }), '策が');
     expect(names()).toEqual(['大きいのに策がない']);
   });
 
@@ -226,6 +227,9 @@ describe('リスクマネジメント', () => {
     risks = [row('old')];
     const user = await open();
     const panel = await screen.findByRole('region', { name: '自動の点検' });
+    // 一覧がすぐ見えるよう、ふだんは1行にたたむ。リスクがまだ無いときは開いておく
+    expect(await within(panel).findByText('2つ見つかりました')).toBeInTheDocument();
+    expect(panel.querySelector('details')!.open).toBe(false);
     await within(panel).findByText('期限を過ぎたタスクがある');
     const [first, second] = within(panel).getAllByRole('listitem').filter((li) => li.parentElement!.closest('li') === null);
     expect(within(first).getByText('6件')).toBeTruthy();

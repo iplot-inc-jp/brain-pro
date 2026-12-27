@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  /* 目次などから移ったとき、上に固定した帯の下に隠れないようにする */
+  html:has([data-page-bar]) {
+    scroll-padding-top: 4rem;
+  }
+
   :root {
     /* iplot-hp TOP風 — 白背景・ネイビー#050f3e・ブルーアクセント */
     --background: 0 0% 100%;

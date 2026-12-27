@@ -1,5 +1,6 @@
 'use client';
 
+import { BarAdd, BarTools } from '@/components/ui/page-bar-tools';
 import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -347,6 +348,10 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-6">
+      <BarTools>
+        <BarAdd label="会議体を追加" onClick={() => void handleAdd()} />
+      </BarTools>
+
       {/* 会議体 CRUD */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -362,14 +367,6 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
               会議マスタで管理
               <ExternalLink className="h-3.5 w-3.5" />
             </Link>
-            <button
-              type="button"
-              onClick={handleAdd}
-              className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-            >
-              <Plus className="h-4 w-4" />
-              会議体を追加
-            </button>
           </div>
         </div>
 

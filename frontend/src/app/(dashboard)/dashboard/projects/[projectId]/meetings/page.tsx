@@ -11,6 +11,8 @@
  * - 対象領域は SubProject マスタ（領域→サブ領域の入れ子）から複数選択。
  */
 
+import { HeaderMenuAction } from '@/components/ui/header-menu';
+import { BarAdd } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
@@ -54,7 +56,7 @@ import { NameField } from '@/components/ui/name-field';
 import { PickField, PickManyField } from '@/components/ui/pick-field';
 import { stakeholderOptions, treeOptions } from '@/lib/pick-options';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
-import { GoogleShareGuide } from '@/components/google/GoogleShareGuide';
+import { GoogleShareButton } from '@/components/google/GoogleShareGuide';
 import {
   listRisks,
   riskScore,
@@ -374,8 +376,11 @@ export default function MeetingsPage() {
         help="プロジェクトの会議体（定例・ステアリング等）をマスタとして管理します。主催・対象ステークホルダーはステークホルダーマスタから選択でき、ステークホルダーマネジメントの会議・報告タブや報告カレンダーと同じデータを参照します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        toolbar={<GoogleShareButton projectId={projectId} />}
         actions={
           <>
+            <BarAdd label="会議体を追加" onClick={openCreate} />
+            <HeaderMenuAction label="ステークホルダーマネジメントを開く" icon={Users} href={`/dashboard/projects/${projectId}/stakeholder-management`} />
             <HowToPanel
               steps={[
                 '「会議体を追加」から新しい会議体を作成します。',
@@ -396,28 +401,7 @@ export default function MeetingsPage() {
         }
       />
 
-      <GoogleShareGuide projectId={projectId} />
-
       <EditGate dim={false}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link
-          href={`/dashboard/projects/${projectId}/stakeholder-management`}
-          className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-700 hover:underline"
-        >
-          <Users className="h-4 w-4" />
-          ステークホルダーマネジメントを開く
-          <ExternalLink className="h-3.5 w-3.5" />
-        </Link>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
-          会議体を追加
-        </button>
-      </div>
-
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}

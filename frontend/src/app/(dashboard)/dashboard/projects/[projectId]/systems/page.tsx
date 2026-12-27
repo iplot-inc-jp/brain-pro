@@ -12,6 +12,7 @@
  * 作成は上部フォーム（name + kind）。
  */
 
+import { AddPopover } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Loader2, Plus, Trash2, Server, Box } from 'lucide-react';
@@ -154,28 +155,8 @@ export default function SystemsPage() {
         backLabel="プロジェクトへ戻る"
         actions={
           <>
-            <HowToPanel
-              steps={[
-                '上のフォームに名前を入れ、種別（対象／周辺）を選んで追加します。',
-                '各行の名前・説明をクリックして編集し、フォーカスを外すと保存されます。',
-                '種別や所属領域は行内の select で切り替えるとすぐ保存されます。',
-                'ゴミ箱アイコンで削除できます。',
-              ]}
-            />
-            <FeatureSectionIo
-              projectId={projectId}
-              sectionKey="systems"
-              label="システム"
-              canEdit={canEdit}
-              onDone={() => void load()}
-            />
-          </>
-        }
-      />
-
-      {/* 追加フォーム（閲覧専用時は無効化） */}
-      <EditGate>
-      <Card className="p-4">
+            <AddPopover label="追加" wide>
+              {() => (
         <div className="flex items-center gap-2">
           <select
             value={newKind}
@@ -203,10 +184,28 @@ export default function SystemsPage() {
             追加
           </Button>
         </div>
+              )}
+            </AddPopover>
+            <HowToPanel
+              steps={[
+                '右上の「追加」を押し、種別（対象／周辺）を選んで名前を入れて足します。',
+                '各行の名前・説明をクリックして編集し、フォーカスを外すと保存されます。',
+                '種別や所属領域は行内の select で切り替えるとすぐ保存されます。',
+                'ゴミ箱アイコンで削除できます。',
+              ]}
+            />
+            <FeatureSectionIo
+              projectId={projectId}
+              sectionKey="systems"
+              label="システム"
+              canEdit={canEdit}
+              onDone={() => void load()}
+            />
+          </>
+        }
+      />
 
-        {error && <p className="mt-3 text-xs text-red-600">{error}</p>}
-      </Card>
-      </EditGate>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       {/* 一覧 */}
       <Card className="p-0">
@@ -216,7 +215,7 @@ export default function SystemsPage() {
           </div>
         ) : systems.length === 0 ? (
           <p className="py-10 text-center text-sm text-gray-400">
-            システムがありません。上のフォームから追加してください。
+            システムがありません。右上の「追加」から足してください。
           </p>
         ) : (
           <EditGate dim={false}>

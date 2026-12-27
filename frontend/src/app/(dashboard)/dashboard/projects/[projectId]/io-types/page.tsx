@@ -9,6 +9,7 @@
  * 紐づけられる（紐付け操作はカタログ側で行う。ここでは読み取り表示）。
  */
 
+import { AddPopover } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
@@ -177,37 +178,8 @@ export default function IoTypesPage() {
         backLabel="プロジェクトへ戻る"
         actions={
           <>
-            <HowToPanel
-              steps={[
-                '下の追加フォームに名前を入力し、分類（情報／物体／帳票）を選んで「追加」します。',
-                '各行はクリックではなくフォーカスを外す（onBlur）と自動保存されます。名前・説明・分類・領域を編集できます。',
-                '行末のゴミ箱で削除します（紐づく具体帳票も削除されます）。',
-                '「紐づくカタログ表」で、この帳票の中身が入るテーブルを選びます。「データカタログ」の各表からも選べます。',
-                '行頭の「>」（📎件数）をクリックすると展開し、具体データ（PDF・画像）をアップロード・閲覧・削除できます。',
-                '具体データはフォルダごとに整理できます。鉛筆アイコンで表示名を編集、select でフォルダ移動（「＋ 新しいフォルダ…」で新規作成）、アップロード時も振り分け先フォルダを指定できます。',
-              ]}
-            />
-            <FeatureSectionIo
-              projectId={projectId}
-              sectionKey="informationTypes"
-              label="帳票一覧"
-              canEdit={canEdit}
-              onDone={() => void load()}
-            />
-          </>
-        }
-      />
-
-      <Card className="bg-white">
-        {/* 見出し */}
-        <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5">
-          <ArrowRightLeft className="h-4 w-4 text-emerald-600" />
-          <h2 className="text-sm font-semibold text-gray-800">登録済みの帳票・情報・物</h2>
-        </div>
-
-        <div className="space-y-3 p-4">
-          {/* 追加フォーム（name + category）（閲覧専用時は無効化） */}
-          <EditGate>
+            <AddPopover label="追加" wide>
+              {() => (
           <div className="flex items-center gap-2">
             <select
               value={newCategory}
@@ -239,8 +211,31 @@ export default function IoTypesPage() {
               追加
             </Button>
           </div>
-          </EditGate>
+              )}
+            </AddPopover>
+            <HowToPanel
+              steps={[
+                '右上の「追加」を押し、分類（情報／物体／帳票）と名前を入れて足します。',
+                '各行はクリックではなくフォーカスを外す（onBlur）と自動保存されます。名前・説明・分類・領域を編集できます。',
+                '行末のゴミ箱で削除します（紐づく具体帳票も削除されます）。',
+                '「紐づくカタログ表」で、この帳票の中身が入るテーブルを選びます。「データカタログ」の各表からも選べます。',
+                '行頭の「>」（📎件数）をクリックすると展開し、具体データ（PDF・画像）をアップロード・閲覧・削除できます。',
+                '具体データはフォルダごとに整理できます。鉛筆アイコンで表示名を編集、select でフォルダ移動（「＋ 新しいフォルダ…」で新規作成）、アップロード時も振り分け先フォルダを指定できます。',
+              ]}
+            />
+            <FeatureSectionIo
+              projectId={projectId}
+              sectionKey="informationTypes"
+              label="帳票一覧"
+              canEdit={canEdit}
+              onDone={() => void load()}
+            />
+          </>
+        }
+      />
 
+      <Card className="bg-white">
+        <div className="space-y-3 p-3">
           {error && <p className="text-xs text-red-600">{error}</p>}
 
           {loading ? (
@@ -249,7 +244,7 @@ export default function IoTypesPage() {
             </div>
           ) : ioTypes.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-400">
-              まだ何もありません。上のフォームから追加してください。
+              まだ何もありません。右上の「追加」から足してください。
             </p>
           ) : (
             <ul className="divide-y divide-gray-100 rounded border border-gray-100">

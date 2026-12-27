@@ -127,7 +127,7 @@ export default function RagIndexPage() {
       />
 
       <div className="grid gap-6 lg:grid-cols-[14rem_minmax(0,1fr)]">
-        <aside className="space-y-5 lg:sticky lg:top-6 lg:self-start">
+        <aside className="space-y-5 lg:sticky lg:top-16 lg:self-start">
           <div className={!ragFiltersEnabled ? 'opacity-45' : undefined}>
             <label className="mb-2 block text-xs font-semibold text-slate-700">機能</label>
             <Select disabled={!ragFiltersEnabled} value={featureType} onValueChange={(value) => setFeatureType(value as RagFeatureFilter)}>

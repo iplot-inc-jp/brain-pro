@@ -1,5 +1,7 @@
 'use client';
 
+import { HeaderMenuAction } from '@/components/ui/header-menu';
+import { BarAdd, BarTabs } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
@@ -1264,8 +1266,29 @@ export default function RoadmapPage() {
         description="TOBEの打ち手（とGAP）をフェーズ別に並べて推進計画を作る（カンバン）"
         help="TOBE設計の打ち手（段階設計）をフェーズに割り当てて段階的なロードマップ化します。表示切替で GAP（課題）起点のカンバンや、打ち手とGAPの混在表示にも切り替えられます。各カードを別のフェーズ列へドラッグすると、その打ち手/課題を各フェーズ（初期値: Quick Win / Phase2 / Phase3）に振り分けて推進計画にできます。フェーズ列は名前の変更・追加・並べ替え・削除ができます。"
         backHref={`/dashboard/projects/${projectId}`}
+        tabs={<BarTabs label="表示" value={view} onChange={changeView} items={VIEW_OPTIONS} />}
+        toolbar={
+          view !== 'GAP' && (
+            <>
+              {/* 領域フィルタ（親を選ぶと子孫も含む。クリアで「すべて」） */}
+              <SubProjectPicker
+                subProjects={subProjects}
+                value={areaFilter === AREA_ALL ? '' : areaFilter}
+                onChange={(v) => setAreaFilter(v === '' ? AREA_ALL : v)}
+                allowAll
+                placeholder="領域: すべて"
+              />
+              <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-gray-600">
+                <input type="checkbox" checked={groupByArea} onChange={(e) => setGroupByArea(e.target.checked)} className="h-3.5 w-3.5 rounded border-gray-300 accent-emerald-600" />
+                領域ごとにまとめる
+              </label>
+            </>
+          )
+        }
         actions={
           <>
+            {view !== 'GAP' && <BarAdd label="打ち手を追加" onClick={() => setIsAddOpen(true)} />}
+            <HeaderMenuAction label="TOBE管理を開く" icon={Milestone} href={`/dashboard/projects/${projectId}/tobe`} />
             <HowToPanel
               open={howToOpen}
               onOpenChange={setHowToOpen}
@@ -1274,7 +1297,7 @@ export default function RoadmapPage() {
                 'TOBE打ち手カードは TOBE設計（段階設計）の1行。あるべき姿 ⊃ 打ち手の階層、ROI・コスト・回収期間、領域パス、紐づくGAP件数を表示します。',
                 '各カードを別の列へドラッグ＆ドロップすると、そのフェーズ（初期値: 3ヶ月以内(Quick Win)／1年以内(Phase2)／3年以内(Phase3)）に振り分けられます。',
                 'フェーズ列は自由に編集できます。列名クリック（または鉛筆）で改名、「＋フェーズ追加」で列を増やし、←/→ で並べ替え、ゴミ箱で削除（カードは未分類へ）。',
-                '領域フィルタで領域（親子）を絞り込み、「領域ごとにグループ表示」で列内を領域見出しで束ねられます。',
+                '領域フィルタで領域（親子）を絞り込み、「領域ごとにまとめる」で列内を領域見出しで束ねられます。',
                 'GAPカードでは期日/目標（target）とメモを入力できます。GAPカードは各列で 優先度（高→中→低）→ 並び順 でソートされます。',
                 '変更は自動保存されます。手動で保存したいときは「保存」を押してください。',
               ]}
@@ -1285,12 +1308,14 @@ export default function RoadmapPage() {
                 onClick={handleSaveAll}
                 // GAP 0件での無効化は GAP 表示のみ（TOBE表示で常時無効に見えるのを避ける）
                 disabled={saving || loading || (view === 'GAP' && gapItems.length === 0)}
-                className="bg-blue-600 hover:bg-blue-700"
+                size="sm"
+                variant="outline"
+                className="h-8"
               >
                 {saving ? (
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                  <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                 ) : (
-                  <Save className="h-4 w-4 mr-2" />
+                  <Save className="mr-1 h-4 w-4" />
                 )}
                 保存
               </Button>
@@ -1298,79 +1323,6 @@ export default function RoadmapPage() {
           </>
         }
       />
-
-      {/* ツールバー: 表示切替 + 領域フィルタ + 領域グループ + 打ち手追加
-          （表示の切替は閲覧専用でも使える。編集する操作だけを個別に無効にする） */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="inline-flex items-center gap-1.5">
-          <span className="text-sm text-gray-500">表示:</span>
-          <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5">
-            {VIEW_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => changeView(opt.value)}
-                className={`rounded-md px-3 py-1 text-sm font-medium transition-colors ${
-                  view === opt.value
-                    ? opt.value === 'GAP'
-                      ? 'bg-blue-600 text-white'
-                      : opt.value === 'TOBE'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-gray-700 text-white'
-                    : 'text-gray-600 hover:bg-gray-50'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {view !== 'GAP' && (
-          <>
-            {/* 領域フィルタ（共通の領域ピッカー。親を選ぶと子孫も含む。クリアで「すべて」） */}
-            <span className="inline-flex items-center gap-1.5 text-sm text-gray-500">
-              <FolderTree className="h-4 w-4 text-gray-400" />
-              <SubProjectPicker
-                subProjects={subProjects}
-                value={areaFilter === AREA_ALL ? '' : areaFilter}
-                onChange={(v) => setAreaFilter(v === '' ? AREA_ALL : v)}
-                allowAll
-                placeholder="領域: すべて"
-              />
-            </span>
-
-            {/* 領域ごとにグループ表示 */}
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-sm text-gray-600">
-              <input
-                type="checkbox"
-                checked={groupByArea}
-                onChange={(e) => setGroupByArea(e.target.checked)}
-                className="h-4 w-4 rounded border-gray-300 accent-emerald-600"
-              />
-              領域ごとにグループ表示
-            </label>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsAddOpen(true)}
-              disabled={!canEdit}
-              className="border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-            >
-              <Plus className="mr-1 h-4 w-4" />
-              打ち手を追加
-            </Button>
-            <Link
-              href={`/dashboard/projects/${projectId}/tobe`}
-              className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline"
-            >
-              <Milestone className="h-4 w-4" />
-              TOBE管理へ
-            </Link>
-          </>
-        )}
-      </div>
 
       {savedAt && !saving && (
         <div className="inline-flex items-center gap-1.5 text-xs text-emerald-700">

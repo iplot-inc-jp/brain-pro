@@ -1,5 +1,6 @@
 'use client';
 
+import { BarSearch, BarTabs } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -31,8 +32,7 @@ import { Label } from '@/components/ui/label';
 import {
   GitBranch,
   Plus,
-  Search,
-  Clock,
+    Clock,
   Play,
   Loader2,
   ChevronRight,
@@ -490,6 +490,15 @@ export default function ProjectFlowsPage() {
         help="業務プロセスを誰が・何を・どの順で行うかをスイムレーン図で可視化します。現状（ASIS）とあるべき姿（TOBE）を作り分け、その差分が改善対象になります。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        tabs={
+          <BarTabs
+            label="種別"
+            value={kindFilter}
+            onChange={setKindFilter}
+            items={(['ALL', 'ASIS', 'TOBE'] as const).map((k) => ({ value: k, label: k === 'ALL' ? 'すべて' : k }))}
+          />
+        }
+        toolbar={<BarSearch label="フローを検索" value={searchQuery} onChange={setSearchQuery} inputRef={searchInputRef} />}
         actions={
           <>
           {/* 操作ガイド */}
@@ -520,8 +529,8 @@ export default function ProjectFlowsPage() {
           {canEdit && (
           <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-blue-600 hover:bg-blue-700">
-                <Plus className="h-4 w-4 mr-2" />
+              <Button size="sm" className="h-8">
+                <Plus className="mr-1 h-4 w-4" />
                 フロー作成
               </Button>
             </DialogTrigger>
@@ -613,33 +622,6 @@ export default function ProjectFlowsPage() {
           </>
         }
       />
-
-      {/* Search + Kind filter */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-          <Input
-            ref={searchInputRef}
-            placeholder="フローを検索..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10 bg-white border-gray-300 text-gray-900 placeholder:text-gray-400"
-          />
-        </div>
-        <div className="inline-flex rounded-lg border border-gray-200 bg-white p-1 text-sm self-start">
-          {(['ALL', 'ASIS', 'TOBE'] as const).map((k) => (
-            <button
-              key={k}
-              onClick={() => setKindFilter(k)}
-              className={`px-3 py-1.5 rounded-md transition-colors ${
-                kindFilter === k ? 'bg-blue-600 text-white' : 'text-gray-600 hover:bg-gray-100'
-              }`}
-            >
-              {k === 'ALL' ? 'すべて' : k}
-            </button>
-          ))}
-        </div>
-      </div>
 
       {/* Two-column: domain tree sidebar + grouped flows */}
       <div className="flex flex-col lg:flex-row gap-6">

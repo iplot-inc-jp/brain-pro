@@ -5,11 +5,13 @@
  * もらったこと（ご意見・要望）を 1 つの表で持つ。状態と回答は一覧でそのまま書ける。
  */
 
+import { HeaderMenuAction } from '@/components/ui/header-menu';
+import { BarAdd, BarFilter, BarSearch, BarTabs } from '@/components/ui/page-bar-tools';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
-import { AlarmClock, ClipboardPaste, FileSpreadsheet, Loader2, Mail, Plus, Search, X } from 'lucide-react';
+import { AlarmClock, ClipboardPaste, FileSpreadsheet, Loader2, Mail, X } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { PickField } from '@/components/ui/pick-field';
@@ -17,7 +19,7 @@ import { textOptions } from '@/lib/pick-options';
 import { SortableTh } from '@/components/ui/sortable-th';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
 import { useReadOnly } from '@/components/read-only-context';
-import { ErrorNote, subtleButton } from '@/components/records/record-modal';
+import { ErrorNote, } from '@/components/records/record-modal';
 import { InquiryDialog } from '@/components/inquiries/inquiry-dialog';
 import { InquiryMailDialog } from '@/components/inquiries/inquiry-mail-dialog';
 import { InquiryPasteDialog } from '@/components/inquiries/inquiry-paste-dialog';
@@ -47,8 +49,8 @@ const SORT_BY: Record<string, (r: Inquiry) => string | number | null> = {
   dueDate: (r) => r.dueDate,
   status: (r) => INQUIRY_STATUSES.indexOf(r.status),
 };
-const DEPARTMENTS_SHOWN = 8;
-const selectClass = 'rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
+/** 部署で絞らない（部署が空の行は '' で絞れるので、別の印にする） */
+const ANY = '*';
 const chipClass = (active: boolean) =>
   cn(
     'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs transition-colors',
@@ -71,7 +73,6 @@ export default function InquiriesPage() {
   const [filter, setFilterState] = useKeptState<InquiryFilter>('filter', EMPTY_FILTER);
   // 直したばかりの行。絞り込みから外れても、条件を変えるまでは消さない。
   const [edited, setEdited] = useState<Set<string>>(new Set());
-  const [allDepartments, setAllDepartments] = useState(false);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [meetings, setMeetings] = useState<MeetingOccurrence[]>([]);
   const [stakeholders, setStakeholders] = useState<Stakeholder[]>([]);
@@ -179,7 +180,6 @@ export default function InquiriesPage() {
   const th = (label: string, key: string, className = '') => (
     <SortableTh label={label} sortKey={key} current={sortKey} dir={sortDir} onToggle={toggleSort} className={cn('whitespace-nowrap bg-gray-50 px-2 text-left text-xs font-semibold text-gray-600', className)} />
   );
-  const shownDepartments = allDepartments ? departmentCounts : departmentCounts.slice(0, DEPARTMENTS_SHOWN);
 
   return (
     <div className="space-y-4">
@@ -189,126 +189,93 @@ export default function InquiriesPage() {
         help="質問・資料の依頼・決めてほしいことと、ご意見・要望を 1 つの表で持ちます。状態と回答は一覧でそのまま書けます。回答は「決定の記録」に残せます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        tabs={
+          <BarTabs
+            label="種類"
+            value={filter.kind}
+            onChange={(kind) => setFilter({ kind })}
+            items={(['', ...INQUIRY_KINDS] as const).map((k) => ({
+              value: k,
+              label: k ? KIND_META[k].label : 'すべて',
+              count: k ? rows.filter((r) => r.kind === k).length : rows.length,
+            }))}
+          />
+        }
+        toolbar={
+          <>
+            <BarSearch label="検索" value={filter.q} onChange={(q) => setFilter({ q })} placeholder="題名・回答・相手・番号で検索" />
+            <BarFilter
+              label="状態"
+              value={filter.status}
+              onChange={(status) => setFilter({ status })}
+              items={[
+                { value: '', label: 'すべて' },
+                ...INQUIRY_STATUSES.map((s) => ({
+                  value: s,
+                  // ご意見の「未対応」と質問の「未送付」は同じ状態なので、混ざるときは両方の名前を出す
+                  label: s === 'DRAFT' && !filter.kind && rows.some((r) => r.kind === 'FEEDBACK') ? '未送付・未対応' : statusLabel(s, filter.kind || null),
+                  count: statusCounts.find((c) => c.key === s)?.total ?? 0,
+                })).filter((item) => item.count > 0 || item.value === filter.status),
+              ]}
+            />
+            <BarFilter
+              label="部署"
+              value={filter.department ?? ANY}
+              onChange={(department) => setFilter({ department: department === ANY ? null : department, person: null })}
+              items={[
+                { value: ANY, label: 'すべて' },
+                ...departmentCounts.map(({ key, total, open: left }) => ({ value: key, label: `${key || '未設定'} ${total}件${left > 0 ? `・残り${left}` : ''}` })),
+              ]}
+            />
+            <PickField label="絞り込む相手" options={textOptions(people)} value={filter.person ?? ''} onChange={(person) => setFilter({ person: person || null })} emptyLabel="相手：すべて" className="h-8 w-auto max-w-[11rem] text-xs" />
+            <BarFilter
+              label="優先度"
+              value={filter.priority}
+              onChange={(priority) => setFilter({ priority })}
+              items={[{ value: '', label: 'すべて' }, ...(Object.keys(PRIORITY_META) as InquiryPriority[]).map((p) => ({ value: p, label: PRIORITY_META[p].label }))]}
+            />
+            <button type="button" aria-pressed={filter.overdue} onClick={() => setFilter({ overdue: !filter.overdue })} className={cn(chipClass(filter.overdue), 'h-8', !filter.overdue && overdueCount > 0 && 'border-red-200 text-red-600')}>
+              <AlarmClock className="h-3.5 w-3.5" />
+              期限切れ {overdueCount}
+            </button>
+            {filtered && (
+              <button type="button" onClick={() => setFilter({ ...EMPTY_FILTER, kind: filter.kind })} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100">
+                <X className="h-3.5 w-3.5" />
+                クリア
+              </button>
+            )}
+            <p className="text-xs text-gray-500" aria-live="polite">
+              {visible.length === rows.length ? `${rows.length} 件` : `${rows.length} 件中 ${visible.length} 件を表示`}
+            </p>
+          </>
+        }
         actions={
           <>
+            <BarAdd label="追加" onClick={() => setDialog({ type: 'edit', row: null })} />
+            {canEdit && <HeaderMenuAction label="まとめて追加" icon={ClipboardPaste} hint="Excel や CSV の表から足します" onSelect={() => setDialog({ type: 'paste' })} />}
+            <HeaderMenuAction label="メールに貼る文" icon={Mail} hint="相手ごとの文を作ってコピーします" onSelect={() => setDialog({ type: 'mail' })} />
+            <HeaderMenuAction
+              label={filter.kind === 'FEEDBACK' ? 'Excel（対応表）' : 'Excel'}
+              icon={FileSpreadsheet}
+              hint={filter.kind === 'FEEDBACK' ? 'お客様に見せる対応表を、いま見えている内容で書き出します' : 'いま見えている内容を書き出します'}
+              disabled={visible.length === 0}
+              onSelect={() => void exportExcel()}
+            />
             <HowToPanel
               steps={[
-                '「追加」で 1 件ずつ、「まとめて追加」で Excel や CSV の表から足します。',
+                '「追加」で 1 件ずつ、「…」の「まとめて追加」で Excel や CSV の表から足します。',
                 '上のタブで、質問・資料の依頼・決めてほしいこと・ご意見を切り替えます。',
-                '状態や部署の件数を押すと、その件だけに絞れます。',
+                '上の帯で、状態・部署・相手などを選ぶと、その件だけに絞れます。件数も見られます。',
                 '状態と回答は、一覧でそのまま書けます。欄の外を押すと保存されます。',
-                '「メールに貼る文」で、相手ごとの文を作ってコピーします。メールは送られません。',
+                '「…」の「メールに貼る文」で、相手ごとの文を作ってコピーします。メールは送られません。',
                 '回答が決まりごとになったら「決定の記録にする」を押します。',
-                'ご意見のタブで「Excel」を押すと、お客様に見せる対応表になります。',
+                'ご意見のタブで「…」の「Excel」を押すと、お客様に見せる対応表になります。',
               ]}
             />
             <FeatureSectionIo projectId={projectId} sectionKey="inquiries" label="確認事項・ご意見" canEdit={canEdit} onDone={() => void load()} />
           </>
         }
       />
-
-      <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="種類">
-        {(['', ...INQUIRY_KINDS] as const).map((k) => (
-          <button
-            key={k || 'all'}
-            type="button"
-            role="tab"
-            aria-selected={filter.kind === k}
-            onClick={() => setFilter({ kind: k })}
-            className={cn(
-              'rounded-md px-3 py-1.5 text-sm font-medium transition-colors',
-              filter.kind === k ? 'bg-primary text-white' : 'border border-gray-200 bg-white text-gray-600 hover:bg-gray-50',
-            )}
-          >
-            {k ? KIND_META[k].label : 'すべて'}
-            <span className="ml-1.5 text-xs opacity-70">{k ? rows.filter((r) => r.kind === k).length : rows.length}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-2 rounded-lg border border-gray-200 bg-white p-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[200px] flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="search"
-              value={filter.q}
-              onChange={(e) => setFilter({ q: e.target.value })}
-              placeholder="題名・回答・相手・番号で検索"
-              aria-label="検索"
-              className={cn(selectClass, 'w-full pl-8')}
-            />
-          </div>
-          <PickField label="絞り込む相手" options={textOptions(people)} value={filter.person ?? ''} onChange={(person) => setFilter({ person: person || null })} emptyLabel="相手：すべて" className="w-auto max-w-[14rem]" />
-          <select value={filter.priority} onChange={(e) => setFilter({ priority: e.target.value as InquiryPriority | '' })} aria-label="優先度で絞る" className={selectClass}>
-            <option value="">優先度：すべて</option>
-            {(Object.keys(PRIORITY_META) as InquiryPriority[]).map((p) => <option key={p} value={p}>{PRIORITY_META[p].label}</option>)}
-          </select>
-          <button type="button" aria-pressed={filter.overdue} onClick={() => setFilter({ overdue: !filter.overdue })} className={cn(chipClass(filter.overdue), 'py-1.5', !filter.overdue && overdueCount > 0 && 'border-red-200 text-red-600')}>
-            <AlarmClock className="h-3.5 w-3.5" />
-            期限切れ {overdueCount}
-          </button>
-          {filtered && (
-            <button type="button" onClick={() => setFilter({ ...EMPTY_FILTER, kind: filter.kind })} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-gray-500 hover:bg-gray-100">
-              <X className="h-3.5 w-3.5" />
-              クリア
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="状態別の件数">
-          <span className="w-10 text-xs text-gray-400">状態</span>
-          {INQUIRY_STATUSES.map((s) => {
-            const count = statusCounts.find((c) => c.key === s)?.total ?? 0;
-            if (count === 0 && filter.status !== s) return null;
-            return (
-              <button key={s} type="button" aria-pressed={filter.status === s} onClick={() => setFilter({ status: filter.status === s ? '' : s })} className={cn(chipClass(filter.status === s), filter.status !== s && STATUS_META[s].className)}>
-                {/* ご意見の「未対応」と質問の「未送付」は同じ状態なので、混ざるときは両方の名前を出す */}
-                {s === 'DRAFT' && !filter.kind && rows.some((r) => r.kind === 'FEEDBACK') ? '未送付・未対応' : statusLabel(s, filter.kind || null)} <b>{count}</b>
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="部署別の件数">
-          <span className="w-10 text-xs text-gray-400">部署</span>
-          {shownDepartments.map(({ key, total, open: left }) => (
-            <button key={key} type="button" aria-pressed={filter.department === key} onClick={() => setFilter({ department: filter.department === key ? null : key, person: null })} title={`全 ${total} 件のうち、残り ${left} 件`} className={chipClass(filter.department === key)}>
-              {key || '未設定'} <b>{total}</b>
-              {left > 0 && <span className="opacity-70">残り{left}</span>}
-            </button>
-          ))}
-          {departmentCounts.length > DEPARTMENTS_SHOWN && (
-            <button type="button" onClick={() => setAllDepartments((v) => !v)} className="px-1 text-xs text-blue-600 hover:underline">
-              {allDepartments ? '少なく表示' : `ほか ${departmentCounts.length - DEPARTMENTS_SHOWN} 部署`}
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-auto text-sm text-gray-500" aria-live="polite">
-          {visible.length === rows.length ? `${rows.length} 件` : `${rows.length} 件中 ${visible.length} 件を表示`}
-        </p>
-        <button type="button" onClick={() => setDialog({ type: 'mail' })} className={subtleButton}>
-          <Mail className="h-4 w-4" />
-          メールに貼る文
-        </button>
-        <button type="button" onClick={() => void exportExcel()} disabled={visible.length === 0} className={subtleButton} title={filter.kind === 'FEEDBACK' ? 'お客様に見せる対応表を、いま見えている内容で書き出します' : 'いま見えている内容を書き出します'}>
-          <FileSpreadsheet className="h-4 w-4" />
-          {filter.kind === 'FEEDBACK' ? 'Excel（対応表）' : 'Excel'}
-        </button>
-        {canEdit && (
-          <>
-            <button type="button" onClick={() => setDialog({ type: 'paste' })} className={subtleButton}>
-              <ClipboardPaste className="h-4 w-4" />
-              まとめて追加
-            </button>
-            <button type="button" onClick={() => setDialog({ type: 'edit', row: null })} className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">
-              <Plus className="h-4 w-4" />
-              追加
-            </button>
-          </>
-        )}
-      </div>
 
       <ErrorNote>{error}</ErrorNote>
 
@@ -317,7 +284,7 @@ export default function InquiriesPage() {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : (
-        <div className="rounded-lg border border-gray-200 bg-white md:max-h-[calc(100vh-8rem)] md:overflow-auto">
+        <div className="rounded-lg border border-gray-200 bg-white md:max-h-[calc(100dvh-7rem)] md:overflow-auto">
           <ResizableTable tableId="inquiries" className="block w-full border-collapse text-sm md:table md:min-w-[1080px] md:table-fixed">
             <thead className="sticky top-0 z-10 hidden md:table-header-group">
               <tr className="shadow-[inset_0_-1px_0_#e5e7eb]">

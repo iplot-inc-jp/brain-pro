@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
 import { openPicker, pickField } from '@/components/ui/pick-field.fixture';
@@ -35,6 +36,18 @@ const show = async (canEdit = true) => {
 const titles = () => screen.getAllByTestId('inquiry-row').map((r) => within(r).getAllByRole('button')[0].textContent);
 const rowOf = (title: string) => within(screen.getByRole('button', { name: title }).closest('tr')!);
 
+/** 上の帯で絞り込む。選択肢には件数も出る */
+const narrow = (label: string, option: RegExp) => {
+  const select = screen.getByRole('combobox', { name: `${label}で絞り込む` });
+  fireEvent.change(select, { target: { value: (within(select).getByRole('option', { name: option }) as HTMLOptionElement).value } });
+};
+/** 「…」の中の操作 */
+const more = async (name: string) => {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'その他の操作' }));
+  await user.click(await screen.findByRole('menuitem', { name: new RegExp(`^${name}`) }));
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   query.id = null;
@@ -49,10 +62,10 @@ describe('確認事項・ご意見のページ', () => {
     fireEvent.click(screen.getByRole('tab', { name: /ご意見・要望/ }));
     expect(titles()).toEqual(['文字を大きく']);
     fireEvent.click(screen.getByRole('tab', { name: /すべて/ }));
-    fireEvent.click(within(screen.getByRole('group', { name: '状態別の件数' })).getByRole('button', { name: /回答あり 1/ }));
+    narrow('状態', /回答あり.*1/);
     expect(titles()).toEqual(['返品の流れは']);
     fireEvent.click(screen.getByRole('button', { name: 'クリア' }));
-    fireEvent.click(within(screen.getByRole('group', { name: '部署別の件数' })).getByRole('button', { name: /倉庫 2/ }));
+    narrow('部署', /倉庫 2件/);
     expect(titles()).toEqual(['返品の流れは', '文字を大きく']);
     fireEvent.click(screen.getByRole('button', { name: 'クリア' }));
     fireEvent.click(screen.getByRole('button', { name: '期限切れ 1' }));
@@ -63,7 +76,7 @@ describe('確認事項・ご意見のページ', () => {
   it('一覧で回答を書くと保存する。絞り込みから外れても、条件を変えるまでは残る', async () => {
     api.update.mockResolvedValue({ ...ROWS[0], status: 'ANSWERED', answer: '16時' });
     await show();
-    fireEvent.click(screen.getByRole('button', { name: /回答待ち 1/ }));
+    narrow('状態', /回答待ち.*1/);
     const box = screen.getByLabelText('回答を書く');
     fireEvent.change(box, { target: { value: ' 16時 ' } });
     fireEvent.blur(box);
@@ -120,7 +133,7 @@ describe('確認事項・ご意見のページ', () => {
   it('貼り付けた表を確かめてから、まとめて足す', async () => {
     importSection.mockResolvedValue({ counts: { inquiry: 1 }, updated: { inquiry: 0 }, warnings: ['会議が見つかりません'] });
     await show();
-    fireEvent.click(screen.getByRole('button', { name: 'まとめて追加' }));
+    await more('まとめて追加');
     fireEvent.change(screen.getByLabelText('貼り付ける欄'), { target: { value: '題名\t部署\n見積の期限は\t営業部\n返品の流れは\t倉庫' } });
     expect(screen.getByText('同じ内容がもうあるため、1 件は足しません')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '1 件を追加' }));
@@ -135,7 +148,7 @@ describe('確認事項・ご意見のページ', () => {
     api.update.mockResolvedValue(inquiry({ id: 'q3', title: '帳票の見本', status: 'WAITING' }));
     render(<InquiriesPage />);
     await screen.findByRole('button', { name: '帳票の見本' });
-    fireEvent.click(screen.getByRole('button', { name: 'メールに貼る文' }));
+    await more('メールに貼る文');
     const area = screen.getByLabelText('メールに貼る文') as HTMLTextAreaElement;
     expect(area.value).toContain('山田様');
     expect(area.value).toContain('1. 締め時間はいつですか');

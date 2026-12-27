@@ -196,7 +196,7 @@ export default function KnowledgeDocumentPage() {
                   <DocumentToc toc={toc} activeId={activeId} onNavigate={navigate} />
                 </nav>
               </details>
-              <nav aria-label="目次" className="sticky top-6 hidden lg:block">
+              <nav aria-label="目次" className="sticky top-16 hidden lg:block">
                 <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-gray-500">
                   <List className="h-4 w-4" /> 目次
                 </p>

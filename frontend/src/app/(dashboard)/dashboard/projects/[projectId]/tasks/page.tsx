@@ -1,5 +1,6 @@
 'use client';
 
+import { BarFilter, BarSearch } from '@/components/ui/page-bar-tools';
 import { useCellText } from '@/components/ui/cell-text';
 import { dragColumn } from '@/lib/column-drag';
 import { useTableWidthState } from '@/lib/use-table-width-state';
@@ -66,8 +67,7 @@ import {
   Trash2,
   Pencil,
   Flag,
-  Search,
-  X,
+    X,
   User,
   CalendarDays,
   GitBranch,
@@ -701,6 +701,72 @@ export default function TasksPage() {
         description="やることを親子に分けて、状態・担当・期限を管理します。"
         help="タスクを親子（WBS）構造で整理し、状態・担当・期限・進捗を一覧で管理します。マイルストーンや先行タスク（依存関係）も登録でき、ガントチャートと連動します。"
         backHref={`/dashboard/projects/${projectId}`}
+        tabs={<TaskViewNav projectId={projectId} current={view} />}
+        toolbar={
+          <>
+            <BarSearch label="タスクを探す" value={query} onChange={setQuery} placeholder="キーワードで検索（タイトル・説明・担当・カテゴリ）" />
+            <BarFilter
+              label="状態"
+              value={filterStatus}
+              onChange={setFilterStatus}
+              items={[{ value: 'ALL', label: 'すべて' }, ...TASK_STATUSES.map((s) => ({ value: s as string, label: taskStatusLabels[s].label }))]}
+            />
+            <PickField
+              label="絞り込む担当"
+              options={textOptions(assigneeOptions)}
+              value={filterAssignee === 'ALL' ? '' : filterAssignee}
+              onChange={(v) => setFilterAssignee(v || 'ALL')}
+              emptyLabel="すべての担当"
+              className="h-8 w-auto max-w-[11rem] text-xs"
+            />
+            <BarFilter
+              label="種別"
+              value={filterIssueType}
+              onChange={setFilterIssueType}
+              items={[{ value: 'ALL', label: 'すべて' }, ...TASK_ISSUE_TYPES.map((it) => ({ value: it as string, label: taskIssueTypeLabels[it].label }))]}
+            />
+            {showMoreFilters ? (
+              <>
+                <BarFilter
+                  label="マイルストーン"
+                  value={filterMilestone}
+                  onChange={setFilterMilestone}
+                  items={[
+                    { value: 'ALL', label: 'すべて' },
+                    { value: 'YES', label: 'マイルストーンのみ' },
+                    { value: 'NO', label: '通常タスクのみ' },
+                  ]}
+                />
+                <PickField
+                  label="絞り込むカテゴリ"
+                  options={textOptions(categoryOptions)}
+                  value={filterCategory === 'ALL' ? '' : filterCategory}
+                  onChange={(v) => setFilterCategory(v || 'ALL')}
+                  emptyLabel="すべてのカテゴリ"
+                  className="h-8 w-auto max-w-[11rem] text-xs"
+                />
+                <PickField
+                  label="絞り込むスプリント"
+                  options={textOptions(sprintOptions)}
+                  value={filterSprint === 'ALL' ? '' : filterSprint}
+                  onChange={(v) => setFilterSprint(v || 'ALL')}
+                  emptyLabel="すべてのスプリント"
+                  className="h-8 w-auto max-w-[11rem] text-xs"
+                />
+              </>
+            ) : (
+              <button type="button" onClick={() => setMoreFilters(true)} className="h-8 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100">
+                ほかの条件
+              </button>
+            )}
+            {hasActiveFilters && (
+              <button type="button" onClick={resetFilters} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100">
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                クリア
+              </button>
+            )}
+          </>
+        }
         actions={
           <>
             <HowToPanel
@@ -711,7 +777,7 @@ export default function TasksPage() {
                 '先行タスクを指定すると依存関係が登録され、ガント／WBS 画面に反映されます。',
                 '各行の状態バッジから直接ステータスを変更でき、鉛筆で編集・ゴミ箱で削除できます。',
                 '上部の「一覧／ボード／ガント／アジャイル」で見方を切り替えられます。ボードではカードを別の列にドラッグして状態を変更できます（スマホではカード下の状態セレクトで変更）。',
-                '上部のフィルタ（状態・担当・マイルストーン・カテゴリ・種別・スプリント・キーワード）で絞り込めます。',
+                '上の帯の絞り込み（状態・担当・マイルストーン・カテゴリ・種別・スプリント・キーワード）で絞り込めます。',
               ]}
             />
             <ManualButton feature="tasks" />
@@ -722,7 +788,6 @@ export default function TasksPage() {
               canEdit={canEdit}
               onDone={() => void fetchAll()}
             />
-            <TaskViewNav projectId={projectId} current={view} />
             {canEdit && (
               <HeaderMenuAction
                 label="ほかのツールから取り込む"
@@ -734,7 +799,8 @@ export default function TasksPage() {
             {canEdit && (
               <Button
                 onClick={() => openCreate()}
-                className="bg-blue-600 hover:bg-blue-700 gap-1.5"
+                size="sm"
+                className="h-8 gap-1"
               >
                 <Plus className="h-4 w-4" />
                 タスクを追加
@@ -743,106 +809,6 @@ export default function TasksPage() {
           </>
         }
       />
-
-      {/* フィルタバー */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="キーワードで検索（タイトル・説明・担当・カテゴリ）"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="pl-8 bg-white border-gray-300 h-9"
-              />
-            </div>
-
-            <FilterSelect
-              value={filterStatus}
-              onChange={setFilterStatus}
-              placeholder="状態"
-              width="w-[130px]"
-              options={[
-                { value: 'ALL', label: 'すべての状態' },
-                ...TASK_STATUSES.map((s) => ({
-                  value: s,
-                  label: taskStatusLabels[s].label,
-                })),
-              ]}
-            />
-
-            <PickField
-              label="絞り込む担当"
-              options={textOptions(assigneeOptions)}
-              value={filterAssignee === 'ALL' ? '' : filterAssignee}
-              onChange={(v) => setFilterAssignee(v || 'ALL')}
-              emptyLabel="すべての担当"
-              className="h-9 w-[140px]"
-            />
-
-            <FilterSelect
-              value={filterIssueType}
-              onChange={setFilterIssueType}
-              placeholder="種別"
-              width="w-[140px]"
-              options={[
-                { value: 'ALL', label: 'すべての種別' },
-                ...TASK_ISSUE_TYPES.map((it) => ({
-                  value: it,
-                  label: taskIssueTypeLabels[it].label,
-                })),
-              ]}
-            />
-
-            {showMoreFilters ? (
-              <>
-                <FilterSelect
-                  value={filterMilestone}
-                  onChange={setFilterMilestone}
-                  placeholder="MS"
-                  width="w-[150px]"
-                  options={[
-                    { value: 'ALL', label: 'MS問わず' },
-                    { value: 'YES', label: 'マイルストーンのみ' },
-                    { value: 'NO', label: '通常タスクのみ' },
-                  ]}
-                />
-
-                <PickField
-                  label="絞り込むカテゴリ"
-                  options={textOptions(categoryOptions)}
-                  value={filterCategory === 'ALL' ? '' : filterCategory}
-                  onChange={(v) => setFilterCategory(v || 'ALL')}
-                  emptyLabel="すべてのカテゴリ"
-                  className="h-9 w-[160px]"
-                />
-
-                <PickField
-                  label="絞り込むスプリント"
-                  options={textOptions(sprintOptions)}
-                  value={filterSprint === 'ALL' ? '' : filterSprint}
-                  onChange={(v) => setFilterSprint(v || 'ALL')}
-                  emptyLabel="すべてのスプリント"
-                  className="h-9 w-[180px]"
-                />
-              </>
-            ) : (
-              <Button variant="ghost" size="sm" onClick={() => setMoreFilters(true)} className="text-gray-600">
-                ほかの条件
-              </Button>
-            )}
-
-            {hasActiveFilters && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={resetFilters}
-                className="text-gray-500 gap-1"
-              >
-                <X className="h-3.5 w-3.5" />
-                クリア
-              </Button>
-            )}
-          </div>
 
       {/* 一覧 / ボード */}
       {tasks.length === 0 ? (

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { ChevronLeft, Lock } from 'lucide-react'
 import { useReadOnly } from '@/components/read-only-context'
 import { PageTextChoice } from '@/components/ui/cell-text'
+import { setBarSlot } from '@/components/ui/page-bar-tools'
 import { cn } from '@/lib/utils'
 import { HeaderMenuProvider, HeaderMenus, HeaderSlot } from './header-menu'
 
@@ -71,7 +72,10 @@ export function PageHeader({ title, description, help, tabs, toolbar, actions, b
             {description}
           </p>
         )}
-        {toolbar && <div className="order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 lg:order-none lg:w-auto">{toolbar}</div>}
+        <div className="order-last flex w-full min-w-0 flex-wrap items-center gap-1.5 has-[>div:only-child:empty]:hidden lg:order-none lg:w-auto">
+          {toolbar}
+          <div ref={setBarSlot} className="contents" />
+        </div>
         <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1.5">
           <PageTextChoice />
           <HeaderSlot>{actions}</HeaderSlot>
