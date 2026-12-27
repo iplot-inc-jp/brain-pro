@@ -439,7 +439,7 @@ export function SheetTable({
         </div>
       )}
       {emptyText && rows.length === 0 && <p className="text-sm text-gray-500">{emptyText}</p>}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto [container-type:inline-size]">
         <ResizableTable
           tableId={tableId}
           role="grid"

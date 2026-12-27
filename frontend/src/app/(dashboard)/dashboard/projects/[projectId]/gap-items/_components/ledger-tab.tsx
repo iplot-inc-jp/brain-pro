@@ -43,6 +43,8 @@ const priorityBadge: Record<Priority, string> = {
 
 // 優先度スコア用の難易度係数（課題9: 低=1 / 中=3 / 高=5）
 const SCORE_DIFF: Record<string, number> = { LOW: 1, MID: 3, HIGH: 5 };
+/** 日本語で書いた難易度。取り込みで、このまま入っているデータもある */
+const DIFFICULTY_WORDS: Record<string, string> = { 低: 'LOW', 中: 'MID', 高: 'HIGH' };
 const SCORE_DIFF_LABEL: Record<string, string> = {
   LOW: '低 (=1)',
   MID: '中 (=3)',
@@ -130,7 +132,7 @@ function useGapLedgerMeta(projectId: string) {
         const next = fetched.map((r) => ({
           gapId: r.gapId,
           impact: r.impact ?? DEFAULT_SCORE.impact,
-          difficulty: r.difficulty ?? DEFAULT_SCORE.difficulty,
+          difficulty: DIFFICULTY_WORDS[r.difficulty ?? ''] ?? (r.difficulty || DEFAULT_SCORE.difficulty),
           phase: r.phase ?? DEFAULT_SCORE.phase,
           toComplete: r.toComplete ?? DEFAULT_SCORE.toComplete,
         }));
@@ -359,7 +361,7 @@ export function LedgerTab({
       required: true,
       choice: {
         options: Object.entries(SCORE_DIFF_LABEL).map(([value, label]) => ({ value, label })),
-        aliases: { 低: 'LOW', 中: 'MID', 高: 'HIGH' },
+        aliases: DIFFICULTY_WORDS,
       },
     },
     {
@@ -384,7 +386,7 @@ export function LedgerTab({
       width: '10rem',
       choice: { options: phases.map((p) => ({ value: phaseStorageKey(p), label: p.name })), emptyLabel: '未割当' },
       render: (row) => (
-        <span className={cn(chip, 'font-normal', phaseBadge[String(row.phase || 'NONE')] ?? customPhaseBadge)}>
+        <span className={cn(chip, 'whitespace-normal font-normal', phaseBadge[String(row.phase || 'NONE')] ?? customPhaseBadge)}>
           {phases.find((p) => phaseStorageKey(p) === row.phase)?.name ?? '未割当'}
         </span>
       ),

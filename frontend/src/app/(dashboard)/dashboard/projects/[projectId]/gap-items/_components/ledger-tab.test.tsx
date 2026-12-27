@@ -73,6 +73,16 @@ it('インパクト・難易度・段階を貼ると、1回で保存してスコ
   expect(order()).toEqual(['受注', '検収', '出荷']);
 });
 
+it('取り込みで「高」「中」「低」のまま入った難易度も、同じ意味で出して計算する', async () => {
+  api.list.mockResolvedValue([{ gapId: 'g3', impact: '50', difficulty: '高', phase: null, toComplete: null, target: null, note: null, order: 0 }]);
+  const user = await open();
+  expect(score(1, '難易度')).toHaveTextContent('高 (=5)');
+  expect(score(1, 'スコア')).toHaveTextContent('10.0');
+  await user.click(score(1, 'インパクト(件/月)'));
+  await user.keyboard('60{Enter}');
+  await waitFor(() => expect(api.save).toHaveBeenCalledWith('p1', [{ gapId: 'g3', impact: '60' }]));
+});
+
 it('保存できなかったら知らせ、もう一度保存できる', async () => {
   api.save.mockRejectedValueOnce(new Error('だめ'));
   const user = await open();

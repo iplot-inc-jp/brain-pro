@@ -373,8 +373,8 @@ table[data-text='wrap'] > tbody [class*='line-clamp-'] {
   -webkit-line-clamp: none;
 }
 
-/* 1行: どの欄も1行で切る。書いている間の欄だけは、全部見せる */
-table[data-text='line'] > tbody > tr > td:not(:has(:is(input, textarea):focus)) {
+/* 1行: どの欄も1行で切る。書いている間の欄だけは、全部見せる（data-page-undo は、選んだだけでまだ書いていないマス。data-detail は、行を開いた中身） */
+table[data-text='line'] > tbody > tr > td:not([data-detail], :has(:is(input, textarea):focus:not([data-page-undo]))) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -382,10 +382,10 @@ table[data-text='line'] > tbody > tr > td:not(:has(:is(input, textarea):focus)) 
 table[data-text='line']:not([data-sized]) > tbody > tr > td:not([colspan]) {
   max-width: 18rem;
 }
-table[data-text='line'] > tbody > tr > td:not(:has(:is(input, textarea):focus)) * {
+table[data-text='line'] > tbody > tr > td:not([data-detail], :has(:is(input, textarea):focus:not([data-page-undo]))) * {
   white-space: nowrap;
 }
-table[data-text='line'] > tbody > tr > td:not(:has(:is(input, textarea):focus)) :is(p, ul, li, div, a, button, .truncate, [class*='line-clamp-']) {
+table[data-text='line'] > tbody > tr > td:not([data-detail], :has(:is(input, textarea):focus:not([data-page-undo]))) :is(p, ul, li, div, a, button, .truncate, [class*='line-clamp-']) {
   min-width: 0;
   max-width: 100%;
   overflow: hidden;

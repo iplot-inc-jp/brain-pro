@@ -185,8 +185,9 @@ export const SheetTableRow = memo(function SheetTableRow({
       </tr>
       {detail && (
         <tr>
-          <td colSpan={columns.length + (hasActions ? 2 : 1)} className={cn(line, 'bg-gray-50 px-3 py-3')}>
-            {detail}
+          <td data-detail colSpan={columns.length + (hasActions ? 2 : 1)} className={cn(line, 'bg-gray-50 px-3 py-3')}>
+            {/* 表が横に長くても、開いた中身は見えている幅に収め、横に送っても付いてくる */}
+            <div className="sticky left-3 w-[calc(100cqw-1.5rem)] max-w-full">{detail}</div>
           </td>
         </tr>
       )}
