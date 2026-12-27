@@ -4,6 +4,14 @@ interface RequestOptions extends RequestInit {
   auth?: boolean
 }
 
+/** サーバーが返したエラー。画面の文は message、分けて扱うときは status を見る。 */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
 export async function api<T>(
   endpoint: string,
   options: RequestOptions = {}
@@ -30,7 +38,7 @@ export async function api<T>(
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}))
-    throw new Error(error.message || `API Error: ${response.status}`)
+    throw new ApiError(error.message || `サーバーがエラーを返しました（${response.status}）`, response.status)
   }
 
   // 削除などの本文なし（204）は、JSON として読むと失敗する

@@ -15,6 +15,7 @@ vi.mock('@/lib/crm-inbox', async (original) => {
   return actual
 })
 
+import { ApiError } from '@/lib/api'
 import CrmInboxPageView from './page'
 
 const connected = { connected: true, active: true, lastReceivedAt: '2026-12-27T00:00:00.000Z', lastError: null, createdAt: '2026-12-01T00:00:00.000Z' }
@@ -103,11 +104,33 @@ describe('CRM受信箱: 受け口', () => {
     }
   })
 
-  it('URL を表示できないときは、理由を出す', async () => {
-    mocks.keys.mockRejectedValue(new Error('「URL と鍵を作り直す」を押してください'))
+  it('URL が残っていなくて表示できないときは、行き止まりにせず、その場で作れる', async () => {
+    mocks.keys.mockRejectedValue(new ApiError('この受け口の URL は残っていないので、表示できません', 409))
+    mocks.rotate.mockResolvedValue({ ...connected, receiverUrl: 'https://brain.example.com/api/webhooks/crm/new', secret: 'atarashii' })
     render(<CrmInboxPageView />)
     fireEvent.click(await screen.findByRole('button', { name: 'URL と鍵を表示' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('作り直す')
+    const dialog = within(await screen.findByRole('dialog', { name: 'URL と鍵を新しく作りますか？' }))
+    expect(dialog.getByText(/URL は残っていない/)).toBeInTheDocument()
+    expect(mocks.rotate).not.toHaveBeenCalled()
+    fireEvent.click(dialog.getByRole('button', { name: '新しく作る' }))
+    expect(await screen.findByText('atarashii')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('「URL と鍵を作り直す」は、いつも見えるところにある', async () => {
+    mocks.rotate.mockResolvedValue({ ...connected, receiverUrl: 'https://brain.example.com/api/webhooks/crm/new', secret: 'atarashii' })
+    render(<CrmInboxPageView />)
+    fireEvent.click(await screen.findByRole('button', { name: 'URL と鍵を作り直す' }))
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'URL と鍵を作り直しますか？' })).getByRole('button', { name: '作り直す' }))
+    expect(await screen.findByText('atarashii')).toBeInTheDocument()
+  })
+
+  it('通信できずに表示できないときは、作り直しを勧めず、理由を出す', async () => {
+    mocks.keys.mockRejectedValue(new Error('サーバーとの通信が途中で切れました'))
+    render(<CrmInboxPageView />)
+    fireEvent.click(await screen.findByRole('button', { name: 'URL と鍵を表示' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('途中で切れました')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('うまくいっていない理由と、止めていることを出す', async () => {

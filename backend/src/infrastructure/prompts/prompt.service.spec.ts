@@ -18,6 +18,7 @@ type Row = {
   isActive: boolean;
   createdById: string | null;
   createdAt: Date;
+  followsStandard?: boolean | null;
 };
 
 type Standard = { key: string; version: number; model: string; systemPrompt: string };
@@ -105,6 +106,34 @@ describe('PromptService', () => {
     });
     expect(second.id).toBe(first.id);
     expect(db.promptVersion.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('はじめの設定のモデルが新しくなったら、前のはじめの設定のまま使っていたプロジェクトも新しいモデルに移る', async () => {
+    const db = makePrisma();
+    const service = new PromptService(db.prisma);
+    // 標準に合わせているかを記録していなかった頃の版（followsStandard が無い）
+    db.rows.push({
+      id: 'old', projectId: 'p1', key: 'rag', version: 1, isActive: true, createdById: null, createdAt: new Date('2026-07-01T00:00:00Z'),
+      model: 'claude-sonnet-4-6', systemPrompt: ragDefaults.defaultSystemPrompt,
+    });
+
+    await expect(service.resolve('rag', 'p1')).resolves.toMatchObject({ model: 'claude-opus-5-6' });
+    expect(db.rows.find((row) => row.isActive)).toMatchObject({ version: 2, followsStandard: true });
+  });
+
+  it('人が選んだモデルや、直した文は、はじめの設定が新しくなっても変えない', async () => {
+    const db = makePrisma();
+    const service = new PromptService(db.prisma);
+    const base = { projectId: 'p1', version: 1, isActive: true, createdById: null, createdAt: new Date('2026-07-01T00:00:00Z') };
+    db.rows.push(
+      { ...base, id: 'picked', key: 'rag', model: 'claude-haiku-4-5', systemPrompt: ragDefaults.defaultSystemPrompt },
+      { ...base, id: 'edited', key: 'kpi-generate', model: 'claude-sonnet-4-6', systemPrompt: '直した文' },
+      { ...base, id: 'chosen', projectId: 'p2', key: 'rag', followsStandard: false, model: 'claude-sonnet-4-6', systemPrompt: ragDefaults.defaultSystemPrompt },
+    );
+
+    await expect(service.resolve('rag', 'p1')).resolves.toMatchObject({ model: 'claude-haiku-4-5' });
+    await expect(service.resolve('kpi-generate', 'p1')).resolves.toMatchObject({ model: 'claude-sonnet-4-6', systemPrompt: '直した文' });
+    await expect(service.resolve('rag', 'p2')).resolves.toMatchObject({ model: 'claude-sonnet-4-6' });
   });
 
   it('版はキーごとに独立して管理する', async () => {

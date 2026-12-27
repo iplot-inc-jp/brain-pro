@@ -15,6 +15,11 @@ export const PROMPT_ALLOWED_MODELS = CLAUDE_MODEL_IDS;
 
 export const PROMPT_MAX_LENGTH = 20_000;
 
+/** AI 機能のはじめのモデル。変えるときは、いまの値を EARLIER_DEFAULT_MODELS に足す。 */
+const DEFAULT_MODEL = 'claude-opus-5-6';
+/** 前のはじめのモデル。このまま使っていたプロジェクトは、新しいはじめのモデルへ移る。 */
+export const EARLIER_DEFAULT_MODELS: readonly string[] = ['claude-sonnet-4-6'];
+
 export interface PromptVariableDefinition {
   name: string;
   description: string;
@@ -33,6 +38,8 @@ export interface PromptDefinition {
   /** 既定モデルを上書きする環境変数名（運用互換のため。未設定なら fallbackModel） */
   modelEnvVar?: string;
   fallbackModel: string;
+  /** 前のはじめのモデル。省略時は EARLIER_DEFAULT_MODELS */
+  earlierModels?: readonly string[];
   defaultSystemPrompt: string;
   /** 実行時に {{name}} が置換される変数 */
   variables?: readonly PromptVariableDefinition[];
@@ -471,7 +478,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     description: 'RAG索引の生成で、構造化データを検索向け文書へ圧縮するときに使います。',
     category: 'RAG検索',
     usedIn: [{ label: 'RAG索引', path: 'rag' }],
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: RAG_COMPRESSION_PROMPT,
   },
   {
@@ -481,7 +488,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '要求定義',
     usedIn: [{ label: '要求定義', path: 'requirements' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: REQUIREMENT_PARSE_PROMPT,
   },
   {
@@ -491,7 +498,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '要求定義',
     usedIn: [{ label: '要求定義', path: 'requirements' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: REQUIREMENT_REFINE_PROMPT,
   },
   {
@@ -501,7 +508,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '業務フロー・オブジェクト',
     usedIn: [{ label: '業務フロー', path: 'flows' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: MERMAID_TO_FLOW_PROMPT,
   },
   {
@@ -511,7 +518,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '業務フロー・オブジェクト',
     usedIn: [{ label: '業務フロー', path: 'flows' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: FLOW_FROM_TEXT_PROMPT,
   },
   {
@@ -521,7 +528,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '業務フロー・オブジェクト',
     usedIn: [{ label: 'オブジェクト関係性マップ', path: 'object-map' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: MERMAID_TO_OBJECT_MAP_PROMPT,
   },
   {
@@ -531,7 +538,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '業務フロー・オブジェクト',
     usedIn: [{ label: 'オブジェクト関係性マップ', path: 'object-map' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: OBJECT_MAP_FROM_TEXT_PROMPT,
   },
   {
@@ -541,7 +548,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: 'ナレッジ',
     usedIn: [{ label: 'ナレッジ取り込み', path: 'knowledge/ingestion' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: KNOWLEDGE_EXTRACT_PROMPT,
     variables: [
       {
@@ -557,7 +564,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: 'ナレッジ',
     usedIn: [{ label: 'ナレッジ取り込み', path: 'knowledge/ingestion' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: PAGE_TRANSCRIBE_PROMPT,
   },
   {
@@ -567,7 +574,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '課題・KPI',
     usedIn: [{ label: '課題ツリー', path: 'issue-trees' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: ISSUE_NODE_SUGGEST_PROMPT,
     variables: [
       { name: 'expectedKind', description: '候補に期待されるノード種別（kind）に置換されます。' },
@@ -581,7 +588,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '課題・KPI',
     usedIn: [{ label: '業務KPI', path: 'business-kpi' }, { label: 'AI精度指標', path: 'ai-accuracy' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: KPI_GENERATE_PROMPT,
     variables: [
       {
@@ -599,7 +606,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '課題・KPI',
     usedIn: [{ label: 'リスクマネジメント', path: 'risk-management' }, { label: '実会議', path: 'meeting-occurrences' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: RISK_SUGGEST_PROMPT,
     variables: [{ name: 'count', description: '候補の上限の件数に置換されます。' }],
   },
@@ -611,7 +618,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '課題・KPI',
     usedIn: [{ label: 'リスクマネジメント', path: 'risk-management' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: RISK_FILL_PROMPT,
     variables: [],
   },
@@ -622,7 +629,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: 'タスク',
     usedIn: [{ label: 'タスク管理', path: 'tasks' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: TASK_EXTRACT_PROMPT,
   },
   {
@@ -632,7 +639,8 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: '分析',
     usedIn: [{ label: 'プロジェクトのトップ', path: '' }],
     modelEnvVar: 'ANALYSIS_MODEL',
-    fallbackModel: 'claude-haiku-4-5',
+    fallbackModel: DEFAULT_MODEL,
+    earlierModels: ['claude-haiku-4-5'],
     defaultSystemPrompt: PROJECT_READINESS_PROMPT,
   },
   {
@@ -642,7 +650,7 @@ export const PROMPT_DEFINITIONS: readonly PromptDefinition[] = [
     category: 'コード解析',
     usedIn: [{ label: '外部連携', path: 'integrations' }],
     modelEnvVar: 'EXTRACTION_MODEL',
-    fallbackModel: 'claude-sonnet-4-6',
+    fallbackModel: DEFAULT_MODEL,
     defaultSystemPrompt: CODE_EXTRACT_PROMPT,
   },
 ] as const;

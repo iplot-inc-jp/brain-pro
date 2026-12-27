@@ -2,7 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../persistence/prisma/prisma.service';
 import { estimateCostUsd } from '../services/llm-pricing';
-import { defaultModelFor, PROMPT_ALLOWED_MODELS, PROMPT_MAX_LENGTH, PromptDefinition } from './prompt-registry';
+import { defaultModelFor, EARLIER_DEFAULT_MODELS, PROMPT_ALLOWED_MODELS, PROMPT_MAX_LENGTH, PromptDefinition } from './prompt-registry';
 
 export interface PromptContent {
   model: string;
@@ -29,11 +29,16 @@ export const initialContent = (def: PromptDefinition): PromptContent => ({
 export const sameContent = (a: PromptContent, b: PromptContent): boolean =>
   a.model === b.model && a.systemPrompt === b.systemPrompt;
 
+/** はじめの設定のまま変えていない内容か。前のはじめのモデルのままのものも含む。 */
+const isInitial = (row: PromptContent, def: PromptDefinition): boolean =>
+  row.systemPrompt === def.defaultSystemPrompt &&
+  [defaultModelFor(def), ...(def.earlierModels ?? EARLIER_DEFAULT_MODELS)].includes(row.model);
+
 /** 標準に合わせている版か。区別を持たない前の版は、はじめの設定のままなら合わせているとみなす。 */
 export const followsStandard = (
   row: PromptContent & { followsStandard?: boolean | null },
   def: PromptDefinition,
-): boolean => row.followsStandard ?? sameContent(row, initialContent(def));
+): boolean => row.followsStandard ?? isInitial(row, def);
 
 export const describePrompt = (def: PromptDefinition) => ({
   key: def.key,

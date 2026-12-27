@@ -882,7 +882,7 @@ ${description}`,
    *
    * @param input  多モーダル入力（pdfBase64 / images / text を渡し分け）
    * @param apiKey CompanyKeyService.resolveForProject で解決した API キー
-   * @param model  省略時は EXTRACTION_MODEL（既定 claude-sonnet-4-6）。品質重視なら opus に切替可
+   * @param model  省略時は「AIモデルとプロンプト」で決めたモデル
    */
   async extractKnowledge(
     input: ExtractInput,
@@ -1381,7 +1381,6 @@ ${description}`,
   /**
    * プロジェクト充実度（各方法論エリアの設定件数）を読み取り、
    * 「今 何を優先して設定・作成すべきか」「抜け漏れリスク」を助言する。
-   * コスト最優先のため既定は Haiku（ANALYSIS_MODEL で上書き可）。
    */
   async analyzeProjectReadiness(
     summary: ReadinessSummaryInput,

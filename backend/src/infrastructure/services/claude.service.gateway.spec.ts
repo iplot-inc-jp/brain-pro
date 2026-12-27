@@ -10,7 +10,8 @@ jest.mock('node:dns/promises', () => ({
 
 jest.mock('@anthropic-ai/sdk', () => ({
   __esModule: true,
-  default: jest.fn().mockImplementation(() => ({ messages: { create: mockCreate } })),
+  // 新しい世代のモデルは beta の入口（断られたときの引き継ぎつき）を使う
+  default: jest.fn().mockImplementation(() => ({ messages: { create: mockCreate }, beta: { messages: { create: mockCreate } } })),
 }));
 
 const usageRecorder = { record: jest.fn(async () => {}) } as any;

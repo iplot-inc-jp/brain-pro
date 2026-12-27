@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { KeyRound, Loader2, Pause, Play, Search, Trash2, X } from 'lucide-react'
+import { Loader2, Pause, Play, Search, Trash2, X } from 'lucide-react'
 import { CompanyHeader } from '@/components/company/company-header'
 import { KeysDialog, SetupPanel, StatusLine } from '@/components/crm-inbox/connection'
 import { PreviewDialog } from '@/components/crm-inbox/preview-dialog'
@@ -22,6 +22,7 @@ import {
   type CrmAssignResult, type CrmChange, type CrmConnectionStatus, type CrmInboxRow, type CrmInboxState, type CrmInboxTree, type CrmItem, type CrmConnectionKeys,
   type KeptMeeting,
 } from '@/lib/crm-inbox'
+import { ApiError } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 const UNASSIGN = 'unassign'
@@ -40,6 +41,11 @@ const CONFIRM = {
     title: 'URL と鍵を作り直しますか？',
     body: '今の URL と鍵は、すぐに使えなくなります。新しいものを CRM に貼り直すまで届きません。受信箱の中身と割り当てはそのままです。',
     action: '作り直す',
+  },
+  renew: {
+    title: 'URL と鍵を新しく作りますか？',
+    body: 'この受け口の URL は残っていないので、前のものは表示できません。新しく作ると、すぐに URL と鍵が出ます。前のものは使えなくなるので、CRM に貼ってあれば貼り替えてください。',
+    action: '新しく作る',
   },
   remove: {
     title: '受け口を消しますか？',
@@ -172,12 +178,22 @@ export default function CrmInboxPageView() {
       setBusy(null)
     }
   }
-  const showKeys = (label: string, action: () => Promise<CrmConnectionKeys>) => connection(label, async () => setKeys(await action()))
+  const showKeys = (label: string, action: () => Promise<CrmConnectionKeys | null>) => connection(label, async () => setKeys(await action()))
+  const showCurrentKeys = () => showKeys('読んでいます', async () => {
+    try {
+      return await crmInboxApi.keys(orgId)
+    } catch (err) {
+      // URL を残していない頃の受け口。表示はできないので、その場で作れるようにする
+      if (!(err instanceof ApiError) || err.status !== 409) throw err
+      setConfirming('renew')
+      return null
+    }
+  })
   const setActive = (active: boolean) => connection(active ? '再開しています' : '止めています', () => crmInboxApi.setActive(orgId, active))
   const confirmed = () => {
     const kind = confirming
     setConfirming(null)
-    if (kind === 'rotate') void showKeys('作り直しています', () => crmInboxApi.rotate(orgId))
+    if (kind === 'rotate' || kind === 'renew') void showKeys('作り直しています', () => crmInboxApi.rotate(orgId))
     if (kind === 'remove') void connection('消しています', async () => {
       await crmInboxApi.remove(orgId)
       setTree(null)
@@ -226,7 +242,7 @@ export default function CrmInboxPageView() {
           <>
             <HowToPanel
               steps={[
-                'CRM に貼る URL と鍵は「URL と鍵を表示」でいつでも見られます。CRM で「すべての顧客」を選ぶと、会社ごとまとめて届きます。',
+                'CRM に貼る URL と鍵は「URL と鍵を表示」でいつでも見られ、「URL と鍵を作り直す」でいつでも新しくできます。CRM で「すべての顧客」を選ぶと、会社ごとまとめて届きます。',
                 'CRM から届いたチャットの部屋と会議が、お客様と案件ごとに並びます。割り当てるまで、どのプロジェクトにも出ません。',
                 '案件の行をつかんで、右のプロジェクトへ運びます。行にある欄から選んでも同じです（スマホでは欄から選びます）。それまでに届いた分も、これから届く分も入ります。',
                 '細かく決めたものが勝ちます。部屋や会議を個別に選んだもの → 案件のプロジェクト → お客様の既定、の順です。',
@@ -236,7 +252,6 @@ export default function CrmInboxPageView() {
             />
             {connected && (
               <>
-                <HeaderMenuAction label="URL と鍵を作り直す" icon={KeyRound} onSelect={() => setConfirming('rotate')} />
                 {status?.active
                   ? <HeaderMenuAction label="受け取りを止める" icon={Pause} onSelect={() => void setActive(false)} />
                   : <HeaderMenuAction label="受け取りを再開する" icon={Play} onSelect={() => void setActive(true)} />}
@@ -259,7 +274,8 @@ export default function CrmInboxPageView() {
             status={status}
             busy={busy !== null}
             onRestart={() => void setActive(true)}
-            onShowKeys={() => void showKeys('読んでいます', () => crmInboxApi.keys(orgId))}
+            onShowKeys={() => void showCurrentKeys()}
+            onRotate={() => setConfirming('rotate')}
           />
 
           <div className="flex flex-wrap items-center gap-2">

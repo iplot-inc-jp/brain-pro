@@ -44,15 +44,15 @@ describe('PromptStandardService（会社の標準）', () => {
 
   it('変えるたびに新しい版になり、前の版は残る。はじめの設定にも戻せる', async () => {
     const { service, rows } = setup();
-    await service.update('o1', 'rag', { model: 'claude-opus-5-6', note: '品質を上げる' }, 'u1');
+    await service.update('o1', 'rag', { model: 'claude-sonnet-5-6', note: '費用を下げる' }, 'u1');
     await service.update('o1', 'rag', { systemPrompt: '会社の書き方' }, 'u1');
     await service.reset('o1', 'rag', 'u1');
     expect(rows.map((r) => [r.version, r.model, r.isActive])).toEqual([
-      [1, 'claude-opus-5-6', false],
-      [2, 'claude-opus-5-6', false],
+      [1, 'claude-sonnet-5-6', false],
+      [2, 'claude-sonnet-5-6', false],
       [3, rag.fallbackModel, true],
     ]);
-    expect(rows[0]).toMatchObject({ note: '品質を上げる', systemPrompt: rag.defaultSystemPrompt, createdById: 'u1' });
+    expect(rows[0]).toMatchObject({ note: '費用を下げる', systemPrompt: rag.defaultSystemPrompt, createdById: 'u1' });
     const settings = await service.getSettings('o1', 'rag');
     expect(settings.history.map((h: any) => h.version)).toEqual([3, 2, 1]);
     expect(settings.active).toMatchObject({ version: 3 });

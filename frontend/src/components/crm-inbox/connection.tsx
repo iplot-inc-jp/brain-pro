@@ -3,7 +3,7 @@
 /** CRM受信箱の受け口。作る前の案内、URL と鍵を見せる画面、状態の1行。 */
 
 import { useState } from 'react'
-import { AlertCircle, Check, Copy, KeyRound, Loader2 } from 'lucide-react'
+import { AlertCircle, Check, Copy, KeyRound, Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { fullReceiverUrl, shortDate, type CrmConnectionKeys, type CrmConnectionStatus } from '@/lib/crm-inbox'
@@ -89,11 +89,13 @@ export function StatusLine({
   busy,
   onRestart,
   onShowKeys,
+  onRotate,
 }: {
   status: CrmConnectionStatus
   busy: boolean
   onRestart: () => void
   onShowKeys: () => void
+  onRotate: () => void
 }) {
   return (
     <div className="space-y-1 text-sm">
@@ -103,10 +105,16 @@ export function StatusLine({
             ? `最後に届いた時刻：${shortDate(status.lastReceivedAt)}`
             : 'まだ何も届いていません。CRM の「設定・管理」→「外部連携」に URL と鍵を貼って保存し、「テスト送信」を押してください。'}
         </p>
-        <Button variant="outline" size="sm" onClick={onShowKeys} disabled={busy}>
-          <KeyRound className="mr-1 h-4 w-4" aria-hidden="true" />
-          URL と鍵を表示
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={onShowKeys} disabled={busy}>
+            <KeyRound className="mr-1 h-4 w-4" aria-hidden="true" />
+            URL と鍵を表示
+          </Button>
+          <Button variant="outline" size="sm" onClick={onRotate} disabled={busy}>
+            <RefreshCw className="mr-1 h-4 w-4" aria-hidden="true" />
+            URL と鍵を作り直す
+          </Button>
+        </div>
       </div>
       {!status.active && (
         <p className="flex flex-wrap items-center gap-2 text-amber-800">
