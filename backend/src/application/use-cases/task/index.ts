@@ -12,3 +12,6 @@ export * from './remove-task-dependency.use-case';
 export * from './import-backlog-tasks.use-case';
 export * from './import-jira-tasks.use-case';
 export * from './generate-tasks-from-issue-tree.use-case';
+export * from './task-dates';
+export * from './check-task-dates.use-case';
+export * from './suggest-meeting-tasks.use-case';

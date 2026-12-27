@@ -21,6 +21,10 @@ vi.mock('@/components/risks/risk-suggest-dialog', () => ({
   RiskSuggestDialog: ({ meeting }: { meeting: { id: string; title: string } }) => <p>{`リスク/${meeting.id}/${meeting.title}`}</p>,
 }));
 
+vi.mock('@/components/meetings/meeting-task-dialog', () => ({
+  MeetingTaskDialog: ({ meeting }: { meeting: { id: string; title: string } }) => <p>{`日程/${meeting.id}/${meeting.title}`}</p>,
+}));
+
 vi.mock('@/components/meetings/OccurrenceDocuments', () => ({
   OccurrenceDocuments: ({ occurrenceId, meetingId }: { occurrenceId: string; meetingId: string | null }) => <p>{`資料/${occurrenceId}/${meetingId}`}</p>,
 }));
@@ -55,10 +59,18 @@ describe('実会議から決定の記録・タスクを作る', () => {
     expect((screen.getByRole('button', { name: 'リスクを拾う' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
+  it('AI でタスクと日程を作れる。ネクストアクションが空でも、議事録があれば使える。直した文は、保存してから使う', async () => {
+    await openMeeting(true);
+    fireEvent.click(screen.getByRole('button', { name: 'AIでタスクと日程を作る' }));
+    expect(screen.getByText('日程/m1/第3回 定例会')).toBeTruthy();
+    fireEvent.change(screen.getByDisplayValue('・見本を送る'), { target: { value: '' } });
+    expect((screen.getByRole('button', { name: 'AIでタスクと日程を作る' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it('閲覧だけの人には、作るボタンを出さない', async () => {
     await openMeeting(false);
     expect(screen.getByDisplayValue('・締め時間は16時')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /決定の記録にする|タスクにする|リスクを拾う/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /決定の記録にする|タスクにする|リスクを拾う|日程を作る/ })).toBeNull();
   });
 
   it('開いた会議の中に、その回の資料を出す', async () => {

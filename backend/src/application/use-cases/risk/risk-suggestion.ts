@@ -74,7 +74,7 @@ const RECENT_MEETING_LINES = 60;
 const ONE_MEETING_LINES = 250;
 
 /** 見出しや表の記号を外して、1文ずつに分ける。 */
-const sentencesOf = (text: string | null | undefined): string[] =>
+export const sentencesOf = (text: string | null | undefined): string[] =>
   (text ?? '')
     .split(/\n|(?<=。)/)
     .map((line) =>

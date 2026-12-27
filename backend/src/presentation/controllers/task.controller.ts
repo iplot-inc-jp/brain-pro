@@ -41,6 +41,7 @@ import {
   ArrayMinSize,
   ArrayMaxSize,
   ValidateNested,
+  MaxLength,
   Min,
   Max,
 } from 'class-validator';
@@ -60,6 +61,10 @@ import {
   ImportBacklogTasksOutput,
   ImportJiraTasksUseCase,
   ImportJiraTasksOutput,
+  SuggestMeetingTasksUseCase,
+  SuggestMeetingTasksOutput,
+  CheckTaskDatesUseCase,
+  CheckTaskDatesOutput,
   TaskOutput,
   TaskListOutput,
   TaskDependencyOutput,
@@ -594,6 +599,81 @@ class GenerateFromIssueTreeDto {
   nodeIds?: string[];
 }
 
+class PlannedTaskDto {
+  @ApiProperty({ description: '登録済みのタスクの日付を直すときの id', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  taskId?: string | null;
+
+  @ApiProperty({ description: 'タスク名（知らせの文に使う）', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  title?: string | null;
+
+  @ApiProperty({ description: '開始日（YYYY-MM-DD）', required: false, nullable: true })
+  @IsOptional()
+  @IsDateString()
+  startDate?: string | null;
+
+  @ApiProperty({ description: '期限日（YYYY-MM-DD）', required: false, nullable: true })
+  @IsOptional()
+  @IsDateString()
+  dueDate?: string | null;
+
+  @ApiProperty({ description: '担当者名。同じ期間の仕事の重なりを見る', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  assigneeName?: string | null;
+
+  @ApiProperty({ description: '間に合わせるマイルストーンの名前', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  milestone?: string | null;
+
+  @ApiProperty({ description: '先に終わらせる、登録済みのタスクの id', required: false, type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsString({ each: true })
+  predecessorIds?: string[];
+
+  @ApiProperty({ description: '先に終わらせるものが同じ一覧の中にあるときの位置（0 から）', required: false, type: [Number] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(50)
+  @IsInt({ each: true })
+  @Min(0, { each: true })
+  predecessorIndexes?: number[];
+}
+
+class CheckTaskDatesDto {
+  @ApiProperty({ description: 'これから日付を入れるタスク', type: [PlannedTaskDto] })
+  @IsArray()
+  @ArrayMaxSize(200)
+  @ValidateNested({ each: true })
+  @Type(() => PlannedTaskDto)
+  tasks: PlannedTaskDto[];
+}
+
+class SuggestMeetingTasksDto {
+  @ApiProperty({ description: '実会議の id。この会議の議事録・決定事項・ネクストアクションを読む', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  meetingOccurrenceId?: string | null;
+
+  @ApiProperty({ description: '貼り付けた議事録。登録していない会議のときに使う', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(300_000)
+  meetingText?: string | null;
+
+  @ApiProperty({ description: '日程で考えてほしいこと', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  focus?: string | null;
+}
+
 @ApiTags('タスク')
 @ApiBearerAuth()
 @ProjectScopedAccess()
@@ -610,7 +690,42 @@ export class TaskController {
     private readonly importJiraTasksUseCase: ImportJiraTasksUseCase,
     private readonly companyKeyService: CompanyKeyService,
     private readonly excelTaskImportService: ExcelTaskImportService,
+    private readonly suggestMeetingTasksUseCase: SuggestMeetingTasksUseCase,
+    private readonly checkTaskDatesUseCase: CheckTaskDatesUseCase,
   ) {}
+
+  @Post('suggest-from-meeting')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: '会議の記録から、開始日・期限つきのタスクの案を AI で作る（登録はしない）',
+    description:
+      '議事録・決定事項・ネクストアクションからやることを取り出し、登録済みのタスクの日程・マイルストーン・これからの会議・期限・休みを見て日付を決める。日程のない登録済みのタスクには、日程だけの案を返す（taskId 付き）。',
+  })
+  @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
+  @ApiResponse({ status: 400, description: '会議に文章がない / AI鍵が未設定' })
+  async suggestFromMeeting(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('projectId') projectId: string,
+    @Body() dto: SuggestMeetingTasksDto,
+  ): Promise<SuggestMeetingTasksOutput> {
+    return this.suggestMeetingTasksUseCase.execute({ ...dto, userId: user.id, projectId });
+  }
+
+  @Post('check-dates')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'これから入れる日付を、全体の日程と見比べる（保存はしない。AI は使わない）',
+    description:
+      'マイルストーンに間に合わない、休みに当たる、先に終わらせるタスクより早く始まる、同じ人の仕事が重なりすぎる、期限が過ぎている、を1件ごとに文で返す。マイルストーンの一覧も返す。',
+  })
+  @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
+  async checkDates(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('projectId') projectId: string,
+    @Body() dto: CheckTaskDatesDto,
+  ): Promise<CheckTaskDatesOutput> {
+    return this.checkTaskDatesUseCase.execute({ userId: user.id, projectId, tasks: dto.tasks });
+  }
 
   @Get()
   @ApiOperation({

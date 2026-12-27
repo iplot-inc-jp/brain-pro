@@ -210,6 +210,21 @@ export interface RiskSuggestContext {
   count: number;
 }
 
+/** 会議のタスクと日程の入力。どれも、番号や名前を付けて 1 行ずつにした文。 */
+export interface MeetingTaskContext {
+  meeting: string;
+  records: string[];
+  /** 登録済みのタスクと日程 */
+  schedule: string[];
+  milestones: string[];
+  /** これからの会議と、会議体の頻度 */
+  meetings: string[];
+  deadlines: string[];
+  people: string[];
+  daysOff: string[];
+  focus: string | null;
+}
+
 /**
  * プロジェクト充実度（Readiness）分析の入力。
  * 各セクションは方法論エリアの設定件数（count）と目安（target）と状態を持つ。
@@ -1312,6 +1327,52 @@ ${description}`,
       throw new Error('リスク候補の解析に失敗しました（risks の配列がありません）');
     }
     return parsed.risks;
+  }
+
+  /**
+   * 会議の記録と全体の日程から、日程つきのタスクの案を出す。返り値は点検前の配列で、
+   * 根拠や日付の確認は呼び出し側（SuggestMeetingTasksUseCase）が行う。
+   */
+  async suggestMeetingTasks(
+    context: MeetingTaskContext,
+    apiKey: string,
+    usage?: LlmUsageContext,
+  ): Promise<unknown[]> {
+    const prompt = await this.resolvePrompt('meeting-task-suggest', usage);
+    const usageCtx = this.withPromptVersion(usage, prompt);
+    const section = (title: string, lines: string[]) => [`# ${title}`, ...(lines.length ? lines : ['（なし）']), ''];
+
+    const run = await this.runLlm({
+      apiKey,
+      model: prompt.model,
+      maxTokens: 16000,
+      system: prompt.systemPrompt,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            ...todayLines(),
+            ...section('会議', [context.meeting]),
+            ...section('会議の記録', context.records),
+            ...section('いまの全体の日程', context.schedule),
+            ...section('マイルストーン', context.milestones),
+            ...section('これからの会議と、会議の頻度', context.meetings),
+            ...section('期限・制約', context.deadlines),
+            ...section('関係者', context.people),
+            ...section('休み（このほかに土曜と日曜）', context.daysOff),
+            ...(context.focus ? section('日程で考えてほしいこと', [context.focus]) : []),
+          ].join('\n'),
+        },
+      ],
+      usage: usageCtx,
+    });
+    await this.settleRun(run, usageCtx);
+
+    const parsed = this.extractJsonObject(run.text ?? '');
+    if (!Array.isArray(parsed?.tasks)) {
+      throw new Error('会議のタスクの案の解析に失敗しました（tasks の配列がありません）');
+    }
+    return parsed.tasks;
   }
 
   /**

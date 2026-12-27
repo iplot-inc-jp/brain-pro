@@ -8,7 +8,7 @@ function makeController() {
   const create = useCase();
   const bulk = useCase();
   const none = {} as any;
-  const c = new TaskController(none, create as any, bulk as any, none, none, none, none, none, none);
+  const c = new TaskController(none, create as any, bulk as any, none, none, none, none, none, none, none, none);
   return { c, create, bulk };
 }
 

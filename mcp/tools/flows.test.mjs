@@ -81,6 +81,16 @@ test('タスクにエピック・スプリント・ストーリーポイント�
   ]);
 });
 
+test('会議から日程つきのタスクの案を出し、自分で決めた日付も確かめられる', async () => {
+  const { calls, run } = setup(registerTasks);
+  await run('task_suggest_from_meeting', { projectId: 'p1', meetingOccurrenceId: 'm1', focus: '年内は動けない' });
+  await run('task_dates_check', { projectId: 'p1', tasks: [{ dueDate: '2027-01-11', milestone: '要件の確定' }] });
+  assert.deepEqual(calls, [
+    ['POST', '/projects/p1/tasks/suggest-from-meeting', { body: { meetingOccurrenceId: 'm1', focus: '年内は動けない' } }],
+    ['POST', '/projects/p1/tasks/check-dates', { body: { tasks: [{ dueDate: '2027-01-11', milestone: '要件の確定' }] } }],
+  ]);
+});
+
 test('依存タイプ・ラグの指定と、依存の削除・ベースライン', async () => {
   const { calls, run } = setup(registerTasks);
   await run('task_dependency_add', { id: 'b', predecessorId: 'a', type: 'SS', lagDays: -1 });

@@ -10,7 +10,7 @@
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
-import { CheckCheck, ListTodo, Loader2, Plus, Trash2, X, Save, FileText, Search, ShieldAlert } from 'lucide-react';
+import { CalendarRange, CheckCheck, ListTodo, Loader2, Plus, Trash2, X, Save, FileText, Search, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { OccurrenceDocuments } from '@/components/meetings/OccurrenceDocuments';
 import { GoogleShareGuide } from '@/components/google/GoogleShareGuide';
@@ -19,9 +19,11 @@ import { EditGate } from '@/components/edit-gate';
 import { Card, CardContent } from '@/components/ui/card';
 import { useReadOnly } from '@/components/read-only-context';
 import { MeetingLinesDialog } from '@/components/decisions/meeting-lines-dialog';
+import { MeetingTaskDialog } from '@/components/meetings/meeting-task-dialog';
 import { RiskSuggestDialog } from '@/components/risks/risk-suggest-dialog';
 import { toDateTimeLocal } from '@/lib/local-date';
 import { splitLines } from '@/lib/meeting-lines';
+import { cn } from '@/lib/utils';
 import { listMeetings, type Meeting } from '@/lib/stakeholders';
 import {
   type MeetingOccurrence,
@@ -106,7 +108,10 @@ export default function MeetingOccurrencesPage() {
   const editing = occurrences.find((o) => o.id === editId);
   const saved = editing && occToDraft(editing);
   // 決定事項・ネクストアクションを、決定の記録・タスクに変える画面
-  const [converting, setConverting] = useState<'decision' | 'task' | 'risk' | null>(null);
+  const [converting, setConverting] = useState<'decision' | 'task' | 'risk' | 'schedule' | null>(null);
+
+  const spoken = (d: Draft | undefined) => [d?.decisions, d?.nextActions, d?.agenda, d?.minutes].map((t) => t?.trim() ?? '');
+  const hasRecord = spoken(draft).some(Boolean) || spoken(saved || undefined).some(Boolean);
 
   // 会議帯（選択肢）は一度だけ取得。失敗しても一覧は壊さない。
   useEffect(() => {
@@ -241,6 +246,7 @@ export default function MeetingOccurrencesPage() {
               '会議帯を選ぶと定例などに紐づきます。単発／例外会議は会議帯を未選択のままにします。',
               '議事録本文・決定事項・ネクストアクションを記録できます。',
               '決定事項の「決定の記録にする」で、1 行ずつ選んで決定の記録に残せます。',
+              '「AIでタスクと日程を作る」で、議事録からやることを取り出し、マイルストーンや全体の日程を見て開始日と期限を付けた案を作れます。直して、選んだものだけを登録します。',
               'ネクストアクションの「タスクにする」で、1 行ずつ選んでタスクに足せます。ipro-agent を使っているときは自動でもタスクになります。',
             ]}
           />
@@ -506,10 +512,22 @@ export default function MeetingOccurrencesPage() {
                       className={`${inputClass} resize-y`}
                     />
                   </Field>
-                  <ConvertButton text={draft.nextActions} saved={!!editId} onClick={() => setConverting('task')}>
-                    <ListTodo className="h-3.5 w-3.5" />
-                    タスクにする
-                  </ConvertButton>
+                  <div className="flex flex-wrap items-center gap-x-4">
+                    <ConvertButton text={draft.nextActions} saved={!!editId} onClick={() => setConverting('task')}>
+                      <ListTodo className="h-3.5 w-3.5" />
+                      タスクにする
+                    </ConvertButton>
+                    {/* 保存した記録を AI が読む。ネクストアクションが空でも、議事録から取り出せる */}
+                    <ConvertButton
+                      strong
+                      text={hasRecord ? 'x' : ''}
+                      saved={!!saved && spoken(saved).join('\n') === spoken(draft).join('\n')}
+                      onClick={() => setConverting('schedule')}
+                    >
+                      <CalendarRange className="h-3.5 w-3.5" />
+                      AIでタスクと日程を作る
+                    </ConvertButton>
+                  </div>
                 </div>
               </div>
             </div>
@@ -523,7 +541,14 @@ export default function MeetingOccurrencesPage() {
             onClose={() => setConverting(null)}
           />
         )}
-        {converting && converting !== 'risk' && editId && (
+        {converting === 'schedule' && editId && (
+          <MeetingTaskDialog
+            projectId={projectId}
+            meeting={{ id: editId, title: draft.title, heldAt: draft.heldAt || null }}
+            onClose={() => setConverting(null)}
+          />
+        )}
+        {(converting === 'decision' || converting === 'task') && editId && (
           <MeetingLinesDialog
             mode={converting}
             projectId={projectId}
@@ -538,7 +563,7 @@ export default function MeetingOccurrencesPage() {
 }
 
 /** 書いてある文を 1 行ずつ変えるボタン。会議と結ぶため、保存した会議だけで使える。 */
-function ConvertButton({ text, saved, onClick, children }: { text: string; saved: boolean; onClick: () => void; children: React.ReactNode }) {
+function ConvertButton({ text, saved, strong, onClick, children }: { text: string; saved: boolean; strong?: boolean; onClick: () => void; children: React.ReactNode }) {
   const { canEdit } = useReadOnly();
   if (!canEdit || splitLines(text).length === 0) return null;
   return (
@@ -547,7 +572,12 @@ function ConvertButton({ text, saved, onClick, children }: { text: string; saved
       onClick={onClick}
       disabled={!saved}
       title={saved ? undefined : '会議を保存すると使えます'}
-      className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline disabled:text-gray-400 disabled:no-underline"
+      className={cn(
+        'mt-1 inline-flex items-center gap-1 text-xs font-medium',
+        strong
+          ? 'rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-blue-800 hover:bg-blue-100 disabled:border-gray-200 disabled:bg-gray-50 disabled:text-gray-400'
+          : 'text-blue-700 hover:underline disabled:text-gray-400 disabled:no-underline',
+      )}
     >
       {children}
     </button>

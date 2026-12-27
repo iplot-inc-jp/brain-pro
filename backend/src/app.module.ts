@@ -132,6 +132,8 @@ import {
   ImportBacklogTasksUseCase,
   ImportJiraTasksUseCase,
   GenerateTasksFromIssueTreeUseCase,
+  SuggestMeetingTasksUseCase,
+  CheckTaskDatesUseCase,
   // 外部トラッカー Webhook（秘密の生成/再生成/無効化/URL取得）
   ManageTrackerWebhookUseCase,
   // 外部トラッカー Webhook 受信（token検証→単一import / 削除=クローズ）
@@ -1079,6 +1081,8 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     AddTaskDependencyUseCase,
     RemoveTaskDependencyUseCase,
     GenerateTasksFromIssueTreeUseCase,
+    SuggestMeetingTasksUseCase,
+    CheckTaskDatesUseCase,
     ImportBacklogTasksUseCase,
     ImportJiraTasksUseCase,
     // 外部トラッカー Webhook 秘密の管理

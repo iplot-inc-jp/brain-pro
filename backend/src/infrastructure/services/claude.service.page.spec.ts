@@ -292,3 +292,37 @@ describe('ClaudeService.suggestRisks', () => {
     await expect(service.suggestRisks(context, 'sk')).rejects.toThrow('解析に失敗');
   });
 });
+
+describe('ClaudeService.suggestMeetingTasks', () => {
+  const context = {
+    meeting: '連携の打合せ（2026-12-14）',
+    records: ['E1 [議事録] 一覧を送る。'],
+    schedule: ['T1 [未着手] 試験（日程なし）'],
+    milestones: ['M1 要件の確定 2027-01-29'],
+    meetings: [],
+    deadlines: ['制約: 3月に試験を始める'],
+    people: ['P1 田中'],
+    daysOff: ['2027-01-11 成人の日'],
+    focus: '年内は動けない',
+  };
+  const reply = (text: string) => ({ text, model: 'm', usage: null }) as never;
+
+  it('会議の記録・全体の日程・節目・休みを渡し、返事の案をそのまま返す', async () => {
+    const { service } = makeService();
+    const runLlm = jest.spyOn(service as never, 'runLlm' as never).mockResolvedValueOnce(reply('{"tasks":[{"title":"x"}]}'));
+    await expect(service.suggestMeetingTasks(context, 'sk')).resolves.toEqual([{ title: 'x' }]);
+    const sent = runLlm.mock.calls[0][0] as unknown as { system: string; messages: { content: string }[] };
+    expect(sent.system).toContain('そのマイルストーンの日付から逆に数えて');
+    for (const part of [
+      '# 会議\n連携の打合せ（2026-12-14）', '# 会議の記録\nE1 [議事録]', '# いまの全体の日程\nT1', '# マイルストーン\nM1 要件の確定 2027-01-29',
+      '# これからの会議と、会議の頻度\n（なし）', '# 休み（このほかに土曜と日曜）\n2027-01-11 成人の日', '# 日程で考えてほしいこと\n年内は動けない',
+    ]) expect(sent.messages[0].content).toContain(part);
+  });
+
+  it('0件は成功、形の違う返事は失敗にする', async () => {
+    const { service } = makeService();
+    jest.spyOn(service as never, 'runLlm' as never).mockResolvedValueOnce(reply('{"tasks":[]}')).mockResolvedValueOnce(reply('{"items":[]}'));
+    await expect(service.suggestMeetingTasks(context, 'sk')).resolves.toEqual([]);
+    await expect(service.suggestMeetingTasks(context, 'sk')).rejects.toThrow('解析に失敗');
+  });
+});

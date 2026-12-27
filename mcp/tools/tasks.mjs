@@ -187,6 +187,43 @@ export function registerTools(server, call) {
   );
 
   server.tool(
+    'task_suggest_from_meeting',
+    '会議の議事録・決定事項・ネクストアクションから、やることを開始日・期限つきの案にする。' +
+      '登録済みのタスクの日程・マイルストーン・これからの会議・期限・休み（祝日と年末年始）を AI が見て日付を決める。登録はしない。' +
+      '採用するものは、taskId が null なら task_create、taskId があれば task_update で日付を入れ、predecessors は task_dependency_add でつなぐ。' +
+      '開始日と期限が同じタスクに milestone を入れると、ガントではマイルストーンそのもの（◆）になるので、1日だけの作業には入れない。' +
+      'warnings には日程の問題が入る。Brain Pro に設定された AI の鍵を使い、1〜2分かかることがある。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+      meetingOccurrenceId: z.string().optional().describe('実会議の id（meeting_occurrence_list で取得）'),
+      meetingText: z.string().optional().describe('貼り付ける議事録や文字起こし。登録していない会議のときに使う'),
+      focus: z.string().optional().describe('日程で考えてほしいこと（例: 年内は動けない）'),
+    },
+    wrap(({ projectId, ...body }) => call('POST', `/projects/${projectId}/tasks/suggest-from-meeting`, { body })),
+  );
+
+  server.tool(
+    'task_dates_check',
+    'これから入れる日付を、プロジェクト全体の日程と見比べる。保存はしない。AI は使わず、料金もかからない。' +
+      'マイルストーンに間に合わない・休みに当たる・先に終わらせるタスクより早く始まる・同じ人の仕事が重なりすぎる・期限が過ぎている、を warnings に、渡した順で返す。' +
+      'milestones にはマイルストーンの名前と日付が入る。自分でタスクの日程を考えたときは、task_create や task_bulk_update の前にこれで確かめる。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+      tasks: z.array(z.object({
+        taskId: z.string().optional().describe('登録済みのタスクの日付を直すときの id'),
+        title: z.string().optional(),
+        startDate: z.string().optional().describe('YYYY-MM-DD'),
+        dueDate: z.string().optional().describe('YYYY-MM-DD'),
+        assigneeName: z.string().optional().describe('担当者名'),
+        milestone: z.string().optional().describe('間に合わせるマイルストーンの名前'),
+        predecessorIds: z.array(z.string()).optional().describe('先に終わらせる、登録済みのタスクの id'),
+        predecessorIndexes: z.array(z.number().int().min(0)).optional().describe('先に終わらせるものが、この一覧の何番目か（0 から）'),
+      })).max(200).describe('空の配列なら、マイルストーンの一覧だけを返す'),
+    },
+    wrap(({ projectId, tasks }) => call('POST', `/projects/${projectId}/tasks/check-dates`, { body: { tasks } })),
+  );
+
+  server.tool(
     'task_generate_from_issue_tree',
     'イシューツリーの打ち手・行動ノードから、タスクをまとめて作る（親子関係と論点への紐付けも引き継ぐ）。' +
       'すでにタスクになっているノードと、保留・不採用の打ち手は飛ばす。同じ内容のタスクがもうあるときは、作らずに task_update の issueNodeId でつなぐ。戻り値は { created, skipped }。',
