@@ -1,29 +1,21 @@
-import { describe, it, expect } from 'vitest';
-import { summarizeDoSteps, definitionToRow, EMPTY_DEFINITION } from './flow-definition';
+import { describe, expect, it } from 'vitest';
+import { extraSteps, extraText, type FlowStep } from './flow-definition';
 
-describe('summarizeDoSteps', () => {
-  it('空配列は空文字', () => {
-    expect(summarizeDoSteps([])).toBe('');
+describe('extraText', () => {
+  it('図やマスタから出ている名前を除き、手で書いた分だけを残す', () => {
+    expect(extraText('要求、商談記録、日報', ['商談記録', '日報'])).toBe('要求');
+    expect(extraText('新SFA、生成AIサービス', ['新 SFA'])).toBe('生成AIサービス');
+    expect(extraText('日報、商談記録', ['商談記録', '日報'])).toBe('');
   });
-  it('1件はその文を返す', () => {
-    expect(summarizeDoSteps(['受注票を受領'])).toBe('受注票を受領');
-  });
-  it('複数件は先頭＋件数', () => {
-    expect(summarizeDoSteps(['a', 'b', 'c'])).toBe('a ほか2件 (全3手順)');
+  it('重ならない文は、区切りも含めてそのまま残す', () => {
+    expect(extraText('急ぎのときは電話、口頭でもよい', ['日報'])).toBe('急ぎのときは電話、口頭でもよい');
+    expect(extraText(null, ['日報'])).toBe('');
   });
 });
 
-describe('definitionToRow', () => {
-  it('① 一覧の列を抽出する', () => {
-    const row = definitionToRow({
-      ...EMPTY_DEFINITION,
-      flowId: 'f1',
-      purpose: '受注処理', owner: '営業', input: '受注票',
-      doSteps: ['x', 'y'], output: '発注書', frequency: '毎日', system: 'ERP',
-    });
-    expect(row).toEqual({
-      purpose: '受注処理', owner: '営業', input: '受注票',
-      doSummary: 'x ほか1件 (全2手順)', output: '発注書', frequency: '毎日', system: 'ERP',
-    });
+describe('extraSteps', () => {
+  const step = (label: string, role: string) => ({ label, role: { id: role, name: role, type: 'HUMAN' } }) as FlowStep;
+  it('以前に図から写した手順は、図の工程と同じなので出さない', () => {
+    expect(extraSteps(['【営業】録音する', '日報にする', '上長へ電話する', ''], [step('録音する', '営業'), step('日報にする', '生成AI')])).toEqual(['上長へ電話する']);
   });
 });

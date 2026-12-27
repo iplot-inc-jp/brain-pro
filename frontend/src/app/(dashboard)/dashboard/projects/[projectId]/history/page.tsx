@@ -127,7 +127,7 @@ const ENTITY_LABELS: Record<string, string> = {
   dependencies: 'タスク依存',
   // 業務フローのサブリソース（/api/business-flows/:flowId/... 等）
   definition: '業務定義',
-  cruoa: 'CRUOA表',
+  cruoa: '情報の地図',
   nodes: 'ノード',
   edges: '接続線',
   positions: 'ノード配置',

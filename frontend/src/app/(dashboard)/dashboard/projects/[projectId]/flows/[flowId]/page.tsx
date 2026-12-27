@@ -29,21 +29,14 @@ import {
   Wand2,
   Image as ImageIcon,
   AlertCircle,
-  ClipboardList,
-  Grid3x3,
-  Plus,
-  Trash2,
-  ArrowUp,
-  ArrowDown,
-  Save,
-  Check,
   Search,
   X,
 } from 'lucide-react';
 import { SwimlaneCanvas, type LanePositionFor, type NodeLinksResult, type NodeImageRef } from '@/components/flow-editor/SwimlaneCanvas';
 import { RoleOrderDialog } from '@/components/flow-editor/RoleOrderDialog';
 import { nodeAttachmentApi } from '@/lib/node-attachments';
-import { CruoaMatrix } from '@/components/flow-editor/CruoaMatrix';
+import { FlowDefinitionView } from '@/components/flow-definition/FlowDefinitionView';
+import { InformationMap } from '@/components/flow-definition/InformationMap';
 import { DfdCanvas } from '@/components/dfd/DfdCanvas';
 import { informationTypeApi, type InformationType, type InformationCategory } from '@/lib/dfd';
 import { systemApi, type SystemMaster } from '@/lib/masters';
@@ -76,31 +69,19 @@ import {
   planInsertOrder,
 } from '@/components/flow-editor/flow-edit-helpers';
 import { useToast } from '@/components/ui/use-toast';
-import {
-  deriveDefinitionFromFlow,
-  hasDerivableContent,
-} from '@/lib/derive-flow-definition';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { CanvasPage, SEGMENTED, segmentClass } from '@/components/ui/canvas-page';
 import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
-import { Input } from '@/components/ui/input';
 import { PickField } from '@/components/ui/pick-field';
-import { roleOptions, textOptions } from '@/lib/pick-options';
-import { InformationTypePicker } from '@/components/masters/InformationTypePicker';
+import { roleOptions } from '@/lib/pick-options';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
 import { usePageHistory, useRestored } from '@/components/history/page-history';
 import { useNotifyingRequest } from '@/hooks/use-notifying-request';
-import {
-  EMPTY_DEFINITION,
-  type FlowDefinition,
-} from '@/lib/flow-definition';
 import { responseMessage } from '@/lib/response-message';
-import { useFlowDefinitionDraft } from './_lib/use-flow-definition-draft';
 import mermaid from 'mermaid';
 import { useReadOnly } from '@/components/read-only-context';
-import { EditGate } from '@/components/edit-gate';
 import { ExportImportButton } from '@/components/io/ExportImportButton';
 import { entityJsonIo, type EntityBundle } from '@/lib/io';
 import { setFlowStakeholders } from '@/lib/business-list';
@@ -149,464 +130,6 @@ const MERMAID_SEQUENCE_SAMPLE = `sequenceDiagram
   物流->>物流: 配送手配
   物流-->>顧客: 配送完了を通知`;
 
-// ===========================================
-// 個別定義タブ：このフロー1本分の業務定義を編集する
-// （目的/担当/関係者/INPUT/INPUT詳細/トリガー/番号付きDO手順/OUTPUT/次工程/例外処理/頻度/システム/暗黙知メモ）
-// ===========================================
-
-// 単一行テキスト項目（input で編集）
-// INPUT/OUTPUT は情報種別マスタからの選択式、次工程はロール選択式に置き換えるため、
-// この汎用リストからは外し、パネル内で個別レンダリングする。
-const DEF_INPUT_FIELDS: { key: keyof FlowDefinition; label: string; placeholder?: string }[] = [
-  { key: 'purpose', label: '目的（なぜ必要か）' },
-  { key: 'owner', label: '担当（主担当）' },
-  { key: 'trigger', label: 'トリガー（いつ始まるか）' },
-  { key: 'frequency', label: '頻度' },
-  { key: 'system', label: '使用システム' },
-];
-
-// 担当者ピッカー（portal + fixed）のサイズと、ビューポートからはみ出さないようクランプする補助。
-const ASSIGNEE_POPOVER_W = 240; // w-60
-const ASSIGNEE_POPOVER_H = 224; // max-h-56
-function clampAssigneePopover(rect: DOMRect): { top: number; left: number } {
-  const M = 8;
-  const left = Math.max(M, Math.min(rect.left, window.innerWidth - ASSIGNEE_POPOVER_W - M));
-  const top =
-    rect.bottom + 4 + ASSIGNEE_POPOVER_H > window.innerHeight
-      ? Math.max(M, rect.top - ASSIGNEE_POPOVER_H - 4)
-      : rect.bottom + 4;
-  return { top, left };
-}
-
-// 複数行テキスト項目（textarea で編集）
-const DEF_TEXTAREA_FIELDS: { key: keyof FlowDefinition; label: string; placeholder?: string }[] = [
-  { key: 'stakeholders', label: '関係者' },
-  { key: 'inputDetail', label: 'INPUT詳細（セル範囲・項目など）' },
-  { key: 'exceptionHandling', label: '例外処理（イレギュラー時の対応）' },
-  { key: 'tacitNotes', label: '暗黙知メモ（口頭ルール・勘どころ）' },
-];
-
-function FlowDefinitionPanel({
-  flowId,
-  projectId,
-  roles,
-  nodes,
-  edges,
-  informationTypes,
-  onCreatedInformationType,
-  onCreateRole,
-  canEdit,
-}: {
-  flowId: string;
-  projectId: string;
-  /** ロール一覧（次工程＝渡し先ロールの選択肢）。取得失敗時は空配列でも動く。 */
-  roles: Role[];
-  /** フロー図のノード（手順・トリガー・担当・IO の自動導出元）。 */
-  nodes: FlowDataNode[];
-  /** フロー図のエッジ（将来の経路解析用。現状は導出に未使用）。 */
-  edges: FlowDataEdge[];
-  /** 情報種別マスタ（INPUT/OUTPUT の選択肢）。取得失敗時は空配列でも動く。 */
-  informationTypes: InformationType[];
-  /** その場で情報種別を新規作成したとき、親の一覧へ反映する。 */
-  onCreatedInformationType: (created: InformationType) => void;
-  /** 次工程ロールを新規作成する（POST /api/roles）。作成したロール名を返す。 */
-  onCreateRole: (name: string) => Promise<string | null>;
-  canEdit: boolean;
-}) {
-  const { toast } = useToast();
-
-  // フロー図から導出した業務記述書フィールド。
-  // ノード/ロール/情報リンクが変わるたび再計算され、「取り込む」で業務定義へ反映できる。
-  const derived = useMemo(
-    () => deriveDefinitionFromFlow(nodes, edges, roles),
-    [nodes, edges, roles],
-  );
-
-  const {
-    def,
-    steps,
-    loading,
-    loadError,
-    saving,
-    saveError,
-    savedAt,
-    proposed,
-    setField,
-    addStep,
-    updateStep,
-    removeStep,
-    moveStep,
-    applyDerived,
-    save,
-  } = useFlowDefinitionDraft({
-    flowId,
-    canEdit,
-    derived: nodes.length > 0 ? derived : null,
-    onLeaveError: () =>
-      toast({
-        variant: 'destructive',
-        title: '個別定義の最後の編集を保存できませんでした',
-        description: '個別定義タブを開き直して内容を確認してください。',
-      }),
-  });
-
-  // 次工程（渡し先ロール）の新規追加フォーム
-  const [addingRole, setAddingRole] = useState(false);
-  const [newRoleName, setNewRoleName] = useState('');
-  const [creatingRole, setCreatingRole] = useState(false);
-  const [roleError, setRoleError] = useState<string | null>(null);
-
-  // 「フロー図から取り込む」: 手順・トリガー・担当・使用システム・INPUT/OUTPUT をフロー図で上書き。
-  const handleImportFromFlow = useCallback(() => {
-    const hasExisting =
-      steps.length > 0 ||
-      [def?.trigger, def?.owner, def?.system, def?.input, def?.output].some(
-        (v) => (v ?? '').trim(),
-      );
-    if (
-      hasExisting &&
-      !window.confirm(
-        'フロー図の内容で「手順・トリガー・担当・使用システム・INPUT・OUTPUT」を上書きします。よろしいですか？（個別に手入力した内容は失われます）',
-      )
-    ) {
-      return;
-    }
-    applyDerived(derived);
-  }, [derived, steps.length, def, applyDerived]);
-
-  // 次工程ロールをその場で新規作成 → 作成したロール名を nextProcess に即セット。
-  const handleCreateRole = useCallback(async () => {
-    const trimmed = newRoleName.trim();
-    if (!trimmed) {
-      setRoleError('ロール名を入力してください');
-      return;
-    }
-    setCreatingRole(true);
-    setRoleError(null);
-    try {
-      const createdName = await onCreateRole(trimmed);
-      if (createdName) setField('nextProcess', createdName);
-      setNewRoleName('');
-      setAddingRole(false);
-    } catch (err) {
-      setRoleError(err instanceof Error ? err.message : 'ロールの作成に失敗しました');
-    } finally {
-      setCreatingRole(false);
-    }
-  }, [newRoleName, onCreateRole, setField]);
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-16">
-        <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <Card className="bg-white border-red-200">
-        <CardContent className="py-8 text-center">
-          <p className="text-red-600">{loadError}</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  const d = def ?? { flowId, ...EMPTY_DEFINITION };
-
-  return (
-    <div className="space-y-4">
-      {/* フロー図から自動生成（フローズ ↔ 業務記述書の相互反映） */}
-      {nodes.length > 0 && (
-        <Card className="border-blue-200 bg-blue-50/40">
-          <CardContent className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-sm font-medium text-blue-900">
-                <Wand2 className="h-4 w-4 text-blue-600" />
-                フロー図から取り込む
-              </div>
-              <p className="text-xs text-blue-700/80">
-                手順 {derived.doSteps.length} 件
-                {derived.trigger ? `・トリガー「${derived.trigger}」` : ''}
-                {derived.owner ? `・担当「${derived.owner}」` : ''}
-                {derived.system ? `・システム「${derived.system}」` : ''}
-                を検出。フロー図を編集したら再取り込みで業務定義へ同期できます。
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleImportFromFlow}
-              disabled={!hasDerivableContent(derived)}
-              className="shrink-0 border-blue-300 bg-white text-blue-700 hover:bg-blue-100"
-            >
-              <Wand2 className="mr-1.5 h-4 w-4" />
-              フロー図から取り込む
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 提案は保存されていない。編集するか保存を押したときに、ほかの項目と一緒に保存される */}
-      {proposed.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 sm:flex-row sm:items-center sm:justify-between">
-          <span>
-            空欄の「{proposed.join('」「')}」に、フロー図からの提案を表示しています（まだ保存されていません）。
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void save()}
-            disabled={saving}
-            className="shrink-0 bg-white"
-          >
-            <Save className="mr-1.5 h-4 w-4" />
-            この内容で保存
-          </Button>
-        </div>
-      )}
-
-      {/* 単一行テキスト項目（2カラム） */}
-      <Card className="bg-white border-gray-200">
-        <CardContent className="grid grid-cols-1 gap-4 py-5 md:grid-cols-2">
-          {DEF_INPUT_FIELDS.map((f) => (
-            <div key={f.key} className="space-y-1">
-              <label className="text-sm font-medium text-gray-700">{f.label}</label>
-              <Input
-                value={(d[f.key] as string | null) ?? ''}
-                placeholder={f.placeholder}
-                onChange={(e) => setField(f.key, e.target.value)}
-                className="text-gray-900"
-              />
-            </div>
-          ))}
-
-          {/* INPUT（何を受け取るか）= 情報種別マスタから選択（＋その場で新規追加） */}
-          <div className="space-y-1">
-            <label className="flex items-center gap-1 text-sm font-medium text-gray-700">
-              INPUT（何を受け取るか）
-              <HelpTooltip text="情報種別マスタから選びます。一覧に無ければ「＋」でその場で追加できます。選んだ名前がそのまま保存されます。" />
-            </label>
-            <InformationTypePicker
-              projectId={projectId}
-              informationTypes={informationTypes}
-              value={(d.input as string | null) ?? null}
-              valueMode="name"
-              onChange={(v) => setField('input', v)}
-              onCreated={onCreatedInformationType}
-            />
-          </div>
-
-          {/* OUTPUT（何を渡すか）= 情報種別マスタから選択（＋その場で新規追加） */}
-          <div className="space-y-1">
-            <label className="flex items-center gap-1 text-sm font-medium text-gray-700">
-              OUTPUT（何を渡すか）
-              <HelpTooltip text="情報種別マスタから選びます。一覧に無ければ「＋」でその場で追加できます。選んだ名前がそのまま保存されます。" />
-            </label>
-            <InformationTypePicker
-              projectId={projectId}
-              informationTypes={informationTypes}
-              value={(d.output as string | null) ?? null}
-              valueMode="name"
-              onChange={(v) => setField('output', v)}
-              onCreated={onCreatedInformationType}
-            />
-          </div>
-
-          {/* 次工程（誰に渡すか）= ロール選択（＋その場で新規追加） */}
-          <div className="space-y-1 md:col-span-2">
-            <label className="flex items-center gap-1 text-sm font-medium text-gray-700">
-              次工程（誰に渡すか＝ロール）
-              <HelpTooltip text="この業務の OUTPUT を次に受け取るロールを選びます。一覧に無ければ「＋新規追加」で作成できます。選んだロール名が保存されます。" />
-            </label>
-            <div className="flex items-center gap-1">
-              <PickField
-                label="次工程"
-                options={textOptions(roles.map((r) => r.name), d.nextProcess as string | null)}
-                value={(d.nextProcess as string | null) ?? ''}
-                onChange={(v) => setField('nextProcess', v || null)}
-                emptyLabel="— 未設定 —"
-                className="min-h-9 flex-1"
-              />
-              {!addingRole && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="h-9 w-9 shrink-0"
-                  title="新規ロールを追加"
-                  onClick={() => {
-                    setRoleError(null);
-                    setNewRoleName('');
-                    setAddingRole(true);
-                  }}
-                >
-                  <Plus className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-            {addingRole && (
-              <div className="mt-2 flex items-center gap-2">
-                <Input
-                  value={newRoleName}
-                  onChange={(e) => setNewRoleName(e.target.value)}
-                  placeholder="新しいロール名（例: 経理担当）"
-                  className="h-9 text-gray-900"
-                  autoFocus
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                      e.preventDefault();
-                      void handleCreateRole();
-                    }
-                  }}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => void handleCreateRole()}
-                  disabled={creatingRole}
-                >
-                  {creatingRole && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-                  追加して選択
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setAddingRole(false);
-                    setRoleError(null);
-                  }}
-                  disabled={creatingRole}
-                >
-                  キャンセル
-                </Button>
-              </div>
-            )}
-            {roleError && <p className="text-sm text-red-600">{roleError}</p>}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* 番号付き DO 手順 */}
-      <Card className="bg-white border-gray-200">
-        <CardContent className="space-y-3 py-5">
-          <div className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
-            DO（手順を番号順に）
-            <HelpTooltip text="この業務で「実際に何をするか」を手順ごとに1行ずつ。↑↓で順序を入れ替え、不要な行は削除できます。" />
-          </div>
-          {steps.length === 0 ? (
-            <p className="text-sm text-gray-400">手順がありません。「手順を追加」で1行目を作成してください。</p>
-          ) : (
-            <div className="space-y-2">
-              {steps.map((step, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <span className="w-6 shrink-0 text-right text-sm font-medium text-gray-500">
-                    {i + 1}.
-                  </span>
-                  <Input
-                    value={step}
-                    onChange={(e) => updateStep(i, e.target.value)}
-                    placeholder={`手順 ${i + 1}`}
-                    className="text-gray-900"
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => moveStep(i, -1)}
-                    disabled={i === 0}
-                    className="text-gray-500"
-                    aria-label="上へ"
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => moveStep(i, 1)}
-                    disabled={i === steps.length - 1}
-                    className="text-gray-500"
-                    aria-label="下へ"
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => removeStep(i)}
-                    className="text-red-500 hover:text-red-600"
-                    aria-label="削除"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-          <Button type="button" variant="outline" size="sm" onClick={addStep} className="text-gray-600">
-            <Plus className="mr-1.5 h-4 w-4" />
-            手順を追加
-          </Button>
-        </CardContent>
-      </Card>
-
-      {/* 複数行テキスト項目 */}
-      <Card className="bg-white border-gray-200">
-        <CardContent className="grid grid-cols-1 gap-4 py-5 md:grid-cols-2">
-          {DEF_TEXTAREA_FIELDS.map((f) => (
-            <div key={f.key} className="space-y-1">
-              <label className="text-sm font-medium text-gray-700">{f.label}</label>
-              <Textarea
-                value={(d[f.key] as string | null) ?? ''}
-                placeholder={f.placeholder}
-                rows={3}
-                onChange={(e) => setField(f.key, e.target.value)}
-                className="text-gray-900"
-              />
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      {/* 自動保存ステータス（編集すると自動で保存される。手動保存は不要。失敗時のみ「再保存」） */}
-      <div className="flex items-center gap-3 text-sm">
-        {saving ? (
-          <span className="inline-flex items-center gap-1 text-gray-500">
-            <Loader2 className="h-4 w-4 animate-spin" />
-            保存中…
-          </span>
-        ) : saveError ? (
-          <>
-            <span className="inline-flex items-center gap-1 text-red-600">
-              <AlertCircle className="h-4 w-4" />
-              {saveError}
-            </span>
-            <Button size="sm" variant="outline" onClick={() => void save()}>
-              再保存
-            </Button>
-          </>
-        ) : savedAt ? (
-          <span className="inline-flex items-center gap-1 text-emerald-600">
-            <Check className="h-4 w-4" />
-            自動保存済み
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 text-gray-400">
-            <Save className="h-4 w-4" />
-            変更すると自動で保存されます
-          </span>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export default function ProjectFlowDetailPage() {
   const params = useParams();
   const router = useRouter();
@@ -617,7 +140,7 @@ export default function ProjectFlowDetailPage() {
   // SwimlaneCanvas/DfdCanvas は全コールバックを ?. で呼ぶため、undefined を渡せば編集不可になる。
   const ro = <T,>(fn: T): T | undefined => (canEdit ? fn : undefined);
 
-  // フロー図 / 業務定義 / 情報の地図(CRUOA) のタブ（DFD は /dfd?flow= で開く）。
+  // フロー図 / 個別定義 / 情報の地図 のタブ（DFD は /dfd?flow= で開く）。
   // URL の ?tab= と双方向同期し、左サイドメニューのフロー子タブ（メニューダウン）から
   // 各タブへ直接 deep-link できるようにする（?tab=definition / cruoa）。
   const [tabParam, setActiveTab] = useTabParam('flow');
@@ -1792,7 +1315,7 @@ export default function ProjectFlowDetailPage() {
 
   // 詳細（子）フローを開く / 作成する（右クリックメニュー）。
   // childFlowId があればそのまま、無ければ child-flow を作成してから router.push で遷移する。
-  // 必ず URL ごと移る: 画面の中だけ差し替えると、個別定義・CRUOA タブが親フローを編集してしまう。
+  // 必ず URL ごと移る: 画面の中だけ差し替えると、個別定義・情報の地図のタブが親フローを編集してしまう。
   const handleNodeDrillDown = useCallback(
     async (nodeId: string) => {
       const node = flowData?.nodes.find((n) => n.id === nodeId);
@@ -1951,6 +1474,7 @@ export default function ProjectFlowDetailPage() {
     },
     [projectId, notifySaveError]
   );
+  const createInformation = (name: string) => handleCreateInformationType({ name, category: 'INFORMATION' });
 
   // ===========================================
   // 注釈（付箋・コメント）の追加・更新・削除
@@ -2095,24 +1619,6 @@ export default function ProjectFlowDetailPage() {
     [projectId, fetchRoles, requestOrNotify]
   );
 
-  // 個別業務定義の「次工程（渡し先ロール）」用にロールをその場で新規作成する。
-  // POST /api/roles { projectId, name, type:'HUMAN' } → 一覧再取得 → 作成名を返す。
-  const handleCreateDefinitionRole = useCallback(
-    async (name: string): Promise<string | null> => {
-      const headers = getHeaders();
-      const res = await fetch(`${API_URL}/api/roles`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ projectId, name, type: 'HUMAN' }),
-      });
-      if (!res.ok) throw new Error(await responseMessage(res, 'ロールの作成に失敗しました'));
-      const created = (await res.json()) as Role;
-      await fetchRoles();
-      return created.name;
-    },
-    [projectId, fetchRoles, getHeaders]
-  );
-
   // ロール更新（名前 / 人・システム・その他 区分 / SYSTEM のとき system 紐づけ / 色）
   // PATCH /api/roles/:id に patch をそのまま送る → 成功後 fetchRoles で一覧更新。
   const handleUpdateRole = useCallback(
@@ -2255,8 +1761,13 @@ export default function ProjectFlowDetailPage() {
   // 戻す・やり直す（⌘Z・操作履歴）。子フローへ移っているときは、表示中のフローを対象にする。
   // 拡大率や選んでいる工程を失わないよう、画面は開き直さずに中身だけ読み直す。
   const shownFlowId = flowData?.id ?? flowId;
+  // この業務フローに付けた資料と、使っている帳票などの見本も、ここから戻せるようにする（範囲は20個まで）
+  const fileOwners = useMemo(() => {
+    const types = (flowData?.nodes ?? []).flatMap((node) => (node.informationLinks ?? []).map((link) => link.informationTypeId));
+    return Array.from(new Set(types)).slice(0, 18);
+  }, [flowData]);
   usePageHistory({
-    on: `FLOW:${shownFlowId}`,
+    on: [`FLOW:${shownFlowId}`, ...[shownFlowId, ...fileOwners].map((id) => `FILE:${id}`)].join(','),
     refresh: () => Promise.all([fetchFlowData(shownFlowId, true), fetchInformationTypes(), fetchSystems(), fetchOtherFlows()]),
   });
 
@@ -2405,6 +1916,7 @@ export default function ProjectFlowDetailPage() {
         </>
       }
       help="役割（ロール）ごとのスイムレーン上で処理を並べ、矢印でつなぐ図です。ノードのドラッグでロール移動・並び替えができ、右クリックのメニューから子フロー（詳細フロー）を作ったり開いたりできます。"
+      hideToolbar={activeTab !== 'flow'}
       tabs={
         <div className={SEGMENTED} role="tablist">
           {([
@@ -2501,6 +2013,8 @@ export default function ProjectFlowDetailPage() {
               '「追加」から、メモ（付箋）・コメント・スコープの囲み・アイコンを図に置けます。',
               'ノードを選んで「画面を紐づける」で、使う画面を何枚でも選べます。「画面を表示」で工程の横に画像が並び、画像を押すと全画面で見られます。',
               '「AIで生成」で、業務の説明文や Mermaid 記法からフローを一括で作れます。',
+              '「個別定義」には、図の工程ごとの担当・INPUT・OUTPUT・画面が並びます。そこで直しても、図が変わります。',
+              '「情報の地図」では、どの情報をだれが作り、使い、直すかと、二重に作っているものが分かります。',
               '「…」から、表示するロールの絞り込み、共有、画像（PNG）や Mermaid での書き出しができます。',
               '子フローへは、ノードの右クリックメニューの「詳細フローを開く」で移動します。戻るときは、題名の前の親フロー名を押します。',
             ]}
@@ -2812,48 +2326,32 @@ export default function ProjectFlowDetailPage() {
         />
       </div>
 
-      {/* 個別定義タブ（このフロー1本分の業務定義を編集） */}
-      {activeTab === 'definition' && (
-        <div className="h-full space-y-3 overflow-y-auto p-4 lg:p-6">
-          <div className="flex items-start gap-2 rounded-lg border border-blue-200 bg-blue-50 p-3">
-            <ClipboardList className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" />
-            <p className="text-sm text-blue-800">
-              この業務フロー1本分の業務定義（目的・担当・関係者・INPUT・トリガー・DO手順・OUTPUT・次工程・例外処理・頻度・システム・暗黙知）を整理します。
-              ここで保存した内容は「業務定義シート（全フロー一覧）」にも反映されます。
-            </p>
-          </div>
-          <EditGate dim={false}>
-          <FlowDefinitionPanel
-            key={`${flowData.id}:${restored}`}
-            flowId={flowData.id}
-            canEdit={canEdit}
-            projectId={projectId}
-            roles={roles}
-            nodes={flowData?.nodes ?? []}
-            edges={flowData?.edges ?? []}
-            informationTypes={informationTypes}
-            onCreatedInformationType={(created) =>
-              setInformationTypes((prev) =>
-                prev.some((it) => it.id === created.id) ? prev : [...prev, created]
-              )
-            }
-            onCreateRole={handleCreateDefinitionRole}
-          />
-          </EditGate>
-        </div>
-      )}
-
-      {/* 情報の地図(CRUOA)タブ */}
-      {activeTab === 'cruoa' && (
-        <div className="h-full space-y-3 overflow-y-auto p-4 lg:p-6">
-          <div className="flex items-start gap-2 rounded-lg border border-violet-200 bg-violet-50 p-3">
-            <Grid3x3 className="mt-0.5 h-5 w-5 shrink-0 text-violet-600" />
-            <p className="text-sm text-violet-800">
-              情報がどう流れるかを可視化します。行=情報項目、列=ロール、各セルに
-              C=作成 / R=参照 / U=更新 / O=出力 / A=承認 を付与し、二重管理（複数ロールが C/U）・属人化（作成者1名）を発見します。
-            </p>
-          </div>
-          <CruoaMatrix key={`${flowData.id}:${restored}`} flowId={flowData.id} roles={roles} />
+      {/* 個別定義・情報の地図。どちらもフロー図の内容から出す */}
+      {(activeTab === 'definition' || activeTab === 'cruoa') && (
+        <div className="h-full overflow-y-auto p-4 lg:p-6">
+          {activeTab === 'definition' ? (
+            <FlowDefinitionView
+              key={flowData.id}
+              flowId={flowData.id}
+              projectId={projectId}
+              version={restored}
+              informationTypes={informationTypes}
+              roles={roles}
+              lanePositionFor={(nodeId, roleId) => lanePositionRef.current?.(nodeId, roleId) ?? null}
+              onCreateInformationType={createInformation}
+              onFlowChanged={() => void fetchFlowData(flowData.id, true)}
+            />
+          ) : (
+            <InformationMap
+              key={flowData.id}
+              flowId={flowData.id}
+              projectId={projectId}
+              version={restored}
+              informationTypes={informationTypes}
+              roles={roles}
+              onCreateInformationType={createInformation}
+            />
+          )}
         </div>
       )}
 

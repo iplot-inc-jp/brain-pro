@@ -193,3 +193,33 @@ export const pageScreenshotApi = {
     if (!res.ok && res.status !== 204) throw new Error('削除に失敗しました');
   },
 };
+
+/** つなぐ候補。URL ごとに1つで、その URL の画面と画像をまとめる。 */
+export interface ScreenCandidate {
+  slug: string;
+  /** 「S-01 注文一覧」の形。同じ URL の画面が複数あれば全部 */
+  names: string[];
+  captions: string[];
+  images: Array<{ id: string; url: string | null }>;
+}
+
+export function screenCandidates(list: PageScreenshotList): ScreenCandidate[] {
+  const bySlug = new Map<string, ScreenCandidate>();
+  const at = (slug: string) => {
+    const found = bySlug.get(slug) ?? { slug, names: [], captions: [], images: [] };
+    bySlug.set(slug, found);
+    return found;
+  };
+  for (const s of list.screens) {
+    const c = at(s.slug);
+    c.names.push(`${s.code} ${s.name}`);
+    c.images.push(...s.images);
+  }
+  for (const s of list.items) {
+    const c = at(s.slug);
+    if (s.caption) c.captions.push(s.caption);
+    const url = screenshotImageUrl(s);
+    if (url) c.images.push({ id: s.id, url });
+  }
+  return Array.from(bySlug.values()).sort((a, b) => a.slug.localeCompare(b.slug));
+}

@@ -506,6 +506,7 @@ import {
 import { SubProjectController } from './presentation/controllers/sub-project.controller';
 import { AnalysisController } from './presentation/controllers/analysis.controller';
 import { GapLedgerController } from './presentation/controllers/gap-ledger.controller';
+import { FlowContentService } from './infrastructure/services/flow-content.service';
 import { CruoaController } from './presentation/controllers/cruoa.controller';
 import {
   OverviewMatrixController,
@@ -1064,6 +1065,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     RenameFlowFolderUseCase,
     MoveFlowFolderUseCase,
     DeleteFlowFolderUseCase,
+    FlowContentService,
     // FlowDefinition
     GetFlowDefinitionUseCase,
     UpsertFlowDefinitionUseCase,

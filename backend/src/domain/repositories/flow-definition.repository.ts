@@ -11,10 +11,6 @@ export interface FlowWithDefinition {
   parentId: string | null;
   depth: number;
   definition: FlowDefinition | null;
-  // ノードの情報リンク（NodeInformationLink→InformationType）から集計した
-  // INPUT/OUTPUT 情報種別名（重複除去済み・これが正）
-  inputItems: string[];
-  outputItems: string[];
   // フローに紐づく添付ファイル（Attachment.flowId）件数。一覧のバッジ表示用
   attachmentCount: number;
 }

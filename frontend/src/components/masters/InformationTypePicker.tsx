@@ -33,22 +33,15 @@ import {
   type InformationType,
   type InformationCategory,
 } from '@/lib/dfd';
-import { informationTypeOptions, textOptions } from '@/lib/pick-options';
+import { informationTypeOptions } from '@/lib/pick-options';
 
 interface InformationTypePickerProps {
   projectId: string;
   /** 表示候補（呼び出し側が保持する一覧） */
   informationTypes: InformationType[];
-  /**
-   * 選択中の値。
-   * - valueMode='id'（既定）: InformationType の ID（未設定は null）
-   * - valueMode='name': InformationType の「名前」（未設定は null）
-   */
+  /** 選択中の InformationType の ID（未設定は null） */
   value: string | null;
-  /**
-   * 選択変更（未設定選択時は null）。
-   * valueMode に応じて ID（既定）または名前を渡す。
-   */
+  /** 選択変更（未設定を選ぶと null） */
   onChange: (value: string | null) => void;
   /** 新規作成された InformationType（呼び出し側で一覧へ反映する） */
   onCreated?: (created: InformationType) => void;
@@ -56,13 +49,6 @@ interface InformationTypePickerProps {
   /** 「未設定」を選べるようにするか（既定 true） */
   allowNone?: boolean;
   noneLabel?: string;
-  /**
-   * value/onChange で扱う値の種別（既定 'id'）。
-   * - 'id': 従来動作（InformationType の ID で選択・新規作成時も ID を返す）
-   * - 'name': InformationType の「名前」で選択（FlowDefinition.input/output 等テキスト列向け）。
-   *   新規追加時は作成した種別の name を onChange する。
-   */
-  valueMode?: 'id' | 'name';
 }
 
 export function InformationTypePicker({
@@ -74,7 +60,6 @@ export function InformationTypePicker({
   disabled,
   allowNone = true,
   noneLabel = '— 未設定 —',
-  valueMode = 'id',
 }: InformationTypePickerProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -103,7 +88,7 @@ export function InformationTypePicker({
         category,
       });
       onCreated?.(created);
-      onChange(valueMode === 'name' ? created.name : created.id);
+      onChange(created.id);
       setOpen(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'INPUT/OUTPUT の作成に失敗しました');
@@ -112,18 +97,11 @@ export function InformationTypePicker({
     }
   };
 
-  // valueMode='name' は名前が値になる。同じ名前は1つにまとめ、マスタに無い昔の値（自由入力）も残す。
-  const all = informationTypeOptions(informationTypes);
-  const options =
-    valueMode === 'name'
-      ? textOptions(informationTypes.map((it) => it.name), value).map((o) => ({ ...o, sub: all.find((a) => a.label === o.label)?.sub }))
-      : all;
-
   return (
     <div className="flex items-center gap-1">
       <PickField
         label="INPUT/OUTPUT"
-        options={options}
+        options={informationTypeOptions(informationTypes)}
         value={value ?? ''}
         onChange={(v) => onChange(v || null)}
         emptyLabel={allowNone ? noneLabel : undefined}

@@ -41,19 +41,19 @@ export class FlowDefinitionController {
   ) {}
 
   @Get('projects/:projectId/flow-definitions')
-  @ApiOperation({ summary: '業務定義シート①（全フロー一覧）' })
+  @ApiOperation({ summary: '業務定義シート（全フロー一覧）。fromFlow はフロー図から分かること、definition は手で書いた分' })
   async list(@CurrentUser() user: CurrentUserPayload, @Param('projectId') projectId: string) {
     return this.listUseCase.execute({ userId: user.id, projectId });
   }
 
   @Get('business-flows/:flowId/definition')
-  @ApiOperation({ summary: '個別定義シート③（1フロー取得）' })
+  @ApiOperation({ summary: '個別定義（1フロー）。fromFlow はフロー図から分かること（工程ごとの担当・入出力・画面など）、ほかは手で書いた分' })
   async get(@CurrentUser() user: CurrentUserPayload, @Param('flowId') flowId: string) {
     return this.getUseCase.execute({ userId: user.id, principal: user, flowId });
   }
 
   @Put('business-flows/:flowId/definition')
-  @ApiOperation({ summary: '個別定義シート③（1フロー upsert）' })
+  @ApiOperation({ summary: '個別定義の、手で書く分を保存（渡した項目だけ変わる）' })
   async upsert(
     @CurrentUser() user: CurrentUserPayload,
     @Param('flowId') flowId: string,

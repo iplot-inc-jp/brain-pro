@@ -23,6 +23,7 @@ import {
   OrganizationRepository,
 } from '../../domain';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
+import { FlowContentService } from '../../infrastructure/services/flow-content.service';
 import { CurrentUser, CurrentUserPayload } from '../decorators';
 
 class CruoaColDto {
@@ -55,6 +56,11 @@ class CruoaRowDto {
   @IsOptional()
   @IsString()
   info?: string | null;
+
+  @ApiProperty({ required: false, nullable: true, description: 'INPUT/OUTPUT（共通マスタ）の ID' })
+  @IsOptional()
+  @IsString()
+  informationTypeId?: string | null;
 
   @ApiProperty({ required: false })
   @IsOptional()
@@ -106,6 +112,7 @@ export class CruoaController {
     private readonly projectAccess: ProjectAccessService,
     @Inject(ORGANIZATION_REPOSITORY)
     private readonly orgRepo: OrganizationRepository,
+    private readonly flowContent: FlowContentService,
   ) {}
 
   /**
@@ -142,15 +149,16 @@ export class CruoaController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'CRUOA 情報の地図（列/行/セル）を取得' })
+  @ApiOperation({ summary: '情報の地図を取得。fromFlow はフロー図と CRUD 表から分かる分、cols / rows / cells は手で足した分' })
   @ApiParam({ name: 'flowId', description: '業務フローID' })
   async getCruoa(
     @CurrentUser() user: CurrentUserPayload,
     @Param('flowId') flowId: string,
   ) {
-    await this.assertFlowAccess(flowId, user, 'view');
+    const projectId = await this.assertFlowAccess(flowId, user, 'view');
 
-    const [cols, rows] = await Promise.all([
+    const [fromFlow, cols, rows] = await Promise.all([
+      this.flowContent.informationMap(projectId, flowId),
       this.prisma.cruoaCol.findMany({
         where: { flowId },
         orderBy: { order: 'asc' },
@@ -163,6 +171,7 @@ export class CruoaController {
     ]);
 
     return {
+      fromFlow,
       cols: cols.map((c) => ({
         id: c.id,
         label: c.label,
@@ -172,6 +181,7 @@ export class CruoaController {
       rows: rows.map((r) => ({
         id: r.id,
         info: r.info,
+        informationTypeId: r.informationTypeId,
         order: r.order,
       })),
       cells: rows.flatMap((r) =>
@@ -186,7 +196,7 @@ export class CruoaController {
 
   @Put()
   @ApiOperation({
-    summary: 'CRUOA 情報の地図を一括置換（全削除→再作成）',
+    summary: '情報の地図の、手で足した分をまるごと置き換える',
   })
   @ApiParam({ name: 'flowId', description: '業務フローID' })
   async replaceCruoa(
@@ -195,7 +205,7 @@ export class CruoaController {
     @Body() dto: ReplaceCruoaDto,
   ) {
     // 認可: フロー→projectId を引いて edit スコープを強制（トランザクション前）。
-    await this.assertFlowAccess(flowId, user, 'edit');
+    const projectId = await this.assertFlowAccess(flowId, user, 'edit');
 
     const cols = dto.cols ?? [];
     const rows = dto.rows ?? [];
@@ -214,6 +224,10 @@ export class CruoaController {
         );
       }
     }
+
+    const typeIds = Array.from(new Set(rows.flatMap((r) => (r.informationTypeId ? [r.informationTypeId] : []))));
+    const known = await this.prisma.informationType.count({ where: { id: { in: typeIds }, projectId } });
+    if (known !== typeIds.length) throw new EntityNotFoundError('InformationType', typeIds.join(','));
 
     await this.prisma.$transaction(async (tx) => {
       // このフローに属する行に紐づくセルを先に削除
@@ -247,6 +261,7 @@ export class CruoaController {
             id: r.id,
             flowId,
             info: r.info ?? null,
+            informationTypeId: r.informationTypeId ?? null,
             order: r.order ?? index,
           })),
         });

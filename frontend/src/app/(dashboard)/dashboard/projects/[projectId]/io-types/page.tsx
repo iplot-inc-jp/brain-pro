@@ -36,7 +36,7 @@ import {
   type InformationType,
   type InformationCategory,
 } from '@/lib/dfd';
-import { IoAttachmentsPanel } from './_components/IoAttachmentsPanel';
+import { IoAttachmentsPanel } from '@/components/masters/IoAttachmentsPanel';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 import { useSyncedDraft } from '@/hooks/use-synced-draft';

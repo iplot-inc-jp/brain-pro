@@ -5,41 +5,11 @@ import Link from 'next/link';
 import { ExternalLink, Monitor, Plus, X } from 'lucide-react';
 import { ScreenImageView } from '@/components/screens/screen-image-view';
 import { ImageViewer, type ViewerImage } from '@/components/ui/image-viewer';
-import { pageScreenshotApi, screenshotImageUrl, type PageScreenshotList } from '@/lib/page-screenshots';
+import { pageScreenshotApi, screenCandidates, type ScreenCandidate } from '@/lib/page-screenshots';
 import type { NodeScreen } from './flow-types';
 
 /** 保存時に送る形。画面の並び順は配列の順。 */
 export type NodeScreenInput = { slug: string; label?: string | null };
-
-/** つなぐ候補。URL ごとに1つで、その URL の画面と画像をまとめる。 */
-interface Candidate {
-  slug: string;
-  /** 「S-01 注文一覧」の形。同じ URL の画面が複数あれば全部 */
-  names: string[];
-  captions: string[];
-  images: Array<{ id: string; url: string | null }>;
-}
-
-function candidatesOf(list: PageScreenshotList): Candidate[] {
-  const bySlug = new Map<string, Candidate>();
-  const at = (slug: string) => {
-    const found = bySlug.get(slug) ?? { slug, names: [], captions: [], images: [] };
-    bySlug.set(slug, found);
-    return found;
-  };
-  for (const s of list.screens) {
-    const c = at(s.slug);
-    c.names.push(`${s.code} ${s.name}`);
-    c.images.push(...s.images);
-  }
-  for (const s of list.items) {
-    const c = at(s.slug);
-    if (s.caption) c.captions.push(s.caption);
-    const url = screenshotImageUrl(s);
-    if (url) c.images.push({ id: s.id, url });
-  }
-  return Array.from(bySlug.values()).sort((a, b) => a.slug.localeCompare(b.slug));
-}
 
 /** ノード上の「画面」バッジ。ホバーでスクリーンショットを拡大プレビューする。 */
 export function NodeScreenBadge({ screens }: { screens: NodeScreen[] }) {
@@ -84,7 +54,7 @@ export function NodeScreensSection({
   projectId?: string;
   onSave?: (screens: NodeScreenInput[]) => Promise<void> | void;
 }) {
-  const [all, setAll] = useState<Candidate[]>([]);
+  const [all, setAll] = useState<ScreenCandidate[]>([]);
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
@@ -98,7 +68,7 @@ export function NodeScreensSection({
     let cancelled = false;
     pageScreenshotApi
       .list(projectId)
-      .then((r) => !cancelled && setAll(candidatesOf(r)))
+      .then((r) => !cancelled && setAll(screenCandidates(r)))
       .catch(() => !cancelled && setAll([]));
     return () => {
       cancelled = true;
@@ -134,7 +104,7 @@ export function NodeScreensSection({
       }
     });
   };
-  const toggle = (c: Candidate) => {
+  const toggle = (c: ScreenCandidate) => {
     const q = typed.toLowerCase();
     const label = c.names.find((name) => q && name.toLowerCase().includes(q)) ?? c.names[0] ?? null;
     save(isLinked(c.slug) ? current.filter((s) => s.slug !== c.slug) : [...current, { slug: c.slug, label }]);

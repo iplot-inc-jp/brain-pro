@@ -1,4 +1,40 @@
+import type { InformationCategory } from './dfd';
+import { responseMessage } from './response-message';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
+
+/** INPUT/OUTPUT（共通マスタ）の1項目 */
+export interface FlowInformation {
+  id: string;
+  name: string;
+  category: InformationCategory;
+  /** 付いている見本などのファイルの数 */
+  fileCount: number;
+}
+export interface FlowStep {
+  nodeId: string;
+  no: number;
+  label: string;
+  description: string | null;
+  type: string;
+  role: { id: string; name: string; type: string } | null;
+  inputs: FlowInformation[];
+  outputs: FlowInformation[];
+  screens: { slug: string; label: string | null }[];
+}
+/** フロー図から分かること。サーバーが図とマスタから毎回組み立てる（保存はしない） */
+export interface FlowContent {
+  trigger: string | null;
+  owners: { roleId: string; name: string }[];
+  systems: string[];
+  /** 外から受け取るもの（このフローの前の工程で作ったものは除く） */
+  inputs: FlowInformation[];
+  outputs: FlowInformation[];
+  previousFlows: { flowId: string; name: string }[];
+  nextFlows: { flowId: string; name: string }[];
+  people: string[];
+  steps: FlowStep[];
+}
 
 export interface FlowDefinition {
   flowId: string;
@@ -24,9 +60,7 @@ export interface FlowDefinitionRow {
   parentId: string | null;
   depth: number;
   definition: FlowDefinition;
-  // ノードの情報リンク（NodeInformationLink→InformationType）から集計した INPUT/OUTPUT（これが正）
-  inputItems: string[];
-  outputItems: string[];
+  fromFlow: FlowContent;
   // フローに紐づく添付ファイル件数（一覧のバッジ表示用。古いAPIレスポンスでは未定義）
   attachmentCount?: number;
 }
@@ -37,24 +71,25 @@ export const EMPTY_DEFINITION: Omit<FlowDefinition, 'flowId'> = {
   frequency: null, system: null, tacitNotes: null,
 };
 
-/** ①一覧の DO 列用に手順を要約する */
-export function summarizeDoSteps(steps: string[]): string {
-  if (!steps || steps.length === 0) return '';
-  if (steps.length === 1) return steps[0];
-  return `${steps[0]} ほか${steps.length - 1}件 (全${steps.length}手順)`;
+const fold = (text: string) => text.normalize('NFKC').replace(/\s+/g, '').toLowerCase();
+
+/** 手で書いた文のうち、フロー図やマスタからもう出ているもの（known）を除いた残り。同じ名前を2回見せないため */
+export function extraText(text: string | null | undefined, known: string[]): string {
+  const shown = new Set(known.map(fold));
+  const parts = (text ?? '').split(/([、,，\n]|\s*\/\s+)/);
+  const kept: string[] = [];
+  for (let i = 0; i < parts.length; i += 2) {
+    if (!parts[i].trim() || shown.has(fold(parts[i]))) continue;
+    if (kept.length > 0) kept.push(parts[i - 1]);
+    kept.push(parts[i]);
+  }
+  return kept.join('').trim();
 }
 
-/** ①一覧の1行（表示列）を定義から作る */
-export function definitionToRow(def: FlowDefinition) {
-  return {
-    purpose: def.purpose ?? '',
-    owner: def.owner ?? '',
-    input: def.input ?? '',
-    doSummary: summarizeDoSteps(def.doSteps ?? []),
-    output: def.output ?? '',
-    frequency: def.frequency ?? '',
-    system: def.system ?? '',
-  };
+/** 手で書いた手順のうち、図の工程と同じもの（以前「フロー図から取り込む」で写したもの）を除いた残り */
+export function extraSteps(written: string[], steps: FlowStep[]): string[] {
+  const shown = new Set(steps.flatMap((step) => [fold(step.label), fold(`【${step.role?.name ?? ''}】${step.label}`)]));
+  return written.filter((line) => line.trim() && !shown.has(fold(line)));
 }
 
 function headers(): Record<string, string> {
@@ -65,7 +100,7 @@ function headers(): Record<string, string> {
 }
 
 export const flowDefinitionApi = {
-  async get(flowId: string): Promise<FlowDefinition> {
+  async get(flowId: string): Promise<FlowDefinition & { fromFlow: FlowContent }> {
     const res = await fetch(`${API_URL}/api/business-flows/${flowId}/definition`, { headers: headers() });
     if (!res.ok) throw new Error('業務定義の取得に失敗しました');
     return res.json();
@@ -82,4 +117,26 @@ export const flowDefinitionApi = {
     if (!res.ok) throw new Error('業務定義一覧の取得に失敗しました');
     return res.json();
   },
+};
+
+export type InformationLinkInput = { informationTypeId: string; direction: 'INPUT' | 'OUTPUT'; order: number };
+
+/** フロー図の工程を、個別定義の表から直す */
+async function putStep(flowId: string, nodeId: string, path: string, body: unknown): Promise<void> {
+  const res = await fetch(`${API_URL}/api/business-flows/${flowId}/nodes/${nodeId}${path}`, {
+    method: 'PUT', headers: headers(), body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await responseMessage(res, '工程を保存できませんでした'));
+}
+export interface StepPatch {
+  label?: string;
+  description?: string;
+  roleId?: string | null;
+  positionX?: number;
+  positionY?: number;
+}
+export const flowStepApi = {
+  update: (flowId: string, nodeId: string, patch: StepPatch) => putStep(flowId, nodeId, '', patch),
+  setInformation: (flowId: string, nodeId: string, links: InformationLinkInput[]) => putStep(flowId, nodeId, '/information-links', { links }),
+  setScreens: (flowId: string, nodeId: string, screens: { slug: string; label: string | null }[]) => putStep(flowId, nodeId, '/screens', { screens }),
 };

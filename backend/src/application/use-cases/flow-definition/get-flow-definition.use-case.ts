@@ -11,6 +11,8 @@ import {
   ProjectAccessService,
   AccessPrincipal,
 } from '../../../infrastructure/services/project-access.service';
+import { FlowContentService } from '../../../infrastructure/services/flow-content.service';
+import type { FlowContent } from '../../flow-content/flow-content';
 
 export interface GetFlowDefinitionInput { userId: string; principal: AccessPrincipal; flowId: string; }
 
@@ -22,9 +24,10 @@ export class GetFlowDefinitionUseCase {
     @Inject(PROJECT_REPOSITORY) private readonly projectRepo: ProjectRepository,
     @Inject(ORGANIZATION_REPOSITORY) private readonly orgRepo: OrganizationRepository,
     private readonly projectAccess: ProjectAccessService,
+    private readonly flowContent: FlowContentService,
   ) {}
 
-  async execute(input: GetFlowDefinitionInput): Promise<FlowDefinitionOutput> {
+  async execute(input: GetFlowDefinitionInput): Promise<FlowDefinitionOutput & { fromFlow: FlowContent }> {
     const flow = await this.flowRepo.findById(input.flowId);
     if (!flow) throw new EntityNotFoundError('BusinessFlow', input.flowId);
     const project = await this.projectRepo.findById(flow.projectId);
@@ -34,7 +37,10 @@ export class GetFlowDefinitionUseCase {
     }
     // プロジェクト単位 RBAC: 読取は VIEW 以上（プロジェクト除外ユーザーを弾く）
     await this.projectAccess.assertPrincipalAccess(input.principal, flow.projectId, 'view');
-    const def = await this.repo.findByFlowId(input.flowId);
-    return toFlowDefinitionOutput(input.flowId, def);
+    const [def, fromFlow] = await Promise.all([
+      this.repo.findByFlowId(input.flowId),
+      this.flowContent.contentOfFlow(input.flowId),
+    ]);
+    return { ...toFlowDefinitionOutput(input.flowId, def), fromFlow };
   }
 }

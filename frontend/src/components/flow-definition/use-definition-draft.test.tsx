@@ -7,39 +7,25 @@ vi.mock('@/lib/flow-definition', async (orig) => ({
   flowDefinitionApi: api,
 }));
 
-import { EMPTY_DEFINITION } from '@/lib/flow-definition';
-import type { DerivedDefinition } from '@/lib/derive-flow-definition';
-import { useFlowDefinitionDraft } from './use-flow-definition-draft';
+import { EMPTY_DEFINITION, type FlowContent } from '@/lib/flow-definition';
+import { useDefinitionDraft } from './use-definition-draft';
 
-const NOTHING: DerivedDefinition = {
-  doSteps: [],
-  trigger: null,
-  owner: null,
-  system: null,
-  input: null,
-  output: null,
-  nextProcess: null,
+const NOTHING: FlowContent = {
+  trigger: null, owners: [], systems: [], inputs: [], outputs: [], previousFlows: [], nextFlows: [], people: [], steps: [],
 };
 
-type Props = { canEdit?: boolean; derived?: DerivedDefinition | null };
-
-async function setup(props: Props = {}, saved: Record<string, unknown> = {}) {
-  api.get.mockResolvedValue({ flowId: 'f1', ...EMPTY_DEFINITION, ...saved });
+async function setup({ canEdit = true } = {}, saved: Record<string, unknown> = {}) {
+  api.get.mockResolvedValue({ flowId: 'f1', ...EMPTY_DEFINITION, ...saved, fromFlow: NOTHING });
   const onLeaveError = vi.fn();
-  const hook = renderHook(() =>
-    useFlowDefinitionDraft({
-      flowId: 'f1',
-      canEdit: props.canEdit ?? true,
-      derived: props.derived ?? null,
-      onLeaveError,
-    }),
-  );
+  const hook = renderHook(({ version }) => useDefinitionDraft({ flowId: 'f1', version, canEdit, onLeaveError }), {
+    initialProps: { version: 0 },
+  });
   await act(async () => vi.advanceTimersByTimeAsync(0));
   return { ...hook, onLeaveError };
 }
 const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
 
-describe('useFlowDefinitionDraft', () => {
+describe('useDefinitionDraft', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     api.get.mockReset();
@@ -55,13 +41,13 @@ describe('useFlowDefinitionDraft', () => {
 
   it('追加した空の手順は、自動保存されても画面から消えない', async () => {
     const { result } = await setup({}, { doSteps: ['受注を確認'] });
-    act(() => result.current.addStep());
+    act(() => result.current.setSteps(['受注を確認', '']));
     await wait(800);
     expect(api.upsert).toHaveBeenCalledWith(
       'f1',
       expect.objectContaining({ doSteps: ['受注を確認'] }),
     );
-    expect(result.current.steps).toEqual(['受注を確認', '']);
+    expect(result.current.def?.doSteps).toEqual(['受注を確認', '']);
   });
 
   it('保存の応答待ちの間に入力した内容を上書きせず、続けて保存する', async () => {
@@ -125,41 +111,31 @@ describe('useFlowDefinitionDraft', () => {
     expect(api.upsert).toHaveBeenCalledTimes(1);
   });
 
-  describe('フロー図からの提案', () => {
-    const derived = { ...NOTHING, doSteps: ['発注'], owner: '購買部', system: '基幹システム' };
+  it('閲覧のみの利用者からは、何があっても送らない', async () => {
+    const { result, unmount } = await setup({ canEdit: false });
+    act(() => result.current.setField('owner', 'x'));
+    await act(async () => result.current.save());
+    await wait(800);
+    unmount();
+    await wait(0);
+    expect(api.upsert).not.toHaveBeenCalled();
+  });
 
-    it('空欄にだけ提案を出し、開いただけでは保存しない', async () => {
-      const { result, unmount } = await setup({ derived }, { owner: '営業部' });
-      expect(result.current.def?.owner).toBe('営業部');
-      expect(result.current.def?.system).toBe('基幹システム');
-      expect(result.current.steps).toEqual(['発注']);
-      expect(result.current.proposed).toEqual(['手順', '使用システム']);
-      await wait(5000);
-      unmount();
-      await wait(0);
-      expect(api.upsert).not.toHaveBeenCalled();
-    });
+  it('工程を直したあとは、図から分かる分だけを読み直す（書いている途中の文は変えない）', async () => {
+    const { result } = await setup({}, { purpose: 'もとの目的' });
+    act(() => result.current.setField('purpose', '書いている途中'));
+    api.get.mockResolvedValue({ flowId: 'f1', ...EMPTY_DEFINITION, purpose: 'もとの目的', fromFlow: { ...NOTHING, trigger: '商談' } });
+    await act(async () => result.current.reloadContent());
+    expect(result.current.content?.trigger).toBe('商談');
+    expect(result.current.def?.purpose).toBe('書いている途中');
+  });
 
-    it('保存すると提案も含めて送り、提案の表示を消す', async () => {
-      const { result } = await setup({ derived });
-      await act(async () => result.current.save());
-      expect(api.upsert).toHaveBeenCalledWith(
-        'f1',
-        expect.objectContaining({ doSteps: ['発注'], system: '基幹システム' }),
-      );
-      expect(result.current.proposed).toEqual([]);
-    });
-
-    it('閲覧のみの利用者には提案を出さず、何があっても送らない', async () => {
-      const { result, unmount } = await setup({ derived, canEdit: false });
-      expect(result.current.def?.system).toBeNull();
-      expect(result.current.proposed).toEqual([]);
-      act(() => result.current.setField('owner', 'x'));
-      await act(async () => result.current.save());
-      await wait(800);
-      unmount();
-      await wait(0);
-      expect(api.upsert).not.toHaveBeenCalled();
-    });
+  it('操作を戻したあとは、読み込み中に戻さずに、文も読み直す', async () => {
+    const { result, rerender } = await setup({}, { purpose: '直したあと' });
+    api.get.mockResolvedValue({ flowId: 'f1', ...EMPTY_DEFINITION, purpose: '直す前', fromFlow: NOTHING });
+    rerender({ version: 1 });
+    expect(result.current.def?.purpose).toBe('直したあと');
+    await wait(0);
+    expect(result.current.def?.purpose).toBe('直す前');
   });
 });

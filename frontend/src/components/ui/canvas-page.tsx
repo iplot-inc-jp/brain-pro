@@ -26,6 +26,7 @@ export function CanvasPage({
   backHref,
   backLabel = '戻る',
   notice,
+  hideToolbar = false,
   children,
 }: {
   title: React.ReactNode
@@ -38,6 +39,8 @@ export function CanvasPage({
   backLabel?: string
   /** 帯の下に出すお知らせ（エラーなど、いま伝える必要があるものだけ）。 */
   notice?: React.ReactNode
+  /** 図を隠してほかの表を見せているとき true。図のツールバーも隠す。 */
+  hideToolbar?: boolean
   children: React.ReactNode
 }) {
   const { canEdit, loading } = useReadOnly()
@@ -78,7 +81,10 @@ export function CanvasPage({
               )}
             </div>
             {tabs}
-            <div ref={setToolbarSlot} className="order-last flex w-full min-w-0 flex-wrap items-center gap-0.5 empty:hidden lg:order-none lg:w-auto xl:shrink-0" />
+            <div
+              ref={setToolbarSlot}
+              className={cn('order-last w-full min-w-0 flex-wrap items-center gap-0.5 empty:hidden lg:order-none lg:w-auto xl:shrink-0', hideToolbar ? 'hidden' : 'flex')}
+            />
             <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-1">
               <HeaderSlot>{actions}</HeaderSlot>
               <HeaderMenus help={help} compact />

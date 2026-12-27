@@ -277,13 +277,17 @@ export function PickField({
 
 /** いくつも選ぶ欄。選んだものは札で並ぶ。 */
 export function PickManyField({
-  label, options: source, values, onChange, allowNew, disabled, className,
+  label, options: source, values, onChange, allowNew, renderChip, dense, disabled, className,
 }: {
   label: string;
   options: PickOptions;
   values: string[];
   onChange: (values: string[]) => void;
   allowNew?: boolean;
+  /** 札の中身。押せる札にしたいときなどに渡す。なければ名前 */
+  renderChip?: (value: string) => ReactNode;
+  /** 表のマスに置くとき。選ぶボタンを右上の印だけにして、行を高くしない */
+  dense?: boolean;
   disabled?: boolean;
   className?: string;
 }) {
@@ -292,7 +296,7 @@ export function PickManyField({
   const hitOf = (v: string) => options?.find((o) => o.value === v);
   const nameOf = (v: string) => hitOf(v)?.full ?? hitOf(v)?.label ?? v;
   return (
-    <div className={cn('flex min-h-[2.125rem] flex-wrap items-center gap-1 px-1.5 py-1', box, disabled && 'bg-gray-50', className)}>
+    <div className={cn('flex min-h-[2.125rem] flex-wrap items-center gap-1 px-1.5 py-1', box, disabled && 'bg-gray-50', dense && 'relative pr-6', className)}>
       {/* ラベルを押した時に開くよう、並びは先頭に置く（見た目は最後） */}
       <button
         type="button"
@@ -300,14 +304,14 @@ export function PickManyField({
         aria-haspopup="dialog"
         aria-label={`${label}を選ぶ`}
         onClick={() => { load(); setDraft(values); }}
-        className="order-last flex min-w-[4rem] flex-1 items-center justify-between gap-1 rounded px-1 py-0.5 text-left text-gray-500 hover:text-gray-900 disabled:cursor-not-allowed"
+        className={cn('flex items-center rounded px-1 py-0.5 text-left text-gray-500 hover:text-gray-900 disabled:cursor-not-allowed', dense ? 'absolute inset-y-0 right-0 items-start pt-2 disabled:hidden' : 'order-last min-w-[4rem] flex-1 justify-between gap-1')}
       >
-        {values.length === 0 ? '選ぶ' : <span className="sr-only">選ぶ</span>}
+        {values.length === 0 && !dense ? '選ぶ' : <span className="sr-only">選ぶ</span>}
         <ChevronsUpDown className="ml-auto h-3.5 w-3.5 shrink-0 text-gray-400" />
       </button>
       {values.map((v) => (
         <span key={v} className="inline-flex max-w-full items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-gray-900">
-          <span className="truncate" title={hitOf(v)?.label}>{nameOf(v)}</span>
+          {renderChip?.(v) ?? <span className="truncate" title={hitOf(v)?.label}>{nameOf(v)}</span>}
           {!disabled && (
             <button type="button" aria-label={`${nameOf(v)}を外す`} onClick={() => onChange(values.filter((x) => x !== v))} className="rounded text-gray-500 hover:text-gray-900">
               <X className="h-3.5 w-3.5" />
@@ -342,5 +346,28 @@ export function PickManyField({
         />
       )}
     </div>
+  );
+}
+
+/** 「足す」ボタン。押すと選ぶモーダルが開き、1つ選ぶと閉じる。 */
+export function PickButton({ label, options, onPick, allowNew, className, children }: {
+  label: string;
+  options: PickOption[];
+  onPick: (value: string) => void;
+  allowNew?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className={cn('inline-flex items-center gap-1 px-3 py-1.5 font-medium text-gray-800', box, className)}>
+        <Plus className="h-4 w-4" />
+        {children}
+      </button>
+      {open && (
+        <PickModal open onOpenChange={setOpen} label={label} options={options} selected={[]} allowNew={allowNew} onPick={([value]) => { setOpen(false); onPick(value); }} />
+      )}
+    </>
   );
 }

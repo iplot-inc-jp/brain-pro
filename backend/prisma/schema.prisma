@@ -2655,6 +2655,8 @@ model InformationType {
   tables      Table[]
   // この情報種別を測定対象とする KPI
   kpiLinks    KpiInformationLink[]
+  // この情報種別に、情報の地図で手で足した印
+  cruoaRows   CruoaRow[]
 
   @@map("information_types")
 }
@@ -3229,14 +3231,18 @@ model CruoaCol {
   @@map("cruoa_cols")
 }
 
+// 情報の地図のうち、フロー図から分からないことを手で足した分（図から分かる行・列・印は保存しない）
 model CruoaRow {
   id        String   @id @default(uuid())
   flowId    String   @map("flow_id")
   info      String?
+  // INPUT/OUTPUT（共通マスタ）のどれか。マスタに無い名前だけの行は null
+  informationTypeId String? @map("information_type_id")
   order     Int      @default(0)
   createdAt DateTime @default(now()) @map("created_at")
 
   flow  BusinessFlow @relation(fields: [flowId], references: [id], onDelete: Cascade)
+  informationType InformationType? @relation(fields: [informationTypeId], references: [id], onDelete: SetNull)
   cells CruoaCell[]
 
   @@map("cruoa_rows")

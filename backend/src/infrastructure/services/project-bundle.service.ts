@@ -453,7 +453,10 @@ export const SECTIONS: SectionSpec[] = [
       },
       {
         model: 'cruoaRow',
-        fks: [{ field: 'flowId', required: true }],
+        fks: [
+          { field: 'flowId', required: true },
+          { field: 'informationTypeId', required: false },
+        ],
       },
       {
         model: 'cruoaCell',

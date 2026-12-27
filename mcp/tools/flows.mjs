@@ -358,22 +358,23 @@ export function registerTools(server, call) {
 
   server.tool(
     'flow_definition_upsert',
-    '業務定義シート③（フロー個別の目的・入出力・開始/終了条件など）を upsert する。' +
-      '取得は flow_info_get（kind=DEFINITION）、全フローの一覧は record_list（type=flow_definition）。',
+    '業務フローの個別定義のうち、手で書く分（目的・頻度・例外処理・暗黙知など）を保存する。渡した項目だけ変わる。' +
+      '工程・担当・入出力・画面・システム・きっかけ・前後の業務はフロー図とマスタから自動で出るので、ここには書き写さず、' +
+      'flow_node_update や flow_node_io_set で図のほうを直す。取得は flow_info_get（kind=DEFINITION）、全フローの一覧は record_list（type=flow_definition）。',
     {
       flowId: z.string().describe('フローID'),
       purpose: z.string().optional().describe('業務の目的'),
-      owner: z.string().optional().describe('業務オーナー'),
-      stakeholders: z.string().optional().describe('関係者'),
-      input: z.string().optional().describe('インプット（開始条件）'),
-      inputDetail: z.string().optional().describe('インプット詳細'),
-      trigger: z.string().optional().describe('トリガー（開始のきっかけ）'),
-      doSteps: z.array(z.string()).optional().describe('実施ステップ（Do）の配列'),
-      output: z.string().optional().describe('アウトプット（終了条件）'),
-      nextProcess: z.string().optional().describe('後続プロセス'),
+      owner: z.string().optional().describe('担当の補足（図に無いことだけ）'),
+      stakeholders: z.string().optional().describe('関係者の補足（図に付けた担当者のほか）'),
+      input: z.string().optional().describe('INPUT の補足（図に無いものだけ）'),
+      inputDetail: z.string().optional().describe('INPUT の詳しい内容（項目・形式・注意）'),
+      trigger: z.string().optional().describe('きっかけの補足'),
+      doSteps: z.array(z.string()).optional().describe('手順。図に工程が無いとき、または図に無い手順だけ'),
+      output: z.string().optional().describe('OUTPUT の補足（図に無いものだけ）'),
+      nextProcess: z.string().optional().describe('次の業務の補足'),
       exceptionHandling: z.string().optional().describe('例外処理'),
       frequency: z.string().optional().describe('頻度'),
-      system: z.string().optional().describe('使用システム'),
+      system: z.string().optional().describe('システムの補足（図に無いものだけ）'),
       tacitNotes: z.string().optional().describe('暗黙知メモ'),
     },
     wrap(({ flowId, ...body }) => call('PUT', `/business-flows/${flowId}/definition`, { body })),
@@ -387,7 +388,8 @@ export function registerTools(server, call) {
       kind: z
         .enum([...Object.keys(FLOW_INFO_KINDS), 'NODE_IO'])
         .describe(
-          'DEFINITION=業務定義（目的・入出力・例外処理など） / CRUOA=CRUOA 情報の地図 / ' +
+          'DEFINITION=個別定義。fromFlow が図から分かること（工程ごとの担当・INPUT・OUTPUT・画面、全体の入出力、システム、前後の業務）、ほかは手で書いた分 / ' +
+            'CRUOA=情報の地図。fromFlow が図と CRUD 表から分かる分（情報ごとの作成・参照・更新と、ほかの業務フローでの扱い）、cols / rows / cells は手で足した分 / ' +
             'IO_SUMMARY=入出力の情報種別のまとめ / CRUD_MAPPINGS=このフローの CRUD の登録 / ' +
             'MERMAID=Mermaid 形式の図 / SNAPSHOTS=図の控え（各時点の図を含むので大きい。戻すのは flow_snapshot） / ' +
             'NODE_IO=工程1つの入出力（nodeId が必須）',
@@ -407,7 +409,8 @@ export function registerTools(server, call) {
 
   server.tool(
     'flow_cruoa_replace',
-    'フローの CRUOA 情報の地図（情報×担当の表）をまるごと置き換える。渡さなかった行・列・セルは消えるので、' +
+    '情報の地図（情報×担当の表）のうち、手で足した分をまるごと置き換える。図と CRUD 表から分かる作成・参照・更新は自動で出るので入れず、' +
+      '承認（A）・出力（O）のように図から分からない印だけを入れる。渡さなかった行・列・セルは消えるので、' +
       '先に flow_info_get（kind=CRUOA）で読む。行と列の id は呼び出し側で決め、cells から rowId / colId で参照する。',
     {
       flowId: z.string().describe('フローID'),
@@ -426,6 +429,7 @@ export function registerTools(server, call) {
           z.object({
             id: z.string().describe('行のID（ほかと重複しない値。UUID を推奨）'),
             info: z.string().nullable().optional().describe('情報の名前'),
+            informationTypeId: z.string().nullable().optional().describe('INPUT/OUTPUT マスタの ID。マスタにある情報は必ず付ける'),
             order: z.number().optional().describe('並び順'),
           }),
         )

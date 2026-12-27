@@ -38,6 +38,17 @@ describe('CanvasPage', () => {
     expect(within(screen.getByTestId('canvas')).getByRole('button', { name: '整形' })).toBeTruthy();
   });
 
+  it('図を隠しているあいだ（ほかのタブ）は、図のツールバーも隠す', () => {
+    render(
+      <CanvasPage title="受注の流れ" hideToolbar>
+        <CanvasToolbar>
+          <button>整形</button>
+        </CanvasToolbar>
+      </CanvasPage>,
+    );
+    expect(screen.getByText('整形').closest('.hidden')).toBeTruthy();
+  });
+
   it('図の中の操作も帯のメニューに入る。図の中の使い方ボタンは、その場に残る', async () => {
     render(
       <CanvasPage title="受注の流れ">

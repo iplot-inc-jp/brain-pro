@@ -8,7 +8,7 @@ const { api } = vi.hoisted(() => ({
 }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }) }));
 vi.mock('@/components/io/FeatureSectionIo', () => ({ FeatureSectionIo: () => null }));
-vi.mock('./_components/IoAttachmentsPanel', () => ({ IoAttachmentsPanel: () => null }));
+vi.mock('@/components/masters/IoAttachmentsPanel', () => ({ IoAttachmentsPanel: () => null }));
 vi.mock('@/lib/dfd', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/dfd')>()),
   informationTypeApi: api,
