@@ -92,7 +92,7 @@ describe('CRUD表', () => {
   it('閲覧だけの人は、表は見えるが、マスを押すボタンも追加欄も出ない', async () => {
     const bar = await open(false);
     expect(screen.queryByRole('button', { name: '受注：営業' })).toBeNull();
-    expect(screen.getByTitle('参照')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByTitle('参照')).toBeInTheDocument();
     await userEvent.click(bar.getByRole('button', { name: 'API×ロール' }));
     expect(await screen.findByTitle('許可')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '/orders：営業' })).toBeNull();
