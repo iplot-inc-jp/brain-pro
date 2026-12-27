@@ -116,12 +116,15 @@ export function BarFilter<T extends string>({ label, value, onChange, items }: C
   );
 }
 
+/** 帯の主な操作の見た目（帯の右側では globals.css がそろえるが、BarTools から置いたときも同じにする） */
+const BAR_PRIMARY = 'h-8 bg-blue-600 px-2.5 text-xs hover:bg-blue-700';
+
 /** 「追加」ボタン。見るだけの人には出さない。 */
 export function BarAdd({ label, onClick }: { label: string; onClick: () => void }) {
   const { canEdit } = useReadOnly();
   if (!canEdit) return null;
   return (
-    <Button type="button" size="sm" className="h-8" onClick={onClick}>
+    <Button type="button" size="sm" className={BAR_PRIMARY} onClick={onClick}>
       <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
       {label}
     </Button>
@@ -136,7 +139,7 @@ export function AddPopover({ label, children, wide }: { label: string; children:
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <Button size="sm" className="h-8">
+        <Button size="sm" className={BAR_PRIMARY}>
           <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
           {label}
         </Button>

@@ -847,9 +847,9 @@ export default function CrudMatrixPage() {
                 <span><span className="mr-1 text-emerald-600">●</span>許可</span>
               ) : (
                 OPS.map((op) => (
-                  <span key={op}>
+                  <span key={op} title={OP_LABEL[op]}>
                     <span className={cn('mr-0.5 rounded px-1 font-bold', OP_COLOR[op])}>{OP_LETTER[op]}</span>
-                    {OP_LABEL[op]}
+                    <span className="hidden 2xl:inline">{OP_LABEL[op]}</span>
                   </span>
                 ))
               )}

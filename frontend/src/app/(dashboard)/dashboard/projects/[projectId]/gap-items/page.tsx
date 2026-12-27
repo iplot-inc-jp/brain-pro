@@ -445,24 +445,20 @@ export default function GapItemsPage() {
               <span className="font-semibold">ASIS（現状）</span> を引いた差分です。この差分＝本当の課題を、1行ずつ書き出しましょう。
             </p>
           )}
-          <Card className="bg-white border-gray-200">
-            <CardContent className="p-3">
-              <GapSheet
-                projectId={projectId}
-                items={sortedItems}
-                flows={flows}
-                subProjects={subProjects}
-                sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
-                orderKey={`${sortKey}:${sortDir}:${scopeFilter}:${loads}`}
-                emptyText={filtered ? '絞り込みに当てはまるGAPはありません。' : canEdit ? undefined : 'GAP（課題）はまだありません。'}
-                onSaved={(item) => setItems((prev) => putItem(prev, item))}
-                onRemoved={(id) => setItems((prev) => prev.filter((it) => it.id !== id))}
-                onStatusSettled={() => {
-                  if (statusFilter !== ALL) void fetchItems();
-                }}
-              />
-            </CardContent>
-          </Card>
+          <GapSheet
+            projectId={projectId}
+            items={sortedItems}
+            flows={flows}
+            subProjects={subProjects}
+            sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
+            orderKey={`${sortKey}:${sortDir}:${scopeFilter}:${loads}`}
+            emptyText={filtered ? '絞り込みに当てはまるGAPはありません。' : canEdit ? undefined : 'GAP（課題）はまだありません。'}
+            onSaved={(item) => setItems((prev) => putItem(prev, item))}
+            onRemoved={(id) => setItems((prev) => prev.filter((it) => it.id !== id))}
+            onStatusSettled={() => {
+              if (statusFilter !== ALL) void fetchItems();
+            }}
+          />
         </>
       )}
         </TabsContent>

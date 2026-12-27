@@ -126,14 +126,23 @@ describe('ページの上は、1本の帯にまとめる', () => {
   });
 
   it('1行に入りきらないときは、検索と絞り込みだけを下の行に回す。操作だけの行は作らない', () => {
-    const wide = vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(1400);
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1100);
+    let contentRight = 1400;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return { right: this.tagName === 'HEADER' ? 1100 : contentRight } as DOMRect;
+    });
     render(<PageHeader title="一覧" toolbar={<input aria-label="探す" />} actions={<button>追加</button>} />);
     expect(screen.getByRole('banner')).toHaveAttribute('data-two-rows');
-    wide.mockReturnValue(1100);
+    contentRight = 1000;
     cleanup();
     render(<PageHeader title="一覧" toolbar={<input aria-label="探す" />} actions={<button>追加</button>} />);
     expect(screen.getByRole('banner')).not.toHaveAttribute('data-two-rows');
+    vi.restoreAllMocks();
+  });
+
+  it('説明を置く場所が狭すぎるときは、1〜2文字だけ見せずに隠す', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(40);
+    render(<PageHeader title="一覧" description="一覧です。" />);
+    expect(screen.getByText('一覧です。')).toHaveAttribute('data-tight');
     vi.restoreAllMocks();
   });
 

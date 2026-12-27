@@ -2,16 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer components {
-  /* 帯の主な操作は、どのページでも同じ高さ・同じ色にそろえる */
-  .page-bar-actions button.bg-primary,
-  .page-bar-actions button.bg-blue-600,
-  .page-bar-actions button.bg-violet-600 {
-    @apply h-8 px-2.5 text-xs;
-  }
-  .page-bar-actions button.bg-primary {
-    @apply bg-blue-600 hover:bg-blue-700;
-  }
+/* 帯の主な操作は、どのページでも同じ高さ・同じ色にそろえる（色は blue-600 / blue-700） */
+.page-bar-actions button:is([class~='bg-primary'], [class~='bg-blue-600'], [class~='bg-violet-600']) {
+  height: 2rem;
+  padding-inline: 0.625rem;
+  font-size: 0.75rem;
+}
+.page-bar-actions button[class~='bg-primary'] {
+  background-color: #2563eb;
+}
+.page-bar-actions button[class~='bg-primary']:hover {
+  background-color: #1d4ed8;
 }
 
 @layer base {
