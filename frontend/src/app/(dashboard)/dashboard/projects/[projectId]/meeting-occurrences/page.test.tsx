@@ -4,7 +4,7 @@ import { ReadOnlyProvider } from '@/components/read-only-context';
 import { pick } from '@/components/ui/pick-field.fixture';
 import MeetingOccurrencesPage from './page';
 
-const { nav } = vi.hoisted(() => ({ nav: { query: '' } }));
+const { nav, held } = vi.hoisted(() => ({ nav: { query: '' }, held: { none: false } }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }), useSearchParams: () => new URLSearchParams(nav.query) }));
 vi.mock('@/components/google/GoogleShareGuide', () => ({ GoogleShareGuide: () => null }));
 vi.mock('@/lib/stakeholders', () => ({
@@ -13,7 +13,7 @@ vi.mock('@/lib/stakeholders', () => ({
 }));
 vi.mock('@/lib/meeting-occurrences', () => ({
   updateMeetingOccurrence: vi.fn(async () => ({})),
-  listMeetingOccurrences: async () => [
+  listMeetingOccurrences: async () => held.none ? [] : [
     { id: 'm1', title: '第3回 定例会', heldAt: '2026-04-10T01:00:00.000Z', decisions: '・締め時間は16時', nextActions: '・見本を送る', minutes: '担当が足りない', hasTranscript: true },
   ],
 }));
@@ -50,6 +50,13 @@ const openMeeting = async (canEdit: boolean) => {
 afterEach(() => {
   cleanup();
   nav.query = '';
+  held.none = false;
+});
+
+it('会議がまだ無いときは、CRM とつなぐところへ行ける', async () => {
+  held.none = true;
+  render(<MeetingOccurrencesPage />);
+  expect((await screen.findByRole('link', { name: 'CRMのお客様・案件を入れる' })).getAttribute('href')).toBe('/dashboard/projects/p1/integrations#crm');
 });
 
 describe('実会議から決定の記録・タスクを作る', () => {

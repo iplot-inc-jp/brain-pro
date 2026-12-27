@@ -563,12 +563,15 @@ import { TaskWebhookService } from './infrastructure/services/task-webhook.servi
 import { TrackerImportService } from './infrastructure/services/trackers/tracker-import.service';
 import { IproActivityIngestService } from './infrastructure/services/ipro-activity-ingest.service';
 import { IproChatHistoryService } from './infrastructure/services/ipro-chat-history.service';
+import { CrmApiService } from './infrastructure/crm-inbox/crm-api.service';
 import { CrmConnectionService } from './infrastructure/crm-inbox/crm-connection.service';
 import { CrmInboxService } from './infrastructure/crm-inbox/crm-inbox.service';
 import { CrmIngestService } from './infrastructure/crm-inbox/crm-ingest.service';
 import { CrmPlacementService } from './infrastructure/crm-inbox/crm-placement.service';
+import { CrmProjectService } from './infrastructure/crm-inbox/crm-project.service';
 import { CrmConnectionController } from './presentation/controllers/crm-connection.controller';
 import { CrmInboxController } from './presentation/controllers/crm-inbox.controller';
+import { CrmProjectController } from './presentation/controllers/crm-project.controller';
 import { CrmWebhookController } from './presentation/controllers/crm-webhook.controller';
 import { WebhookController } from './presentation/controllers/webhook.controller';
 import { TrackerConnectionController } from './presentation/controllers/tracker-connection.controller';
@@ -790,6 +793,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     CrmWebhookController,
     CrmConnectionController,
     CrmInboxController,
+    CrmProjectController,
     // 外部トラッカー Webhook 秘密の管理（admin）
     TrackerWebhookController,
     LlmUsageController,
@@ -1318,6 +1322,8 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     CrmPlacementService,
     CrmIngestService,
     CrmInboxService,
+    CrmApiService,
+    CrmProjectService,
     // ナレッジグラフ バッチ取り込み（Blob 保管 / 型別抽出 / 1ファイルパイプライン）
     BlobStorageService,
     FileExtractionService,

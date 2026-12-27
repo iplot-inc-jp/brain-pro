@@ -233,6 +233,7 @@ export const NOT_RECORDED: [RegExp, string][] = [
   [/^(webhooks|trackers)\//, '外からの受信'],
   [/operation-history/, '戻す・やり直すそのもの'],
   [/(webhook|connection|api-key|service-account|github|drive|introspect|ipro-|share-link)/, '鍵・外部との接続・共有のURL。戻すと、止めたはずの接続が生き返る'],
+  [/^projects\/:projectId\/crm\//, 'CRM から届くものの入り先。外す・入れるは画面のボタンで逆にたどれ、ほかのプロジェクトの中身も一緒に動く'],
   [/\/members(\/|$)/, '見てよい人の設定。戻すと、外したはずの人が見えるようになる'],
   [/(^|\/)(prompts|rag)(\/|$)/, 'AIのモデルとプロンプトは、版の一覧から戻す'],
   [/(ingestion|external-materials|extract$|pages\/:id\/retry$|\/ai-jobs$|\/jobs\/)/, '時間のかかる取り込み。終わる前に返るので、前後を比べられない'],

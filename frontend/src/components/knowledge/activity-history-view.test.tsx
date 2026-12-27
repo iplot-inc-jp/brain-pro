@@ -70,6 +70,12 @@ describe('ActivityHistoryView', () => {
     expect(mocks.context).toHaveBeenCalledWith('project-1', 'message-1')
   })
 
+  it('チャットがまだ無いときは、CRM とつなぐところへ行ける', async () => {
+    mocks.search.mockResolvedValueOnce({ items: [], nextCursor: null })
+    render(<ActivityHistoryView projectId="project-1" kind="chat" />)
+    expect(await screen.findByRole('link', { name: 'CRMのお客様・案件を入れる' })).toHaveAttribute('href', '/dashboard/projects/project-1/integrations#crm')
+  })
+
   it('CRM受信箱から割り当てた発言には「CRMから」を付ける', async () => {
     mocks.search.mockResolvedValueOnce({ items: [item(), item({ id: 'document-2', messageId: 'message-2', content: '納期の相談', origin: 'crm' })], nextCursor: null })
     render(<ActivityHistoryView projectId="project-1" kind="chat" />)

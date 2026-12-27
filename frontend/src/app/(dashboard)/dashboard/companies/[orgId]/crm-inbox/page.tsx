@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { Loader2, Pause, Play, Search, Trash2, X } from 'lucide-react'
 import { CompanyHeader } from '@/components/company/company-header'
+import { ApiKeyLine } from '@/components/crm-inbox/api-key'
 import { KeysDialog, SetupPanel, StatusLine } from '@/components/crm-inbox/connection'
 import { PreviewDialog } from '@/components/crm-inbox/preview-dialog'
 import { ProjectColumn } from '@/components/crm-inbox/project-column'
@@ -248,6 +249,7 @@ export default function CrmInboxPageView() {
                 '細かく決めたものが勝ちます。部屋や会議を個別に選んだもの → 案件のプロジェクト → お客様の既定、の順です。',
                 '入れたチャットは「チャット履歴」、議事録は「実会議」に出ます。名前を押すと中身を確かめられます。',
                 '要らないものは「取り込まない」にします。あとで戻せます。',
+                '「CRM を読む鍵」を1つ入れると、プロジェクトのメンバーも、プロジェクトの「外部連携」で自分の案件を入れられます。',
               ]}
             />
             {connected && (
@@ -277,6 +279,7 @@ export default function CrmInboxPageView() {
             onShowKeys={() => void showCurrentKeys()}
             onRotate={() => setConfirming('rotate')}
           />
+          <ApiKeyLine orgId={orgId} status={status} onChanged={() => void loadStatus().catch(() => {})} />
 
           <div className="flex flex-wrap items-center gap-2">
             <div role="radiogroup" aria-label="絞り込み" className="flex rounded-md border border-gray-300 bg-white p-0.5">

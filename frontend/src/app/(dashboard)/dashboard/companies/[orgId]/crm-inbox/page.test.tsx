@@ -5,7 +5,7 @@ import type { CrmDeal, CrmDestination, CrmInboxRow, CrmInboxTree, CrmTreeCustome
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn(), create: vi.fn(), keys: vi.fn(), rotate: vi.fn(), setActive: vi.fn(), remove: vi.fn(),
-  tree: vi.fn(), list: vi.fn(), preview: vi.fn(), assign: vi.fn(), ignore: vi.fn(), setDefault: vi.fn(), setDeal: vi.fn(), resume: vi.fn(), projects: vi.fn(),
+  tree: vi.fn(), list: vi.fn(), preview: vi.fn(), assign: vi.fn(), ignore: vi.fn(), setDefault: vi.fn(), setDeal: vi.fn(), resume: vi.fn(), projects: vi.fn(), saveApi: vi.fn(), clearApi: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useParams: () => ({ orgId: 'o1' }) }))
 vi.mock('@/contexts/ProjectContext', () => ({ useProject: () => ({ organizations: [{ id: 'o1', name: 'A社', slug: 'a' }] }) }))
@@ -18,7 +18,7 @@ vi.mock('@/lib/crm-inbox', async (original) => {
 import { ApiError } from '@/lib/api'
 import CrmInboxPageView from './page'
 
-const connected = { connected: true, active: true, lastReceivedAt: '2026-12-27T00:00:00.000Z', lastError: null, createdAt: '2026-12-01T00:00:00.000Z' }
+const connected = { connected: true, active: true, lastReceivedAt: '2026-12-27T00:00:00.000Z', lastError: null, createdAt: '2026-12-01T00:00:00.000Z', api: null }
 const settled = { projectId: null, changed: 1, unfinished: 0, failed: 0, kept: [] }
 const [A, B] = [{ id: 'p1', name: '発注の見直し' }, { id: 'p2', name: '在庫の見直し' }]
 const at = '2026-12-26T00:00:00.000Z'
@@ -115,6 +115,40 @@ describe('CRM受信箱: 受け口', () => {
     fireEvent.click(dialog.getByRole('button', { name: '新しく作る' }))
     expect(await screen.findByText('atarashii')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('CRM を読む鍵を入れると、メンバーが自分で入れられるようになる。入れた鍵は画面に残さない', async () => {
+    mocks.saveApi.mockImplementation(async () => { mocks.status.mockResolvedValue({ ...connected, api: { url: 'https://crm.example.test', error: null } }) })
+    render(<CrmInboxPageView />)
+    expect(await screen.findByText(/メンバーは、まだ自分で入れられません/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'CRM を読む鍵を入れる' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const save = dialog.getByRole('button', { name: '確かめて保存' })
+    expect(save).toBeDisabled()
+    fireEvent.change(dialog.getByLabelText('CRM のアドレス'), { target: { value: 'https://crm.example.test' } })
+    const key = dialog.getByLabelText('API キー')
+    expect(key).toHaveAttribute('type', 'password')
+    fireEvent.change(key, { target: { value: 'crmk_mihon' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(mocks.saveApi).toHaveBeenCalledWith('o1', { url: 'https://crm.example.test', key: 'crmk_mihon' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    fireEvent.click(await screen.findByRole('button', { name: 'CRM を読む鍵を入れ直す' }))
+    expect(within(await screen.findByRole('dialog')).getByLabelText('API キー')).toHaveValue('')
+  })
+
+  it('鍵が使えないときは、閉じずに理由を出す。使えなくなった鍵の理由も、開かなくても見える', async () => {
+    mocks.status.mockResolvedValue({ ...connected, api: { url: 'https://crm.example.test', error: '鍵が無効です' } })
+    mocks.saveApi.mockRejectedValue(new Error('この鍵では読めませんでした'))
+    render(<CrmInboxPageView />)
+    expect(await screen.findByText(/鍵が無効です/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'CRM を読む鍵を入れ直す' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByLabelText('CRM のアドレス')).toHaveValue('https://crm.example.test')
+    fireEvent.change(dialog.getByLabelText('API キー'), { target: { value: 'crmk_mihon' } })
+    fireEvent.click(dialog.getByRole('button', { name: '確かめて保存' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('この鍵では読めませんでした')
+    fireEvent.click(dialog.getByRole('button', { name: '鍵を消す' }))
+    await waitFor(() => expect(mocks.clearApi).toHaveBeenCalledWith('o1'))
   })
 
   it('「URL と鍵を作り直す」は、いつも見えるところにある', async () => {

@@ -1,7 +1,8 @@
-import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, HttpStatus, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsBoolean } from 'class-validator';
+import { IsBoolean, IsString, MaxLength } from 'class-validator';
 import { ForbiddenError } from '../../domain';
+import { CrmApiService } from '../../infrastructure/crm-inbox/crm-api.service';
 import {
   CrmConnectionKeys,
   CrmConnectionService,
@@ -18,6 +19,18 @@ export class UpdateCrmConnectionDto {
   active!: boolean;
 }
 
+export class SaveCrmApiDto {
+  @ApiProperty({ description: 'CRM を開いたときのアドレス（https:// から）' })
+  @IsString()
+  @MaxLength(500)
+  url!: string;
+
+  @ApiProperty({ description: 'CRM の API キー。暗号にして残し、返さない' })
+  @IsString()
+  @MaxLength(500)
+  key!: string;
+}
+
 /** CRM の受け口（会社に1つ）。鍵が返る操作と削除は、画面からログインした会社管理者だけ。 */
 @ApiTags('CRM受信箱')
 @ApiBearerAuth()
@@ -26,6 +39,7 @@ export class CrmConnectionController {
   constructor(
     private readonly connections: CrmConnectionService,
     private readonly access: ProjectAccessService,
+    private readonly api: CrmApiService,
   ) {}
 
   @Get()
@@ -93,6 +107,31 @@ export class CrmConnectionController {
     assertInteractiveLogin(user);
     await this.assertAdmin(organizationId, user);
     await this.connections.remove(organizationId);
+  }
+
+  @Put('api')
+  @ApiOperation({ summary: 'CRM を読む鍵を入れる・入れ直す（画面ログインの会社管理者。使えることを確かめてから残す）' })
+  async saveApi(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('organizationId') organizationId: string,
+    @Body() dto: SaveCrmApiDto,
+  ): Promise<CrmConnectionStatus> {
+    assertInteractiveLogin(user);
+    await this.assertAdmin(organizationId, user);
+    await this.api.save(organizationId, dto);
+    return this.connections.status(organizationId);
+  }
+
+  @Delete('api')
+  @ApiOperation({ summary: 'CRM を読む鍵を消す（画面ログインの会社管理者。入れてあるお客様・案件はそのまま）' })
+  async clearApi(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('organizationId') organizationId: string,
+  ): Promise<CrmConnectionStatus> {
+    assertInteractiveLogin(user);
+    await this.assertAdmin(organizationId, user);
+    await this.api.clear(organizationId);
+    return this.connections.status(organizationId);
   }
 
   private async assertAdmin(organizationId: string, user: CurrentUserPayload): Promise<void> {

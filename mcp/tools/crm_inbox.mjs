@@ -1,7 +1,8 @@
 /**
- * 会社の CRM受信箱。CRM から届いたチャットの部屋と会議の議事録を、案件ごとにプロジェクトへ割り当てる。
+ * CRM から届いたチャットの部屋と会議の議事録を、案件ごとにプロジェクトへ割り当てる。
  *
- * 会社の管理者だけが使える。受け口を作る・URL と鍵を作り直す・消す操作は、鍵が返る（または戻せない）ので
+ * crm_* は会社の CRM受信箱で、会社の管理者だけが使える。project_crm* はプロジェクトの側からで、
+ * メンバーも本人が CRM で見られるものだけを入れられる。受け口を作る・URL と鍵を作り直す・消す操作は、鍵が返る（または戻せない）ので
  * 道具にしない（画面で行う）。
  */
 
@@ -9,6 +10,8 @@ import { z } from 'zod';
 import { wrap } from '../lib/api.mjs';
 
 const organizationId = z.string().describe('会社（組織）のID');
+const projectId = z.string().describe('プロジェクトID');
+const linkKind = z.enum(['customer', 'deal']).describe('customer=お客様（別のプロジェクトに入れた案件を除く、その会社のすべて） / deal=案件（お客様より優先）');
 const threadIds = z.array(z.string()).min(1).max(200).describe('部屋・会議のID（crm_inbox_list の threads[].id。200件まで）');
 
 const state = z
@@ -19,11 +22,11 @@ const q = z.string().optional().describe('お客様・部屋・会議の名前�
 
 export function registerTools(server, call) {
   /** 中身が多いと1回では写し終わらない。残りが減っているあいだ、続きを呼ぶ。 */
-  async function settle(orgId, first) {
+  async function settleWith(resume, first) {
     const result = await first;
     let left = result.unfinished;
     while (left > 0) {
-      const next = await call('POST', `/organizations/${orgId}/crm-inbox/resume`);
+      const next = await resume();
       result.kept = [...result.kept, ...next.kept];
       result.unfinished = next.unfinished;
       result.failed = next.failed;
@@ -32,6 +35,48 @@ export function registerTools(server, call) {
     }
     return result;
   }
+  const settle = (orgId, first) => settleWith(() => call('POST', `/organizations/${orgId}/crm-inbox/resume`), first);
+  const settleProject = (id, first) => settleWith(() => call('POST', `/projects/${id}/crm/resume`), first);
+
+  server.tool(
+    'project_crm',
+    'このプロジェクトに入れてある CRM のお客様・案件と、入っている会議・部屋の件数を見る。' +
+      'blocked は、この人が入れたり外したりできない理由（null=できる）。byHand は会社の管理者が1つずつ選んで入れた件数。',
+    { projectId },
+    wrap(({ projectId: id }) => call('GET', `/projects/${id}/crm`)),
+  );
+
+  server.tool(
+    'project_crm_search',
+    'このプロジェクトに入れられる CRM のお客様・案件を探す。会社の管理者にはすべて、メンバーには本人が CRM で見られるものだけが返る。' +
+      'place は、here=もう入っている / elsewhere=別のプロジェクトに入っている（locked=true なら移せない）。notice は探せない理由。',
+    { projectId, q: z.string().max(100).optional().describe('会社か案件の名前の一部。省略すると、動きの新しい順') },
+    wrap(({ projectId: id, ...query }) => call('GET', `/projects/${id}/crm/candidates`, { query })),
+  );
+
+  server.tool(
+    'project_crm_link',
+    'CRM のお客様か案件を、このプロジェクトに入れる。それまでに届いたチャットと議事録も、これから届く分も入り、この1年の分も CRM から取り寄せる（past）。' +
+      'プロジェクトのメンバー全員が見られるようになる。place=elsewhere のものは元のプロジェクトから移るので、先に人に確かめる。',
+    {
+      projectId,
+      kind: linkKind,
+      externalId: z.string().describe('CRM の ID（project_crm_search の items[].externalId）'),
+      name: z.string().describe('名前（project_crm_search の items[].name をそのまま）'),
+    },
+    wrap(async ({ projectId: id, ...body }) => {
+      const result = await settleProject(id, call('POST', `/projects/${id}/crm/links`, { body }));
+      const past = await call('POST', `/projects/${id}/crm/links/${body.kind}/${result.id}/past`).catch((error) => ({ error: error.message }));
+      return { ...result, past };
+    }),
+  );
+
+  server.tool(
+    'project_crm_unlink',
+    'CRM のお客様か案件を、このプロジェクトから外す。入っていたチャットと議事録も外れる（CRM のほうは変わらない）。',
+    { projectId, kind: linkKind, id: z.string().describe('project_crm の links[].id（CRM の ID=externalId ではない）') },
+    wrap(({ projectId: id, kind, id: linkId }) => settleProject(id, call('DELETE', `/projects/${id}/crm/links/${kind}/${linkId}`))),
+  );
 
   server.tool(
     'crm_inbox_tree',

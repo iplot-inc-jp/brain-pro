@@ -1,5 +1,6 @@
 import { createHash, createHmac } from 'node:crypto';
 import { ForbiddenError } from '../../domain';
+import { CrmApiService } from '../../infrastructure/crm-inbox/crm-api.service';
 import { CrmConnectionService } from '../../infrastructure/crm-inbox/crm-connection.service';
 import { CrmInboxService } from '../../infrastructure/crm-inbox/crm-inbox.service';
 import { CrmIngestService } from '../../infrastructure/crm-inbox/crm-ingest.service';
@@ -34,10 +35,11 @@ function setup() {
     { id: 'm5', organizationId: 'org-2', userId: 'outsider', role: 'OWNER' },
   );
   const access = new ProjectAccessService(db as any);
-  const connections = new CrmConnectionService(db as any, new CryptoService());
+  const crypto = new CryptoService();
+  const connections = new CrmConnectionService(db as any, crypto);
   const placement = new CrmPlacementService(db as any);
   const ingest = new CrmIngestService(db as any, placement);
-  const connection = new CrmConnectionController(connections, access);
+  const connection = new CrmConnectionController(connections, access, new CrmApiService(db as any, crypto));
   const inbox = new CrmInboxController(new CrmInboxService(db as any, placement), access);
   const webhook = new CrmWebhookController(connections, ingest);
   return { db, connections, connection, inbox, webhook, ingest };
@@ -89,6 +91,8 @@ describe('CRM受信箱を扱える人', () => {
       await expect(connection.rotate(user, ORG)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(connection.keys(user, ORG)).rejects.toBeInstanceOf(ForbiddenError);
       await expect(connection.remove(user, ORG)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(connection.saveApi(user, ORG, { url: 'https://crm.example.test', key: 'crmk_0123456789' })).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(connection.clearApi(user, ORG)).rejects.toBeInstanceOf(ForbiddenError);
     }
   });
 });
@@ -100,7 +104,7 @@ describe('受け口を作る・作り直す・止める', () => {
 
   it('状態には URL と署名の鍵を載せず、保存するのは暗号にしたものだけ', async () => {
     const { db, connection } = setup();
-    expect(await connection.get(owner, ORG)).toEqual({ connected: false, active: false, lastReceivedAt: null, lastError: null, createdAt: null });
+    expect(await connection.get(owner, ORG)).toEqual({ connected: false, active: false, lastReceivedAt: null, lastError: null, createdAt: null, api: null });
     const issued = await connection.create(owner, ORG);
     const [, urlToken] = issued.receiverUrl.match(/^https:\/\/brain\.example\.test\/api\/webhooks\/crm\/([\w-]{43})$/)!;
     const [row] = db.rows('crmConnection');
@@ -129,6 +133,15 @@ describe('受け口を作る・作り直す・止める', () => {
     await expect(connection.keys(owner, ORG)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/作り直/) });
     await connections.findByToken(issued.receiverUrl.split('/').pop()!);
     expect(await connection.keys(owner, ORG)).toEqual({ receiverUrl: issued.receiverUrl, secret: issued.secret });
+  });
+
+  it('CRM を読む設定は、アドレスとうまくいっていない理由だけを返し、鍵は返さない。消すと空に戻る', async () => {
+    const { db, connection } = setup();
+    await connection.create(owner, ORG);
+    Object.assign(db.rows('crmConnection')[0], { apiUrl: 'https://crm.example.test', apiKeyEnc: '暗号文', apiError: '読めませんでした' });
+    expect((await connection.get(owner, ORG)).api).toEqual({ url: 'https://crm.example.test', error: '読めませんでした' });
+    expect((await connection.clearApi(owner, ORG)).api).toBeNull();
+    expect(db.rows('crmConnection')[0].apiKeyEnc).toBeNull();
   });
 
   it('作り直すと前の URL は使えなくなり、受信箱の中身は残る。削除すると受信箱ごと消える', async () => {

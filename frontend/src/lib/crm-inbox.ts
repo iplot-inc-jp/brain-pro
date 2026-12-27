@@ -9,6 +9,8 @@ export interface CrmConnectionStatus {
   /** 最後に受け取れなかった理由。次に届いたら消える */
   lastError: string | null
   createdAt: string | null
+  /** CRM を読む鍵。入れていなければ null。鍵そのものは返らない */
+  api: { url: string; error: string | null } | null
 }
 
 /** CRM に貼る2つ */
@@ -182,6 +184,9 @@ export const crmInboxApi = {
   rotate: (orgId: string) => send<IssuedCrmConnection>('POST', `${connection(orgId)}/rotate`),
   setActive: (orgId: string, active: boolean) => send<CrmConnectionStatus>('PATCH', connection(orgId), { active }),
   remove: (orgId: string) => send<void>('DELETE', connection(orgId)),
+  /** 使えることを確かめてから残る。 */
+  saveApi: (orgId: string, body: { url: string; key: string }) => send<CrmConnectionStatus>('PUT', `${connection(orgId)}/api`, body),
+  clearApi: (orgId: string) => send<CrmConnectionStatus>('DELETE', `${connection(orgId)}/api`),
 
   projects: (orgId: string) => api<NamedProject[]>(`/organizations/${orgId}/projects`),
   tree: (orgId: string, query: { state: CrmInboxState; q: string }) => api<CrmInboxTree>(`${inbox(orgId)}/tree?${paramsOf(query)}`),

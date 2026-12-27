@@ -38,6 +38,31 @@ test('一覧・中身・割り当て・既定・取り込まない・受け口�
   }
 });
 
+test('プロジェクトの側から、お客様・案件を見る・探す・入れる・外す・過去の分を頼む', async () => {
+  const project = '/projects/p1/crm';
+  assert.deepEqual(await only(crm, 'project_crm', { projectId: 'p1' }), ['GET', project]);
+  assert.deepEqual(await only(crm, 'project_crm_search', { projectId: 'p1', q: '架空' }), ['GET', `${project}/candidates`, { query: { q: '架空' } }]);
+  const link = { kind: 'deal', externalId: '345', name: '新SFA' };
+  const { calls, text } = await run(crm, 'project_crm_link', { projectId: 'p1', ...link }, async (method, path) =>
+    path.endsWith('/past') ? { projectId: 'p1', queued: 7 } : { projectId: 'p1', id: 'd1', changed: 2, unfinished: path.endsWith('/resume') ? 0 : 1, kept: [] });
+  assert.deepEqual(calls, [
+    ['POST', `${project}/links`, { body: link }],
+    ['POST', `${project}/resume`],
+    ['POST', `${project}/links/deal/d1/past`],
+  ]);
+  assert.equal(JSON.parse(text).past.queued, 7);
+  assert.deepEqual(await only(crm, 'project_crm_unlink', { projectId: 'p1', kind: 'customer', id: 'c1' }), ['DELETE', `${project}/links/customer/c1`]);
+});
+
+test('過去の分を頼めなくても、入れたことは返す', async () => {
+  const { text } = await run(crm, 'project_crm_link', { projectId: 'p1', kind: 'deal', externalId: '345', name: '新SFA' }, async (method, path) => {
+    if (path.endsWith('/past')) throw new Error('送る顧客に入っていません');
+    return { projectId: 'p1', id: 'd1', changed: 2, unfinished: 0, kept: [] };
+  });
+  assert.deepEqual(JSON.parse(text).past, { error: '送る顧客に入っていません' });
+  assert.equal(JSON.parse(text).changed, 2);
+});
+
 test('写し終わるまで続きを呼び、元に残した会議はまとめて返す', async () => {
   const answers = [
     settled({ changed: 3, unfinished: 2, kept: [{ threadId: 'a' }] }),

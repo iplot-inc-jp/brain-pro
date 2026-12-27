@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import {
   AlertCircle,
   CheckCircle2,
@@ -39,7 +40,7 @@ export const ACTIVITY_HISTORY_COPY = {
     title: 'チャット履歴',
     description: '外から届いた会話を、ルームや発言者をまたいで確認できます。',
     emptyTitle: '受信したチャットはまだありません',
-    emptyBody: 'チャットが届くか、会社の「CRM受信箱」でこのプロジェクトに割り当てると、ここに新しい順で表示されます。',
+    emptyBody: 'チャットが届くか、CRM のお客様・案件をこのプロジェクトに入れると、ここに新しい順で表示されます。',
     filterLabel: 'プラットフォーム',
   },
   resource: {
@@ -115,7 +116,7 @@ function TimelineSkeleton() {
   )
 }
 
-function EmptyHistory({ kind }: { kind: ActivityHistoryKind }) {
+function EmptyHistory({ kind, projectId }: { kind: ActivityHistoryKind; projectId: string }) {
   const copy = ACTIVITY_HISTORY_COPY[kind]
   return (
     <div className="flex min-h-72 flex-col items-center justify-center px-6 py-16 text-center">
@@ -124,6 +125,11 @@ function EmptyHistory({ kind }: { kind: ActivityHistoryKind }) {
       </div>
       <h2 className="text-base font-semibold text-slate-900">{copy.emptyTitle}</h2>
       <p className="mt-2 max-w-md text-sm leading-6 text-slate-600">{copy.emptyBody}</p>
+      {kind === 'chat' && (
+        <p className="mt-3 text-sm">
+          <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMのお客様・案件を入れる</Link>
+        </p>
+      )}
     </div>
   )
 }
@@ -479,7 +485,7 @@ export function ActivityHistoryView({
             {loading && items.length === 0 ? (
               <TimelineSkeleton />
             ) : items.length === 0 ? (
-              <EmptyHistory kind={kind} />
+              <EmptyHistory kind={kind} projectId={projectId} />
             ) : (
               <div className="divide-y divide-slate-200">
                 {items.map((item) => {

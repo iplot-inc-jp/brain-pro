@@ -746,6 +746,10 @@ model CrmConnection {
   tokenHash      String    @unique @map("token_hash")
   tokenEnc       String?   @map("token_enc") @db.Text // AES-256-GCM の暗号文。null = 残すようにする前に作った受け口
   secretEnc      String    @map("secret_enc") @db.Text // 署名の鍵。AES-256-GCM の暗号文
+  // こちらから CRM を読むためのもの（会社の管理者が入れる）。null = まだ入れていない
+  apiUrl         String?   @map("api_url")
+  apiKeyEnc      String?   @map("api_key_enc") @db.Text // CRM の API キー。AES-256-GCM の暗号文
+  apiError       String?   @map("api_error") @db.Text // 最後に読めなかった理由。次に読めたら消える
   active         Boolean   @default(true)
   lastReceivedAt DateTime? @map("last_received_at")
   lastError      String?   @map("last_error") @db.Text

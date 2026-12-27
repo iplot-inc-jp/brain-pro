@@ -98,6 +98,8 @@ export const EXCLUDED_ROUTES = [
       'POST /organizations/:organizationId/crm-connection',
       'GET /organizations/:organizationId/crm-connection/keys',
       'POST /organizations/:organizationId/crm-connection/rotate',
+      'PUT /organizations/:organizationId/crm-connection/api',
+      'DELETE /organizations/:organizationId/crm-connection/api',
       'POST /tracker-connections/:id/webhook/enable',
       'POST /tracker-connections/:id/webhook/regenerate',
       'GET /tracker-connections/:id/webhook/url',

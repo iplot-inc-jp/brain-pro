@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 242 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 246 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -600,11 +600,16 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 
 ### CRM受信箱（tools/crm_inbox.mjs）
 
-CRM から届いたチャットと議事録を、案件ごとにプロジェクトへ割り当てる。会社の管理者のキーかトークンが必要。
-受け口を作る・URL と署名の鍵を作り直す・受け口を消すのは、鍵を AI に渡さないため画面で行う。
+CRM から届いたチャットと議事録を、案件ごとにプロジェクトへ割り当てる。`crm_*` は会社の管理者のキーかトークンが必要。
+`project_crm*` はプロジェクトの側からで、メンバーも、本人が CRM で見られるお客様・案件だけを入れられる。
+受け口を作る・URL と署名の鍵を作り直す・CRM を読む鍵を入れる・受け口を消すのは、鍵を AI に渡さないため画面で行う。
 
 | ツール | エンドポイント |
 |---|---|
+| `project_crm` | GET /projects/:projectId/crm（入れてあるお客様・案件と件数、できない理由） |
+| `project_crm_search` | GET /projects/:projectId/crm/candidates（`q`） |
+| `project_crm_link` | POST /projects/:projectId/crm/links（写し終わるまで `/resume` を続けて呼び、最後に `/links/:kind/:id/past` でこの1年の分も頼む） |
+| `project_crm_unlink` | DELETE /projects/:projectId/crm/links/:kind/:id |
 | `crm_inbox_tree` | GET /organizations/:organizationId/crm-inbox/tree（お客様 → 案件ごとの件数と、プロジェクトごとに入ってくるもの。`state`、`q`） |
 | `crm_inbox_list` | GET /organizations/:organizationId/crm-inbox（`state`: unassigned / all / ignored、`q`、`companyId`・`dealId`、`limit`・`offset`） |
 | `crm_inbox_preview` | GET /organizations/:organizationId/crm-inbox/threads/:threadId |

@@ -287,9 +287,15 @@ export class CrmInboxService {
     return this.settle(organizationId, ids, null);
   }
 
-  /** 途中で止まったものを続ける。 */
-  async resume(organizationId: string): Promise<CrmAssignResult> {
-    return this.settle(organizationId, (await this.unfinishedIds({ connection: { organizationId } })).slice(0, RESUME_AT_ONCE), null);
+  /** 途中で止まったものを続ける。projectId を渡すと、そのプロジェクトに関わるものだけ。 */
+  async resume(organizationId: string, projectId?: string): Promise<CrmAssignResult> {
+    const ids = await this.unfinishedIds({ connection: { organizationId } }, projectId);
+    return this.settle(organizationId, ids.slice(0, RESUME_AT_ONCE), null);
+  }
+
+  /** そのプロジェクトに関わるもののうち、まだ写し終えていない件数。 */
+  async countUnfinished(organizationId: string, projectId: string): Promise<number> {
+    return (await this.unfinishedIds({ connection: { organizationId } }, projectId)).length;
   }
 
   /** 案件やお客様の既定が変わったあと、それで届け先が変わるものを移す。 */
@@ -310,9 +316,11 @@ export class CrmInboxService {
   }
 
   /** 届け先と、実際に写してある先が違うもの。しばらく手を付けていないものから。 */
-  private async unfinishedIds(where: Prisma.CrmInboxThreadWhereInput): Promise<string[]> {
+  private async unfinishedIds(where: Prisma.CrmInboxThreadWhereInput, projectId?: string): Promise<string[]> {
     const threads = await this.prisma.crmInboxThread.findMany({ where, include: WITH_SOURCES, orderBy: { updatedAt: 'asc' } });
-    return threads.filter(isUnfinished).map((row) => row.id);
+    return threads
+      .filter((row) => isUnfinished(row) && (!projectId || [row.placedProjectId, targetProjectId(row)].includes(projectId)))
+      .map((row) => row.id);
   }
 
   /** 受信箱にあるものすべて。未割り当てのものを先に、新しい順（お客様ごとにまとめる）。 */

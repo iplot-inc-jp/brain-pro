@@ -210,7 +210,7 @@ AI を呼ぶ操作（同期・ジョブとも）には Anthropic APIキーの設
 | マスタ（masters） | `sub_project_create`（領域） / `information_type_create` / `system_create` / `constraint_create` / `role_create` / `data_source_location_create` / `glossary_term_create` |
 | 会議・資料（meeting_documents） | `meeting_create` / `meeting_occurrence_create`（議事録） / `meeting_document_create` / `meeting_document_fetch` / `google_share_accounts_get` |
 | 確認事項・決定の記録（inquiries） | `inquiry_list` / `decision_list` / `decision_create_from_inquiry` / `decision_create_bulk` |
-| CRM受信箱（crm_inbox） | `crm_inbox_tree` / `crm_inbox_list` / `crm_inbox_preview` / `crm_inbox_assign` / `crm_deal_project_set` / `crm_company_default_set` / `crm_inbox_ignore` / `crm_connection`（会社の管理者だけ。10章） |
+| CRM受信箱（crm_inbox） | `crm_inbox_tree` / `crm_inbox_list` / `crm_inbox_preview` / `crm_inbox_assign` / `crm_deal_project_set` / `crm_company_default_set` / `crm_inbox_ignore` / `crm_connection`（会社の管理者だけ） / `project_crm` / `project_crm_search` / `project_crm_link` / `project_crm_unlink`（プロジェクトのメンバーも。10章） |
 | 日次ダイジェスト（daily_digest） | `daily_digest_list` / `daily_digest_create` |
 | DFD・データオブジェクト（data_objects_dfd） | `dfd_level1_sync` / `dfd_level2_sync` / `data_object_list` / `data_object_relation_create` / `data_object_import_from_dfd` / `data_object_import_mermaid` / `data_object_apply_scope_links` |
 | データカタログ（catalog） | `table_list` / `table_create` / `table_import` / `column_create` / `crud_mapping_create` / `role_permission_set` |
@@ -377,7 +377,7 @@ claude mcp add brain-pro \
 
 ### 受け取り
 
-`POST /api/webhooks/crm/:token`。URL と署名の鍵は、画面で受け口を作ったときに一度だけ表示する。
+`POST /api/webhooks/crm/:token`。URL と署名の鍵は、画面の「URL と鍵を表示」でいつでも見られる。
 CRM の「設定・管理」→「外部連携」（`/settings/webhooks`）に貼る。
 
 - ヘッダ: `x-ipro-event-id`・`x-ipro-event-type`・`x-ipro-timestamp`（UNIX 秒。前後5分まで）・
@@ -395,6 +395,30 @@ CRM の「設定・管理」→「外部連携」（`/settings/webhooks`）に�
 | `meeting.minutes.upserted` | *meetingId, title, startedAt, endedAt, attendees[], minutes, decisions, nextActions, url, seriesName | 同じ会議は上書き |
 
 応答: 200 `{ok:true, duplicate}` / 401 URL・鍵・時刻が違うか停止中 / 400 形が違う / 413 大きすぎる / 503 一時的に保存できない（送り直してよい）。
+
+### プロジェクトの側から入れる
+
+プロジェクトの「外部連携」の CRM の欄、または `project_crm*` で、お客様・案件をそのプロジェクトに入れる。
+
+| メソッド | パス | 中身 |
+|---|---|---|
+| GET | `/api/projects/:projectId/crm` | 入れてあるもの・件数・できない理由（`blocked`） |
+| GET | `/api/projects/:projectId/crm/candidates?q=` | 入れられるお客様・案件 |
+| POST | `/api/projects/:projectId/crm/links` | `{ kind:"customer"\|"deal", externalId, name }` |
+| DELETE | `/api/projects/:projectId/crm/links/:kind/:id` | 外す |
+| POST | `/api/projects/:projectId/crm/links/:kind/:id/past` | この1年の分を CRM から取り寄せる |
+| POST | `/api/projects/:projectId/crm/resume` | 続きを写す |
+
+できる人は次のとおり。サーバーで毎回確かめる。
+
+- 会社の管理者は、すべて。
+- メンバーは、**そのプロジェクトにメンバーとして登録されていて**（編集できる人）、**本人が CRM で見られるお客様・案件**だけ。
+  本人かどうかは、Google でログインしているアカウントのメールアドレスで見分ける。CRM にいない人には何も出ない。
+- ほかのプロジェクトに入っているものを移せるのは、その元のプロジェクトのメンバーでもある人と、会社の管理者だけ。
+
+候補を CRM から読むには、会社の管理者が「CRM受信箱」で「CRM を読む鍵」を1つ入れておく（CRM の管理者の API キー。暗号で保存し、返さない）。
+メンバーごとの鍵は要らない。Brain Pro はログインしている人のメールアドレスを `x-view-as` ヘッダで CRM の `GET /api/data/picker` に渡し、
+CRM がその人の範囲だけを `{ rows, as: { email, name, found } }` で返す。`as` が返らないときは、範囲が分からないので何も出さない。
 
 ### 割り当ての決まり
 

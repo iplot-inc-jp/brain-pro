@@ -22,7 +22,7 @@ import {
   AlertCircle,
   GitCommit,
 } from 'lucide-react';
-import { CrmInboxLink } from '@/components/crm-inbox/inbox-link';
+import { CrmProjectLinks } from '@/components/crm-inbox/project-links';
 import { GoogleConnection } from '@/components/google/GoogleConnection';
 import { PageHeader } from '@/components/ui/page-header';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
@@ -564,7 +564,7 @@ export default function IntegrationsPage() {
       />
 
       <GoogleConnection projectId={projectId} />
-      <CrmInboxLink projectId={projectId} />
+      <CrmProjectLinks projectId={projectId} />
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>

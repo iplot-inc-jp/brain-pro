@@ -714,6 +714,13 @@ export default function MeetingDocumentsPage() {
               {canEdit && hasMeetings && documents.length === 0 && (
                 <p>「資料を追加」か、左の会議にファイルを落とすと入ります。</p>
               )}
+              {canEdit && !hasMeetings && (
+                <p>
+                  会議は「実会議」で足すか、
+                  <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMのお客様・案件を入れる</Link>
+                  と議事録と一緒に届きます。
+                </p>
+              )}
             </div>
           ) : (
             <>

@@ -7,6 +7,7 @@
  * - ipro-agent が録画の文字起こしから自動投入するのと同じ API を、この画面の手動追加でも使う。
  */
 
+import Link from 'next/link';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -413,7 +414,13 @@ export default function MeetingOccurrencesPage() {
                         <td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-400">
                           {hasFilter
                             ? '検索条件に一致する実会議がありません。条件を変えてください。'
-                            : 'まだ実会議がありません。「実会議を追加」から始めましょう。'}
+                            : (
+                              <>
+                                まだ実会議がありません。「実会議を追加」から始めるか、
+                                <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMのお客様・案件を入れる</Link>
+                                と議事録が届きます。
+                              </>
+                            )}
                         </td>
                       </tr>
                     )}

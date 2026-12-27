@@ -10,6 +10,8 @@ export interface CrmConnectionStatus {
   lastReceivedAt: Date | null;
   lastError: string | null;
   createdAt: Date | null;
+  /** こちらから CRM を読む設定。null = まだ入れていない（鍵は返さない）。 */
+  api: { url: string; error: string | null } | null;
 }
 
 /** CRM に貼る2つ。 */
@@ -21,7 +23,7 @@ export interface CrmConnectionKeys {
 export interface IssuedCrmConnection extends CrmConnectionStatus, CrmConnectionKeys {}
 
 const NOT_CONNECTED: CrmConnectionStatus = {
-  connected: false, active: false, lastReceivedAt: null, lastError: null, createdAt: null,
+  connected: false, active: false, lastReceivedAt: null, lastError: null, createdAt: null, api: null,
 };
 /** 続けて届くたびに同じ行を書き換えない。 */
 const TOUCH_EVERY_MS = 5_000;
@@ -143,6 +145,7 @@ export class CrmConnectionService {
 }
 
 function toStatus(row: CrmConnection): CrmConnectionStatus {
-  const { active, lastReceivedAt, lastError, createdAt } = row;
-  return { connected: true, active, lastReceivedAt, lastError, createdAt };
+  const { active, lastReceivedAt, lastError, createdAt, apiUrl, apiKeyEnc, apiError } = row;
+  const api = apiUrl && apiKeyEnc ? { url: apiUrl, error: apiError } : null;
+  return { connected: true, active, lastReceivedAt, lastError, createdAt, api };
 }
