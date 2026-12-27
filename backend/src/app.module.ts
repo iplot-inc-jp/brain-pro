@@ -584,6 +584,7 @@ import { KnowledgeIngestionService } from './infrastructure/knowledge/knowledge-
 import { KnowledgePageRepository } from './infrastructure/knowledge/knowledge-page.repository';
 import { KnowledgeFolderService } from './infrastructure/knowledge-library/knowledge-folder.service';
 import { KnowledgeLibraryService } from './infrastructure/knowledge-library/knowledge-library.service';
+import { KnowledgeGraphService } from './infrastructure/knowledge/knowledge-graph.service';
 import { KnowledgeDocumentExtractService } from './infrastructure/knowledge/knowledge-document-extract.service';
 import {
   IngestionBatchProjectController,
@@ -1317,6 +1318,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     KnowledgePageRepository,
     KnowledgeFolderService,
     KnowledgeLibraryService,
+    KnowledgeGraphService,
     KnowledgeDocumentExtractService,
     RagSourceService,
     RagIndexService,

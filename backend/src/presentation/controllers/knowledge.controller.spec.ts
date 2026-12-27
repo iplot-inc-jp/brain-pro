@@ -74,6 +74,7 @@ describe('KnowledgeDocumentController page extraction endpoints', () => {
       assertPrincipalAccess: jest.fn(async () => undefined),
     };
     const jobs = { retry: jest.fn(async () => page?.job) };
+    const graph = { write: jest.fn(async () => ({ nodes: 2, mentions: 2, relations: 1 })) };
     const controller = new KnowledgeDocumentController(
       {} as never,
       {} as never,
@@ -82,14 +83,25 @@ describe('KnowledgeDocumentController page extraction endpoints', () => {
       projectAccess as never,
       {} as never,
       {} as never,
+      graph as never,
     );
     const pageController = new KnowledgeDocumentPageController(
       prisma as never,
       projectAccess as never,
       jobs as never,
     );
-    return { controller, pageController, prisma, projectAccess, jobs };
+    return { controller, pageController, prisma, projectAccess, jobs, graph };
   }
+
+  it('AI が読んだ内容を渡して、文書をグラフにつなげる。編集できる人だけ', async () => {
+    const { controller, projectAccess, graph } = fixture();
+    const entities = [{ label: '基幹システム' }];
+    expect(await controller.writeGraph(user, 'doc-1', { tags: ['見積'], entities })).toEqual({ nodes: 2, mentions: 2, relations: 1 });
+    expect(projectAccess.assertPrincipalAccess).toHaveBeenCalledWith(user, 'project-1', 'edit');
+    expect(graph.write).toHaveBeenCalledWith('project-1', 'doc-1', {
+      summary: '', tags: ['見積'], entities: [{ label: '基幹システム', kind: 'OTHER' }], relations: [],
+    });
+  });
 
   it('returns project-scoped pages in page order without raw extraction JSON', async () => {
     const { controller, prisma, projectAccess } = fixture();

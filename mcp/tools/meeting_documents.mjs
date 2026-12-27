@@ -55,11 +55,12 @@ export function registerTools(server, call) {
   // ---- 実会議（議事録） ----
   server.tool(
     'meeting_occurrence_list',
-    '開催した会議（議事録）を新しい順に取得する。会議・キーワード・開催日で絞り込める。',
+    '開催した会議（議事録）を新しい順に取得する。会議・キーワード・開催日で絞り込める。' +
+      '話したことの全文（文字起こし）は含まない。hasTranscript が true の会議は、record_get（type=meeting_occurrence）で transcript に全文が入る。',
     {
       projectId: z.string().describe('プロジェクトID'),
       meetingId: z.string().optional().describe('会議IDで絞り込む'),
-      q: z.string().optional().describe('キーワード（題名・議事録・決定事項・次の行動・出席者・アジェンダを探す）'),
+      q: z.string().optional().describe('キーワード（題名・議事録・全文・決定事項・次の行動・出席者・アジェンダを探す）'),
       from: z.string().optional().describe('開催日の開始（YYYY-MM-DD。日本時間）'),
       to: z.string().optional().describe('開催日の終了（YYYY-MM-DD。日本時間、この日を含む）'),
     },
@@ -69,7 +70,8 @@ export function registerTools(server, call) {
   server.tool(
     'meeting_occurrence_create',
     '開催した会議の議事録を1件登録する。定例の回なら meetingId を付ける。単発の会議なら省略する。' +
-      '1件の取得・更新・削除は record_get / record_update / record_delete（type=meeting_occurrence）。',
+      '1件の取得・更新・削除は record_get / record_update / record_delete（type=meeting_occurrence）。' +
+      'あとから全文を入れるときは、record_update の patch に { transcript } を渡す。',
     {
       projectId: z.string().describe('プロジェクトID'),
       title: z.string().describe('題名（例: 第3回 週次定例）'),
@@ -77,7 +79,8 @@ export function registerTools(server, call) {
       heldAt: z.string().optional().describe('開催日時（ISO 8601。例: 2026-09-08T10:00:00+09:00）'),
       attendees: z.string().optional().describe('出席者'),
       agenda: z.string().optional().describe('アジェンダ'),
-      minutes: z.string().optional().describe('議事録の本文'),
+      minutes: z.string().optional().describe('議事録の本文（要約）'),
+      transcript: z.string().optional().describe('話したことの全文（文字起こし）。行の頭の [mm:ss] と「話者: 」は、画面で時刻と話者として見せる'),
       decisions: z.string().optional().describe('決定事項'),
       nextActions: z.string().optional().describe('次の行動'),
       source: z.string().optional().describe('議事録の出どころ（例: 録画ツール名）'),

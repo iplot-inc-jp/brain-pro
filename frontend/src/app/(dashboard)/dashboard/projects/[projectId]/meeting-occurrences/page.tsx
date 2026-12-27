@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { CalendarRange, CheckCheck, ListTodo, Loader2, Plus, Trash2, X, Save, FileText, Search, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
+import { MeetingTranscript } from '@/components/meetings/MeetingTranscript';
 import { OccurrenceDocuments } from '@/components/meetings/OccurrenceDocuments';
 import { GoogleShareGuide } from '@/components/google/GoogleShareGuide';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -46,6 +47,8 @@ interface Draft {
   minutes: string;
   decisions: string;
   nextActions: string;
+  /** 直した全文。null = 触っていない（保存しても送らない） */
+  transcript: string | null;
 }
 
 function occToDraft(o: MeetingOccurrence | null): Draft {
@@ -58,6 +61,7 @@ function occToDraft(o: MeetingOccurrence | null): Draft {
     minutes: o?.minutes ?? '',
     decisions: o?.decisions ?? '',
     nextActions: o?.nextActions ?? '',
+    transcript: null,
   };
 }
 
@@ -75,6 +79,7 @@ function draftToInput(d: Draft): MeetingOccurrenceInput {
     minutes: t(d.minutes),
     decisions: t(d.decisions),
     nextActions: t(d.nextActions),
+    ...(d.transcript !== null ? { transcript: t(d.transcript) } : {}),
   };
 }
 
@@ -85,6 +90,7 @@ export default function MeetingOccurrencesPage() {
   const params = useParams();
   const projectId = params.projectId as string;
 
+  const { canEdit } = useReadOnly();
   const [occurrences, setOccurrences] = useState<MeetingOccurrence[]>([]);
   const [meetings, setMeetings] = useState<Meeting[]>([]);
   const [loading, setLoading] = useState(true);
@@ -244,7 +250,7 @@ export default function MeetingOccurrencesPage() {
             steps={[
               '「実会議を追加」から開催回を作成します。',
               '会議帯を選ぶと定例などに紐づきます。単発／例外会議は会議帯を未選択のままにします。',
-              '議事録本文・決定事項・ネクストアクションを記録できます。',
+              '議事録本文・決定事項・ネクストアクションを記録できます。話したことの全文（文字起こし）も、貼り付けるかファイルを選んで入れられます。',
               '決定事項の「決定の記録にする」で、1 行ずつ選んで決定の記録に残せます。',
               '「AIでタスクと日程を作る」で、議事録からやることを取り出し、マイルストーンや全体の日程を見て開始日と期限を付けた案を作れます。直して、選んだものだけを登録します。',
               'ネクストアクションの「タスクにする」で、1 行ずつ選んでタスクに足せます。ipro-agent を使っているときは自動でもタスクになります。',
@@ -256,7 +262,7 @@ export default function MeetingOccurrencesPage() {
       <GoogleShareGuide projectId={projectId} />
 
       <EditGate dim={false}>
-        {/* 検索バー：キーワードは題名・議事録・決定・ネクストアクション・出席者・アジェンダを横断。 */}
+        {/* 検索バー：キーワードは題名・議事録・全文・決定・ネクストアクション・出席者・アジェンダを横断。 */}
         <div className="flex flex-wrap items-end gap-2">
           <div className="relative min-w-[220px] flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -492,6 +498,17 @@ export default function MeetingOccurrencesPage() {
                       {picked.count}件を「リスクマネジメント」に登録しました。
                     </p>
                   )}
+                </div>
+                <div>
+                  <p className="mb-1 text-xs font-medium text-gray-600">全文（文字起こし）</p>
+                  <MeetingTranscript
+                    key={editId ?? 'new'}
+                    occurrenceId={editId}
+                    hasTranscript={!!editing?.hasTranscript}
+                    canEdit={canEdit}
+                    boxed
+                    onDraft={(text) => setF('transcript', text)}
+                  />
                 </div>
                 <div>
                   <Field label="決定事項">

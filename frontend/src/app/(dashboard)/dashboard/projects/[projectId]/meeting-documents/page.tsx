@@ -560,10 +560,11 @@ export default function MeetingDocumentsPage() {
             title="ミーティングドキュメントの使い方"
             steps={[
               '左に、会議体ごとに開いた会議が新しい順に並びます。押すと、その回の議事録と決定事項を読めます。',
+              '「全文」を押すと、話したことの全文（文字起こし）を読めます。言葉で探せます。まだないときは、貼り付けるかファイルを選んで入れます。',
               '「資料を追加」で、PDF・PowerPoint・Excel などのファイル、Googleのファイル、メモを会議ごとに入れます。',
               '左の会議にファイルを直接落としても、その回の資料になります。',
               '「Googleドキュメントを作る」で、議事録を入れたドキュメントをあなたのGoogleドライブに作り、その回の資料にします。',
-              'PDFと画像はこの画面で読めます。PowerPoint や Excel はダウンロードして開きます。',
+              'PDF・画像・PowerPoint・Word・Excel は、この画面でそのまま読めます。',
               'GoogleのファイルはURLを貼るだけで表示します。「本文を取り込む」を押すと、検索の対象になります。',
               'メモは、何人かで同時に書けます。',
             ]}
@@ -697,6 +698,9 @@ export default function MeetingDocumentsPage() {
                   onFiles={(files) => void handleDropFiles(files, record.meetingId!, record.id)}
                   onCreateGoogleDoc={() =>
                     setAdding({ meetingId: record.meetingId!, occurrenceId: record.id, source: 'GOOGLE_NEW' })
+                  }
+                  onTranscriptSaved={(hasTranscript) =>
+                    setOccurrences((prev) => prev.map((o) => (o.id === record.id ? { ...o, hasTranscript } : o)))
                   }
                 />
               </div>

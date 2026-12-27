@@ -9,7 +9,7 @@ import { JobService } from '../services/job.service';
 import { FileExtractionService, FileKind } from './file-extraction.service';
 import { DriveDownload, DriveService } from './drive.service';
 import { classifyDriveFetchError } from './lib/drive-error';
-import { buildMergePlan } from './lib/merge-plan';
+import { GRAPH_READ, mergeIntoGraph } from './knowledge-graph.service';
 import { readPptxSlides, splitPdfPages } from './lib/document-pages';
 import { KnowledgePageRepository } from './knowledge-page.repository';
 import {
@@ -1534,10 +1534,7 @@ export class KnowledgeIngestionService {
   /**
    * MERGE（冪等）:
    *   1. KnowledgeDocument を ingestionFileId で upsert。
-   *   2. 当該文書の既存 mention / (sourceDocumentId=この文書の) relation を削除（再実行のクリーン化）。
-   *   3. buildMergePlan のノードを (projectId,type,normalizedLabel) で get-or-create。
-   *   4. mention 作成（冪等: @@unique([documentId,nodeId])）。
-   *   5. relation を端点ノード解決のうえ作成（冪等: @@unique）。
+   *   2. mergeIntoGraph でノード・mention・relation をつなぐ（その文書の前の分は入れ替わる）。
    * 全体を1トランザクションで実行する。
    */
   private async merge(
@@ -1557,7 +1554,6 @@ export class KnowledgeIngestionService {
     },
   ): Promise<string> {
     const projectId = file.projectId;
-    const plan = buildMergePlan(extraction);
     const title = file.displayName || file.filename;
 
     return this.prisma.$transaction(async (tx) => {
@@ -1591,6 +1587,8 @@ export class KnowledgeIngestionService {
         sourceRef: file.sourceRef,
         blobUrl: file.blobUrl,
         mimeType: meta.mimeType,
+        // AI が読んでいない（抽出 OFF など）文書は、あとから「グラフを更新」で読める
+        graphState: extraction.tags.length + extraction.entities.length > 0 ? GRAPH_READ : null,
       };
       const doc = existingDoc
         ? await tx.knowledgeDocument.update({
@@ -1601,107 +1599,8 @@ export class KnowledgeIngestionService {
             data: { ingestionFileId: file.id, ...docData },
           });
 
-      // 2. 再実行のクリーン化: 既存 mention と この文書発の relation を削除。
-      //    削除前に「この文書が mention していた nodeId」を捕捉しておく。
-      //    再抽出でその node が外れた場合でも mentionCount を再計算する対象に含めるため
-      //    （含めないと旧 node の mentionCount が stale のまま残る）。
-      const priorMentionNodes = await tx.knowledgeMention.findMany({
-        where: { documentId: doc.id },
-        select: { nodeId: true },
-      });
-      const priorMentionNodeIds = priorMentionNodes.map((m) => m.nodeId);
-      await tx.knowledgeMention.deleteMany({ where: { documentId: doc.id } });
-      await tx.knowledgeRelation.deleteMany({ where: { sourceDocumentId: doc.id } });
-
-      // 3. ノード get-or-create（normalizedLabel キー）。競合耐性のため upsert を使う。
-      //    複合一意キー @@unique([projectId, type, normalizedLabel]) → projectId_type_normalizedLabel。
-      //    並行ジョブが同一ラベルを同時 create しても upsert なら一意制約違反で落ちない。
-      //    既存ラベル表記は尊重（label は更新しない）。entityKind は未設定なら補完。
-      const nodeIdByKey = new Map<string, string>();
-      for (const node of plan.nodes) {
-        const upserted = await tx.knowledgeNode.upsert({
-          where: {
-            projectId_type_normalizedLabel: {
-              projectId,
-              type: node.type,
-              normalizedLabel: node.normalizedLabel,
-            },
-          },
-          create: {
-            projectId,
-            type: node.type,
-            entityKind: node.entityKind ?? null,
-            label: node.label,
-            normalizedLabel: node.normalizedLabel,
-            description: node.description ?? null,
-          },
-          // 既存時は entityKind を補完するのみ（未設定なら埋める。表記ゆれは上書きしない）。
-          update: node.entityKind ? { entityKind: node.entityKind } : {},
-          select: { id: true },
-        });
-        nodeIdByKey.set(node.normalizedLabel, upserted.id);
-      }
-
-      // 4. mention 作成（この文書 ↔ 各ノード）。冪等のため createMany skipDuplicates。
-      const mentionData = plan.mentions
-        .map((m) => nodeIdByKey.get(m.normalizedLabel))
-        .filter((id): id is string => !!id)
-        .map((nodeId) => ({ projectId, documentId: doc.id, nodeId }));
-      if (mentionData.length > 0) {
-        await tx.knowledgeMention.createMany({
-          data: mentionData,
-          skipDuplicates: true,
-        });
-      }
-
-      // 5. relation 作成（端点を normalizedLabel で解決。出所＝この文書）。
-      //    @@unique([projectId, fromNodeId, toNodeId, label, sourceDocumentId]) のため
-      //    createMany + skipDuplicates で冪等に（並行・再実行で重複しない）。
-      const relSeen = new Set<string>();
-      const relationData: {
-        projectId: string;
-        fromNodeId: string;
-        toNodeId: string;
-        label: string | null;
-        sourceDocumentId: string;
-      }[] = [];
-      for (const rel of plan.relations) {
-        const fromId = nodeIdByKey.get(rel.fromKey);
-        const toId = nodeIdByKey.get(rel.toKey);
-        if (!fromId || !toId || fromId === toId) continue;
-        const label = rel.label ?? null;
-        const dedupeKey = `${fromId}|${toId}|${label ?? ''}`;
-        if (relSeen.has(dedupeKey)) continue;
-        relSeen.add(dedupeKey);
-        relationData.push({
-          projectId,
-          fromNodeId: fromId,
-          toNodeId: toId,
-          label,
-          sourceDocumentId: doc.id,
-        });
-      }
-      if (relationData.length > 0) {
-        await tx.knowledgeRelation.createMany({
-          data: relationData,
-          skipDuplicates: true,
-        });
-      }
-
-      // mentionCount を実 mention 数で再計算（名寄せの可視化用）。
-      // 新規 node に加え、再抽出で外れた旧 node（priorMentionNodeIds）も対象に含める
-      // ことで、外れた node の count が減算されず stale になるのを防ぐ。
-      const nodesToRecount = new Set<string>([
-        ...nodeIdByKey.values(),
-        ...priorMentionNodeIds,
-      ]);
-      for (const nodeId of nodesToRecount) {
-        const count = await tx.knowledgeMention.count({ where: { nodeId } });
-        await tx.knowledgeNode.update({
-          where: { id: nodeId },
-          data: { mentionCount: count },
-        });
-      }
+      // 2. ノード・mention・relation をつなぐ（この文書の前の分は入れ替える）。
+      await mergeIntoGraph(tx, { projectId, documentId: doc.id, text: meta.contentText, extraction });
 
       if (meta.mergeLease) {
         const live = await tx.backgroundJob.findFirst({

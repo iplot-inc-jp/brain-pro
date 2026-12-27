@@ -24,6 +24,8 @@ export interface MeetingOccurrence {
   minutes: string | null;
   decisions: string | null;
   nextActions: string | null;
+  /** 話したことの全文（文字起こし）が入っているか。中身は getMeetingOccurrence で読む */
+  hasTranscript: boolean;
   source: string | null;
   sourceRef: string | null;
   order: number;
@@ -40,11 +42,12 @@ export interface MeetingOccurrenceInput {
   minutes?: string | null;
   decisions?: string | null;
   nextActions?: string | null;
+  transcript?: string | null;
 }
 
 export interface MeetingOccurrenceQuery {
   meetingId?: string;
-  /** キーワード（題名・議事録・決定・ネクストアクション・出席者・アジェンダを横断） */
+  /** キーワード（題名・議事録・全文・決定・ネクストアクション・出席者・アジェンダを横断） */
   q?: string;
   /** 開催日の下限（YYYY-MM-DD 等） */
   from?: string;
@@ -81,6 +84,16 @@ export async function createMeetingOccurrence(
   if (!res.ok) {
     const e = await res.json().catch(() => ({}));
     throw new Error(e.message || '実会議の作成に失敗しました');
+  }
+  return res.json();
+}
+
+/** 1件。長い全文も読む。 */
+export async function getMeetingOccurrence(id: string): Promise<MeetingOccurrence & { transcript: string | null }> {
+  const res = await fetch(`${API_URL}/api/meeting-occurrences/${id}`, { headers: getHeaders() });
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({}));
+    throw new Error(e.message || '実会議を読み込めませんでした');
   }
   return res.json();
 }

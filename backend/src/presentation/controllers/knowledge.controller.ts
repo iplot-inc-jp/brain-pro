@@ -4,6 +4,7 @@ import {
   Get,
   Post,
   Patch,
+  Put,
   Delete,
   Body,
   Param,
@@ -22,7 +23,8 @@ import {
   ApiProperty,
   ApiPropertyOptional,
 } from '@nestjs/swagger';
-import { IsString, IsOptional, IsNumber, IsIn, IsBoolean, IsObject } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsString, IsOptional, IsNumber, IsIn, IsBoolean, IsObject, ValidateNested } from 'class-validator';
+import { Type } from 'class-transformer';
 import {
   GetKnowledgeGraphUseCase,
   GetKnowledgeNodeUseCase,
@@ -55,6 +57,7 @@ import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorat
 import { ProjectAccessGuard } from '../guards/project-access.guard';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
+import { KnowledgeGraphService, type GraphWriteResult } from '../../infrastructure/knowledge/knowledge-graph.service';
 import { KnowledgeDocumentExtractService } from '../../infrastructure/knowledge/knowledge-document-extract.service';
 import { JobService } from '../../infrastructure/services/job.service';
 import { CONFIDENCES, EntityNotFoundError } from '../../domain';
@@ -170,6 +173,33 @@ class UpdateKnowledgeDocumentDto {
   confidence?: string | null;
 }
 
+class GraphEntityDto {
+  @ApiProperty({ description: '名前' }) @IsString() label: string;
+  @ApiPropertyOptional({ description: 'PERSON / SYSTEM / ORG / CONCEPT / PRODUCT / EVENT / LOCATION / TERM / OTHER' })
+  @IsOptional() @IsString() kind?: string;
+  @ApiPropertyOptional({ description: '説明' }) @IsOptional() @IsString() description?: string;
+}
+
+class GraphRelationDto {
+  @ApiProperty({ description: '元の名前' }) @IsString() from: string;
+  @ApiProperty({ description: '先の名前' }) @IsString() to: string;
+  @ApiPropertyOptional({ description: '関係（例: 承認する）' }) @IsOptional() @IsString() label?: string;
+}
+
+class WriteDocumentGraphDto {
+  @ApiPropertyOptional({ description: '主題のタグ', type: [String] })
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @IsString({ each: true })
+  tags?: string[];
+
+  @ApiPropertyOptional({ description: '文書に出てくるもの', type: [GraphEntityDto] })
+  @IsOptional() @IsArray() @ArrayMaxSize(200) @ValidateNested({ each: true }) @Type(() => GraphEntityDto)
+  entities?: GraphEntityDto[];
+
+  @ApiPropertyOptional({ description: 'ものどうしの関係', type: [GraphRelationDto] })
+  @IsOptional() @IsArray() @ArrayMaxSize(300) @ValidateNested({ each: true }) @Type(() => GraphRelationDto)
+  relations?: GraphRelationDto[];
+}
+
 class UpdateKnowledgeRelationDto {
   @ApiPropertyOptional({ description: 'ラベル' })
   @IsOptional()
@@ -192,6 +222,7 @@ export class KnowledgeProjectController {
     private readonly getKnowledgeGraphUseCase: GetKnowledgeGraphUseCase,
     private readonly searchKnowledgeUseCase: SearchKnowledgeUseCase,
     private readonly listKnowledgeDocumentsUseCase: ListKnowledgeDocumentsUseCase,
+    private readonly knowledgeGraph: KnowledgeGraphService,
   ) {}
 
   @Get('documents')
@@ -205,7 +236,7 @@ export class KnowledgeProjectController {
   }
 
   @Get('graph')
-  @ApiOperation({ summary: 'ナレッジグラフ取得（nodes + edges + documents）' })
+  @ApiOperation({ summary: 'ナレッジグラフ取得（nodes + edges + documents + mentions）' })
   @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
   @ApiResponse({ status: 403, description: '権限がありません' })
   async graph(
@@ -217,6 +248,13 @@ export class KnowledgeProjectController {
       principal: user,
       projectId,
     });
+  }
+
+  @Get('graph/pending')
+  @ApiOperation({ summary: 'まだナレッジグラフにつながっていない文書と、つないだあとに文が変わった文書' })
+  @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
+  async pendingForGraph(@Param('projectId') projectId: string) {
+    return this.knowledgeGraph.pending(projectId);
   }
 
   @Get('search')
@@ -347,6 +385,7 @@ export class KnowledgeDocumentController {
     private readonly projectAccess: ProjectAccessService,
     private readonly extractService: KnowledgeDocumentExtractService,
     private readonly getKnowledgeDocumentUseCase: GetKnowledgeDocumentUseCase,
+    private readonly knowledgeGraph: KnowledgeGraphService,
   ) {}
 
   @Get(':id')
@@ -445,7 +484,7 @@ export class KnowledgeDocumentController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'オンデマンドで添付文書を Claude 抽出し、実体をナレッジグラフへマージ',
+      '文書1件を AI に読ませ、タグ・実体・関係をナレッジグラフにつなぐ（AI の料金がかかる）',
   })
   @ApiParam({ name: 'id', description: '文書ID' })
   @ApiResponse({ status: 404, description: '文書が見つかりません' })
@@ -453,21 +492,36 @@ export class KnowledgeDocumentController {
   async extract(
     @CurrentUser() user: CurrentUserPayload,
     @Param('id') id: string,
-  ): Promise<{
-    created: { nodes: number; mentions: number };
-    skipped?: 'NO_SOURCE' | 'AI_DISABLED';
-  }> {
-    // PATCH と同じ認可: 文書ロード → projectId → edit 権限を assert。
-    const doc = await this.prisma.knowledgeDocument.findUnique({
-      where: { id },
-      select: { projectId: true },
-    });
-    if (!doc) {
-      throw new EntityNotFoundError('KnowledgeDocument', id);
-    }
-    await this.projectAccess.assertPrincipalAccess(user, doc.projectId, 'edit');
-
+  ): Promise<{ created: GraphWriteResult; skipped?: 'NO_SOURCE' | 'AI_DISABLED' }> {
+    await this.projectOf(id, user);
     return this.extractService.extract(id, user.id);
+  }
+
+  @Put(':id/graph')
+  @ApiOperation({
+    summary: '文書1件から取り出したタグ・実体・関係を渡して、ナレッジグラフにつなぐ（AI は使わない。その文書の前の分は入れ替わる）',
+  })
+  @ApiParam({ name: 'id', description: '文書ID' })
+  async writeGraph(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('id') id: string,
+    @Body() dto: WriteDocumentGraphDto,
+  ): Promise<GraphWriteResult> {
+    const projectId = await this.projectOf(id, user);
+    return this.knowledgeGraph.write(projectId, id, {
+      summary: '',
+      tags: dto.tags ?? [],
+      entities: (dto.entities ?? []).map((e) => ({ ...e, kind: e.kind ?? 'OTHER' })),
+      relations: dto.relations ?? [],
+    });
+  }
+
+  /** 文書のプロジェクトを引き、編集できる人かを確かめる。 */
+  private async projectOf(id: string, user: CurrentUserPayload): Promise<string> {
+    const doc = await this.prisma.knowledgeDocument.findUnique({ where: { id }, select: { projectId: true } });
+    if (!doc) throw new EntityNotFoundError('KnowledgeDocument', id);
+    await this.projectAccess.assertPrincipalAccess(user, doc.projectId, 'edit');
+    return doc.projectId;
   }
 
   @Delete(':id')

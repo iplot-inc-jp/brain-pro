@@ -5,6 +5,7 @@ import { ClaudeService } from '../../../infrastructure/services/claude.service';
 import { CompanyKeyService } from '../../../infrastructure/services/company-key.service';
 import { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 import { askTwice, requireApiKey } from '../risk/ask-ai';
+import { spokenText } from '../../../domain/services/transcript';
 import { asText, personLabel, sentencesOf } from '../risk/risk-suggestion';
 import { GetTasksUseCase } from './get-tasks.use-case';
 import { checkTaskDates, isDone, milestonesOf, ymd, type Milestone } from './task-dates';
@@ -195,13 +196,13 @@ export class SuggestMeetingTasksUseCase {
     const found = id
       ? await this.prisma.meetingOccurrence.findFirst({
           where: { id, projectId },
-          select: { title: true, heldAt: true, attendees: true, agenda: true, minutes: true, decisions: true, nextActions: true },
+          select: { title: true, heldAt: true, attendees: true, agenda: true, minutes: true, transcript: true, decisions: true, nextActions: true },
         })
       : null;
     if (id && !found) throw new EntityNotFoundError('MeetingOccurrence', id);
 
     const texts: Array<[string, string | null | undefined]> = found
-      ? [['決定事項', found.decisions], ['ネクストアクション', found.nextActions], ['アジェンダ', found.agenda], ['議事録', found.minutes]]
+      ? [['決定事項', found.decisions], ['ネクストアクション', found.nextActions], ['アジェンダ', found.agenda], ['議事録', found.minutes], ['全文', spokenText(found.transcript)]]
       : [['議事録', meetingText]];
     const everything = texts.flatMap(([label, text]) => Array.from(new Set(sentencesOf(text)), (line) => ({ label, text: line })));
     if (everything.length === 0) {

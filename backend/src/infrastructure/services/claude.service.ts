@@ -191,6 +191,8 @@ export interface ExtractInput {
   images?: Array<{ base64: string; mimeType: string }>;
   /** 元ファイル名（プロンプトに埋め込む） */
   filename: string;
+  /** いまナレッジグラフにある名前。同じものは同じ表記で返してもらう */
+  knownLabels?: string[];
 }
 
 /** 期限を過ぎたかどうかを AI が決めつけないよう、日本時間の今日の日付を渡す。 */
@@ -943,9 +945,12 @@ ${description}`,
       ? `,
   "fullText": "文書本文の全文をできるだけ忠実にプレーンテキストで書き起こす（レイアウトは無視可）"`
       : '';
+    const known = input.knownLabels?.length
+      ? `すでに登録されている名前: ${input.knownLabels.join('、')}\n同じものを指すときは、上の表記をそのまま使ってください。\n\n`
+      : '';
     content.push({
       type: 'text',
-      text: `上記は「${input.filename}」の内容です。日本語で、次のJSONのみを返してください（説明文・コードフェンス以外の文章は不要）：
+      text: `${known}上記は「${input.filename}」の内容です。日本語で、次のJSONのみを返してください（説明文・コードフェンス以外の文章は不要）：
 {
   "summary": "3行以内の要約",
   "tags": ["主題タグ（簡潔な名詞句）"],

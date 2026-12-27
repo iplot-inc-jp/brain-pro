@@ -8,6 +8,7 @@ import {
   UpdateDocumentPositionUseCase,
   UpdateKnowledgeDocumentUseCase,
 } from '../../application';
+import { KnowledgeGraphService } from '../../infrastructure/knowledge/knowledge-graph.service';
 import { KnowledgeDocumentExtractService } from '../../infrastructure/knowledge/knowledge-document-extract.service';
 import { KnowledgeDocumentController, KnowledgeProjectController } from './knowledge.controller';
 import { EDITOR, OTHER_PJ, OUTSIDER, PJ, TestApi, VIEWER, seedPeople, startApi } from './http-app.for-spec';
@@ -39,6 +40,7 @@ describe('ナレッジ文書の全文と資料の情報', () => {
         stub(UpdateDocumentPositionUseCase),
         stub(DeleteKnowledgeDocumentUseCase),
         stub(KnowledgeDocumentExtractService),
+        stub(KnowledgeGraphService),
       ],
     );
   });
@@ -74,6 +76,7 @@ describe('ナレッジ文書の全文と資料の情報', () => {
     const ok = await api.call(EDITOR, 'PATCH', 'knowledge-documents/d1', { contentText: '# 新しい手順\n', baseContentHash: contentHash });
     expect(ok.status).toBe(200);
     expect(ok.body.contentHash).not.toBe(contentHash);
+    expect(db.row('knowledgeDocument', 'd1')!.graphState).toBe('CHANGED'); // ナレッジグラフの更新で読み直す
     const stale = await api.call(EDITOR, 'PATCH', 'knowledge-documents/d1', { contentText: '# 古い手順', baseContentHash: contentHash });
     expect(stale.status).toBe(409);
     expect(stale.body.message).toContain('ほかの人');

@@ -7,6 +7,7 @@ import {
   toJstDay,
   toText,
 } from '../../../domain';
+import { GRAPH_CHANGED } from '../../../infrastructure/knowledge/knowledge-graph.service';
 import { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 import {
   ProjectAccessService,
@@ -65,7 +66,10 @@ export class UpdateKnowledgeDocumentUseCase {
     if (data.externalRef) {
       await this.assertFreeRef(current.projectId, id, data.externalRef as string);
     }
-    if (input.contentText !== undefined) data.contentText = input.contentText;
+    if (input.contentText !== undefined) {
+      data.contentText = input.contentText;
+      data.graphState = GRAPH_CHANGED;
+    }
     const base = await this.assertFreshContent(input);
     // 読んでから書くまでの間に全文が変わった場合も、条件に合わず 0 件になる
     const { count } = await this.prisma.knowledgeDocument.updateMany({

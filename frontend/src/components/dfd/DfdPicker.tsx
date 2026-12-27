@@ -25,20 +25,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
-import type { DfdKind, DfdSummary } from '@/lib/dfd';
+import { dfdName, type DfdKind, type DfdSummary } from '@/lib/dfd';
 
 const GROUPS: { kind: DfdKind; label: string }[] = [
   { kind: 'MAIN', label: '全体' },
   { kind: 'EXTRA', label: '追加した図' },
   { kind: 'FLOW', label: '業務フローごとの図' },
 ];
-
-/** 図の呼び名。全体の図は1枚だけなので、保存されている題名より役割で呼ぶ。 */
-export function dfdName(diagram: { kind?: DfdKind; flowId: string | null; title: string | null; flowName?: string | null }): string {
-  const kind = diagram.kind ?? (diagram.flowId ? 'FLOW' : 'MAIN');
-  if (kind === 'MAIN') return 'プロジェクト全体';
-  return (kind === 'FLOW' ? diagram.flowName : null) || diagram.title || '名前のない図';
-}
 
 export function DfdPicker({
   current,

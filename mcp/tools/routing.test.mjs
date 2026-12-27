@@ -53,9 +53,17 @@ test('会議: 本文の取得とタブの更新、議事録の作成', async () 
     'POST', '/meeting-documents/d1/google-tabs',
   ]);
   assert.deepEqual(
-    await only(meetingDocuments, 'meeting_occurrence_create', { projectId: 'p1', title: '第3回定例', meetingId: 'm1' }),
-    ['POST', '/projects/p1/meeting-occurrences', { body: { title: '第3回定例', meetingId: 'm1' } }],
+    await only(meetingDocuments, 'meeting_occurrence_create', { projectId: 'p1', title: '第3回定例', meetingId: 'm1', transcript: '[00:01] 話' }),
+    ['POST', '/projects/p1/meeting-occurrences', { body: { title: '第3回定例', meetingId: 'm1', transcript: '[00:01] 話' } }],
   );
+});
+
+test('ナレッジグラフ: まだつながっていない文書の一覧と、読み取った内容の書き込み', async () => {
+  assert.deepEqual(await only(knowledge, 'knowledge_graph_pending', { projectId: 'p1' }), ['GET', '/projects/p1/knowledge/graph/pending']);
+  const found = { tags: ['見積'], entities: [{ label: '基幹システム', kind: 'SYSTEM' }], relations: [{ from: '見積', to: '基幹システム', label: '値を渡す' }] };
+  assert.deepEqual(await only(knowledge, 'knowledge_graph_write', { documentId: 'd1', ...found }), [
+    'PUT', '/knowledge-documents/d1/graph', { body: found },
+  ]);
 });
 
 test('会議の資料: ファイルと開催回', async () => {

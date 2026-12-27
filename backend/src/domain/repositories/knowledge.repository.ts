@@ -17,6 +17,8 @@ export interface KnowledgeGraphData {
   nodes: KnowledgeNode[];
   edges: KnowledgeEdgeData[];
   documents: KnowledgeDocument[];
+  /** どの文書に、どのノードが出てくるか */
+  mentions: Array<{ documentId: string; nodeId: string }>;
 }
 
 /** ノードに紐づくメンション（出典文書 + 根拠スニペット） */

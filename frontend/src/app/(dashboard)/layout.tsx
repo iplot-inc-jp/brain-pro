@@ -64,6 +64,7 @@ import {
 } from 'lucide-react'
 import { useState, useMemo, useEffect } from 'react'
 import { CompanySwitcher } from '@/components/company/CompanySwitcher'
+import { DfdTree } from '@/components/dfd/dfd-tree'
 import { MeetingDocsTree, useMeetingDocsTree } from '@/components/meetings/meeting-docs-tree'
 import { FavoriteStar } from '@/components/sidebar/favorite-star'
 import { backToLogin, watchSessionExpiry } from '@/lib/session'
@@ -1206,7 +1207,17 @@ export default function DashboardLayout({
                   <div className="text-[11px] font-semibold text-gray-400 tracking-wide px-3 pt-3">
                     {group.label}
                   </div>
-                  {group.items.map((item) => (
+                  {group.items.map((item) => item.href === `/dashboard/projects/${projectId}/dfd` ? (
+                    <DfdTree
+                      key={item.name}
+                      projectId={projectId}
+                      item={item}
+                      active={isLinkActive(item.href)}
+                      flowId={searchParams.get('flow')}
+                      diagramId={searchParams.get('diagram')}
+                      onNavigate={() => setSidebarOpen(false)}
+                    />
+                  ) : (
                     <ProjectNavItem
                       key={item.name}
                       item={item}

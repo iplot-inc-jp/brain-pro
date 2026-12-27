@@ -11,6 +11,8 @@
 //   - positionX/Y が両方とも数値で入っているノード/文書は **そのまま尊重**（自動配置しない）。
 //     位置の無いものだけを上記ルールで埋める。
 //   - 最後に矩形の非重なりを保証する（決定的なスパイラル押し出し）。
+//   - ノードが多い（LARGE 個以上）ときは、円周だと線が中央を横切って読めないため、
+//     つながりの強いものどうしを引き寄せて並べる（spreadByLinks）。
 //
 // すべて決定的（同じ入力 → 同じ出力。乱数・時刻・Map反復順への依存なし。
 // ノードは id 昇順に正規化してから処理する）。React 非依存・副作用なし。
@@ -83,6 +85,9 @@ export interface KnowledgeGraphLayout {
   documents: Record<string, LayoutPosition>;
 }
 
+/** この数からは、つながりで引き寄せる並べ方にする */
+const LARGE = 30;
+
 const DEFAULTS = {
   tagRingRadius: 360,
   entityOrbitRadius: 170,
@@ -140,8 +145,10 @@ export function computeKnowledgeGraphLayout(
   const edges = [...graph.edges].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
   const nodeById = new Map(nodes.map((n) => [n.id, n] as const));
-  const tags = nodes.filter((n) => n.type === 'TAG');
-  const entities = nodes.filter((n) => n.type !== 'TAG');
+  // 多くを手で並べてあるときは、その並びに合わせるため、これまでの並べ方のままにする
+  const large = nodes.length >= LARGE && nodes.filter(hasPosition).length <= nodes.length / 2;
+  const tags = large ? [] : nodes.filter((n) => n.type === 'TAG');
+  const entities = large ? [] : nodes.filter((n) => n.type !== 'TAG');
 
   // ===== ノード間の隣接（無向。エッジ＋同一文書 mention の共起から「結びつき強度」を作る） =====
   // entity → tag の結びつきを推定して、その entity を最強タグの周りに置く。
@@ -232,6 +239,14 @@ export function computeKnowledgeGraphLayout(
     result.nodes[t.id] = toTopLeft(cx, cy);
   });
 
+  if (large) {
+    const centers = spreadByLinks(nodes.map((n) => n.id), edges, byDoc, o.nodeWidth + o.minGap + 2, o.nodeHeight + o.minGap + 2);
+    for (const n of nodes) {
+      const c = centers.get(n.id)!;
+      result.nodes[n.id] = hasPosition(n) ? { x: n.positionX as number, y: n.positionY as number } : toTopLeft(c.x, c.y);
+    }
+  }
+
   // ===== 実体ノードを所属タグの周りに周回配置 =====
   // 同じタグに属する実体を id 昇順でグルーピングし、その円周上に均等配置。
   const orbitGroups = new Map<string, string[]>(); // tagId | '__none__' → entityIds（位置無しのみ）
@@ -254,7 +269,9 @@ export function computeKnowledgeGraphLayout(
   // 無所属クラスタの中心（リングの外側・決定的な位置）。
   const noneCenter = {
     x: center.x,
-    y: center.y + ringRadius + o.entityOrbitRadius + o.nodeHeight + o.minGap * 2,
+    y: large
+      ? Math.max(...Object.values(result.nodes).map((p) => p.y)) + o.nodeHeight * 2
+      : center.y + ringRadius + o.entityOrbitRadius + o.nodeHeight + o.minGap * 2,
   };
 
   for (const [key, entIds] of Array.from(orbitGroups.entries()).sort((a, b) =>
@@ -338,6 +355,136 @@ export function computeKnowledgeGraphLayout(
 }
 
 // ---------------------------------------------------------------------------
+// ノードが多いときの並べ方
+// ---------------------------------------------------------------------------
+
+/**
+ * つながりのあるものは引き合い、すべてのノードは離れ合う、として落ち着く場所（中心）を求める。
+ * 保存した位置は見ない（1つ動かしただけで、ほかのノードの場所が変わらないように）。
+ */
+function spreadByLinks(
+  ids: string[],
+  edges: LayoutInputEdge[],
+  nodesByDoc: Map<string, string[]>,
+  /** 箱1つ分の幅と高さ（間隔を含む） */
+  cellW: number,
+  cellH: number,
+): Map<string, LayoutPosition> {
+  const n = ids.length;
+  const indexOf = new Map(ids.map((id, i) => [id, i] as const));
+
+  const links = new Map<string, { a: number; b: number; w: number }>();
+  const link = (a: number, b: number, w: number) => {
+    if (a === b) return;
+    const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+    const old = links.get(key);
+    if (!old || old.w < w) links.set(key, { a: Math.min(a, b), b: Math.max(a, b), w });
+  };
+  for (const e of edges) {
+    const a = indexOf.get(e.fromNodeId);
+    const b = indexOf.get(e.toNodeId);
+    if (a !== undefined && b !== undefined) link(a, b, 1);
+  }
+  // 関係の無いタグも行き場を持てるよう、同じ文書によく一緒に出る相手を3つまで結ぶ
+  const count = new Array<number>(n).fill(0);
+  const together = ids.map(() => new Map<number, number>());
+  for (const list of Array.from(nodesByDoc.values())) {
+    const found = Array.from(new Set(list)).map((id) => indexOf.get(id)!);
+    for (const a of found) {
+      count[a]++;
+      for (const b of found) if (a !== b) together[a].set(b, (together[a].get(b) ?? 0) + 1);
+    }
+  }
+  together.forEach((others, a) => {
+    Array.from(others)
+      .map(([b, times]) => ({ b, score: times / Math.sqrt(count[a] * count[b]) }))
+      .sort((x, y) => y.score - x.score || x.b - y.b)
+      .slice(0, 3)
+      .forEach(({ b, score }) => link(a, b, 0.6 * score));
+  });
+
+  const degree = new Array<number>(n).fill(0);
+  links.forEach(({ a, b, w }) => {
+    degree[a] += w;
+    degree[b] += w;
+  });
+  // はじめは、つながりの多いものを真ん中にした渦巻き
+  const x = new Array<number>(n);
+  const y = new Array<number>(n);
+  Array.from({ length: n }, (_, i) => i)
+    .sort((a, b) => degree[b] - degree[a] || a - b)
+    .forEach((i, rank) => {
+      const radius = SPACE * 0.7 * Math.sqrt(rank);
+      x[i] = radius * Math.cos(rank * 2.399963);
+      y[i] = radius * Math.sin(rank * 2.399963);
+    });
+
+  const rounds = Math.max(30, Math.min(250, Math.round(8e6 / (n * n))));
+  for (let round = 0; round < rounds; round++) {
+    const dx = new Array<number>(n).fill(0);
+    const dy = new Array<number>(n).fill(0);
+    for (let a = 0; a < n; a++) {
+      for (let b = a + 1; b < n; b++) {
+        const ex = x[a] - x[b];
+        const ey = y[a] - y[b];
+        const f = (SPACE * SPACE) / Math.max(ex * ex + ey * ey, 1);
+        dx[a] += ex * f;
+        dy[a] += ey * f;
+        dx[b] -= ex * f;
+        dy[b] -= ey * f;
+      }
+    }
+    links.forEach(({ a, b, w }) => {
+      const ex = x[a] - x[b];
+      const ey = y[a] - y[b];
+      const f = (w * Math.hypot(ex, ey)) / SPACE;
+      dx[a] -= ex * f;
+      dy[a] -= ey * f;
+      dx[b] += ex * f;
+      dy[b] += ey * f;
+    });
+    const limit = Math.max(2, SPACE * (1 - round / rounds));
+    for (let i = 0; i < n; i++) {
+      // 真ん中へ引く力（つながりの少ないものが遠くへ飛ばないように）
+      const mx = dx[i] - x[i] * 1.5;
+      const my = dy[i] - y[i] * 1.5;
+      const len = Math.hypot(mx, my) || 1;
+      const step = Math.min(len, limit) / len;
+      x[i] += mx * step;
+      y[i] += my * step;
+    }
+  }
+  // 箱は横長なので、横に広げる
+  for (let i = 0; i < n; i++) x[i] *= WIDE;
+  // 重なった箱どうしを、少ない動きで済むほうへ半分ずつ離す
+  for (let round = 0, touched = true; touched && round < 200; round++) {
+    touched = false;
+    for (let a = 0; a < n; a++) {
+      for (let b = a + 1; b < n; b++) {
+        const ox = cellW - Math.abs(x[a] - x[b]);
+        const oy = cellH - Math.abs(y[a] - y[b]);
+        if (ox <= 0 || oy <= 0) continue;
+        touched = true;
+        if (ox / cellW < oy / cellH) {
+          const push = ((x[a] < x[b] ? -1 : 1) * (ox + 1)) / 2;
+          x[a] += push;
+          x[b] -= push;
+        } else {
+          const push = ((y[a] < y[b] ? -1 : 1) * (oy + 1)) / 2;
+          y[a] += push;
+          y[b] -= push;
+        }
+      }
+    }
+  }
+  return new Map(ids.map((id, i) => [id, { x: Math.round(x[i]), y: Math.round(y[i]) }] as const));
+}
+
+/** spreadByLinks で、隣どうしの目安にする間隔 */
+const SPACE = 80;
+const WIDE = 1.9;
+
+// ---------------------------------------------------------------------------
 // 非重なり解決
 // ---------------------------------------------------------------------------
 
@@ -373,9 +520,10 @@ function resolveOverlaps(
   for (const [key, p] of Object.entries(layout.documents)) {
     items.push({ key, bucket: 'documents', x: p.x, y: p.y });
   }
-  // 決定的な走査順（bucket → key 昇順）。配置順がそのまま「先勝ち」になる。
+  // 決定的な走査順（ノード → 文書、それぞれ key 昇順）。配置順がそのまま「先勝ち」になる。
+  // 文書は隠していることが多いので、ノードの場所には影響させない。
   items.sort((a, b) => {
-    if (a.bucket !== b.bucket) return a.bucket < b.bucket ? -1 : 1;
+    if (a.bucket !== b.bucket) return a.bucket === 'nodes' ? -1 : 1;
     return a.key < b.key ? -1 : 1;
   });
 

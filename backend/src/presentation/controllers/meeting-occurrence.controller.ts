@@ -21,7 +21,7 @@ import {
   ApiPropertyOptional,
   ApiQuery,
 } from '@nestjs/swagger';
-import { IsString, IsOptional, IsNumber, IsDateString } from 'class-validator';
+import { IsString, IsOptional, IsNumber, IsDateString, MaxLength } from 'class-validator';
 import { Prisma } from '@prisma/client';
 import { jstDayStart } from '../../domain';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
@@ -36,6 +36,9 @@ import { ProjectAccessGuard } from '../guards/project-access.guard';
 // 画面（frontend）からの手動追加もこの API を使う。
 
 // ========== DTO ==========
+const TRANSCRIPT = '話したことの全文（文字起こし）';
+const MAX_TRANSCRIPT = 1_000_000;
+
 class CreateMeetingOccurrenceDto {
   @ApiPropertyOptional({ description: '会議名/タイトル' })
   @IsString()
@@ -58,6 +61,7 @@ class CreateMeetingOccurrenceDto {
 
   @ApiPropertyOptional() @IsOptional() @IsString() agenda?: string;
   @ApiPropertyOptional({ description: '議事録本文' }) @IsOptional() @IsString() minutes?: string;
+  @ApiPropertyOptional({ description: TRANSCRIPT }) @IsOptional() @IsString() @MaxLength(MAX_TRANSCRIPT) transcript?: string | null;
   @ApiPropertyOptional({ description: '決定事項' }) @IsOptional() @IsString() decisions?: string;
   @ApiPropertyOptional({ description: 'ネクストアクション（生テキスト）' }) @IsOptional() @IsString() nextActions?: string;
   @ApiPropertyOptional({ description: '出典（例: ipro-db:recording:42）' }) @IsOptional() @IsString() source?: string;
@@ -71,6 +75,7 @@ class PatchMeetingOccurrenceDto {
   @ApiPropertyOptional() @IsOptional() @IsString() attendees?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() agenda?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() minutes?: string;
+  @ApiPropertyOptional({ description: `${TRANSCRIPT}。空にすると消える` }) @IsOptional() @IsString() @MaxLength(MAX_TRANSCRIPT) transcript?: string | null;
   @ApiPropertyOptional() @IsOptional() @IsString() decisions?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() nextActions?: string;
   @ApiPropertyOptional() @IsOptional() @IsNumber() order?: number;
@@ -87,6 +92,7 @@ type OccRow = {
   minutes: string | null;
   decisions: string | null;
   nextActions: string | null;
+  transcript?: string | null;
   source: string | null;
   sourceRef: string | null;
   order: number;
@@ -110,7 +116,16 @@ function heldAtRange(from?: string, to?: string): Prisma.DateTimeNullableFilter 
   return { ...(gte ? { gte } : {}), ...(lt ? { lt } : {}), ...(lte ? { lte } : {}) };
 }
 
-function toResponse(o: OccRow) {
+/** 全文以外の列。全文は長いので、一覧では読まない。 */
+const LIST_COLUMNS = {
+  id: true, projectId: true, meetingId: true, title: true, heldAt: true, attendees: true, agenda: true, minutes: true,
+  decisions: true, nextActions: true, source: true, sourceRef: true, order: true, createdAt: true, updatedAt: true,
+} satisfies Prisma.MeetingOccurrenceSelect;
+
+/** 空白だけの全文は、入っていないものとして扱う。 */
+const transcriptOf = (text: string | null | undefined) => (text?.trim() ? text : null);
+
+function toResponse(o: OccRow, hasTranscript = !!o.transcript) {
   return {
     id: o.id,
     projectId: o.projectId,
@@ -122,6 +137,7 @@ function toResponse(o: OccRow) {
     minutes: o.minutes,
     decisions: o.decisions,
     nextActions: o.nextActions,
+    hasTranscript,
     source: o.source,
     sourceRef: o.sourceRef,
     order: o.order,
@@ -147,7 +163,7 @@ export class MeetingOccurrenceController {
   @ApiQuery({ name: 'from', required: false })
   @ApiQuery({ name: 'to', required: false })
   @ApiOperation({
-    summary: '実会議（議事録）一覧・検索。会議帯ID / キーワード q / 開催日 from,to で絞り込み',
+    summary: '実会議（議事録）一覧・検索。全文は含まない（hasTranscript で有無が分かる）。会議帯ID / キーワード q / 開催日 from,to で絞り込み',
   })
   @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
   async list(
@@ -160,7 +176,7 @@ export class MeetingOccurrenceController {
     const where: Prisma.MeetingOccurrenceWhereInput = { projectId };
     if (meetingId) where.meetingId = meetingId;
 
-    // キーワードは題名・議事録・決定・ネクストアクション・出席者・アジェンダを横断（大小無視）。
+    // キーワードは題名・議事録・全文・決定・ネクストアクション・出席者・アジェンダを横断（大小無視）。
     const term = (q ?? '').trim();
     if (term) {
       const like = { contains: term, mode: 'insensitive' as const };
@@ -171,6 +187,7 @@ export class MeetingOccurrenceController {
         { nextActions: like },
         { attendees: like },
         { agenda: like },
+        { transcript: like },
       ];
     }
 
@@ -178,11 +195,17 @@ export class MeetingOccurrenceController {
     const heldAt = heldAtRange(from, to);
     if (heldAt) where.heldAt = heldAt;
 
+    const withTranscript = await this.prisma.meetingOccurrence.findMany({
+      where: { projectId, transcript: { not: null } },
+      select: { id: true },
+    });
     const rows = await this.prisma.meetingOccurrence.findMany({
       where,
+      select: LIST_COLUMNS,
       orderBy: [{ heldAt: 'desc' }, { createdAt: 'desc' }],
     });
-    return rows.map((r) => toResponse(r as OccRow));
+    const full = new Set(withTranscript.map((o) => o.id));
+    return rows.map((r) => toResponse(r, full.has(r.id)));
   }
 
   @Post()
@@ -201,6 +224,7 @@ export class MeetingOccurrenceController {
         attendees: dto.attendees ?? null,
         agenda: dto.agenda ?? null,
         minutes: dto.minutes ?? null,
+        transcript: transcriptOf(dto.transcript),
         decisions: dto.decisions ?? null,
         nextActions: dto.nextActions ?? null,
         source: dto.source ?? null,
@@ -229,11 +253,11 @@ export class MeetingOccurrenceByIdController {
   ) {}
 
   @Get(':id')
-  @ApiOperation({ summary: '実会議（議事録）1件' })
+  @ApiOperation({ summary: '実会議（議事録）1件。全文（transcript）つき' })
   async get(@CurrentUser() user: CurrentUserPayload, @Param('id') id: string) {
     await this.assertAccess(id, user, 'view');
     const row = await this.load(id);
-    return toResponse(row as OccRow);
+    return { ...toResponse(row), transcript: row.transcript ?? null };
   }
 
   @Patch(':id')
@@ -250,6 +274,7 @@ export class MeetingOccurrenceByIdController {
         ...(dto.attendees !== undefined ? { attendees: dto.attendees } : {}),
         ...(dto.agenda !== undefined ? { agenda: dto.agenda } : {}),
         ...(dto.minutes !== undefined ? { minutes: dto.minutes } : {}),
+        ...(dto.transcript !== undefined ? { transcript: transcriptOf(dto.transcript) } : {}),
         ...(dto.decisions !== undefined ? { decisions: dto.decisions } : {}),
         ...(dto.nextActions !== undefined ? { nextActions: dto.nextActions } : {}),
         ...(dto.order !== undefined ? { order: dto.order } : {}),

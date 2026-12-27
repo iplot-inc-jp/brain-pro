@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 238 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 240 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -410,7 +410,7 @@ Google のドキュメント・スプレッドシート・スライドの中身�
 | ツール | エンドポイント |
 |---|---|
 | `meeting_list` / `meeting_create` | GET / POST /projects/:projectId/meetings（定例などの会議体） |
-| `meeting_occurrence_list` / `meeting_occurrence_create` | GET / POST /projects/:projectId/meeting-occurrences（開催した会議の議事録。キーワード・開催日で検索） |
+| `meeting_occurrence_list` / `meeting_occurrence_create` | GET / POST /projects/:projectId/meeting-occurrences（開催した会議の議事録。キーワード・開催日で検索。話したことの全文は `transcript` に入れ、`record_get`（`meeting_occurrence`）で読む） |
 | `meeting_document_list` / `meeting_document_create` | GET / POST /projects/:projectId/meeting-documents（会議の資料。Google のリンクは `kind=GOOGLE_DOC`、PDF などのファイルは `file_upload` で登録してから `kind=FILE`＋`attachmentId`。`occurrenceId` で開催回に紐づく） |
 | `meeting_document_get` / `meeting_document_update` / `meeting_document_delete` | GET / PATCH / DELETE /meeting-documents/:id（本文は `fetchedContent`） |
 | `meeting_document_fetch` | POST /meeting-documents/:id/{fetch\|google-tabs}（Google から本文 / タブの一覧を読み込む） |
@@ -521,6 +521,8 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 | `knowledge_batch_control` | POST /ingestion-batches/:id/{resume\|cancel}（再開 / 中止） |
 | `knowledge_file_retry` | POST /ingestion-files/:id/retry（失敗したファイルだけやり直す） |
 | `knowledge_graph_query` | GET /projects/:projectId/knowledge/{graph\|search}（`q` 省略でグラフ全体） |
+| `knowledge_graph_pending` | GET /projects/:projectId/knowledge/graph/pending（まだグラフにつながっていない文書） |
+| `knowledge_graph_write` | PUT /knowledge-documents/:id/graph（文書1件のタグ・実体・関係を書く。Brain Pro の AI の料金はかからない） |
 | `knowledge_node_merge` | POST /knowledge-nodes/:id/merge（重複したノードを1つにまとめる） |
 | `knowledge_library_search` | GET /projects/:projectId/knowledge-library/search（RAG・文書・ノード・チャット・外部資料を横断検索） |
 | `knowledge_item_folders_set` | PUT /projects/:projectId/knowledge-library/items/:itemType/:itemId/folders（項目を入れるフォルダ） |

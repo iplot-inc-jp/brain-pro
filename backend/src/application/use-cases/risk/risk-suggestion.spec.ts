@@ -265,6 +265,11 @@ describe('meetingEvidence（1つの会議だけを読む）', () => {
     expect(found[found.length - 1].text).toContain('間に合わない');
   });
 
+  it('全文（文字起こし）も読む。時刻は渡さない', () => {
+    const found = meetingEvidence({ ...meeting, decisions: null, nextActions: null, minutes: '要約です。', transcript: '[00:01] 担当が足りないです。' });
+    expect(found.map((e) => e.text)).toEqual(['要約です。', '担当が足りないです。']);
+  });
+
   it('文章がなければ空', () => {
     expect(meetingEvidence({ ...meeting, decisions: ' ', nextActions: null, minutes: null })).toEqual([]);
   });

@@ -293,6 +293,14 @@ export interface KnowledgeGraph {
   nodes: KnowledgeNode[];
   edges: KnowledgeEdge[];
   documents: KnowledgeDocument[];
+  /** どの文書に、どのノードが出てくるか */
+  mentions: { documentId: string; nodeId: string }[];
+}
+
+/** まだナレッジグラフにつながっていない文書 */
+export interface PendingDocument {
+  id: string;
+  title: string;
 }
 
 /** 検索結果（ラベル一致のノード＋関連文書）。 */
@@ -601,6 +609,24 @@ export const knowledgeGraphApi = {
       { headers: headers() },
     );
     return ok<KnowledgeGraph>(res, 'ナレッジグラフの取得に失敗しました');
+  },
+
+  /** まだつながっていない文書と、つないだあとに文が変わった文書。 */
+  async pending(projectId: string): Promise<PendingDocument[]> {
+    const res = await fetch(
+      `${API_URL}/api/projects/${projectId}/knowledge/graph/pending`,
+      { headers: headers() },
+    );
+    return (await ok<{ documents: PendingDocument[] }>(res, '文書の一覧の取得に失敗しました')).documents;
+  },
+
+  /** 文書1件を AI に読ませてグラフにつなぐ（AI の利用料がかかる）。 */
+  async extract(documentId: string): Promise<{ skipped?: 'NO_SOURCE' | 'AI_DISABLED' }> {
+    const res = await fetch(`${API_URL}/api/knowledge-documents/${documentId}/extract`, {
+      method: 'POST',
+      headers: headers(),
+    });
+    return ok(res, '文書を読み取れませんでした');
   },
 
   /** ラベル検索。GET /api/projects/:id/knowledge/search?q= */

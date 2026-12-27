@@ -1,170 +1,103 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../persistence/prisma/prisma.service';
-import { ClaudeService } from '../services/claude.service';
+import { ClaudeService, type ExtractInput } from '../services/claude.service';
 import { CompanyKeyService } from '../services/company-key.service';
 import { BlobStorageService } from '../services/blob-storage.service';
 import { FileExtractionService, FileKind } from './file-extraction.service';
-import { normalizeLabel } from '../../domain/value-objects/normalize-label.vo';
+import { KnowledgeGraphService, type GraphWriteResult } from './knowledge-graph.service';
+import type { ExtractionInput } from './lib/merge-plan';
+
+/** 1回に読ませる文字数 */
+const TEXT_PART = 40_000;
+/** 名前をそろえるために見せる、今あるノードの数 */
+const KNOWN_LABELS = 300;
 
 /**
- * 1件の添付ファイル（attachment）由来の KnowledgeDocument に対して、
- * オンデマンドで Claude 抽出を実行し、実体（entities）をナレッジグラフへマージするサービス。
- *
- * バッチ取り込み（KnowledgeIngestionService）とは独立した「今この文書だけ AI 抽出する」導線。
- * バッチと同じ部品（CompanyKeyService / ClaudeService.extractKnowledge / buildExtractInput 相当 /
- * normalizeLabel / 添付 bytes ロード）を再利用するが、状態機械やジョブ化は持たない軽量版。
- *
- * 課金ガード: ProjectKnowledgeSettings.aiExtractionEnabled が明示 false の場合は Claude を呼ばず
- * ゼロ件で早期 return する（gate-off）。API キー解決・bytes ロードよりも前に短絡する。
+ * 文書1件をオンデマンドで AI に読ませ、ナレッジグラフにつなぐ。
+ * バッチ取り込み（KnowledgeIngestionService）とは独立した「今この文書だけ読む」導線で、ジョブにはしない。
  */
 @Injectable()
 export class KnowledgeDocumentExtractService {
-  private readonly logger = new Logger(KnowledgeDocumentExtractService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly claude: ClaudeService,
     private readonly companyKey: CompanyKeyService,
     private readonly blob: BlobStorageService,
     private readonly extraction: FileExtractionService,
+    private readonly graph: KnowledgeGraphService,
   ) {}
 
   /**
-   * documentId の添付を Claude で抽出し、実体ノード＋メンションをグラフへマージする。
-   *
-   * @returns 作成（upsert / createMany）した nodes / mentions の実数。スキップ時は理由付き。
+   * 文書を AI に読ませ、タグ・実体・関係をグラフにつなぐ。
+   * 全文のある文書（画面で書いたもの・JSON で入れたもの・取り込んだもの）は全文を、
+   * 無ければ添付ファイル（PDF・画像）を読む。
    */
   async extract(
     documentId: string,
     userId: string,
-  ): Promise<{
-    created: { nodes: number; mentions: number };
-    skipped?: 'NO_SOURCE' | 'AI_DISABLED';
-  }> {
-    // 1. 文書ロード。添付由来でなければ抽出対象が無い → NO_SOURCE。
+  ): Promise<{ created: GraphWriteResult; skipped?: 'NO_SOURCE' | 'AI_DISABLED' }> {
+    const none = { nodes: 0, mentions: 0, relations: 0 };
     const doc = await this.prisma.knowledgeDocument.findUnique({
       where: { id: documentId },
+      select: { projectId: true, title: true, contentText: true, sourceType: true, sourceRef: true, mimeType: true },
     });
-    if (!doc || doc.sourceType !== 'ATTACHMENT' || !doc.sourceRef) {
-      return { created: { nodes: 0, mentions: 0 }, skipped: 'NO_SOURCE' };
-    }
-    const projectId = doc.projectId;
+    const text = doc?.contentText?.trim() ? doc.contentText : null;
+    const attachmentId = doc?.sourceType === 'ATTACHMENT' ? doc.sourceRef : null;
+    if (!doc || (!text && !attachmentId)) return { created: none, skipped: 'NO_SOURCE' };
+    const { projectId } = doc;
 
-    // 2. 課金ガード（aiExtractionEnabled 既定 true）。明示 false なら Claude を呼ばず短絡。
-    //    ※ API キー解決・bytes ロードよりも前に行う（コスト/外部 I/O を発生させない）。
+    // 課金ガード（aiExtractionEnabled 既定 true）。鍵の解決やファイルの読み込みより前に止める。
     const settings = await this.prisma.projectKnowledgeSettings.findUnique({
       where: { projectId },
       select: { aiExtractionEnabled: true },
     });
-    if (settings && settings.aiExtractionEnabled === false) {
-      return { created: { nodes: 0, mentions: 0 }, skipped: 'AI_DISABLED' };
-    }
+    if (settings?.aiExtractionEnabled === false) return { created: none, skipped: 'AI_DISABLED' };
 
-    // 3. API キー解決（会社設定→個人設定→環境変数）。無ければバッチ取り込みと同一メッセージで throw。
     const apiKey = await this.companyKey.resolveForProject(projectId, userId);
     if (!apiKey) {
-      throw new Error(
+      throw new BadRequestException(
         'Anthropic APIキーが未設定です（会社設定・個人設定・環境変数のいずれにも見つかりません）',
       );
     }
 
-    // 4. 添付 bytes をロード（data → blobUrl(fetch) → disk のフォールバック）。
-    const { bytes, mimeType, filename } = await this.loadAttachmentBytes(
-      doc.sourceRef,
-      projectId,
-    );
-    const kind = this.extraction.classify(
-      mimeType ?? doc.mimeType,
-      filename ?? doc.title,
-    );
-
-    // 5. Claude 入力を組み立てて抽出（PDF=document / 画像=image / それ以外=text）。
-    const input = this.buildExtractInput(
-      kind,
-      bytes,
-      null,
-      filename ?? doc.title,
-    );
-    const extraction = await this.claude.extractKnowledge(input, apiKey, undefined, {
-      projectId,
-      area: 'KNOWLEDGE_EXTRACTION',
-      userId,
+    const known = await this.prisma.knowledgeNode.findMany({
+      where: { projectId },
+      select: { label: true },
+      orderBy: { mentionCount: 'desc' },
+      take: KNOWN_LABELS,
     });
-
-    // 6. マージ: 実体 → KnowledgeNode(type=ENTITY) を normalizedLabel で upsert、
-    //    各ノードへ KnowledgeMention を createMany（skipDuplicates で冪等）。
-    const entities = Array.isArray(extraction.entities)
-      ? extraction.entities
-      : [];
-
-    const nodeIds: string[] = [];
-    const seenKeys = new Set<string>();
-    for (const entity of entities) {
-      const label = typeof entity?.label === 'string' ? entity.label.trim() : '';
-      if (!label) continue;
-      const normalizedLabel = normalizeLabel(label);
-      if (!normalizedLabel) continue;
-      // 同一抽出内の重複ラベルは1回だけ upsert（同じ node に二重 mention を作らない）。
-      if (seenKeys.has(normalizedLabel)) continue;
-      seenKeys.add(normalizedLabel);
-
-      const entityKind =
-        typeof entity?.kind === 'string' && entity.kind.trim()
-          ? entity.kind.trim()
-          : null;
-      const description =
-        typeof entity?.description === 'string' && entity.description.trim()
-          ? entity.description.trim()
-          : null;
-
-      const upserted = await this.prisma.knowledgeNode.upsert({
-        where: {
-          projectId_type_normalizedLabel: {
-            projectId,
-            type: 'ENTITY',
-            normalizedLabel,
-          },
-        },
-        create: {
-          projectId,
-          type: 'ENTITY',
-          entityKind,
-          label,
-          normalizedLabel,
-          description,
-        },
-        // 既存ノードは表記を尊重（label/description は上書きしない）。entityKind のみ未設定なら補完。
-        update: entityKind ? { entityKind } : {},
-        select: { id: true },
+    const knownLabels = known.map((node) => node.label);
+    const inputs = text ? this.textInputs(text, doc.title) : [await this.fileInput(attachmentId!, doc)];
+    const found: ExtractionInput = { summary: '', tags: [], entities: [], relations: [] };
+    for (const input of inputs) {
+      const part = await this.claude.extractKnowledge({ ...input, knownLabels }, apiKey, undefined, {
+        projectId,
+        area: 'KNOWLEDGE_EXTRACTION',
+        userId,
       });
-      nodeIds.push(upserted.id);
+      found.tags.push(...part.tags);
+      found.entities.push(...part.entities);
+      found.relations.push(...part.relations);
     }
+    return { created: await this.graph.write(projectId, documentId, found) };
+  }
 
-    let mentionsCreated = 0;
-    if (nodeIds.length > 0) {
-      const result = await this.prisma.knowledgeMention.createMany({
-        data: nodeIds.map((nodeId) => ({
-          projectId,
-          documentId,
-          nodeId,
-        })),
-        skipDuplicates: true,
-      });
-      mentionsCreated = result.count;
+  /** 長い文書は分ける（1回の返事が途中で切れないように）。 */
+  private textInputs(text: string, filename: string): ExtractInput[] {
+    const parts: ExtractInput[] = [];
+    for (let at = 0; at < text.length; at += TEXT_PART) parts.push({ text: text.slice(at, at + TEXT_PART), filename });
+    return parts;
+  }
 
-      // mentionCount を実 mention 数で再計算（バッチ取り込みと同じ可視化）。
-      for (const nodeId of nodeIds) {
-        const count = await this.prisma.knowledgeMention.count({
-          where: { nodeId },
-        });
-        await this.prisma.knowledgeNode.update({
-          where: { id: nodeId },
-          data: { mentionCount: count },
-        });
-      }
-    }
-
-    return { created: { nodes: nodeIds.length, mentions: mentionsCreated } };
+  private async fileInput(
+    attachmentId: string,
+    doc: { projectId: string; title: string; mimeType: string | null },
+  ): Promise<ExtractInput> {
+    const { bytes, mimeType, filename } = await this.loadAttachmentBytes(attachmentId, doc.projectId);
+    const name = filename ?? doc.title;
+    const kind = this.extraction.classify(mimeType ?? doc.mimeType, name);
+    const { text } = await this.extraction.extractText(kind, bytes);
+    return this.buildExtractInput(kind, bytes, text ?? null, name);
   }
 
   /**
@@ -187,8 +120,8 @@ export class KnowledgeDocumentExtractService {
       },
     });
     if (!att) {
-      throw new Error(
-        `Attachment ${attachmentId} が見つかりません（プロジェクト不一致の可能性）`,
+      throw new BadRequestException(
+        '元のファイルが見つかりません（削除されたか、別のプロジェクトのものです）',
       );
     }
     // 1. DB Bytes（新方式）。

@@ -110,7 +110,7 @@ export class KnowledgeRepositoryImpl implements IKnowledgeRepository {
   }
 
   async getGraph(projectId: string): Promise<KnowledgeGraphData> {
-    const [nodes, edges, documents] = await Promise.all([
+    const [nodes, edges, documents, mentions] = await Promise.all([
       this.prisma.knowledgeNode.findMany({
         where: { projectId },
         orderBy: { mentionCount: 'desc' },
@@ -120,11 +120,13 @@ export class KnowledgeRepositoryImpl implements IKnowledgeRepository {
         where: { projectId },
         orderBy: { createdAt: 'asc' },
       }),
+      this.prisma.knowledgeMention.findMany({ where: { projectId }, select: { documentId: true, nodeId: true } }),
     ]);
     return {
       nodes: nodes.map((n) => this.nodeToDomain(n)),
       edges: edges.map((e) => this.edgeToData(e)),
       documents: documents.map((d) => this.documentToDomain(d)),
+      mentions,
     };
   }
 

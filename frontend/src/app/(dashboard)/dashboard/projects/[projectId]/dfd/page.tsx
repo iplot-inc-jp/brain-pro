@@ -12,11 +12,13 @@ import { HowToPanel } from '@/components/ui/how-to-panel';
 import { ManualButton } from '@/components/ui/manual-dialog';
 import { useToast } from '@/components/ui/use-toast';
 import { DfdCanvas } from '@/components/dfd/DfdCanvas';
-import { DfdDeleteDialog, DfdNameDialog, DfdPicker, dfdName } from '@/components/dfd/DfdPicker';
+import { DfdDeleteDialog, DfdNameDialog, DfdPicker } from '@/components/dfd/DfdPicker';
+import { tellDfdList } from '@/components/dfd/dfd-tree';
 import { DataFlowTable } from '@/components/dfd/DataFlowTable';
 import { InformationTypeRegistry } from '@/components/dfd/InformationTypeRegistry';
 import {
   dfdApi,
+  dfdName,
   type DfdDiagram,
   type DfdSummary,
   type DfdNode as DfdNodeModel,
@@ -85,7 +87,9 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
   // 図の一覧。取れなくても、いまの図は表示できる
   const loadDiagrams = useCallback(async () => {
     try {
-      setDiagrams(await dfdApi.list(projectId));
+      const list = await dfdApi.list(projectId);
+      setDiagrams(list);
+      tellDfdList(projectId, list);
     } catch (err) {
       console.error('Failed to fetch DFD list:', err);
     }
@@ -480,7 +484,7 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
           <HowToPanel
             title="DFDの使い方"
             steps={[
-              '左上の図の名前を押すと、このプロジェクトのDFDを切り替えられます。「新しいDFD」で何枚でも増やせます。',
+              '左上の図の名前か、左のメニューの「DFD」を開くと、このプロジェクトのDFDを切り替えられます。「新しいDFD」で何枚でも増やせます。',
               '上の帯の「処理」「外部実体」「オブジェクト」で要素を足し、4辺の点をドラッグしてデータの流れをつなぎます。',
               '矢印をダブルクリックすると、流れるデータの名前を書けます。矢印を選ぶと、情報種別を選べます。',
               '全体の図では、処理をダブルクリックすると、その業務フローの図へ移ります。',

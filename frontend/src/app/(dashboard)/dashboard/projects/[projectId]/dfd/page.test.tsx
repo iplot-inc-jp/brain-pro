@@ -95,6 +95,15 @@ describe('DFD', () => {
     expect(nav.push).toHaveBeenCalledWith('/dashboard/projects/p1/dfd?flow=f1');
   });
 
+  it('図の一覧を読むたびに、サイドメニューにも知らせる', async () => {
+    const heard = vi.fn();
+    window.addEventListener('dfd-list', heard);
+    render(page);
+    await waitFor(() => expect(heard).toHaveBeenCalled());
+    window.removeEventListener('dfd-list', heard);
+    expect((heard.mock.calls[0][0] as CustomEvent).detail).toEqual({ projectId: 'p1', diagrams: list });
+  });
+
   it('業務フローを指定すると、そのフローの図を読み、全体の図と業務フローへ戻れる', async () => {
     nav.query = 'flow=f1';
     render(page);

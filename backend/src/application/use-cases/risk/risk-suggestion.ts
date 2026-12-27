@@ -1,4 +1,5 @@
 import { charterContextLines, parseJstDay } from '../../../domain';
+import { spokenText } from '../../../domain/services/transcript';
 import type { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 
 /**
@@ -127,12 +128,14 @@ export interface MeetingText {
 }
 
 /** 1つの会議の記録だけを根拠にする。長い文字起こしは、手がかりのある文を優先する。 */
-export function meetingEvidence(meeting: Omit<MeetingText, 'title' | 'heldAt'>): RiskEvidence[] {
+export function meetingEvidence(
+  meeting: Omit<MeetingText, 'title' | 'heldAt'> & { transcript?: string | null },
+): RiskEvidence[] {
   const lines = (label: string | null, text: string | null) =>
     Array.from(new Set(sentencesOf(text)), (line) => (label ? `${label}: ${line}` : line));
   const head = [...lines('決定事項', meeting.decisions), ...lines('ネクストアクション', meeting.nextActions)]
     .slice(0, ONE_MEETING_LINES);
-  const rest = [...lines('アジェンダ', meeting.agenda), ...lines(null, meeting.minutes)];
+  const rest = [...lines('アジェンダ', meeting.agenda), ...lines(null, meeting.minutes), ...lines(null, spokenText(meeting.transcript))];
   const room = ONE_MEETING_LINES - head.length;
   const order = [...rest.filter((line) => CLUE.test(line)), ...rest.filter((line) => !CLUE.test(line))];
   const chosen = new Set(order.slice(0, room));

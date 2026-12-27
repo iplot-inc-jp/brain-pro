@@ -42,6 +42,8 @@ const NODE_W = 168
 const NODE_H = 64
 const DOC_W = 168
 const DOC_H = 56
+/** この倍率より小さいときは、読めない細かい字をやめて、名前だけを大きく出す */
+const FAR_ZOOM = 0.55
 
 interface ViewTransform {
   x: number
@@ -436,7 +438,7 @@ export function KnowledgeGraphCanvas({
   // ===== mention 細線（文書↔ノード。文書表示時のみ・可視ノードのみ） =====
   const mentionLines = useMemo(() => {
     if (!showDocuments) return []
-    const lines: Array<{ key: string; a: Point; b: Point }> = []
+    const lines: Array<{ key: string; a: Point; b: Point; nodeId: string; documentId: string }> = []
     for (const m of mentions) {
       if (!visibleNodeIds.has(m.nodeId)) continue
       const dp = layout.documents[m.documentId]
@@ -448,10 +450,30 @@ export function KnowledgeGraphCanvas({
       }
       const a = rectAnchor(dp.x, dp.y, DOC_W, DOC_H, np.x + NODE_W / 2, np.y + NODE_H / 2)
       const b = rectAnchor(np.x, np.y, NODE_W, NODE_H, docCenter.x, docCenter.y)
-      lines.push({ key: `${m.documentId}-${m.nodeId}`, a, b })
+      lines.push({ key: `${m.documentId}-${m.nodeId}`, a, b, ...m })
     }
     return lines
   }, [showDocuments, mentions, visibleNodeIds, layout, nodePos])
+
+  // 選んでいるときは、つながりのある相手だけを濃く残す
+  const focus = useMemo(() => {
+    if (!selectedNodeId && !selectedDocumentId) return null
+    const focusNodes = new Set<string>()
+    const focusDocs = new Set<string>()
+    if (selectedNodeId) {
+      focusNodes.add(selectedNodeId)
+      for (const r of relations) {
+        if (r.fromNodeId === selectedNodeId) focusNodes.add(r.toNodeId)
+        if (r.toNodeId === selectedNodeId) focusNodes.add(r.fromNodeId)
+      }
+      for (const m of mentions) if (m.nodeId === selectedNodeId) focusDocs.add(m.documentId)
+    } else if (selectedDocumentId) {
+      focusDocs.add(selectedDocumentId)
+      for (const m of mentions) if (m.documentId === selectedDocumentId) focusNodes.add(m.nodeId)
+    }
+    return { nodes: focusNodes, docs: focusDocs }
+  }, [selectedNodeId, selectedDocumentId, relations, mentions])
+  const far = view.k < FAR_ZOOM
 
   const hasHighlight = !!highlightNodeIds && highlightNodeIds.size > 0
   const hasDocHighlight =
@@ -558,6 +580,7 @@ export function KnowledgeGraphCanvas({
           {renderMentionLines.map((l) => (
             <line
               key={l.key}
+              data-mention
               x1={l.a.x}
               y1={l.a.y}
               x2={l.b.x}
@@ -565,37 +588,40 @@ export function KnowledgeGraphCanvas({
               stroke="#cbd5e1"
               strokeWidth={0.75}
               strokeDasharray="3 3"
+              opacity={!focus || l.nodeId === selectedNodeId || l.documentId === selectedDocumentId ? 1 : 0.15}
               pointerEvents="none"
             />
           ))}
 
           {/* エッジ（relation） */}
-          {renderEdges.map(({ rel, a, b, mid, arrowL, arrowR }) => (
-            <g key={rel.id}>
+          {renderEdges.map(({ rel, a, b, mid, arrowL, arrowR }) => {
+            const chosen = !!selectedNodeId && (rel.fromNodeId === selectedNodeId || rel.toNodeId === selectedNodeId)
+            return (
+            <g key={rel.id} style={{ opacity: focus && !chosen ? 0.12 : 1 }}>
               <line
                 x1={a.x}
                 y1={a.y}
                 x2={b.x}
                 y2={b.y}
-                stroke="#94a3b8"
-                strokeWidth={1.25}
+                stroke={chosen ? '#334155' : '#94a3b8'}
+                strokeWidth={chosen ? 2.5 : 1.25}
                 pointerEvents="none"
               />
               <polygon
                 points={`${b.x},${b.y} ${arrowL.x},${arrowL.y} ${arrowR.x},${arrowR.y}`}
-                fill="#94a3b8"
+                fill={chosen ? '#334155' : '#94a3b8'}
                 pointerEvents="none"
               />
-              {rel.label && (
+              {rel.label && (!far || chosen) && (
                 <text
                   x={mid.x}
                   y={mid.y}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fontSize={11}
+                  fontSize={far ? 20 : 11}
                   fill="#475569"
                   stroke="#f8fafc"
-                  strokeWidth={3}
+                  strokeWidth={far ? 5 : 3}
                   paintOrder="stroke"
                   pointerEvents="none"
                 >
@@ -603,7 +629,8 @@ export function KnowledgeGraphCanvas({
                 </text>
               )}
             </g>
-          ))}
+            )
+          })}
 
           {/* 文書ノード（角丸矩形。表示トグル時のみ・viewBox 外は間引く） */}
           {showDocuments &&
@@ -611,14 +638,14 @@ export function KnowledgeGraphCanvas({
               const p = docPos(doc.id)
               const selected = selectedDocumentId === doc.id
               const dimmed =
-                hasDocHighlight && !highlightDocumentIds!.has(doc.id)
+                (hasDocHighlight && !highlightDocumentIds!.has(doc.id)) || (!!focus && !focus.docs.has(doc.id))
               return (
                 <g
                   key={doc.id}
                   transform={`translate(${p.x},${p.y})`}
                   style={{
                     cursor: readOnly ? 'pointer' : 'grab',
-                    opacity: dimmed ? 0.3 : 1,
+                    opacity: dimmed ? 0.2 : 1,
                   }}
                   onPointerDown={(e) => startDrag(e, doc.id, 'doc', p)}
                   onClick={(e) => handleDocClick(e, doc.id)}
@@ -633,16 +660,7 @@ export function KnowledgeGraphCanvas({
                     strokeDasharray="4 3"
                   />
                   <rect width={4} height={DOC_H} rx={2} fill="#64748b" />
-                  <text
-                    x={12}
-                    y={DOC_H / 2}
-                    dominantBaseline="middle"
-                    fontSize={11}
-                    fill="#334155"
-                    pointerEvents="none"
-                  >
-                    {truncate(doc.title, 18)}
-                  </text>
+                  <CardText x={12} height={DOC_H} fontSize={far ? 17 : 11} lines={wrap(doc.title, far ? 9 : 14, far ? 3 : 2)} fill="#334155" />
                 </g>
               )
             })}
@@ -652,13 +670,14 @@ export function KnowledgeGraphCanvas({
             const p = nodePos(n.id)
             const color = nodeColor(n)
             const selected = selectedNodeId === n.id
-            const dimmed = hasHighlight && !highlightNodeIds!.has(n.id)
+            const dimmed = (hasHighlight && !highlightNodeIds!.has(n.id)) || (!!focus && !focus.nodes.has(n.id))
             const isTag = n.type === 'TAG'
             return (
               <g
                 key={n.id}
+                data-node
                 transform={`translate(${p.x},${p.y})`}
-                style={{ cursor: readOnly ? 'pointer' : 'grab', opacity: dimmed ? 0.3 : 1 }}
+                style={{ cursor: readOnly ? 'pointer' : 'grab', opacity: dimmed ? 0.2 : 1 }}
                 onPointerDown={(e) => startDrag(e, n.id, 'node', p)}
                 onClick={(e) => handleNodeClick(e, n.id)}
               >
@@ -679,6 +698,9 @@ export function KnowledgeGraphCanvas({
                 />
                 {/* タグは丸ドット、実体は色帯で区別 */}
                 {isTag && <circle cx={16} cy={NODE_H / 2} r={5} fill={color} />}
+                {far ? (
+                  <CardText x={isTag ? 26 : 14} height={NODE_H} fontSize={21} fontWeight={600} lines={wrap(n.label, isTag ? 6 : 7.3, 2)} fill="#0f172a" />
+                ) : (<>
                 <text
                   x={isTag ? 30 : 16}
                   y={NODE_H / 2 - 6}
@@ -700,6 +722,7 @@ export function KnowledgeGraphCanvas({
                 >
                   {isTag ? 'タグ' : ENTITY_KIND_LABEL[n.entityKind ?? 'OTHER'] ?? n.entityKind} · {n.mentionCount}
                 </text>
+                </>)}
               </g>
             )
           })}
@@ -713,6 +736,51 @@ export function KnowledgeGraphCanvas({
       </div>
     </div>
   )
+}
+
+/** 箱の中の文字。1行ずつ、上下の真ん中にそろえて置く */
+function CardText({
+  x,
+  height,
+  lines,
+  ...text
+}: { x: number; height: number; lines: string[]; fontSize: number; fontWeight?: number; fill: string }) {
+  const lineHeight = text.fontSize * 1.25
+  return (
+    <>
+      {lines.map((line, i) => (
+        <text
+          key={i}
+          x={x}
+          y={height / 2 + (i - (lines.length - 1) / 2) * lineHeight}
+          dominantBaseline="middle"
+          pointerEvents="none"
+          {...text}
+        >
+          {line}
+        </text>
+      ))}
+    </>
+  )
+}
+
+/** 全角 width 文字ごとに折り返す（半角は半分に数える）。入りきらなければ最後を「…」にする。 */
+function wrap(s: string, width: number, max: number): string[] {
+  const lines: string[] = []
+  let line = ''
+  let used = 0
+  for (const ch of Array.from(s)) {
+    const w = ch.charCodeAt(0) < 0x100 ? 0.55 : 1
+    if (used + w > width) {
+      if (lines.length === max - 1) return [...lines, `${line.slice(0, -1)}…`]
+      lines.push(line)
+      line = ''
+      used = 0
+    }
+    line += ch
+    used += w
+  }
+  return [...lines, line]
 }
 
 function truncate(s: string, n: number): string {

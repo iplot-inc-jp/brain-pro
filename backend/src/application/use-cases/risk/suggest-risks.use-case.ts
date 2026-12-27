@@ -131,7 +131,7 @@ export class SuggestRisksUseCase {
     const meeting = id
       ? await this.prisma.meetingOccurrence.findFirst({
           where: { id, projectId },
-          select: { agenda: true, minutes: true, decisions: true, nextActions: true },
+          select: { agenda: true, minutes: true, transcript: true, decisions: true, nextActions: true },
         })
       : { agenda: null, minutes: pasted ?? null, decisions: null, nextActions: null };
     if (!meeting) throw new EntityNotFoundError('MeetingOccurrence', id ?? '');

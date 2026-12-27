@@ -2772,6 +2772,7 @@ model MeetingOccurrence {
   attendees   String?   @db.Text // 出席者（名前列挙。Stakeholder/人物への正規化は将来）
   agenda      String?   @db.Text
   minutes     String?   @db.Text // 議事録本文
+  transcript  String?   @db.Text // 話したことの全文（文字起こし）。長いので一覧では読まない
   decisions   String?   @db.Text // 決定事項
   nextActions String?   @map("next_actions") @db.Text // ネクストアクション（生。Task へ変換して追加）
   source      String? // 出典（例: ipro-db:recording:42）
@@ -3559,6 +3560,7 @@ model KnowledgeDocument {
   externalRef     String? // 取り込み元の番号。同じ番号の再取り込みは更新になる
   source          Json? // 出どころ { title, date, place }
   confidence      String? // CONFIRMED / HYPOTHESIS / UNCONFIRMED
+  graphState      String? // ナレッジグラフに READ=読んでつないだ / CHANGED=そのあと文が変わった / null=まだ
 
   project   Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
   mentions  KnowledgeMention[]

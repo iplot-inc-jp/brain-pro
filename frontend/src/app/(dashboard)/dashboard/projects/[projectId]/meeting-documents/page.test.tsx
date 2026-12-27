@@ -40,6 +40,7 @@ const meetings = [
   { id: 'm1', name: '定例会', order: 0 },
   { id: 'm2', name: '現場ヒアリング', order: 1 },
 ];
+let transcripts: Record<string, string> = {};
 const occurrences = [
   { id: 'o0', meetingId: 'm1', title: '第2回 定例会', heldAt: '2026-12-03T01:00:00.000Z', minutes: '・前回の話' },
   { id: 'o1', meetingId: 'm1', title: '第3回 定例会', heldAt: '2026-12-10T01:00:00.000Z', attendees: '山田', minutes: '・在庫の見方を決めた', decisions: '・来月から始める' },
@@ -87,10 +88,11 @@ beforeEach(() => {
         docs = [...docs, created];
         return new Response(JSON.stringify(created));
       }
-      const body = path.endsWith('/google-share-accounts')
+      const opened = path.startsWith('meeting-occurrences/') && path.split('/')[1];
+      const body = opened ? { transcript: transcripts[opened] ?? null } : path.endsWith('/google-share-accounts')
         ? { accounts: [{ kind: 'SERVICE_ACCOUNT', email: 'reader@example.iam.gserviceaccount.com' }] }
         : path.startsWith('projects/p1/meeting-occurrences')
-          ? occurrences
+          ? occurrences.map((o) => ({ ...o, hasTranscript: o.id in transcripts }))
           : path.startsWith('projects/p1/meeting-documents')
             ? docs
             : meetings;
@@ -98,7 +100,10 @@ beforeEach(() => {
     }),
   );
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  transcripts = {};
+  vi.unstubAllGlobals();
+});
 
 const show = (canEdit = true) =>
   render(
@@ -222,6 +227,16 @@ describe('会議ごとの記録', () => {
     nav.query = 'occ=o2';
     show();
     expect(await screen.findByRole('region', { name: /工場見学/ })).toHaveTextContent('まだ議事録がありません');
+  });
+
+  it('全文のある会議は、「全文」を押すと話したことを全部読める', async () => {
+    transcripts.o1 = '[00:01] 在庫をどう見るかの話';
+    show();
+    const pane = await screen.findByRole('region', { name: /第3回 定例会/ });
+    expect(pane).toHaveTextContent('在庫の見方を決めた');
+    await userEvent.click(within(pane).getByRole('tab', { name: '全文' }));
+    expect(await within(pane).findByText('在庫をどう見るかの話')).toBeInTheDocument();
+    expect(pane).not.toHaveTextContent('在庫の見方を決めた');
   });
 
   it('会議の画面からGoogleドキュメントを作ると、議事録入りで作られ、その回の資料になる', async () => {

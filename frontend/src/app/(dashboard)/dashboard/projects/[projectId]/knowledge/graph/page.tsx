@@ -39,6 +39,7 @@ import {
   KnowledgeGraphCanvas,
   type CanvasMention,
 } from '@/components/knowledge/KnowledgeGraphCanvas'
+import { GraphUpdate } from '@/components/knowledge/GraphUpdate'
 import { NodeDetailPanel } from '@/components/knowledge/NodeDetailPanel'
 import { computeKnowledgeGraphLayout } from '@/components/knowledge/knowledge-graph-layout'
 import {
@@ -65,6 +66,7 @@ interface GraphResponse {
   nodes: KnowledgeNode[]
   edges: GraphEdge[]
   documents: KnowledgeDocument[]
+  mentions: CanvasMention[]
 }
 
 function authHeaders(): Record<string, string> {
@@ -135,6 +137,7 @@ export default function KnowledgeGraphPage() {
   const [nodes, setNodes] = useState<KnowledgeNode[]>([])
   const [relations, setRelations] = useState<KnowledgeRelation[]>([])
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
+  const [mentions, setMentions] = useState<CanvasMention[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -167,6 +170,7 @@ export default function KnowledgeGraphPage() {
       setNodes(g.nodes)
       setRelations(g.edges.map(toRelation))
       setDocuments(g.documents)
+      setMentions(g.mentions ?? [])
       // 再取得のたびに全体表示し直す（初回 fit は canvas 内、以降はこのシグナルで）。
       setFitSignal((s) => s + 1)
     } catch (e) {
@@ -197,10 +201,6 @@ export default function KnowledgeGraphPage() {
     },
     [showTags, showEntities, excludedKinds],
   )
-
-  // mention（文書↔ノード）は graph API に含まれないため、ここでは空（細線なし）。
-  // 将来 graph レスポンスに mentions が含まれたらここで供給する。
-  const mentions: CanvasMention[] = useMemo(() => [], [])
 
   // レイアウト（決定的。positionX/Y があるものは尊重）。
   const layout = useMemo(
@@ -388,7 +388,7 @@ export default function KnowledgeGraphPage() {
             '左下の「タグ」「文書」「実体」と種類の名前を押すと、その種類を隠したり出したりできます。',
             'ドラッグすると位置を変えられます（位置は自動で保存）。',
             '2本指のスクロールか背景のドラッグで動かし、右下のバーか、⌘（Ctrl）を押しながらのスクロールで拡大・縮小します。',
-            '新しく取り込んだ文書は、「更新」を押すと図に出ます。',
+            'あとから足した文書があると、右上に「グラフを更新」が出ます。押すと、AIが文書を読んで図につなぎます。',
           ]}
         />
       }
@@ -446,7 +446,8 @@ export default function KnowledgeGraphPage() {
               )}
             </span>
           )}
-          <ToolButton icon={RefreshCw} label="更新" onClick={load} title="最新の内容を読み直す" />
+          {canEdit && <GraphUpdate projectId={projectId} version={fitSignal} onUpdated={load} />}
+          <ToolButton icon={RefreshCw} label="読み直す" onClick={load} title="最新の内容を読み直す" />
         </CanvasToolbar>
 
         {loading ? (

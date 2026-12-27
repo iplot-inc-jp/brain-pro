@@ -2,6 +2,7 @@
 
 /** 開いた会議1回分。議事録を読み、その回の資料を足す。直すのは実会議の画面。 */
 
+import { useState } from 'react';
 import Link from 'next/link';
 import { FilePlus2, FileText, Pencil } from 'lucide-react';
 import { isGoogleEnabled } from '@/components/auth/GoogleSignInButton';
@@ -11,6 +12,8 @@ import type { MeetingDocument } from '@/lib/meeting-documents';
 import { boldParts, noteBlocks, noteSections } from '@/lib/meeting-notes';
 import type { MeetingOccurrence } from '@/lib/meeting-occurrences';
 import { occurrenceLabel } from '@/lib/meeting-tree';
+import { cn } from '@/lib/utils';
+import { MeetingTranscript } from './MeetingTranscript';
 
 const Inline = ({ text }: { text: string }) => (
   <>{boldParts(text).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}</>
@@ -51,6 +54,7 @@ export function MeetingRecordPane({
   onOpenDocument,
   onFiles,
   onCreateGoogleDoc,
+  onTranscriptSaved,
 }: {
   projectId: string;
   occurrence: MeetingOccurrence;
@@ -60,8 +64,10 @@ export function MeetingRecordPane({
   onOpenDocument: (id: string) => void;
   onFiles: (files: File[]) => void;
   onCreateGoogleDoc: () => void;
+  onTranscriptSaved?: (hasTranscript: boolean) => void;
 }) {
   const sections = noteSections(occurrence);
+  const [showing, setShowing] = useState<'notes' | 'full'>(sections.length === 0 && occurrence.hasTranscript ? 'full' : 'notes');
   // 資料は会議体ごとに置くので、単発の会議には足せない
   const canAdd = canEdit && !!occurrence.meetingId;
   return (
@@ -121,7 +127,27 @@ export function MeetingRecordPane({
           )}
         </div>
 
-        {sections.length === 0 ? (
+        <div role="tablist" aria-label="記録の種類" className="flex gap-1 border-b border-gray-200">
+          {([['notes', '議事録'], ['full', '全文']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={showing === key}
+              onClick={() => setShowing(key)}
+              className={cn(
+                '-mb-px border-b-2 px-3 py-2 text-sm font-medium',
+                showing === key ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-600 hover:text-gray-900',
+              )}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {showing === 'full' ? (
+          <MeetingTranscript occurrenceId={occurrence.id} hasTranscript={!!occurrence.hasTranscript} canEdit={canEdit} onSaved={onTranscriptSaved} />
+        ) : sections.length === 0 ? (
           <p className="text-sm text-gray-600">まだ議事録がありません。</p>
         ) : (
           sections.map((s) => (

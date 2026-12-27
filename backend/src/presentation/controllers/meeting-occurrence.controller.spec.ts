@@ -31,12 +31,12 @@ describe('MeetingOccurrenceController.list（検索）', () => {
     expect(lastWhere(prisma)).toMatchObject({ projectId: 'p1', meetingId: 'series-1' });
   });
 
-  it('キーワードは題名・議事録・決定・ネクストアクション・出席者・アジェンダを横断（大小無視）', async () => {
+  it('キーワードは題名・議事録・決定・ネクストアクション・出席者・アジェンダ・全文を横断（大小無視）', async () => {
     const prisma = makePrisma();
     const c = new MeetingOccurrenceController(prisma);
     await c.list('p1', undefined, '  仕様変更  ');
     const where = lastWhere(prisma);
-    // 前後空白はトリムされ、6フィールドの OR になる。
+    // 前後空白はトリムされ、7フィールドの OR になる。
     expect(where.OR).toEqual([
       { title: { contains: '仕様変更', mode: 'insensitive' } },
       { minutes: { contains: '仕様変更', mode: 'insensitive' } },
@@ -44,6 +44,7 @@ describe('MeetingOccurrenceController.list（検索）', () => {
       { nextActions: { contains: '仕様変更', mode: 'insensitive' } },
       { attendees: { contains: '仕様変更', mode: 'insensitive' } },
       { agenda: { contains: '仕様変更', mode: 'insensitive' } },
+      { transcript: { contains: '仕様変更', mode: 'insensitive' } },
     ]);
   });
 
@@ -132,5 +133,60 @@ describe('MeetingOccurrenceByIdController の認可（APIキーのプロジェ�
     const c = new MeetingOccurrenceByIdController(prisma, access);
     await expect(c.patch(generalKeyPrincipal as any, 'occ2', { title: 'x' } as any)).rejects.toThrow();
     expect(prisma.meetingOccurrence.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('全文（文字起こし）', () => {
+  const row = {
+    id: 'occ1', projectId: 'P1', meetingId: null, title: '定例', heldAt: null, attendees: null, agenda: null, minutes: '要約',
+    decisions: null, nextActions: null, transcript: '[00:01] はじめます', source: null, sourceRef: null, order: 0,
+    createdAt: new Date(), updatedAt: new Date(),
+  };
+  const user = { id: 'u1' } as any;
+  const setup = () => {
+    const prisma = {
+      meetingOccurrence: {
+        findMany: jest.fn(async ({ select }: any) => {
+          if (Object.keys(select).length === 1) return [{ id: 'occ1' }];
+          const { transcript: _, ...rest } = row;
+          return [rest, { ...rest, id: 'occ2' }];
+        }),
+        findUnique: jest.fn(async () => row),
+        create: jest.fn(async ({ data }: any) => ({ ...row, ...data })),
+        update: jest.fn(async ({ data }: any) => ({ ...row, ...data })),
+      },
+    } as any;
+    const access = { assertPrincipalAccess: jest.fn(async () => undefined) } as any;
+    return { prisma, project: new MeetingOccurrenceController(prisma), byId: new MeetingOccurrenceByIdController(prisma, access) };
+  };
+
+  it('一覧は全文を読まず、あるかどうかだけを返す（長いので）', async () => {
+    const { prisma, project } = setup();
+    const list = await project.list('P1');
+    expect(list.map((o) => [o.id, o.hasTranscript])).toEqual([['occ1', true], ['occ2', false]]);
+    expect(list[0]).not.toHaveProperty('transcript');
+    expect(prisma.meetingOccurrence.findMany.mock.calls.at(-1)[0].select).not.toHaveProperty('transcript');
+  });
+
+  it('1件を開くと全文も返す', async () => {
+    expect(await setup().byId.get(user, 'occ1')).toMatchObject({ transcript: '[00:01] はじめます', hasTranscript: true });
+  });
+
+  it('作るときも直すときも全文を入れられる。空にすると消える', async () => {
+    const { prisma, project, byId } = setup();
+    await project.create('P1', { title: '定例', transcript: '全部の話' });
+    expect(prisma.meetingOccurrence.create.mock.calls[0][0].data.transcript).toBe('全部の話');
+    const saved = await byId.patch(user, 'occ1', { transcript: '直した全文' });
+    expect(prisma.meetingOccurrence.update.mock.calls[0][0].data).toEqual({ transcript: '直した全文' });
+    expect(saved).toMatchObject({ hasTranscript: true });
+    expect(saved).not.toHaveProperty('transcript');
+    expect(await byId.patch(user, 'occ1', { transcript: ' ' })).toMatchObject({ hasTranscript: false });
+    expect(prisma.meetingOccurrence.update.mock.calls[1][0].data).toEqual({ transcript: null });
+  });
+
+  it('ほかの項目だけ直したときは、全文に触らない', async () => {
+    const { prisma, byId } = setup();
+    await byId.patch(user, 'occ1', { minutes: '直した要約' });
+    expect(prisma.meetingOccurrence.update.mock.calls[0][0].data).toEqual({ minutes: '直した要約' });
   });
 });

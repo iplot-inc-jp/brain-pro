@@ -1,7 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   computeKnowledgeGraphLayout,
+  type LayoutInputDocument,
   type LayoutInputGraph,
+  type LayoutInputNode,
   type KnowledgeGraphLayout,
 } from './knowledge-graph-layout';
 
@@ -149,3 +151,48 @@ describe('computeKnowledgeGraphLayout', () => {
     expect(layout).toEqual({ nodes: {}, documents: {} });
   });
 });
+
+describe('ノードが多いグラフ', () => {
+  const groups = 5;
+  const size = 14;
+  const nodes: LayoutInputNode[] = Array.from({ length: groups * size }, (_, i) => ({ id: `n${String(i).padStart(3, '0')}`, type: i % size === 0 ? 'TAG' : 'ENTITY' }));
+  const group = (id: string) => Math.floor(Number(id.slice(1)) / size);
+  // 同じ組の中だけでつながる
+  const edges = nodes.flatMap((n, i) => (i % size === 0 ? [] : [
+    { id: `e${i}`, fromNodeId: nodes[i - 1].id, toNodeId: n.id },
+    { id: `h${i}`, fromNodeId: nodes[group(n.id) * size + 1].id, toNodeId: n.id },
+  ]));
+  const graph = { nodes, edges, documents: [] as LayoutInputDocument[] };
+  const W = 168;
+  const H = 64;
+
+  it('つながりのあるものどうしが近くに集まり、重ならず、無駄に広がらない', () => {
+    const at = computeKnowledgeGraphLayout(graph).nodes;
+    const mean = (pairs: [string, string][]) => pairs.reduce((sum, [a, b]) => sum + Math.hypot(at[a].x - at[b].x, at[a].y - at[b].y), 0) / pairs.length;
+    const pairs = nodes.flatMap((a, i) => nodes.slice(i + 1).map((b): [string, string] => [a.id, b.id]));
+    expect(mean(pairs.filter(([a, b]) => group(a) === group(b)))).toBeLessThan(0.6 * mean(pairs.filter(([a, b]) => group(a) !== group(b))));
+    expect(pairs.filter(([a, b]) => Math.abs(at[a].x - at[b].x) < W && Math.abs(at[a].y - at[b].y) < H)).toEqual([]);
+    const xs = Object.values(at).map((p) => p.x);
+    const ys = Object.values(at).map((p) => p.y);
+    const area = (Math.max(...xs) - Math.min(...xs) + W) * (Math.max(...ys) - Math.min(...ys) + H);
+    expect(area).toBeLessThan(4 * nodes.length * (W + 24) * (H + 24));
+  });
+
+  it('1つ動かして位置を保存しても、離れたほかのノードは動かない', () => {
+    const before = computeKnowledgeGraphLayout(graph).nodes;
+    const moved = nodes.map((n, i) => (i === 3 ? { ...n, positionX: 9000, positionY: 9000 } : n));
+    const after = computeKnowledgeGraphLayout({ ...graph, nodes: moved }).nodes;
+    expect(after[nodes[3].id]).toEqual({ x: 9000, y: 9000 });
+    const shifted = nodes.filter((n, i) => i !== 3 && (before[n.id].x !== after[n.id].x || before[n.id].y !== after[n.id].y));
+    expect(shifted.length).toBeLessThan(nodes.length * 0.1);
+  });
+
+  it('文書があっても、ノードの場所は変わらない（文書を出しても図が動かない）', () => {
+    const documents = Array.from({ length: 30 }, (_, i) => ({ id: `d${i}` }));
+    const mentions = documents.map((d, i) => ({ documentId: d.id, nodeId: nodes[i].id }));
+    const withDocs = computeKnowledgeGraphLayout({ ...graph, documents }, { mentions });
+    expect(withDocs.nodes).toEqual(computeKnowledgeGraphLayout(graph, { mentions }).nodes);
+    expect(Object.keys(withDocs.documents)).toHaveLength(30);
+  });
+});
+

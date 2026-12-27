@@ -12,6 +12,8 @@
  *   knowledge_batch_control    バッチの再開・中止
  *   knowledge_file_retry       失敗ファイルの個別リトライ（ジョブ再投入。MERGE は冪等で安全）
  *   knowledge_graph_query      ナレッジグラフ取得（q 無し＝全体 / q 有り＝部分一致 search）
+ *   knowledge_graph_pending    グラフにまだつながっていない文書の一覧
+ *   knowledge_graph_write      文書1件のタグ・実体・関係をグラフに書く（AI の料金なし）
  *   knowledge_node_merge       重複したノードの統合
  *   knowledge_library_search   RAG・文書・ノード・チャット・資料の横断検索
  *   knowledge_item_folders_set 項目を入れるフォルダの設定
@@ -127,8 +129,8 @@ export function registerTools(server, call) {
   server.tool(
     'knowledge_graph_query',
     'ナレッジグラフを取得する（view 権限）。' +
-      'q を省略すると全体（{ nodes, edges, documents }）を返す: nodes=タグ(TAG)/実体(ENTITY) のノード、' +
-      'edges=ノード間の関係（KnowledgeRelation）、documents=取り込んだ文書ノード。' +
+      'q を省略すると全体（{ nodes, edges, documents, mentions }）を返す: nodes=タグ(TAG)/実体(ENTITY) のノード、' +
+      'edges=ノード間の関係（KnowledgeRelation）、documents=文書、mentions=どの文書にどのノードが出てくるか。' +
       'q を指定するとラベル/タイトルの部分一致 search 結果を返す。' +
       'ノードの mentions（出典文書＋snippet）の詳細は record_get（type=knowledge_node）。' +
       'q 無し → GET /api/projects/:projectId/knowledge/graph、' +
@@ -145,6 +147,51 @@ export function registerTools(server, call) {
         ? call('GET', `/projects/${projectId}/knowledge/search`, { query: { q } })
         : call('GET', `/projects/${projectId}/knowledge/graph`),
     ),
+  );
+
+  server.tool(
+    'knowledge_graph_pending',
+    'まだナレッジグラフにつながっていない文書と、つないだあとに文が変わった文書の一覧を取得する。' +
+      '1件ずつ knowledge_graph_write で書けば、グラフを最新にできる。',
+    { projectId: z.string().describe('プロジェクトID') },
+    wrap(({ projectId }) => call('GET', `/projects/${projectId}/knowledge/graph/pending`)),
+  );
+
+  server.tool(
+    'knowledge_graph_write',
+    '文書1件から読み取ったタグ・実体・関係を、ナレッジグラフにつなぐ（edit 権限）。その文書の前の分は入れ替わる。' +
+      '読み取りは呼び出す側の AI が行うので、Brain Pro の AI の料金はかからない。' +
+      '本文は record_get（type=knowledge_document）の contentText。' +
+      '先に knowledge_graph_query で今ある名前を見て、同じものは同じ名前で渡す（同じ名前なら、今あるノードにつながる）。' +
+      'Brain Pro の AI に読ませるときは record_action（type=knowledge_document_extract）。',
+    {
+      documentId: z.string().describe('文書ID'),
+      tags: z.array(z.string()).optional().describe('主題のタグ（短い名詞。例: 見積）'),
+      entities: z
+        .array(
+          z.object({
+            label: z.string().describe('名前（例: 基幹システム）'),
+            kind: z
+              .enum(['PERSON', 'SYSTEM', 'ORG', 'CONCEPT', 'PRODUCT', 'EVENT', 'LOCATION', 'TERM', 'OTHER'])
+              .optional()
+              .describe('種類'),
+            description: z.string().optional().describe('1〜2文の説明'),
+          }),
+        )
+        .optional()
+        .describe('文書に出てくるもの'),
+      relations: z
+        .array(
+          z.object({
+            from: z.string().describe('元の名前'),
+            to: z.string().describe('先の名前'),
+            label: z.string().optional().describe('関係（短い動詞。例: 値を渡す）'),
+          }),
+        )
+        .optional()
+        .describe('ものどうしの関係。from / to は entities か、今あるノードの名前'),
+    },
+    wrap(({ documentId, ...body }) => call('PUT', `/knowledge-documents/${documentId}/graph`, { body })),
   );
 
   server.tool(

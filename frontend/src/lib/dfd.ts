@@ -34,6 +34,13 @@ export interface DfdSummary {
   nodeCount: number;
 }
 
+/** 図の呼び名。全体の図は1枚だけなので、保存されている題名より役割で呼ぶ。 */
+export function dfdName(diagram: { kind?: DfdKind; flowId: string | null; title: string | null; flowName?: string | null }): string {
+  const kind = diagram.kind ?? (diagram.flowId ? 'FLOW' : 'MAIN');
+  if (kind === 'MAIN') return 'プロジェクト全体';
+  return (kind === 'FLOW' ? diagram.flowName : null) || diagram.title || '名前のない図';
+}
+
 export interface DfdDiagram {
   kind?: DfdKind;
   id: string; projectId: string; flowId: string | null;

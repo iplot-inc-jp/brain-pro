@@ -10,7 +10,7 @@ vi.mock('@/lib/stakeholders', () => ({ listMeetings: async () => [] }));
 vi.mock('@/lib/meeting-occurrences', () => ({
   updateMeetingOccurrence: vi.fn(async () => ({})),
   listMeetingOccurrences: async () => [
-    { id: 'm1', title: '第3回 定例会', heldAt: '2026-04-10T01:00:00.000Z', decisions: '・締め時間は16時', nextActions: '・見本を送る', minutes: '担当が足りない' },
+    { id: 'm1', title: '第3回 定例会', heldAt: '2026-04-10T01:00:00.000Z', decisions: '・締め時間は16時', nextActions: '・見本を送る', minutes: '担当が足りない', hasTranscript: true },
   ],
 }));
 vi.mock('@/components/decisions/meeting-lines-dialog', () => ({
@@ -27,6 +27,12 @@ vi.mock('@/components/meetings/meeting-task-dialog', () => ({
 
 vi.mock('@/components/meetings/OccurrenceDocuments', () => ({
   OccurrenceDocuments: ({ occurrenceId, meetingId }: { occurrenceId: string; meetingId: string | null }) => <p>{`資料/${occurrenceId}/${meetingId}`}</p>,
+}));
+
+vi.mock('@/components/meetings/MeetingTranscript', () => ({
+  MeetingTranscript: ({ occurrenceId, hasTranscript, onDraft }: { occurrenceId: string | null; hasTranscript: boolean; onDraft: (t: string | null) => void }) => (
+    <button type="button" onClick={() => onDraft('貼った全文')}>{`全文/${occurrenceId}/${hasTranscript}`}</button>
+  ),
 }));
 
 const openMeeting = async (canEdit: boolean) => {
@@ -115,5 +121,25 @@ describe('ほかの画面とのつながり', () => {
     fireEvent.click(screen.getByRole('button', { name: /保存/ }));
     await waitFor(() => expect(changed).toHaveBeenCalled());
     window.removeEventListener('meeting-docs-changed', changed);
+  });
+});
+
+describe('全文（文字起こし）', () => {
+  it('会議を開くと全文も出る。貼った全文は、画面の「保存」で一緒に入る', async () => {
+    const { updateMeetingOccurrence } = await import('@/lib/meeting-occurrences');
+    vi.mocked(updateMeetingOccurrence).mockClear();
+    await openMeeting(true);
+    fireEvent.click(screen.getByRole('button', { name: '全文/m1/true' }));
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(updateMeetingOccurrence).toHaveBeenCalledWith('m1', expect.objectContaining({ transcript: '貼った全文' })));
+  });
+
+  it('全文に触っていなければ、保存しても送らない', async () => {
+    const { updateMeetingOccurrence } = await import('@/lib/meeting-occurrences');
+    vi.mocked(updateMeetingOccurrence).mockClear();
+    await openMeeting(true);
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(updateMeetingOccurrence).toHaveBeenCalled());
+    expect(vi.mocked(updateMeetingOccurrence).mock.calls[0][1]).not.toHaveProperty('transcript');
   });
 });

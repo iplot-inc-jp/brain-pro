@@ -128,6 +128,14 @@ describe('SuggestMeetingTasksUseCase', () => {
     await expect(setup({ meeting: { ...MEETING, minutes: null, decisions: ' ' } }).run()).rejects.toThrow('文章がありません');
   });
 
+  it('全文（文字起こし）があれば、要約のあとに読む。時刻だけの行や、話者の印は渡さない', async () => {
+    const { run, claude } = setup({ meeting: { ...MEETING, decisions: null, minutes: '要約です。', transcript: '## 00:00:00\n[00:01] A: 見積の画面を直します。\n[00:09] 来週までに。' } });
+    await run();
+    expect(claude.suggestMeetingTasks.mock.calls[0][0].records).toEqual([
+      'E1 [議事録] 要約です。', 'E2 [全文] 見積の画面を直します。', 'E3 [全文] 来週までに。',
+    ]);
+  });
+
   it('参加していない人は断り、AI の鍵がないときは理由を返す', async () => {
     const denied = setup();
     denied.getTasks.execute.mockRejectedValue(new Error('forbidden'));

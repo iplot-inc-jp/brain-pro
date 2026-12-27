@@ -65,6 +65,8 @@ export interface KnowledgeGraphOutput {
   nodes: KnowledgeNodeOutput[];
   edges: KnowledgeEdgeOutput[];
   documents: KnowledgeDocumentOutput[];
+  /** どの文書に、どのノードが出てくるか */
+  mentions: Array<{ documentId: string; nodeId: string }>;
 }
 
 export interface KnowledgeNodeDetailOutput {
@@ -149,10 +151,14 @@ export function toKnowledgeMentionOutput(
 export function toKnowledgeGraphOutput(
   graph: KnowledgeGraphData,
 ): KnowledgeGraphOutput {
+  // 控えてある件数は、JSON の取り込みなどでずれることがあるため、つながりから数える
+  const counts = new Map<string, number>();
+  for (const { nodeId } of graph.mentions) counts.set(nodeId, (counts.get(nodeId) ?? 0) + 1);
   return {
-    nodes: graph.nodes.map(toKnowledgeNodeOutput),
+    nodes: graph.nodes.map((node) => ({ ...toKnowledgeNodeOutput(node), mentionCount: counts.get(node.id) ?? 0 })),
     edges: graph.edges.map(toKnowledgeEdgeOutput),
     documents: graph.documents.map(toKnowledgeDocumentOutput),
+    mentions: graph.mentions,
   };
 }
 
@@ -160,7 +166,7 @@ export function toKnowledgeNodeDetailOutput(
   detail: KnowledgeNodeDetail,
 ): KnowledgeNodeDetailOutput {
   return {
-    node: toKnowledgeNodeOutput(detail.node),
+    node: { ...toKnowledgeNodeOutput(detail.node), mentionCount: detail.mentions.length },
     mentions: detail.mentions.map(toKnowledgeMentionOutput),
     outRelations: detail.outRelations.map(toKnowledgeEdgeOutput),
     inRelations: detail.inRelations.map(toKnowledgeEdgeOutput),
