@@ -429,7 +429,7 @@ export function registerTools(server, call) {
           z.object({
             id: z.string().describe('行のID（ほかと重複しない値。UUID を推奨）'),
             info: z.string().nullable().optional().describe('情報の名前'),
-            informationTypeId: z.string().nullable().optional().describe('INPUT/OUTPUT マスタの ID。マスタにある情報は必ず付ける'),
+            informationTypeId: z.string().nullable().optional().describe('帳票一覧（input/output）の ID。一覧にある情報は必ず付ける'),
             order: z.number().optional().describe('並び順'),
           }),
         )

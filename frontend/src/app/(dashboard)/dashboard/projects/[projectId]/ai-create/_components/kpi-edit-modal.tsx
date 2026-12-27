@@ -449,11 +449,11 @@ export function KpiEditModal({
           {/* 測定対象の INPUT/OUTPUT 紐づけ（全置換） */}
           <div className="space-y-2">
             <Label className="text-xs font-medium">
-              測定対象の INPUT/OUTPUT（{ioIds.size}件選択中）
+              測定対象の帳票（input/output）（{ioIds.size}件選択中）
             </Label>
             {informationTypes.length === 0 ? (
               <p className="text-xs text-gray-400">
-                INPUT/OUTPUT マスタが空です。「INPUT/OUTPUT」ページで追加できます。
+                まだ帳票がありません。「帳票一覧（input/output）」のページで追加できます。
               </p>
             ) : (
               <ul className="max-h-44 space-y-0.5 overflow-y-auto rounded border border-gray-200 p-2">

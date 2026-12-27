@@ -107,7 +107,7 @@ export function IoSummaryTable({
   if (items.length === 0) {
     return (
       <p className="rounded border border-dashed border-gray-200 py-6 text-center text-sm text-gray-400">
-        このフローには INPUT/OUTPUT・矢印上のデータがありません。フロー編集画面で業務の入出力を設定してください。
+        このフローには帳票（input/output）も、矢印上のデータもありません。フロー編集画面で業務の入出力を設定してください。
       </p>
     );
   }

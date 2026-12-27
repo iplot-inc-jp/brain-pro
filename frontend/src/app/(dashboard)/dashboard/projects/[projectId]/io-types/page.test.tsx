@@ -33,7 +33,7 @@ const row = {
   attachmentCount: 0,
 };
 
-describe('INPUT/OUTPUT ページ', () => {
+describe('帳票一覧（input/output）', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     api.list.mockResolvedValue([row]);
@@ -45,6 +45,11 @@ describe('INPUT/OUTPUT ページ', () => {
     await screen.findByDisplayValue('受注書');
   });
   afterEach(cleanup);
+
+  it('ページの名前は「帳票一覧（input/output）」', () => {
+    expect(screen.getByRole('heading', { level: 1, name: '帳票一覧（input/output）' })).toBeTruthy();
+    expect(screen.queryByText(/INPUT\/OUTPUT/)).toBeNull();
+  });
 
   it('名前の保存・再読込で、入力中の説明を消さない', async () => {
     api.update.mockResolvedValue({});

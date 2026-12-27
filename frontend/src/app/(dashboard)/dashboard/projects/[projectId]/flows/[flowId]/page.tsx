@@ -1428,7 +1428,7 @@ export default function ProjectFlowDetailPage() {
         fetchFlowData(flowData.id);
       } catch (err) {
         console.error('Failed to save node information links:', err);
-        notifySaveError('INPUT / OUTPUT の保存に失敗しました', RETRY);
+        notifySaveError('INPUT・OUTPUT の帳票を保存できませんでした', RETRY);
       }
     },
     [flowData, fetchFlowData, getHeaders, notifySaveError]

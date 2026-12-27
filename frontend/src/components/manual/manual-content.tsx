@@ -575,8 +575,8 @@ const DomainsIllustration: ManualIllustration = () => (
 )
 
 const IoTypesIllustration: ManualIllustration = () => (
-  <SvgFrame label="INPUT/OUTPUTマスタ（具体データ添付・カタログ表紐付け）図解">
-    <Box x={12} y={14} w={296} h={22} text="INPUT/OUTPUT（物体・情報・帳票）" fill={NAVY} stroke={NAVY} textFill="#fff" fontSize={8.5} />
+  <SvgFrame label="帳票一覧（input/output）（具体データ添付・カタログ表紐付け）図解">
+    <Box x={12} y={14} w={296} h={22} text="帳票一覧（input/output）" fill={NAVY} stroke={NAVY} textFill="#fff" fontSize={8.5} />
     {/* 1行（分類バッジ + カタログ表チップ） */}
     <rect x={12} y={44} width={296} height={30} rx={4} fill="#fff" stroke={GRAY_LINE} />
     <text x={24} y={59} fill={TEXT} fontSize={8.5} dominantBaseline="central">
@@ -935,9 +935,9 @@ export const MANUAL_ENTRIES: Record<string, ManualEntry> = {
   },
   'io-types': {
     key: 'io-types',
-    title: 'INPUT/OUTPUT（共通マスタ）',
+    title: '帳票一覧（input/output）',
     purpose:
-      '業務フローやDFDで扱う入出力（物体・情報・帳票）のマスタを管理します。具体データの添付や、データカタログの表との紐付けも確認できます。',
+      '業務フローとDFDで受け渡す帳票・情報・物を、1か所にまとめます。具体データの添付や、データカタログの表との紐付けも確認できます。',
     steps: [
       '追加フォームに名前を入力し、分類（情報／物体／帳票）を選んで「追加」します。',
       '名前・説明・分類・領域はインライン編集し、フォーカスを外すと自動保存されます。',

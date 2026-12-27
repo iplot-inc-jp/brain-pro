@@ -148,7 +148,7 @@ export function BusinessKpiTab({
           <GitBranch className="mx-auto mb-2 h-6 w-6 text-blue-300" />
           <p className="text-sm font-medium text-gray-600">業務フローを選択してください</p>
           <p className="mt-1 text-xs text-gray-400">
-            フロー上の INPUT/OUTPUT・帳票を読み取り、それを測るKPIをAIが提案します。
+            フロー上の帳票（input/output）を読み取り、それを測るKPIをAIが提案します。
           </p>
         </div>
       ) : ioLoading ? (
@@ -161,7 +161,7 @@ export function BusinessKpiTab({
         <>
           <div className="space-y-1.5">
             <p className="text-xs text-gray-500">
-              KPIで測りたい INPUT/OUTPUT にチェックを入れてください（種別はその場で変更して保存できます）。
+              KPIで測りたい帳票（input/output）にチェックを入れてください（種別はその場で変更して保存できます）。
             </p>
             <IoSummaryTable
               items={ioItems}
@@ -202,7 +202,7 @@ export function BusinessKpiTab({
                 />
                 件
               </label>
-              <span className="text-xs text-gray-400">{selectedIds.size}件の INPUT/OUTPUT を選択中</span>
+              <span className="text-xs text-gray-400">{selectedIds.size}件の帳票（input/output）を選択中</span>
               <Button
                 size="sm"
                 onClick={() => void handleGenerate()}

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * INPUT/OUTPUT 管理ページ。
+ * 帳票一覧（input/output）のページ。
  *
  * 業務フローや DFD の INPUT/OUTPUT で扱う「物体・情報・帳票」のマスタ
  * （InformationType）を一覧・作成・インライン編集・削除する。
@@ -160,9 +160,9 @@ export default function IoTypesPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="INPUT/OUTPUT"
-        description="業務フローやDFDの INPUT/OUTPUT で扱う物体・情報・帳票のマスタ。データカタログの表をここに紐づけられます。"
-        help="INPUT/OUTPUT を追加し、分類（情報/物体/帳票）・説明・領域をインライン編集します。カタログ表との紐付けは「データカタログ」ページで行います。"
+        title="帳票一覧（input/output）"
+        description="業務フローとDFDで受け渡す帳票・情報・物の一覧。どの画面でも、ここにあるものから選びます。"
+        help="帳票・情報・物を追加し、分類（情報/物体/帳票）・説明・領域をインライン編集します。カタログ表との紐付けは「データカタログ」ページで行います。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -180,7 +180,7 @@ export default function IoTypesPage() {
             <FeatureSectionIo
               projectId={projectId}
               sectionKey="informationTypes"
-              label="情報種別"
+              label="帳票一覧"
               canEdit={canEdit}
               onDone={() => void load()}
             />
@@ -192,7 +192,7 @@ export default function IoTypesPage() {
         {/* 見出し */}
         <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5">
           <ArrowRightLeft className="h-4 w-4 text-emerald-600" />
-          <h2 className="text-sm font-semibold text-gray-800">INPUT/OUTPUT 一覧</h2>
+          <h2 className="text-sm font-semibold text-gray-800">登録済みの帳票・情報・物</h2>
           <span className="text-xs text-gray-400">
             業務フロー・DFD が参照する物体・情報・帳票のマスタ
           </span>
@@ -220,7 +220,7 @@ export default function IoTypesPage() {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void handleCreate();
               }}
-              placeholder="INPUT/OUTPUT 名（例：受注書、在庫データ、出荷品）"
+              placeholder="名前（例：受注書、在庫データ、出荷品）"
               className="flex-1 rounded border border-gray-300 px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-blue-400"
             />
             <Button size="sm" onClick={() => void handleCreate()} disabled={creating || !newName.trim()}>
@@ -242,7 +242,7 @@ export default function IoTypesPage() {
             </div>
           ) : ioTypes.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-400">
-              INPUT/OUTPUT がありません。上のフォームから追加してください。
+              まだ何もありません。上のフォームから追加してください。
             </p>
           ) : (
             <ul className="divide-y divide-gray-100 rounded border border-gray-100">
@@ -362,7 +362,7 @@ function IoTypeRow({
   );
 
   const handleDelete = useCallback(async () => {
-    if (!confirm(`INPUT/OUTPUT「${ioType.name}」を削除しますか？（紐づく具体帳票も削除されます）`)) return;
+    if (!confirm(`「${ioType.name}」を削除しますか？（紐づく具体帳票も削除されます）`)) return;
     setBusy(true);
     setRowError(null);
     try {

@@ -94,7 +94,7 @@ const ENTITY_LABELS: Record<string, string> = {
   'gap-items': 'GAP',
   stakeholders: 'ステークホルダー',
   'sub-projects': '領域',
-  'information-types': 'INPUT/OUTPUT',
+  'information-types': '帳票一覧（input/output）',
   roles: 'ロール',
   systems: 'システム',
   constraints: '制約条件',

@@ -43,11 +43,11 @@ describe('データカタログ', () => {
     expect(screen.getByText('3 カラム')).toBeTruthy();
   });
 
-  it('カードの中で INPUT/OUTPUT を選ぶと、テーブルに保存する', async () => {
+  it('カードの中で 帳票（input/output） を選ぶと、テーブルに保存する', async () => {
     replies['PUT /api/tables/t1'] = json(table);
-    await pick('INPUT/OUTPUT', /注文データ/);
+    await pick('帳票（input/output）', /注文データ/);
     await waitFor(() => expect(fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1]?.body).toBe('{"informationTypeId":"i1"}'));
-    await waitFor(() => expect(pickField('INPUT/OUTPUT')).toHaveTextContent('注文データ'));
+    await waitFor(() => expect(pickField('帳票（input/output）')).toHaveTextContent('注文データ'));
   });
 
   it('テーブルを作成できなければ理由を知らせ、入力を残す', async () => {

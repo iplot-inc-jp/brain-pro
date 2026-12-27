@@ -2096,11 +2096,11 @@ function InformationTypeSidePanel({
       <button
         type="button"
         onClick={() => setCollapsed(false)}
-        title="INPUT/OUTPUT 候補（情報種別マスタ）を開く"
+        title="帳票一覧（input/output）を開く"
         className="absolute bottom-16 left-3 z-20 sm:bottom-3 flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-[11px] font-medium text-gray-600 shadow-sm hover:bg-gray-50"
       >
         <Database className="h-4 w-4 text-indigo-500" />
-        <span>INPUT/OUTPUT候補</span>
+        <span>帳票一覧</span>
       </button>
     );
   }
@@ -2114,7 +2114,7 @@ function InformationTypeSidePanel({
           <div className="flex items-center gap-1.5">
             <GripVertical className="h-4 w-4 shrink-0 text-gray-300" />
             <Database className="h-4 w-4 text-indigo-500" />
-            <span className="text-[12px] font-semibold text-gray-700">INPUT/OUTPUT 候補</span>
+            <span className="text-[12px] font-semibold text-gray-700">帳票一覧（input/output）</span>
           </div>
           <button
             type="button"
@@ -2129,11 +2129,11 @@ function InformationTypeSidePanel({
       }
     >
       <p className="px-3 pt-2 text-[10px] leading-snug text-gray-400">
-        DFD と共通の情報種別マスタ。各ノードの INPUT/OUTPUT はノードのプロパティから選びます。
+        DFD と共通の一覧です。各工程の INPUT・OUTPUT は、工程を選ぶと出るパネルでここから選びます。
       </p>
       <div className="min-h-0 flex-1 overflow-auto px-2 py-2">
         {informationTypes.length === 0 ? (
-          <p className="px-1 py-2 text-[11px] text-gray-400">まだ情報種別がありません。</p>
+          <p className="px-1 py-2 text-[11px] text-gray-400">まだ帳票がありません。</p>
         ) : (
           <ul className="space-y-1">
             {informationTypes.map((it) => (
@@ -5086,7 +5086,7 @@ function InlineInformationTypeCreate({
   };
   return (
     <div className="rounded border border-dashed border-gray-300 bg-gray-50/60 p-2 space-y-1.5">
-      <div className="text-[11px] font-medium text-gray-500">情報種別を新規追加</div>
+      <div className="text-[11px] font-medium text-gray-500">帳票一覧に新しく追加</div>
       <div className="flex items-center gap-1.5">
         <input
           value={name}

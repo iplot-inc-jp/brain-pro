@@ -185,7 +185,7 @@ export function AiQualityKpiTab({
           {flowId && (
             <div className="space-y-1.5">
               <p className="text-xs text-gray-500">
-                測定対象にしたい INPUT/OUTPUT があればチェックしてください（任意）。
+                測定対象にしたい帳票（input/output）があればチェックしてください（任意）。
               </p>
               {ioLoading ? (
                 <div className="flex items-center justify-center py-6">
@@ -232,7 +232,7 @@ export function AiQualityKpiTab({
                 件
               </label>
               {selectedIds.size > 0 && (
-                <span className="text-xs text-gray-400">{selectedIds.size}件の INPUT/OUTPUT を選択中</span>
+                <span className="text-xs text-gray-400">{selectedIds.size}件の帳票（input/output）を選択中</span>
               )}
               <Button
                 size="sm"

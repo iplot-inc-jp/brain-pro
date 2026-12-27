@@ -200,7 +200,7 @@ const SECTIONS: GuideSection[] = [
     title: '共通マスタを整える',
     accent: 'hsl(var(--navy))',
     summary:
-      'はじめに、フローや成果物の土台になる共通マスタ（領域・ロール・システム・INPUT/OUTPUT・制約条件・会議マスタ）を登録します。あとから追加・修正もできます。',
+      'はじめに、フローや成果物の土台になる共通マスタ（領域・ロール・システム・帳票一覧・制約条件・会議マスタ）を登録します。あとから追加・修正もできます。',
     features: [
       {
         name: '領域',
@@ -218,7 +218,7 @@ const SECTIONS: GuideSection[] = [
         icon: Server,
       },
       {
-        name: 'INPUT/OUTPUT',
+        name: '帳票一覧（input/output）',
         description: '帳票・データなど業務の入出力の種類を整理します',
         icon: ArrowLeftRight,
       },

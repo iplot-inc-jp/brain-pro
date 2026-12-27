@@ -727,7 +727,7 @@ function CollapsedFavorites({
 // 縮小時にアイコン下へ表示する短縮ラベル（全名は title 属性で補完）
 const COLLAPSED_SHORT_LABELS: Record<string, string> = {
   'ダッシュボード': 'ホーム',
-  'INPUT/OUTPUT': 'IN/OUT',
+  '帳票一覧（input/output）': '帳票一覧',
   '業務定義シート': '業務定義',
   'データカタログ': 'カタログ',
   'オブジェクト関係性マップ': 'オブジェクト',
@@ -949,7 +949,7 @@ export default function DashboardLayout({
         label: '共通マスタ',
         items: [
           { name: '領域', href: `${base}/domains`, icon: Layers },
-          { name: 'INPUT/OUTPUT', href: `${base}/io-types`, icon: ArrowLeftRight },
+          { name: '帳票一覧（input/output）', href: `${base}/io-types`, icon: ArrowLeftRight },
           { name: 'システム', href: `${base}/systems`, icon: Server },
           { name: '制約条件', href: `${base}/constraints`, icon: Lock },
           { name: '一次データ所在', href: `${base}/data-source-locations`, icon: MapPin },

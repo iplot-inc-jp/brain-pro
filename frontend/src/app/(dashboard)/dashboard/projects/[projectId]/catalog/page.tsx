@@ -210,7 +210,7 @@ export default function ProjectCatalogPage() {
     async (tableId: string, value: string) => {
       const informationTypeId = value === '__none__' ? null : value;
       setSavingLinkId(tableId);
-      const res = await request('INPUT/OUTPUT を紐づけられませんでした', `tables/${tableId}`, 'PUT', {
+      const res = await request('帳票を紐づけられませんでした', `tables/${tableId}`, 'PUT', {
         informationTypeId,
       });
       if (res) {
@@ -1058,8 +1058,8 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
                     }}
                   >
                     <Label className="text-xs text-gray-500 flex items-center gap-1 mb-1">
-                      INPUT/OUTPUT 紐付け
-                      <HelpTooltip text="このテーブルが扱うINPUT/OUTPUT（情報種別）を選びます。1つのINPUT/OUTPUTに複数テーブルを紐づけられます。" />
+                      帳票（input/output）の紐付け
+                      <HelpTooltip text="このテーブルが扱う帳票・情報を、「帳票一覧（input/output）」から選びます。1つの帳票に、複数のテーブルを紐づけられます。" />
                     </Label>
                     <InformationTypePicker
                       projectId={projectId}

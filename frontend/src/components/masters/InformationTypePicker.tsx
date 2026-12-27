@@ -91,7 +91,7 @@ export function InformationTypePicker({
       onChange(created.id);
       setOpen(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'INPUT/OUTPUT の作成に失敗しました');
+      setError(e instanceof Error ? e.message : '帳票を追加できませんでした');
     } finally {
       setSaving(false);
     }
@@ -100,7 +100,7 @@ export function InformationTypePicker({
   return (
     <div className="flex items-center gap-1">
       <PickField
-        label="INPUT/OUTPUT"
+        label="帳票（input/output）"
         options={informationTypeOptions(informationTypes)}
         value={value ?? ''}
         onChange={(v) => onChange(v || null)}
@@ -115,7 +115,7 @@ export function InformationTypePicker({
         variant="outline"
         size="icon"
         className="h-8 w-8 shrink-0"
-        title="新規 INPUT/OUTPUT を追加"
+        title="帳票一覧に新しく追加"
         disabled={disabled}
         onClick={openCreate}
       >
@@ -125,7 +125,7 @@ export function InformationTypePicker({
       <Dialog open={open} onOpenChange={(o) => !saving && setOpen(o)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>INPUT/OUTPUT を追加</DialogTitle>
+            <DialogTitle>帳票一覧に追加</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
