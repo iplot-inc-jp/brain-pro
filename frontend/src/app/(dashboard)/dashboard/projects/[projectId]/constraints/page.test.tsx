@@ -85,16 +85,15 @@ describe('制約条件ページ', () => {
     expect(api.create).toHaveBeenCalledWith('p1', { kind: 'ASSUMPTION', title: '人は増やさない' });
   });
 
-  it('日本語変換を確定する Enter では追加しない', async () => {
-    await renderPage();
-    const input = screen.getByPlaceholderText(/個人情報は社外に/);
-    fireEvent.change(input, { target: { value: 'せいやく' } });
-    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
-    expect(api.create).not.toHaveBeenCalled();
-    await act(async () => {
-      fireEvent.keyDown(input, { key: 'Enter' });
-    });
-    expect(api.create).toHaveBeenCalledTimes(1);
+  it('帯の「追加」を押すと、表の空いている行に移り、そのまま打って足せる。閲覧専用には出さない', async () => {
+    api.create.mockImplementation(async (_, body) => ({ ...row, category: null, description: null, ...body, id: 'c2' }));
+    const user = await renderPage();
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: '追加' }));
+    await user.keyboard('人は増やさない{Enter}');
+    await waitFor(() => expect(api.create).toHaveBeenCalledWith('p1', { title: '人は増やさない' }));
+    document.body.replaceChildren();
+    await renderPage(false);
+    expect(screen.queryByRole('button', { name: '追加' })).toBeNull();
   });
 
   it('閲覧専用でも並べ替えはでき、行の編集だけが無効になる', async () => {

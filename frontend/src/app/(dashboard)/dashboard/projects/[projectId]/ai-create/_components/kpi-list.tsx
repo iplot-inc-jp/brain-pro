@@ -193,7 +193,7 @@ export function KpiList({
                 ? `${KPI_CATEGORY_LABELS[lockedCategory]}がまだありません。「＋手動で追加」から作成できます。`
                 : `${KPI_CATEGORY_LABELS[lockedCategory]}がまだありません。`
               : kpis.length === 0
-                ? 'KPIがまだありません。上のタブからAI生成またはプリセット追加してください。'
+                ? 'KPIがまだありません。右上の「AIで生成」か「プリセットから追加」で足してください。'
                 : 'この区分のKPIはありません。'}
           </p>
         ) : (

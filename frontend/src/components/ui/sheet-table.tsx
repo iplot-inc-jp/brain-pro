@@ -438,7 +438,9 @@ export function SheetTable({
   // ---- 右クリックのメニュー -------------------------------------------------------
 
   const startNew = () => {
-    if (canAdd) goTo(shown.length - trailing, 0, false);
+    // 選ぶ列から始めると、1文字目で選ぶ画面が開いてしまう
+    const typed = columns.findIndex((column) => !column.choice && !column.custom && !column.readOnly);
+    if (canAdd) goTo(shown.length - trailing, Math.max(0, typed), false);
   };
   const byKeys = (what: string, letter: string) => () => setNotices([`${what}は、マスを選んで ${commandKey(letter)} を押してください`]);
   const menuItems = (): SheetMenuItem[][] => [

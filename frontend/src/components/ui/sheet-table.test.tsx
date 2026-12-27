@@ -638,6 +638,13 @@ describe('Excel と同じ動かし方', () => {
     expect(() => act(() => startNewRow('sheet-測れる目標'))).not.toThrow();
   });
 
+  it('「追加」では、選ぶ列ではなく、そのまま打てる列から始める', () => {
+    const [goal, due] = COLUMNS;
+    setup([A], { columns: [{ ...due, choice: { options: [] } }, { ...goal, required: true }] });
+    act(() => startNewRow('sheet-測れる目標'));
+    expect(at()).toBe('2行目の目標');
+  });
+
   it('使い方の1行は、まだ1行も無いときだけ出す', () => {
     setup();
     expect(screen.getByText(/セルを選んで打つと/)).toBeTruthy();

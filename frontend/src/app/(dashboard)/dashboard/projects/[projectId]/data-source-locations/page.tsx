@@ -10,16 +10,14 @@
  * 作法は constraints ページに合わせる。
  */
 
+import { BarAdd } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2, } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { EditGate } from '@/components/edit-gate';
 import { useReadOnly } from '@/components/read-only-context';
-import { SheetTable, type SheetColumn } from '@/components/ui/sheet-table';
+import { SheetTable, startNewRow, type SheetColumn } from '@/components/ui/sheet-table';
 import { useTableSort } from '@/lib/use-table-sort';
 import {
   dataSourceLocationApi,
@@ -27,7 +25,6 @@ import {
   type DataSourceLocationMaster,
   type SubProjectMaster,
 } from '@/lib/masters';
-import { PickField } from '@/components/ui/pick-field';
 import { subProjectOptions } from '@/components/ui/sub-project-picker';
 import { textOptions } from '@/lib/pick-options';
 import { ApprovalStatusView } from '@/components/ui/approval-status';
@@ -56,10 +53,6 @@ export default function DataSourceLocationsPage() {
   const [loads, setLoads] = useState(0);
   const [approvingId, setApprovingId] = useState<string | null>(null);
 
-  // 作成フォーム（name + category）。それ以外の項目は作成後に各行で編集する。
-  const [newName, setNewName] = useState('');
-  const [newCategory, setNewCategory] = useState('');
-  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -87,26 +80,6 @@ export default function DataSourceLocationsPage() {
       cancelled = true;
     };
   }, [load]);
-
-  const handleCreate = useCallback(async () => {
-    const name = newName.trim();
-    if (!name) return;
-    setCreating(true);
-    setError(null);
-    try {
-      await dataSourceLocationApi.create(projectId, {
-        name,
-        category: newCategory.trim() || null,
-      });
-      setNewName('');
-      setNewCategory('');
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '作成に失敗しました');
-    } finally {
-      setCreating(false);
-    }
-  }, [newName, newCategory, projectId, load]);
 
   const sortAccessors = useMemo(() => {
     const subProjectNameById = new Map(subProjects.map((sp) => [sp.id, sp.name]));
@@ -199,54 +172,21 @@ export default function DataSourceLocationsPage() {
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
-          <HowToPanel
-            steps={[
-              '上のフォームに置き場の名前・カテゴリ（任意）を入力して「追加」します。',
-              '一覧は Excel と同じように使えます。マスを選んで打つと書き換わり、書いたものはすぐ保存されます。いちばん下の空いている行に書いても増えます。',
-              'Excel の表をコピーして、まとめて貼り付けることもできます。カテゴリと領域は、名前を貼り付けると選ばれます。',
-              'リンクのマスには、1行に1つのURLを書きます。マスの中の改行は Alt（⌘）+ Enter です。',
-              '「領域」を選ぶと、その行を特定の領域（サブプロジェクト）に紐づけられます。',
-              '不要になった行はゴミ箱ボタンで削除します。',
-            ]}
-          />
+          <>
+            <BarAdd label="追加" onClick={() => startNewRow('data-source-locations')} />
+            <HowToPanel
+              steps={[
+                '「追加」を押すと、いちばん下の空いている行に移ります。そのまま打って Enter で足せます。',
+                '一覧は Excel と同じように使えます。マスを選んで打つと書き換わり、書いたものはすぐ保存されます。いちばん下の空いている行に書いても増えます。',
+                'Excel の表をコピーして、まとめて貼り付けることもできます。カテゴリと領域は、名前を貼り付けると選ばれます。',
+                'リンクのマスには、1行に1つのURLを書きます。マスの中の改行は Alt（⌘）+ Enter です。',
+                '「領域」を選ぶと、その行を特定の領域（サブプロジェクト）に紐づけられます。',
+                '不要になった行はゴミ箱ボタンで削除します。',
+              ]}
+            />
+          </>
         }
       />
-
-      <EditGate>
-        <Card className="bg-white border-gray-200">
-          <CardContent className="flex flex-wrap items-end gap-2 p-4">
-            <div className="flex-1 min-w-[220px] space-y-1">
-              <label className="block text-[11px] font-medium text-gray-500">
-                置き場の名前<span className="ml-1 text-rose-500">*</span>
-              </label>
-              <input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleCreate();
-                }}
-                placeholder="例：Box（社外共有）、永井マイドライブ"
-                className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-            <div className="w-44 space-y-1">
-              <label className="block text-[11px] font-medium text-gray-500">カテゴリ</label>
-              <PickField
-                label="新しい置き場のカテゴリ"
-                options={textOptions(categoryWords)}
-                value={newCategory}
-                onChange={setNewCategory}
-                emptyLabel="（なし）"
-                allowNew
-              />
-            </div>
-            <Button size="sm" onClick={() => void handleCreate()} disabled={creating || !newName.trim()}>
-              {creating ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Plus className="mr-1 h-4 w-4" />}
-              追加
-            </Button>
-          </CardContent>
-        </Card>
-      </EditGate>
 
       {alert}
       {error && (
@@ -258,22 +198,18 @@ export default function DataSourceLocationsPage() {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : (
-        <Card className="bg-white border-gray-200">
-          <CardContent className="p-3">
-            <SheetTable
-              {...sheet}
-              title="一次データ所在"
-              hideTitle
-              tableId="data-source-locations"
-              minWidth="108rem"
-              columns={columns}
-              sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
-              orderKey={`${sortKey}:${sortDir}:${loads}`}
-              emptyText={canEdit ? undefined : 'まだ一次データ所在がありません。'}
-              confirmDelete={(row) => `一次データ所在「${row.name}」を削除しますか？`}
-            />
-          </CardContent>
-        </Card>
+        <SheetTable
+          {...sheet}
+          title="一次データ所在"
+          hideTitle
+          tableId="data-source-locations"
+          minWidth="108rem"
+          columns={columns}
+          sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
+          orderKey={`${sortKey}:${sortDir}:${loads}`}
+          emptyText={canEdit ? undefined : 'まだ一次データ所在がありません。'}
+          confirmDelete={(row) => `一次データ所在「${row.name}」を削除しますか？`}
+        />
       )}
     </div>
   );

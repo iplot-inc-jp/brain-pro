@@ -11,22 +11,20 @@
  * 用語対応と備考は、行を開いた下で直す。
  */
 
+import { BarAdd, BarFilter, BarSearch } from '@/components/ui/page-bar-tools';
 import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
-import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, Search } from 'lucide-react';
+import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { EditGate } from '@/components/edit-gate';
 import { useReadOnly } from '@/components/read-only-context';
 import { NameField } from '@/components/ui/name-field';
-import { PickField } from '@/components/ui/pick-field';
 import { NAME_SOURCES, textOptions } from '@/lib/pick-options';
-import { SheetTable, type SheetColumn } from '@/components/ui/sheet-table';
+import { SheetTable, startNewRow, type SheetColumn } from '@/components/ui/sheet-table';
 import { useKeptFilter } from '@/hooks/use-kept-filter';
 import { emptyToNull, putItem, useSheetSave } from '@/hooks/use-sheet-save';
 import { useTableSort } from '@/lib/use-table-sort';
@@ -73,12 +71,6 @@ export default function GlossaryPage() {
   /** 読み直した回数。読み直したら、絞り込みと並びを当て直す */
   const [loads, setLoads] = useState(0);
 
-  // 作成フォーム。
-  const [newTermCode, setNewTermCode] = useState('');
-  const [newName, setNewName] = useState('');
-  const [newCategory, setNewCategory] = useState('');
-  const [newSourceOfTruth, setNewSourceOfTruth] = useState('');
-  const [creating, setCreating] = useState(false);
 
   // 絞り込み。
   const [categoryFilter, setCategoryFilter] = useKeptState<string>('categoryFilter', 'ALL');
@@ -109,29 +101,6 @@ export default function GlossaryPage() {
       cancelled = true;
     };
   }, [load]);
-
-  const handleCreate = useCallback(async () => {
-    const name = newName.trim();
-    if (!name) return;
-    setCreating(true);
-    setError(null);
-    try {
-      await glossaryTermApi.create(projectId, {
-        termCode: newTermCode.trim() || null,
-        name,
-        category: newCategory.trim() || null,
-        sourceOfTruth: newSourceOfTruth.trim() || null,
-      });
-      setNewTermCode('');
-      setNewName('');
-      setNewSourceOfTruth('');
-      await load();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : '作成に失敗しました');
-    } finally {
-      setCreating(false);
-    }
-  }, [newTermCode, newName, newCategory, newSourceOfTruth, projectId, load]);
 
   const toggleExpand = useCallback((id: string) => {
     setExpanded((prev) => {
@@ -279,125 +248,44 @@ export default function GlossaryPage() {
         help="同じものが場所によって違う名前で呼ばれ、しかも値が食い違うことがあります。用語ごとに、意味（それは何か）・正（値が食い違ったときにどこを信じるか）・名前の対応（現場の言い方 / DBカラム / 画面項目 / 電文フィールド）を登録してください。生成AIに読ませると、命名の揺れと値の取り違えを防げます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
+        toolbar={
+          <>
+            <BarSearch label="用語を探す" value={keyword} onChange={setKeyword} placeholder="用語・意味・別名・カラム名を横断検索（例：客先）" />
+            <BarFilter
+              label="カテゴリ"
+              value={categoryFilter}
+              onChange={setCategoryFilter}
+              items={['ALL', ...categories].map((c) => ({
+                value: c,
+                label: c === 'ALL' ? 'すべて' : c,
+                count: c === 'ALL' ? terms.length : terms.filter((t) => (t.category ?? '') === c).length,
+              }))}
+            />
+          </>
+        }
         actions={
-          <HowToPanel
-            steps={[
-              '上のフォームに「正式用語」を入力して「追加」します。概念コード（CPT-001 など）・カテゴリ・正は任意です。',
-              '一覧は Excel と同じように使えます。マスを選んで打つと書き換わり、書いたものはすぐ保存されます。いちばん下の空いている行に書いても増えます。',
-              'Excel の表をコピーして、まとめて貼り付けることもできます。',
-              '「対応」の列の件数を押すと、行の下で用語対応（名前の対応）を編集できます。現場の言い方・DBカラム・画面項目・電文フィールドなどを追加してください。',
-              '「正」には値が食い違ったときにどこを信じるかを書きます（例：在庫数の正は倉庫管理システム）。ここが最も見落とされます。',
-              '文脈「使用禁止」に、使ってはいけない言い方（例：顧客）を登録できます。',
-              '検索欄は用語名だけでなく用語対応の値も横断して探します。「客先」で検索して「得意先」に辿り着けます。',
-            ]}
-          />
+          <>
+            <BarAdd label="追加" onClick={() => startNewRow('glossary')} />
+            <HowToPanel
+              steps={[
+                '「追加」を押すと、いちばん下の空いている行に移ります。そのまま打って Enter で足せます。',
+              '必ず書くのは「正式用語」だけです。コード（CPT-001 など）・カテゴリ・正は、あとからでも書けます。',
+                '一覧は Excel と同じように使えます。マスを選んで打つと書き換わり、書いたものはすぐ保存されます。いちばん下の空いている行に書いても増えます。',
+                'Excel の表をコピーして、まとめて貼り付けることもできます。',
+                '「対応」の列の件数を押すと、行の下で用語対応（名前の対応）を編集できます。現場の言い方・DBカラム・画面項目・電文フィールドなどを追加してください。',
+                '「正」には値が食い違ったときにどこを信じるかを書きます（例：在庫数の正は倉庫管理システム）。ここが最も見落とされます。',
+                '文脈「使用禁止」に、使ってはいけない言い方（例：顧客）を登録できます。',
+                '検索欄は用語名だけでなく用語対応の値も横断して探します。「客先」で検索して「得意先」に辿り着けます。',
+              ]}
+            />
+          </>
         }
       />
-
-      {/* 作成フォーム */}
-      <EditGate>
-        <Card className="bg-white border-gray-200">
-          <CardContent className="flex flex-wrap items-end gap-2 p-4">
-            <div className="w-28 space-y-1">
-              <label className="block text-[11px] font-medium text-gray-500">概念コード</label>
-              <input
-                value={newTermCode}
-                onChange={(e) => setNewTermCode(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleCreate();
-                }}
-                placeholder="CPT-001"
-                className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-            <div className="flex-1 min-w-[180px] space-y-1">
-              <label className="block text-[11px] font-medium text-gray-500">
-                正式用語<span className="ml-1 text-rose-500">*</span>
-              </label>
-              <input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void handleCreate();
-                }}
-                placeholder="例：得意先"
-                className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-              />
-            </div>
-            <div className="w-40 space-y-1">
-              <label className="block text-[11px] font-medium text-gray-500">カテゴリ</label>
-              <PickField
-                label="新しい用語のカテゴリ"
-                options={textOptions(categoryWords)}
-                value={newCategory}
-                onChange={setNewCategory}
-                emptyLabel="（なし）"
-                placeholder="例：取引先"
-                allowNew
-              />
-            </div>
-            <div className="w-56 space-y-1">
-              <label className="block text-[11px] font-medium text-gray-500">正（どこを信じるか）</label>
-              <PickField
-                label="新しい用語の正"
-                options={sourceOptions(projectId)}
-                value={newSourceOfTruth}
-                onChange={setNewSourceOfTruth}
-                emptyLabel="（未設定）"
-                placeholder="例：基幹システム"
-                allowNew
-              />
-            </div>
-            <Button size="sm" onClick={() => void handleCreate()} disabled={creating || !newName.trim()}>
-              {creating ? (
-                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="mr-1 h-4 w-4" />
-              )}
-              追加
-            </Button>
-          </CardContent>
-        </Card>
-      </EditGate>
 
       {alert}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
       )}
-
-      {/* 絞り込み */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="用語・意味・別名・カラム名を横断検索（例：客先）"
-            className="w-80 rounded-md border border-gray-300 py-1.5 pl-8 pr-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-          />
-        </div>
-        <div className="flex items-center gap-1" role="tablist" aria-label="カテゴリフィルタ">
-          {['ALL', ...categories].map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="tab"
-              aria-selected={categoryFilter === c}
-              onClick={() => setCategoryFilter(c)}
-              className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
-                categoryFilter === c
-                  ? 'bg-primary text-white'
-                  : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'
-              }`}
-            >
-              {c === 'ALL' ? 'すべて' : c}
-              <span className="ml-1.5 text-xs opacity-70">
-                {c === 'ALL' ? terms.length : terms.filter((t) => (t.category ?? '') === c).length}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
 
       {/* 一覧 */}
       {loading ? (
@@ -405,48 +293,44 @@ export default function GlossaryPage() {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : (
-        <Card className="bg-white border-gray-200">
-          <CardContent className="p-3">
-            <SheetTable
-              {...sheet}
-              title="用語集"
-              hideTitle
-              tableId="glossary"
-              minWidth="86rem"
-              columns={columns}
-              sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
-              orderKey={`${sortKey}:${sortDir}:${categoryFilter}:${kw}:${loads}`}
-              emptyText={
-                terms.length > 0
-                  ? '条件に一致する用語がありません。'
-                  : canEdit ? undefined : '用語がまだ登録されていません。'
-              }
-              confirmDelete={(row) => `用語「${row.name}」を削除します。用語対応も一緒に削除されます。`}
-              rowDetail={(row) => {
-                const term = itemOf(row);
-                return term && expanded.has(term.id) ? (
-                  <>
-                    <MappingEditor projectId={projectId} term={term} canEdit={canEdit} onReload={() => load(false)} onError={setError} />
-                    <label className="mt-3 block text-[11px] font-medium text-gray-500">
-                      備考（紛らわしい別概念との違いなど）
-                      <textarea
-                        defaultValue={term.notes ?? ''}
-                        disabled={!canEdit}
-                        rows={2}
-                        onBlur={(e) => {
-                          const notes = e.target.value.trim();
-                          if (notes !== (term.notes ?? '')) sheet.onChange([{ id: row.id, notes }]);
-                        }}
-                        placeholder="例：「納品先」とは別概念。得意先は請求先、納品先は届け先。"
-                        className="mt-1 w-full rounded border border-gray-200 bg-white px-2 py-1.5 text-sm font-normal text-gray-900 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                      />
-                    </label>
-                  </>
-                ) : null;
-              }}
-            />
-          </CardContent>
-        </Card>
+        <SheetTable
+          {...sheet}
+          title="用語集"
+          hideTitle
+          tableId="glossary"
+          minWidth="86rem"
+          columns={columns}
+          sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
+          orderKey={`${sortKey}:${sortDir}:${categoryFilter}:${kw}:${loads}`}
+          emptyText={
+            terms.length > 0
+              ? '条件に一致する用語がありません。'
+              : canEdit ? undefined : '用語がまだ登録されていません。'
+          }
+          confirmDelete={(row) => `用語「${row.name}」を削除します。用語対応も一緒に削除されます。`}
+          rowDetail={(row) => {
+            const term = itemOf(row);
+            return term && expanded.has(term.id) ? (
+              <>
+                <MappingEditor projectId={projectId} term={term} canEdit={canEdit} onReload={() => load(false)} onError={setError} />
+                <label className="mt-3 block text-[11px] font-medium text-gray-500">
+                  備考（紛らわしい別概念との違いなど）
+                  <textarea
+                    defaultValue={term.notes ?? ''}
+                    disabled={!canEdit}
+                    rows={2}
+                    onBlur={(e) => {
+                      const notes = e.target.value.trim();
+                      if (notes !== (term.notes ?? '')) sheet.onChange([{ id: row.id, notes }]);
+                    }}
+                    placeholder="例：「納品先」とは別概念。得意先は請求先、納品先は届け先。"
+                    className="mt-1 w-full rounded border border-gray-200 bg-white px-2 py-1.5 text-sm font-normal text-gray-900 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                  />
+                </label>
+              </>
+            ) : null;
+          }}
+        />
       )}
     </div>
   );
