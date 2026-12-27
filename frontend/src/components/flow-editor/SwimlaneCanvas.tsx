@@ -85,8 +85,6 @@ import {
   Database,
   RefreshCw,
   Monitor,
-  Undo2,
-  Redo2,
   StickyNote,
   MessageSquarePlus,
   GripVertical,
@@ -150,10 +148,8 @@ import {
 import {
   annotationSizeOf,
   notesFollowingNodes,
-  notesToRealign,
   type NotePatch,
   type NoteRect,
-  type TidySide,
 } from './flow-notes-follow';
 import type {
   FlowAnnotation,
@@ -177,10 +173,8 @@ import type { SystemMaster } from '@/lib/masters';
 import {
   diagramElementApi,
   type DiagramElementDto,
-  type DiagramElementRestoreInput,
-  type DiagramElementOp,
 } from '@/lib/diagram-elements';
-import { useImageOpLog, type ImageUndoApi } from '@/hooks/use-image-op-log';
+import { useRestored } from '@/components/history/page-history';
 import {
   notePlaces,
   restoreBeforeSwitch,
@@ -319,11 +313,7 @@ export interface SwimlaneCanvasProps {
   projectId?: string;
   /** ノードID → 添付画像。ノード右上にバッジを出し、ホバーで拡大プレビューする。 */
   nodeImages?: Map<string, NodeImageRef[]>;
-  /** 画像Undo(op-log)の操作可否が変わるたびに親へ通知（ツールバー活性/⌘Z のチャンネル統合用）。 */
-  onImageUndoStateChange?: (s: { canUndo: boolean; canRedo: boolean }) => void;
-  /** 親が ⌘Z ルーターから画像Undoの undo/redo/peek を呼ぶための命令的ハンドル。 */
-  imageUndoApiRef?: MutableRefObject<ImageUndoApi | null>;
-  /** 「添付・ナレッジグラフ」パネルを閉じたとき（親が最新の紐づけを読み直し、削除の Undo で戻せるようにする）。 */
+  /** 「添付・ナレッジグラフ」パネルを閉じたとき（親が最新の紐づけを読み直す）。 */
   onInspectorClose?: () => void;
   /** ロールの再割当など、親がノードのレーンを変えるときに移動先の座標を尋ねるためのハンドル。 */
   lanePositionRef?: MutableRefObject<LanePositionFor | null>;
@@ -490,18 +480,9 @@ export interface SwimlaneCanvasProps {
    * ページ側は PUT /api/business-flows/:flowId { laneHeights } で保存する。
    */
   onUpdateLaneHeight?: (roleId: string, height: number) => void;
-  // --- Undo/Redo（スナップショット型。補助ツールバーボタン） ---
-  /** Undo（⌘Z 相当）。端では canUndo=false。 */
-  onUndo?: () => void;
-  /** Redo（⌘⇧Z / ⌘Y 相当）。端では canRedo=false。 */
-  onRedo?: () => void;
-  /** これ以上戻れる履歴があるか（ボタン disabled 制御）。 */
-  canUndo?: boolean;
-  /** これ以上進める履歴があるか（ボタン disabled 制御）。 */
-  canRedo?: boolean;
   // --- 注釈（付箋・コメント）。flowData.nodes/edges とは別系統。 ---
   /**
-   * フロー図に貼る注釈一覧（付箋・コメント）。Undo-Redo の履歴には入らない（整形・縦横切替では工程に付いて動く）。
+   * フロー図に貼る注釈一覧（付箋・コメント）。整形・縦横切替では工程に付いて動く。
    * flow ノードとは別の専用ノード（type:'annotation'）として描画する。
    */
   annotations?: FlowAnnotation[];
@@ -2742,38 +2723,15 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
   // --- 画像要素（DiagramElement.type=IMAGE）— flow ノード/注釈とは別系統 ---
   const [imageElements, setImageElements] = useState<DiagramElementDto[]>([]);
   const flowId = flowData.id;
-  // 現在の画像配列の最新参照。イベントハンドラ/効果から pre-mutation 値を同期的に読み、
-  // op の逆操作（移動前座標・削除前 DTO 等）を取りこぼさず記録するために使う。
+  // 現在の画像配列の最新参照（イベントハンドラが、移動前の位置などを読む）。
   const imageElementsRef = useRef<DiagramElementDto[]>(imageElements);
   imageElementsRef.current = imageElements;
 
-  // 画像 op-log（スナップショット比較ではなく操作ログで Undo/Redo）。各 mutation site が
-  // do/undo ペアを記録し、undo/redo は applyDelta（純粋）＋ applyOps（冪等）で反映する。
-  // フロー切替（diagramId 変化）時の履歴破棄はフック内部で行う。
-  const imageOps = useImageOpLog({
-    projectId: props.projectId,
-    diagramId: flowId,
-    setImageElements,
-  });
-  const recordImageOpRef = useRef(imageOps.recordImageOp);
-  recordImageOpRef.current = imageOps.recordImageOp;
-
-  // 画像 DTO → 安定射影（op 要素ペイロード用。createdAt 等の揮発フィールドを落とす）。
-  const toRestoreInput = useCallback(
-    (e: DiagramElementDto): DiagramElementRestoreInput => ({
-      id: e.id, type: e.type,
-      positionX: e.positionX, positionY: e.positionY,
-      width: e.width, height: e.height, rotation: e.rotation, z: e.z,
-      attachmentId: e.attachmentId, text: e.text, color: e.color,
-    }),
-    [],
-  );
-
-  // フロー切替で画像をサーバから読み直す（op-log 履歴の破棄はフック側が diagramId で行う）。
-  // 取得失敗時は空のまま（旧実装の「親 baseline を巻き込む空通知」は廃止）。
+  // フローを切り替えたときと、操作を戻したときに、画像をサーバから読み直す。
+  const restored = useRestored();
+  useEffect(() => setImageElements([]), [flowId]);
   useEffect(() => {
     const pid = props.projectId;
-    setImageElements([]);
     if (!pid || !flowId) return;
     let cancelled = false;
     void diagramElementApi
@@ -2785,27 +2743,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
         /* 取得失敗は致命ではない（空のまま表示） */
       });
     return () => { cancelled = true; };
-  }, [props.projectId, flowId]);
-
-  // 画像Undoの操作可否＋命令的ハンドルを親へ公開（⌘Z ルーター/ツールバー活性の統合用）。
-  const onImageUndoStateChange = props.onImageUndoStateChange;
-  const imageUndoApiRef = props.imageUndoApiRef;
-  const {
-    undo: imageUndo, redo: imageRedo,
-    peekUndoSeq: imagePeekUndo, peekRedoSeq: imagePeekRedo,
-    canUndo: imageCanUndo, canRedo: imageCanRedo,
-  } = imageOps;
-  useEffect(() => {
-    onImageUndoStateChange?.({ canUndo: imageCanUndo, canRedo: imageCanRedo });
-  }, [onImageUndoStateChange, imageCanUndo, imageCanRedo]);
-  useEffect(() => {
-    if (!imageUndoApiRef) return;
-    imageUndoApiRef.current = {
-      undo: imageUndo, redo: imageRedo,
-      peekUndoSeq: imagePeekUndo, peekRedoSeq: imagePeekRedo,
-    };
-    return () => { imageUndoApiRef.current = null; };
-  }, [imageUndoApiRef, imageUndo, imageRedo, imagePeekUndo, imagePeekRedo]);
+  }, [props.projectId, flowId, restored]);
 
   // --- ノードインスペクタパネル（content ノード単一クリック時） ---
   // 添付/ナレッジグラフ inspector。ノード（FLOW_NODE）と矢印（FLOW_EDGE）で共用する。
@@ -3367,7 +3305,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
   );
 
   // 画像要素ノード（type:'imageElement'）— flow ノード/注釈とは別系統。connectable:false。
-  // 整形（onTidyNodes）・縦横転置・Undo-Redo の対象外。zIndex 4 でコンテンツより上。
+  // 整形（onTidyNodes）・縦横転置の対象外。zIndex 4 でコンテンツより上。
   const imageElementRfNodes: Node[] = useMemo(
     () =>
       imageElements.map((e) => ({
@@ -3396,12 +3334,6 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
                 : {}),
             };
             void diagramElementApi.patch(id, np);
-            // 逆操作＝リサイズ前のサイズへ。e は useMemo[imageElements] 時点（リサイズ前）の値。
-            const before = toRestoreInput(e);
-            recordImageOpRef.current(
-              { type: 'upsert', elements: [{ ...before, ...np }] },
-              { type: 'upsert', elements: [before] },
-            );
             setImageElements((prev) => prev.map((x) => (x.id === id ? { ...x, ...np } : x)));
           },
         },
@@ -3586,16 +3518,8 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
       if (imgIds.length === 0 && annoIds.length === 0 && contentIds.length === 0) return;
       e.preventDefault();
       if (imgIds.length > 0) {
-        // 逆操作（id 保持で復活）のため削除前 DTO を ref から同期取得してから消す。
-        const removed = imageElementsRef.current.filter((x) => imgIds.includes(x.id));
         for (const id of imgIds) void diagramElementApi.remove(id);
         setImageElements((prev) => prev.filter((x) => !imgIds.includes(x.id)));
-        if (removed.length > 0) {
-          recordImageOpRef.current(
-            { type: 'delete', ids: removed.map((x) => x.id) },
-            { type: 'upsert', elements: removed.map(toRestoreInput) },
-          );
-        }
       }
       for (const id of annoIds) onDeleteAnnotationKb?.(id);
       for (const id of contentIds) onDeleteNodeKb?.(id);
@@ -3853,11 +3777,6 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
         height: 150,
       });
       setImageElements((prev) => [...prev, created]);
-      // 逆操作＝この id を削除。redo は同 id で upsert（id 保持で復活）。
-      recordImageOpRef.current(
-        { type: 'upsert', elements: [toRestoreInput(created)] },
-        { type: 'delete', ids: [created.id] },
-      );
     } catch {
       /* 作成失敗は致命ではない */
     }
@@ -4059,20 +3978,12 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
       // 画像要素ノードは DiagramElement API へ位置を保存する（flow ノード系とは独立）。
       // 整形バッチ（onTidyNodes）には渡さず、常にこのブランチで完結する。
       if (node.type === 'imageElement') {
-        // 逆操作のため移動前座標を ref から同期取得。
         const before = imageElementsRef.current.find((el) => el.id === node.id);
         const np = movedImagePatch(node, before);
         void diagramElementApi.patch(node.id, np);
         // ローカル state も更新する。さもないと imageElementRfNodes が旧座標のままになり、
         // 次の allRfNodes 再同期(setDragNodes)でドラッグ位置が巻き戻る（スナップバック）。
         setImageElements((prev) => prev.map((el) => (el.id === node.id ? { ...el, ...np } : el)));
-        if (before) {
-          const beforeInput = toRestoreInput(before);
-          recordImageOpRef.current(
-            { type: 'upsert', elements: [{ ...beforeInput, ...np }] },
-            { type: 'upsert', elements: [beforeInput] },
-          );
-        }
         return;
       }
       if (node.type !== 'content') return;
@@ -4097,9 +4008,6 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
   // 再取得・整形・縦横転置で元レーンへ戻る）を防ぐ。
   const handleSelectionDragStop = useCallback(
     (_evt: unknown, nodes: Node[]) => {
-      // 複数選択ドラッグ内の画像移動は 1 つの op にまとめる（1 回の ⌘Z でまとめて戻す）。
-      const imgDoEls: DiagramElementRestoreInput[] = [];
-      const imgUndoEls: DiagramElementRestoreInput[] = [];
       const moved: Array<{ id: string; patch: NodeUpdatePatch }> = [];
       for (const node of nodes) {
         if (node.type === 'content') {
@@ -4116,20 +4024,9 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
           const np = movedImagePatch(node, before);
           void diagramElementApi.patch(node.id, np);
           setImageElements((prev) => prev.map((el) => (el.id === node.id ? { ...el, ...np } : el)));
-          if (before) {
-            const beforeInput = toRestoreInput(before);
-            imgDoEls.push({ ...beforeInput, ...np });
-            imgUndoEls.push(beforeInput);
-          }
         }
       }
       if (moved.length > 0) saveMovedNodes(moved);
-      if (imgDoEls.length > 0) {
-        recordImageOpRef.current(
-          { type: 'upsert', elements: imgDoEls },
-          { type: 'upsert', elements: imgUndoEls },
-        );
-      }
     },
     [droppedNodePatch, movedImagePatch, saveMovedNote, saveMovedNodes],
   );
@@ -4155,36 +4052,6 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
     [props, flowData.nodes, flowData.edges],
   );
 
-  /** 直前の整形・縦横切替の [前, 後]。元に戻す・やり直しで注釈をそろえるために使う。 */
-  const tidySidesRef = useRef<[TidySide, TidySide] | null>(null);
-
-  /** 工程と一緒に動かした注釈の、動かす前と後を覚えておく。 */
-  const rememberNoteMoves = useCallback(
-    (moved: NotePatch[], after: ReadonlyMap<string, { x: number; y: number }>) => {
-      const byId = new Map((annotationsProp ?? []).map((a) => [a.id, a]));
-      const known = moved.filter((m) => byId.has(m.id));
-      tidySidesRef.current = known.length
-        ? [
-            {
-              nodes: flowData.nodes.map((n) => ({ id: n.id, x: n.positionX, y: n.positionY })),
-              notes: known.map((m) => {
-                const a = byId.get(m.id)!;
-                const { w, h } = annotationSizeOf(a);
-                return {
-                  id: a.id,
-                  positionX: a.positionX,
-                  positionY: a.positionY,
-                  ...(m.width !== undefined ? { width: w, height: h } : {}),
-                };
-              }),
-            },
-            { nodes: Array.from(after, ([id, p]) => ({ id, ...p })), notes: known },
-          ]
-        : null;
-    },
-    [annotationsProp, flowData.nodes],
-  );
-
   // --- 「整形」: computeFlowLayout で綺麗な座標を作り、一括保存して再取得 ---
   // ぐちゃぐちゃになった自由配置を、ロール×前後関係の決定的レイアウトへ戻す安全網。
   const handleTidy = useCallback(() => {
@@ -4205,28 +4072,9 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
           after,
         )
       : [];
-    rememberNoteMoves(moved, after);
     for (const { id, ...patch } of moved) onUpdateAnnotationProp?.(id, patch);
     persistLayout(tidyLayout);
-  }, [tidyLayout, persistLayout, layoutSaving, annotationsProp, onUpdateAnnotationProp, nodeRects, rememberNoteMoves]);
-
-  // 整形・縦横切替を「元に戻す / やり直し」したとき、注釈（履歴の対象外）も工程と同じ側へそろえる。
-  useEffect(() => {
-    if (!tidySidesRef.current) return;
-    const fixes = notesToRealign(
-      tidySidesRef.current,
-      new Map(flowData.nodes.map((n) => [n.id, { x: n.positionX, y: n.positionY }])),
-      new Map(
-        (annotationsProp ?? []).map((a) => {
-          const { w, h } = annotationSizeOf(a);
-          return [a.id, { id: a.id, positionX: a.positionX, positionY: a.positionY, width: w, height: h }];
-        }),
-      ),
-    );
-    for (const { id, ...patch } of fixes) onUpdateAnnotationProp?.(id, patch);
-    // 注釈だけが動いたとき（手で動かした直後など）には働かせない
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flowData.nodes]);
+  }, [tidyLayout, persistLayout, layoutSaving, annotationsProp, onUpdateAnnotationProp, nodeRects]);
 
   // --- 縦横の切り替え: 並びを保ったまま向きだけ変える ---
   // 矢印から並べ直すと手で作った配置が失われるため、列と段の順番・間隔を保って移す
@@ -4279,7 +4127,6 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
     };
     applyOrientation(next);
 
-    // 画像: 1 回の ⌘Z でまとめて戻せるよう 1 つの操作にする。
     const imageMoves = new Map(movedNotes.map((n) => [n.id, n]));
     if (imageElements.length > 0) {
       const moved = imageElements.map((el) => {
@@ -4287,16 +4134,10 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
         void diagramElementApi.patch(el.id, { positionX, positionY });
         return { ...el, positionX, positionY };
       });
-      recordImageOpRef.current(
-        { type: 'upsert', elements: moved.map(toRestoreInput) },
-        { type: 'upsert', elements: imageElements.map(toRestoreInput) },
-      );
       setImageElements(moved);
     }
-    // 付箋・囲みは「元に戻す」の履歴に入らないので、動かした前後を覚えておき、工程が戻ったときにそろえる。
     const annoIds = new Set(annos.map((a) => a.id));
     const annoMoves = movedNotes.filter((n) => annoIds.has(n.id));
-    rememberNoteMoves(annoMoves, positions);
     for (const { id, ...patch } of annoMoves) onUpdateAnnotationProp?.(id, patch);
 
     // 手で決めた矢印の辺も一緒に回す（自動のものは、新しい位置から描くときに決まる）。
@@ -4330,7 +4171,6 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
     laneRoles,
     laneHeightOverrides,
     applyOrientation,
-    rememberNoteMoves,
     persistLayout,
   ]);
 
@@ -4354,26 +4194,6 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
             onClick={() => setInteractMode((m) => (m === 'select' ? 'move' : 'select'))}
             title="選択: ドラッグで範囲選択・ノード移動／移動: ドラッグで画面移動。選択中も Space 押しながらで画面移動"
           />
-          {(props.onUndo || props.onRedo) && (
-            <>
-              <ToolButton
-                icon={Undo2}
-                label="元に戻す"
-                showLabel="never"
-                onClick={() => props.onUndo?.()}
-                disabled={!props.onUndo || !props.canUndo}
-                title="元に戻す（⌘Z / Ctrl+Z）"
-              />
-              <ToolButton
-                icon={Redo2}
-                label="やり直し"
-                showLabel="never"
-                onClick={() => props.onRedo?.()}
-                disabled={!props.onRedo || !props.canRedo}
-                title="やり直し（⌘⇧Z / Ctrl+Shift+Z）"
-              />
-            </>
-          )}
           <ToolSeparator />
           {props.onAddAnnotation && (
             <DropdownMenu modal={false}>

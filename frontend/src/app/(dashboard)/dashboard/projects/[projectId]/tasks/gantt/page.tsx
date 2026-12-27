@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { usePageHistory } from '@/components/history/page-history';
 import { AlertTriangle, Flag, Loader2, Network, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CanvasPage } from '@/components/ui/canvas-page';
@@ -43,7 +44,6 @@ import {
   ownSpan,
   rollupProgress,
   type Span,
-  withRolledUpDates,
 } from '@/lib/schedule';
 import { listStakeholders, type Stakeholder } from '@/lib/stakeholders';
 import {
@@ -129,6 +129,7 @@ export default function GanttPage() {
       .finally(() => setLoading(false));
   }, [fetchAll]);
   useEffect(load, [load]);
+  const undo = usePageHistory({ refresh: fetchAll });
 
   useEffect(() => {
     tasksApi.listIssueNodes(projectId).then(setIssueNodes).catch(() => setIssueNodes([]));
@@ -167,8 +168,7 @@ export default function GanttPage() {
   // ---------------------------------------------------------------------
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
-  const history = useRef<{ updates: Update[] }[]>([]);
-  /** 「元に戻す」付きの通知を閉じる。次の操作の後に残っていると、別の操作を戻してしまう。 */
+  /** 「戻す」付きの通知を閉じる。次の操作の後に残っていると、別の操作を戻してしまう。 */
   const closeUndoToast = useRef<() => void>(() => undefined);
 
   /**
@@ -197,11 +197,10 @@ export default function GanttPage() {
   );
 
   const applyUpdates = useCallback(
-    (updates: Update[], options: { undo?: boolean } = {}) => {
+    (updates: Update[]) => {
       if (!canEdit) return;
       const byId = new Map(latest.current.map((t) => [t.id, t]));
       const changed: Update[] = [];
-      const before: Update[] = [];
       for (const { id, ...props } of updates) {
         const task = byId.get(id) as unknown as Record<string, unknown> | undefined;
         if (!task) continue;
@@ -209,43 +208,24 @@ export default function GanttPage() {
           .filter(([key, value]) => (task[key] ?? null) !== (value ?? null))
           .map(([key]) => key);
         if (keys.length === 0) continue;
-        const pick = (from: Record<string, unknown>) =>
-          ({ id, ...Object.fromEntries(keys.map((k) => [k, from[k] ?? null])) }) as Update;
-        changed.push(pick(props as Record<string, unknown>));
-        before.push(pick(task));
+        const next = props as Record<string, unknown>;
+        changed.push({ id, ...Object.fromEntries(keys.map((k) => [k, next[k] ?? null])) } as Update);
       }
       if (changed.length === 0) return;
       closeUndoToast.current();
-      const entry = { updates: before };
-      if (!options.undo) history.current = [...history.current.slice(-49), entry];
-      const prior = latest.current;
 
       const patches = new Map(changed.map((u) => [u.id, u]));
       setTasks(latest.current.map((t) => ({ ...t, ...patches.get(t.id) }) as Task));
       enqueue(async () => {
-        let saved: Task[];
         if (changed.every((u) => Object.keys(u).every((k) => BULK_KEYS.has(k)))) {
-          saved = (await tasksApi.bulkUpdate(projectId, changed as TaskBulkUpdate[])).tasks;
-        } else {
-          for (const { id, ...props } of changed) await tasksApi.update(id, props);
-          saved = (await tasksApi.list(projectId)).tasks;
+          return (await tasksApi.bulkUpdate(projectId, changed as TaskBulkUpdate[])).tasks;
         }
-        entry.updates = withRolledUpDates(before, prior, saved) as Update[];
-        return saved;
-      }, '変更を保存できませんでした').catch(() => {
-        history.current = history.current.filter((h) => h !== entry);
-      });
+        for (const { id, ...props } of changed) await tasksApi.update(id, props);
+        return (await tasksApi.list(projectId)).tasks;
+      }, '変更を保存できませんでした').catch(() => undefined);
     },
     [canEdit, enqueue, projectId, setTasks],
   );
-
-  // 保存中なら終わるのを待つ（ロールアップで変わった日程は、保存の結果を見て記録しているため）。
-  const undo = useCallback(() => {
-    void queue.current.then(() => {
-      const last = history.current.pop();
-      if (last) applyUpdates(last.updates, { undo: true });
-    });
-  }, [applyUpdates]);
 
   // ---------------------------------------------------------------------
   // 計算
@@ -285,8 +265,8 @@ export default function GanttPage() {
       closeUndoToast.current = toast({
         title: `後続の ${pushed} 件も後ろへずらしました`,
         action: (
-          <ToastAction altText="元に戻す" onClick={undo}>
-            元に戻す
+          <ToastAction altText="戻す" onClick={undo}>
+            戻す
           </ToastAction>
         ),
       }).dismiss;
@@ -427,15 +407,11 @@ export default function GanttPage() {
     }
   };
 
-  // Ctrl / ⌘ + Z で元に戻す。Esc は詳細パネル → 全画面の順に閉じる。
+  // Esc は詳細パネル → 全画面の順に閉じる。
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const typing = !!target?.closest('input:not([type=checkbox]):not([type=range]), textarea, select, [contenteditable=true]');
-      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing) {
-        e.preventDefault();
-        undo();
-      }
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (typing) target!.blur();
       else if (openTaskId) setOpenTaskId(null);
@@ -443,7 +419,7 @@ export default function GanttPage() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undo, openTaskId]);
+  }, [openTaskId]);
 
   // ---------------------------------------------------------------------
   // 描画

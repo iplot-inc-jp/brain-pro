@@ -51,6 +51,8 @@ export function configureApp(app: INestApplication): void {
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
+    // 操作履歴: どの範囲の操作になったか（画面の⌘Z が読む）
+    exposedHeaders: ['X-Operation'],
   });
 
   // Global validation pipe

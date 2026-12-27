@@ -1,5 +1,6 @@
 'use client';
 
+import { usePageHistory } from '@/components/history/page-history';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyCharterPatch } from '@/lib/charter-details';
 import { charterApi, type ProjectCharter, type ProjectCharterInput } from '@/lib/pmbok';
@@ -71,24 +72,26 @@ export function useBackgroundData(projectId: string) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const load = useCallback(async (isCurrent: () => boolean = () => true) => {
+    const [charter, people] = await Promise.allSettled([
+      charterApi.get(projectId),
+      listStakeholders(projectId),
+    ]);
+    if (!isCurrent()) return;
+    if (charter.status === 'fulfilled') setSavedCharter(charter.value);
+    else setLoadError(messageOf(charter.reason));
+    if (people.status === 'fulfilled') setStakeholders(people.value);
+    else setStakeholderError(messageOf(people.reason));
+    setLoading(false);
+  }, [projectId]);
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const [charter, people] = await Promise.allSettled([
-        charterApi.get(projectId),
-        listStakeholders(projectId),
-      ]);
-      if (cancelled) return;
-      if (charter.status === 'fulfilled') setSavedCharter(charter.value);
-      else setLoadError(messageOf(charter.reason));
-      if (people.status === 'fulfilled') setStakeholders(people.value);
-      else setStakeholderError(messageOf(people.reason));
-      setLoading(false);
-    })();
+    void load(() => !cancelled);
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [load]);
+  usePageHistory({ refresh: load });
 
   const flush = useCallback(async () => {
     if (running.current) return;

@@ -70,17 +70,6 @@ export type FlowNodeLink = {
   order?: number;
 };
 
-/**
- * ノードを削除すると一緒に消える／外れる紐づけ（GET フロー詳細に含まれる。何も無ければ省略）。
- * 画面には出さず、削除の Undo で PUT /restore にそのまま送り返す。
- */
-export type NodeRestoreRefs = {
-  attachments?: Array<{ attachmentId: string; order?: number; caption?: string | null }>;
-  knowledgeNodeIds?: string[];
-  crudMappingIds?: string[];
-  inboundLinkIds?: string[];
-};
-
 export type FlowDataNode = {
   id: string;
   type: string;
@@ -112,7 +101,6 @@ export type FlowDataNode = {
   supplement?: string | null;
   /** ノードに紐づく補足情報（旧データの後方互換用）。 */
   metadata?: Record<string, unknown>;
-  restoreRefs?: NodeRestoreRefs;
 };
 
 /** 連携先フロー選択用の軽量フロー情報（project/:id/all のレスポンス）。 */
@@ -233,7 +221,7 @@ export type FlowNodeData = {
 
 /**
  * フロー図に貼る注釈（付箋・コメント）。
- * flowData.nodes/edges とは別系統で扱い、整形/縦横転置/Undo-Redo の対象には含めない。
+ * flowData.nodes/edges とは別系統で扱い、整形/縦横転置の対象には含めない。
  * GET/POST/PATCH/DELETE /business-flows/:flowId/annotations[/:id] のレスポンスに対応。
  */
 export type FlowAnnotation = {

@@ -77,6 +77,13 @@ describe('scopeOf 図の設定', () => {
   });
 });
 
+describe('scopeOf 個別定義', () => {
+  it('業務フローの個別定義だけを変えた操作は、業務定義シートでも見える', () => {
+    expect(scopeOf('FLOW', [{ model: 'flowDefinition', id: 'x', before: { purpose: 'a' }, after: { purpose: 'b' } }])).toBe('DEFINITION');
+    expect(visibleOn('p', parseTargets('DEFINITION'))).toEqual({ projectId: 'p', OR: [{ kind: 'FLOW', scope: 'DEFINITION' }] });
+  });
+});
+
 describe('画面に出す操作の範囲', () => {
   it('図はその1枚、分野はプロジェクト全体、詳細の画面はその1件', () => {
     expect(visibleOn('p', parseTargets('FLOW:f1,TASK,TASK:t1'))).toEqual({

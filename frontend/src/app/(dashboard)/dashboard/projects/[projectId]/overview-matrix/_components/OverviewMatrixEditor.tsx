@@ -3,8 +3,7 @@
 /**
  * 俯瞰思考（俯瞰マトリクス）エディタ本体。
  *
- * CRUOA マトリクス（CruoaMatrix）のツールバー / dirty 保存 / トグルチップ / 診断 UX を
- * 移植（直接共用はしない）。表のセル結合（rowSpan/colSpan）は純関数
+ * 変更は、手が止まると自動で保存する（丸ごと送る）。表のセル結合（rowSpan/colSpan）は純関数
  * `buildMatrixLayout(axes, cells)` のレンダープランに完全に従ってレンダーする
  * （span をインラインで再計算しない）。
  *
@@ -28,6 +27,7 @@
 
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useMemo, useCallback } from 'react';
+import { useKeptState } from '@/components/history/page-history';
 import { Button } from '@/components/ui/button';
 import { CanvasPage, SEGMENTED, ToolButton, segmentClass } from '@/components/ui/canvas-page';
 import { EditPanel, LabelGrid, type EditSection } from '@/components/ui/edit-panel';
@@ -36,10 +36,10 @@ import { HowToPanel } from '@/components/ui/how-to-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useReadOnly } from '@/components/read-only-context';
+import { useWholeSave } from '@/hooks/use-whole-save';
 import {
   Plus,
   Trash2,
-  Save,
   Loader2,
   Check,
   Download,
@@ -197,23 +197,15 @@ export function OverviewMatrixEditor({
   const [axes, setAxes] = useState<EditAxis[]>(() => snapshotToAxes(snapshot));
   const [cells, setCells] = useState<CellMap>(() => snapshotToCells(snapshot));
 
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
   // インライン編集中のセル（TEXT モード）。
   const [editingCell, setEditingCell] = useState<CellKey | null>(null);
 
   const hasGrid =
     axes.filter((a) => a.axisIndex < 2).every((a) => a.items.length > 0);
   // 行・列・凡例などの設定。ふだんは隠し、表がまだ無いときだけはじめから開く
-  const [settingsOpen, setSettingsOpen] = useState(!hasGrid);
+  const [settingsOpen, setSettingsOpen] = useKeptState('settingsOpen', !hasGrid);
 
-  const markDirty = useCallback(() => {
-    setDirty(true);
-    setSavedAt(null);
-  }, []);
+  const { status, changed: markDirty, retry } = useWholeSave(() => saveAll());
 
   // ---- レンダープラン（セル結合はここで決まり切る） ----
   const layout = useMemo(
@@ -544,60 +536,41 @@ export function OverviewMatrixEditor({
     return out;
   }, [rowAxis, colAxis, layerAxis, cells]);
 
-  const handleSave = async () => {
-    if (!canEdit) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const allCells = collectAllCells();
-      const updated = await overviewMatrixApi.replace(matrixId, {
-        name: name.trim(),
-        purpose: purpose.trim() || null,
-        cellMode,
-        tagOptions:
-          cellMode === 'TEXT'
-            ? tagOptions.length > 0
-              ? tagOptions
-              : null
-            : tagOptions,
-        axes: axes.map((a) => ({
-          axisIndex: a.axisIndex,
-          name: a.name,
-          side: a.side,
-          items: a.items.map((it, i) => ({
-            id: it.id,
-            label: it.label,
-            order: i,
-            sourceType: it.sourceType,
-            sourceId: it.sourceId,
-          })),
+  // 項目の id は画面で決めたものがそのまま残るので、返ってきた内容で画面を書き直さない。
+  const saveAll = () =>
+    overviewMatrixApi.replace(matrixId, {
+      // 名前を打ち直している途中の空は送らない
+      name: name.trim() || snapshot.matrix.name,
+      purpose: purpose.trim() || null,
+      cellMode,
+      tagOptions:
+        cellMode === 'TEXT'
+          ? tagOptions.length > 0
+            ? tagOptions
+            : null
+          : tagOptions,
+      axes: axes.map((a) => ({
+        axisIndex: a.axisIndex,
+        name: a.name,
+        side: a.side,
+        items: a.items.map((it, i) => ({
+          id: it.id,
+          label: it.label,
+          order: i,
+          sourceType: it.sourceType,
+          sourceId: it.sourceId,
         })),
-        cells: allCells.map((c) => ({
-          rowItemId: c.rowItemId,
-          colItemId: c.colItemId,
-          layerItemId: c.layerItemId,
-          value: c.value,
-          note: c.note,
-          isApplicable: c.isApplicable,
-          reason: c.reason,
-        })),
-      });
-      // 保存後の正規化済みスナップショットで状態を更新（孤児掃除等を反映）。
-      setAxes(snapshotToAxes(updated));
-      setCells(snapshotToCells(updated));
-      setName(updated.matrix.name);
-      setPurpose(updated.matrix.purpose ?? '');
-      setCellMode(updated.matrix.cellMode);
-      setTagOptions(updated.matrix.tagOptions ?? []);
-      setDirty(false);
-      setSavedAt(Date.now());
-    } catch (err) {
-      console.error('Failed to save overview matrix:', err);
-      setError('保存に失敗しました');
-    } finally {
-      setSaving(false);
-    }
-  };
+      })),
+      cells: collectAllCells().map((c) => ({
+        rowItemId: c.rowItemId,
+        colItemId: c.colItemId,
+        layerItemId: c.layerItemId,
+        value: c.value,
+        note: c.note,
+        isApplicable: c.isApplicable,
+        reason: c.reason,
+      })),
+    });
 
   // ---- CSV エクスポート -------------------------------------------------
 
@@ -1029,24 +1002,11 @@ export function OverviewMatrixEditor({
               className="border border-gray-200"
             />
           )}
-          {canEdit && (
-            <Button
-              size="sm"
-              onClick={handleSave}
-              disabled={saving}
-              variant={dirty ? 'default' : 'outline'}
-              title={dirty ? '保存していない変更があります' : undefined}
-              className={`h-8 gap-1.5 px-2.5 text-xs ${dirty ? 'bg-blue-600 hover:bg-blue-700' : ''}`}
-            >
-              {saving ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : savedAt && !dirty ? (
-                <Check className="h-4 w-4" />
-              ) : (
-                <Save className="h-4 w-4" />
-              )}
-              {saving ? '保存中' : dirty ? '変更を保存' : savedAt ? '保存しました' : '保存'}
-            </Button>
+          {canEdit && status !== 'idle' && status !== 'error' && (
+            <span role="status" className="flex items-center gap-1 whitespace-nowrap px-1 text-xs text-gray-500">
+              {status === 'saving' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 text-emerald-600" />}
+              {status === 'saving' ? '保存しています' : '保存しました'}
+            </span>
           )}
           <HeaderMenuAction label="CSVで保存" icon={Download} onSelect={handleCsvDownload} />
           <HeaderMenuAction label="印刷" icon={Printer} onSelect={() => window.print()} />
@@ -1057,15 +1017,18 @@ export function OverviewMatrixEditor({
               '「編集」を押すと、行・列・3つ目の軸・選択肢・名前の設定がまとめて開きます。',
               '行や列は、入力して Enter で続けて足せます。表計算の列をコピーして貼り付けると、まとめて入ります。',
               '当てはまらないマスは、マスや見出しに触れると出る「⊘」で非該当にできます。',
-              '変えたあとは「変更を保存」を押します。',
+              '変えた内容は自動で保存されます。⌘Z（Windows は Ctrl+Z）で戻せます。',
             ]}
           />
         </>
       }
       notice={
-        error ? (
-          <p role="alert" className="shrink-0 border-b border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
-            {error}
+        status === 'error' ? (
+          <p role="alert" className="flex shrink-0 items-center gap-3 border-b border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
+            保存できませんでした。通信を確かめてください。
+            <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => void retry()}>
+              もう一度保存
+            </Button>
           </p>
         ) : null
       }

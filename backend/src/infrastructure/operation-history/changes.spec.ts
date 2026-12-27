@@ -1,3 +1,4 @@
+import { touchesOf } from './touches';
 import { diffSnapshots, mergeChanges, planRestore, type Snapshot, isTyping } from './changes';
 
 const node = (id: string, over: Record<string, unknown> = {}) => ({
@@ -142,5 +143,21 @@ describe('isTyping', () => {
     expect(isTyping(edit('', 'あいうえおかき'), [{ ...edit('', 'あいうえおかきく')[0], id: 'b' }])).toBe(false);
     expect(isTyping(edit('', 'あいうえおかき'), edit('あいうえおかき', '全然ちがう文章にした'))).toBe(false);
     expect(isTyping(edit('OPEN', 'CLOSED'), edit('CLOSED', 'CLOSED2'))).toBe(false);
+  });
+});
+
+describe('touchesOf', () => {
+  const rows = {
+    table: [{ id: 't', projectId: 'p', name: 'm_item' }],
+    column: [{ id: 'c', tableId: 't', name: 'code' }],
+    crudMapping: [{ id: 'm', columnId: 'c', roleId: 'r', flowId: null }],
+    task: [{ id: 'a', projectId: 'p', parentId: 'b' }, { id: 'b', projectId: 'p', parentId: 'z' }],
+  };
+  const added = (model: string, id: string) => ({ model, id, before: null, after: rows[model as 'task'].find((row) => row.id === id)! });
+  it('変えた行と、指している相手。持ち主は何段でもさかのぼる', () => {
+    expect(touchesOf([added('crudMapping', 'm')], [rows]).sort()).toEqual(['c', 'm', 'r', 't']);
+  });
+  it('持ち主ではない相手は、1段だけ', () => {
+    expect(touchesOf([added('task', 'a')], [rows]).sort()).toEqual(['a', 'b']);
   });
 });

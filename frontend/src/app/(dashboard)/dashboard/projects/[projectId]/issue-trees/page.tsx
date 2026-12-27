@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
@@ -89,7 +90,7 @@ export default function IssueTreesPage() {
   const [trees, setTrees] = useState<IssueTree[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<FilterType>('ALL');
+  const [filter, setFilter] = useKeptState<FilterType>('filter', 'ALL');
 
   // 作成ダイアログ
   const [isCreateOpen, setIsCreateOpen] = useState(false);

@@ -5,6 +5,7 @@ import { dragColumn } from '@/lib/column-drag';
 import { useTableWidthState } from '@/lib/use-table-width-state';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -200,19 +201,19 @@ export default function TasksPage() {
     searchParams.get('view') === 'board' ? 'board' : 'list';
 
   // フィルタ
-  const [filterStatus, setFilterStatus] = useState<string>('ALL');
-  const [filterAssignee, setFilterAssignee] = useState<string>('ALL');
-  const [filterMilestone, setFilterMilestone] = useState<string>('ALL');
-  const [filterCategory, setFilterCategory] = useState<string>('ALL');
-  const [filterIssueType, setFilterIssueType] = useState<string>('ALL');
-  const [filterSprint, setFilterSprint] = useState<string>('ALL');
-  const [query, setQuery] = useState('');
-  const [moreFilters, setMoreFilters] = useState(false);
+  const [filterStatus, setFilterStatus] = useKeptState<string>('filterStatus', 'ALL');
+  const [filterAssignee, setFilterAssignee] = useKeptState<string>('filterAssignee', 'ALL');
+  const [filterMilestone, setFilterMilestone] = useKeptState<string>('filterMilestone', 'ALL');
+  const [filterCategory, setFilterCategory] = useKeptState<string>('filterCategory', 'ALL');
+  const [filterIssueType, setFilterIssueType] = useKeptState<string>('filterIssueType', 'ALL');
+  const [filterSprint, setFilterSprint] = useKeptState<string>('filterSprint', 'ALL');
+  const [query, setQuery] = useKeptState('query', '');
+  const [moreFilters, setMoreFilters] = useKeptState('moreFilters', false);
   const showMoreFilters =
     moreFilters || filterMilestone !== 'ALL' || filterCategory !== 'ALL' || filterSprint !== 'ALL';
   // 一覧のカラムソート（null = 手動順 order のまま）
-  const [sortKey, setSortKey] = useState<TaskSortKey | null>(null);
-  const [sortDir, setSortDir] = useState<TaskSortDir>('asc');
+  const [sortKey, setSortKey] = useKeptState<TaskSortKey | null>('sortKey', null);
+  const [sortDir, setSortDir] = useKeptState<TaskSortDir>('sortDir', 'asc');
 
   // ダイアログ
   const [dialogOpen, setDialogOpen] = useState(false);

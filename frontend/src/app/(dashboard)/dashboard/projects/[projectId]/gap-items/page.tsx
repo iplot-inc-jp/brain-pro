@@ -4,6 +4,7 @@ import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -158,10 +159,10 @@ export default function GapItemsPage() {
   const [creatingTreeId, setCreatingTreeId] = useState<string | null>(null);
 
   // フィルタ
-  const [priorityFilter, setPriorityFilter] = useState<string>(ALL);
-  const [statusFilter, setStatusFilter] = useState<string>(ALL);
+  const [priorityFilter, setPriorityFilter] = useKeptState<string>('priorityFilter', ALL);
+  const [statusFilter, setStatusFilter] = useKeptState<string>('statusFilter', ALL);
   // スコープフィルタ（クライアント側で絞り込み。既定「すべて」）
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>('ALL');
+  const [scopeFilter, setScopeFilter] = useKeptState<ScopeFilter>('scopeFilter', 'ALL');
 
   // 作成ダイアログ
   const [isCreateOpen, setIsCreateOpen] = useState(false);

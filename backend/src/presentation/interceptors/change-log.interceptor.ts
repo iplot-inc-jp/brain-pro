@@ -99,12 +99,12 @@ function isIdLike(segment: string): boolean {
 const ACTION_SEGMENTS = new Set([
   'accept', 'assign', 'ai-suggest', 'analyze', 'analyze-schema', 'apply', 'apply-scope-links', 'approve',
   'auto-layout', 'baseline', 'bulk', 'cancel', 'companies', 'csv', 'data-object', 'deals', 'disable', 'domain-assignments',
-  'enable', 'extract', 'fetch', 'finalize', 'generate', 'generate-from-issue-tree', 'google-tabs',
+  'enable', 'extract', 'fetch', 'finalize', 'generate', 'generate-from-issue-tree', 'go-to', 'google-tabs',
   'graph', 'ignore', 'import', 'import-backlog', 'import-excel-ai', 'import-from-dfd', 'import-jira',
   'initialize', 'introspect', 'items', 'json', 'lane-height', 'link', 'link-crud', 'link-flow',
-  'merge', 'ops', 'order', 'parse', 'position', 'prepare', 'project', 'refine', 'regenerate',
+  'merge', 'ops', 'order', 'parse', 'position', 'prepare', 'project', 'redo', 'refine', 'regenerate',
   'register-blob', 'reopen', 'reset', 'resolve', 'resume', 'retry', 'rotate', 'skip', 'sub-project',
-  'sync', 'test', 'transition', 'upload', 'upsert', 'verification',
+  'sync', 'test', 'transition', 'undo', 'upload', 'upsert', 'verification',
 ]);
 
 /**
@@ -373,7 +373,7 @@ export class ChangeLogInterceptor implements NestInterceptor {
               method,
               path,
               entity,
-              action: METHOD_ACTION[method] ?? null,
+              action: entity === 'operation-history' ? 'UPDATE' : (METHOD_ACTION[method] ?? null),
               summary,
               body: serializedBody,
               statusCode,
@@ -424,6 +424,15 @@ export class ChangeLogInterceptor implements NestInterceptor {
     return next.handle().pipe(
       tap({
         next: (data) => {
+          if (entity === 'operation-history') {
+            const restored = (data as { restored?: { direction: string; label: string; count: number } | null } | null)?.restored;
+            if (!restored) logged = true; // 戻すものが無かった。何も変わっていないので残さない
+            else {
+              const what = restored.count > 1 ? `${restored.count}回分の操作` : restored.label;
+              const gap = restored.count > 1 ? '' : ' ';
+              summary = `${what}${gap}${restored.direction === 'undo' ? 'を戻す' : 'をやり直す'}`;
+            }
+          }
           const record = data as { projectId?: unknown; id?: unknown } | null | undefined;
           if (record && typeof record === 'object') {
             if (typeof record.projectId === 'string' && record.projectId) {

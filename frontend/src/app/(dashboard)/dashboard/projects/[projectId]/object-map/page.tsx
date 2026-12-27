@@ -53,6 +53,7 @@ import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
 import { enqueueAiJob, isTerminalStatus, listJobs } from '@/lib/jobs';
 import { useBackgroundJob } from '@/hooks/use-background-job';
 import { useBatchedSave } from '@/hooks/use-batched-save';
+import { usePageHistory } from '@/components/history/page-history';
 import type { ObjectGraphDto as JobObjectGraph } from '@/lib/data-objects';
 
 /** スコープ囲みの既定色（インディゴ。キャンバスの DEFAULT_SCOPE_COLOR と揃える） */
@@ -144,6 +145,7 @@ export default function ObjectMapPage() {
   }, [load]);
 
   const refresh = useCallback(() => load(false), [load]);
+  usePageHistory({ refresh });
 
   // ===== 位置のデバウンス保存 =====
   const { add: queueObjectPosition } = useBatchedSave<{ x: number; y: number }>((items) => {

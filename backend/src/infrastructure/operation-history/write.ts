@@ -61,30 +61,33 @@ export async function dropMissingReferences(db: Db, plan: RestorePlan): Promise<
   return { ...plan, create: createAgain, update, kept: plan.kept + dropped };
 }
 
-/** 番号の組を2つ持てないので、作り直したものは先に消す */
-const REMADE = new Set(['overviewMatrixAxis']);
+/** 同じ番号を2つ持てないもの。先に消すと付いているものまで消えるので、番号だけを空けておき、最後に消す */
+const NUMBERED: Record<string, string> = { overviewMatrixAxis: 'axisIndex' };
+
+const updatable = (db: Db, model: string) => table(db, model) as unknown as { updateMany(args: object): Promise<unknown> };
 
 /** 足す前に消すのは、ほかから指されない行（同じ組み合わせを2つ持てない紐付けなど）だけ。ほかは、つながりを移してから最後に消す */
 export async function writePlan(db: Db, plan: RestorePlan): Promise<void> {
   const order = writeOrder([...plan.create, ...plan.remove].map((row) => row.model));
   const remove = async (first: boolean) => {
     for (const model of [...order].reverse()) {
-      if ((referrersOf(model).length === 0 || REMADE.has(model)) !== first) continue;
+      if ((referrersOf(model).length === 0) !== first) continue;
       const ids = plan.remove.filter((row) => row.model === model).map((row) => row.id);
       if (ids.length > 0) await table(db, model).deleteMany({ where: { id: { in: ids } } });
     }
   };
   await remove(true);
+  for (const [index, row] of plan.remove.entries()) {
+    const number = NUMBERED[row.model];
+    if (number) await updatable(db, row.model).updateMany({ where: { id: row.id }, data: { [number]: -1 - index } });
+  }
   for (const model of order) {
     const data = plan.create.filter((row) => row.model === model).map((row) => toColumns(model, row.data));
     if (data.length > 0) await table(db, model).createMany({ data });
   }
   for (const row of plan.update) {
     // 記録したあとに消えた行は、直せないのでそのままにする
-    await (table(db, row.model) as unknown as { updateMany(args: object): Promise<unknown> }).updateMany({
-      where: { id: row.id },
-      data: toColumns(row.model, row.data),
-    });
+    await updatable(db, row.model).updateMany({ where: { id: row.id }, data: toColumns(row.model, row.data) });
   }
   await remove(false);
 }

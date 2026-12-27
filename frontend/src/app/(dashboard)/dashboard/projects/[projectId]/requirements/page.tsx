@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
 import { AiModelSelect } from '@/components/prompts/ai-model-select';
 import { Button } from '@/components/ui/button';
@@ -131,7 +132,7 @@ export default function RequirementsPage() {
 
   const [requirements, setRequirements] = useState<Requirement[]>([]);
   const [loading, setLoading] = useState(true);
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [expandedIds, setExpandedIds] = useKeptState<Set<string>>('expandedIds', new Set());
 
   // 関連資料（プロジェクト直下の共有プール。folder='要求定義' で絞り込み表示）
   const [attachments, setAttachments] = useState<ProjectAttachment[]>([]);

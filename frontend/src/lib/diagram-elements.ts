@@ -26,18 +26,6 @@ export interface DiagramElementDto {
   color: string | null;
 }
 
-/** restore / Undo スナップショット用の安定射影（createdAt 等の揮発フィールドを持たない）。 */
-export type DiagramElementRestoreInput = Pick<
-  DiagramElementDto,
-  | 'id' | 'type' | 'positionX' | 'positionY' | 'width' | 'height'
-  | 'rotation' | 'z' | 'attachmentId' | 'text' | 'color'
->;
-
-/** Undo/Redo op-log の1操作: 指定要素の upsert（id 保持）または 指定 id の delete。 */
-export type DiagramElementOp =
-  | { type: 'upsert'; elements: DiagramElementRestoreInput[] }
-  | { type: 'delete'; ids: string[] };
-
 export const diagramElementApi = {
   async list(projectId: string, diagramKind: DiagramKind, diagramId: string): Promise<DiagramElementDto[]> {
     const q = new URLSearchParams({ diagramKind, diagramId });
@@ -72,38 +60,5 @@ export const diagramElementApi = {
   async remove(id: string): Promise<void> {
     const res = await fetch(`${API_URL}/api/diagram-elements/${id}`, { method: 'DELETE', headers: headers() });
     if (!res.ok && res.status !== 204) throw new Error('図要素の削除に失敗しました');
-  },
-
-  /** Undo/Redo: スナップショットに一致するよう id 保持で一括復元（差分置換）。
-   *  elements は安定射影（createdAt など揮発フィールドを含まない）でよい。 */
-  async restore(
-    projectId: string,
-    diagramKind: DiagramKind,
-    diagramId: string,
-    elements: DiagramElementRestoreInput[],
-  ): Promise<DiagramElementDto[]> {
-    const res = await fetch(`${API_URL}/api/projects/${projectId}/diagram-elements/restore`, {
-      method: 'PUT',
-      headers: headers(),
-      body: JSON.stringify({ diagramKind, diagramId, elements }),
-    });
-    if (!res.ok) throw new Error('図要素の復元に失敗しました');
-    return res.json();
-  },
-
-  /** Undo/Redo: op-log の操作列を冪等適用（upsert は id 保持、delete は id 限定。notIn 削除なし）。 */
-  async applyOps(
-    projectId: string,
-    diagramKind: DiagramKind,
-    diagramId: string,
-    ops: DiagramElementOp[],
-  ): Promise<DiagramElementDto[]> {
-    const res = await fetch(`${API_URL}/api/projects/${projectId}/diagram-elements/ops`, {
-      method: 'POST',
-      headers: headers(),
-      body: JSON.stringify({ diagramKind, diagramId, ops }),
-    });
-    if (!res.ok) throw new Error('図要素の更新に失敗しました');
-    return res.json();
   },
 };

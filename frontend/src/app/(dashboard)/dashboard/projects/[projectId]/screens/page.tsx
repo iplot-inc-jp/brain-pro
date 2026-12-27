@@ -5,6 +5,7 @@
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useParams } from 'next/navigation'
+import { useKeptState } from '@/components/history/page-history'
 import Link from 'next/link'
 import { ImagePlus, Loader2, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -52,7 +53,7 @@ export default function ScreensPage() {
   const [screens, setScreens] = useState<ScreenSpec[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useKeptState('query', '')
   const [status, setStatus] = useState<ScreenStatus | ''>('')
   const [role, setRole] = useState('')
   const [newCode, setNewCode] = useState('')

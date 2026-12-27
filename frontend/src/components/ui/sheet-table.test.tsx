@@ -188,30 +188,20 @@ describe('SheetTable（Excel 風の表）', () => {
     expect(table()).toEqual([['A', '1月'], ['', '2月']]);
   });
 
-  it('Ctrl+Z で元に戻し、Ctrl+Y でやり直せる（貼り付けも1回で戻る）', async () => {
+  it('マスを選んでいるだけの Ctrl+Z は、画面の「戻す」に任せる。打っている途中は、文字を戻す', async () => {
     const { user } = setup([A, B]);
+    const pressed = vi.fn((e: KeyboardEvent) => [e.defaultPrevented, (e.target as Element).hasAttribute('data-page-undo')]);
+    window.addEventListener('keydown', pressed);
     await user.click(cell(1, 1));
-    paste('X\t9月\nY\t9月');
-    await user.keyboard('{Control>}z{/Control}');
-    expect(table()).toEqual([['A', '1月'], ['B', '2月']]);
-    await user.keyboard('{Control>}y{/Control}');
-    expect(table()).toEqual([['X', '9月'], ['Y', '9月']]);
+    fireEvent.keyDown(document.activeElement!, { key: 'z', ctrlKey: true });
+    expect(pressed).toHaveLastReturnedWith([false, true]);
+    await user.keyboard('あ');
+    fireEvent.keyDown(document.activeElement!, { key: 'z', ctrlKey: true });
+    expect(pressed).toHaveLastReturnedWith([false, false]);
+    window.removeEventListener('keydown', pressed);
   });
 
-  it('行を足した貼り付けを戻すと、足した行ごと1回で消える。やり直すと戻る', async () => {
-    const { user, onDelete } = setup([A]);
-    await user.click(cell(1, 1));
-    paste('X\t9月\nY\t9月\nZ\t9月');
-    await user.keyboard('{Control>}z{/Control}');
-    expect(onDelete).toHaveBeenCalledTimes(1);
-    expect(onDelete.mock.calls[0][0]).toHaveLength(2);
-    expect(table()).toEqual([['A', '1月']]);
-    expect(screen.queryByRole('button', { name: '2行目を削除' })).toBeNull();
-    await user.keyboard('{Control>}y{/Control}');
-    expect(table()).toEqual([['X', '9月'], ['Y', '9月'], ['Z', '9月']]);
-  });
-
-  it('書いてある行は確かめてから消す。消した行は Ctrl+Z で同じ場所に戻る', async () => {
+  it('書いてある行は、確かめてから消す', async () => {
     const { user, onDelete } = setup([A, B]);
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     await user.click(screen.getByRole('button', { name: '1行目を削除' }));
@@ -220,9 +210,6 @@ describe('SheetTable（Excel 風の表）', () => {
     await user.click(screen.getByRole('button', { name: '1行目を削除' }));
     expect(onDelete).toHaveBeenCalledWith(['a']);
     expect(table()).toEqual([['B', '2月']]);
-    await user.click(cell(1, 1));
-    await user.keyboard('{Control>}z{/Control}');
-    expect(table()).toEqual([['A', '1月'], ['B', '2月']]);
   });
 
   it('下の空いている行から書いても、行の順番は変わらない', async () => {

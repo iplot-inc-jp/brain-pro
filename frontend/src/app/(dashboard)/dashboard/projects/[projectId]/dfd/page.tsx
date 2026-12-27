@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { usePageHistory } from '@/components/history/page-history';
 import { Boxes, GitBranch, Loader2, Network, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CanvasPage, SEGMENTED, segmentClass } from '@/components/ui/canvas-page';
@@ -147,6 +148,21 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
   useEffect(() => {
     if (diagramId) void fetchAnnotations(diagramId);
   }, [diagramId, fetchAnnotations]);
+
+  // 戻したあとは、拡大率を保ったまま読み直す。見ていた図を足した操作を戻したときは、全体の図へ移る。
+  usePageHistory({
+    on: diagramId ? `DFD:${diagramId},DFD_LIST` : null,
+    refresh: async () => {
+      try {
+        const next = await fetchDiagram();
+        setDiagram(next);
+        await Promise.all([fetchAnnotations(next.id), loadDiagrams(), loadDataObjects()]);
+      } catch {
+        await loadDiagrams();
+        router.replace(base);
+      }
+    },
+  });
 
   // ===========================================
   // 注釈（付箋・メモ）の追加・更新・削除

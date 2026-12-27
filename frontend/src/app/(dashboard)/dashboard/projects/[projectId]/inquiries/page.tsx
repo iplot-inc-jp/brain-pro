@@ -8,6 +8,7 @@
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import { AlarmClock, ClipboardPaste, FileSpreadsheet, Loader2, Mail, Plus, Search, X } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -67,7 +68,7 @@ export default function InquiriesPage() {
   const [rows, setRows] = useState<Inquiry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilterState] = useState<InquiryFilter>(EMPTY_FILTER);
+  const [filter, setFilterState] = useKeptState<InquiryFilter>('filter', EMPTY_FILTER);
   // 直したばかりの行。絞り込みから外れても、条件を変えるまでは消さない。
   const [edited, setEdited] = useState<Set<string>>(new Set());
   const [allDepartments, setAllDepartments] = useState(false);

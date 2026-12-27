@@ -22,7 +22,7 @@ describe('resolveEntity（変更履歴の対象）', () => {
 
 describe('ChangeLogInterceptor が残す内容', () => {
   /** 1回の書き込みで変更履歴に残る行（残さないときは null）。 */
-  async function logged(method: string, path: string, body: object): Promise<any> {
+  async function logged(method: string, path: string, body: object, answer: object = {}): Promise<any> {
     const create = jest.fn(async (_args: { data: Record<string, unknown> }) => ({}));
     const context = {
       getType: () => 'http',
@@ -32,7 +32,7 @@ describe('ChangeLogInterceptor が残す内容', () => {
       }),
     };
     await firstValueFrom(
-      new ChangeLogInterceptor({ changeLog: { create } } as never).intercept(context as never, { handle: () => of({}) }),
+      new ChangeLogInterceptor({ changeLog: { create } } as never).intercept(context as never, { handle: () => of(answer) }),
     );
     await new Promise((resolve) => setImmediate(resolve));
     return create.mock.calls[0]?.[0].data ?? null;
@@ -52,6 +52,15 @@ describe('ChangeLogInterceptor が残す内容', () => {
     for (const body of [{ json: keyJson }, { title: keyJson }, { a: [{ b: SECRET }] }]) {
       expect(JSON.stringify(await logged('PUT', route, body))).not.toContain('MIIsecret');
     }
+  });
+
+  it('操作を戻したこと・やり直したことを、何を戻したか分かる形で残す', async () => {
+    const at = `/api/projects/${id}/operation-history`;
+    const answer = (direction: string, count = 1) => ({ operations: [], restored: { direction, label: '「見積」を移動', count, kept: 0 } });
+    expect(await logged('POST', `${at}/undo`, { on: 'DFD' }, answer('undo'))).toMatchObject({ entity: 'operation-history', action: 'UPDATE', summary: '「見積」を移動 を戻す' });
+    expect(await logged('POST', `${at}/redo`, { on: 'DFD' }, answer('redo'))).toMatchObject({ summary: '「見積」を移動 をやり直す' });
+    expect(await logged('POST', `${at}/go-to`, { on: 'DFD' }, answer('undo', 3))).toMatchObject({ entity: 'operation-history', summary: '3回分の操作を戻す' });
+    expect(await logged('POST', `${at}/undo`, { on: 'DFD' }, { operations: [], restored: null })).toBeNull();
   });
 
   it('Google の URL を読めるか確かめるだけの操作は残さない', async () => {

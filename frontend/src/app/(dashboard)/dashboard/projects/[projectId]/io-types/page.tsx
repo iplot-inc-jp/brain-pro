@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import {
   Loader2,
   Plus,
@@ -73,7 +74,7 @@ export default function IoTypesPage() {
   const [creating, setCreating] = useState(false);
 
   // 具体データ（添付）アコーディオンの展開状態。複数行を同時に開ける。
-  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [expandedIds, setExpandedIds] = useKeptState<Set<string>>('expandedIds', new Set());
   const toggleExpanded = useCallback((id: string) => {
     setExpandedIds((prev) => {
       const next = new Set(prev);

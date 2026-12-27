@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPendingSaves } from '@/lib/operation-history';
 import { useAutoSave } from './use-auto-save';
 
 function setup(onSave: (value: string) => Promise<void>) {
@@ -52,6 +53,17 @@ describe('useAutoSave', () => {
     await wait(800);
     expect(onSave).not.toHaveBeenCalled();
     expect(result.current.status).toBe('idle');
+  });
+
+  it('操作を戻す前に、待っている入力をすぐ送る。そのあと画面を閉じても、もう一度は送らない', async () => {
+    const onSave = vi.fn(async (_value: string) => {});
+    const { rerender, unmount } = setup(onSave);
+    rerender({ value: '新' });
+    await act(async () => flushPendingSaves());
+    expect(onSave.mock.calls).toEqual([['新']]);
+    await wait(800);
+    unmount();
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 
   it('保存を待っている間に画面を離れても、入力は失われない', async () => {

@@ -100,6 +100,7 @@ import { ImageElementNode } from '@/components/diagram/ImageElementNode';
 import { NodeInspectorPanel } from '@/components/diagram/NodeInspectorPanel';
 import { firstImageFile } from '@/components/diagram/diagram-drop';
 import { toast } from '@/components/ui/use-toast';
+import { useRestored } from '@/components/history/page-history';
 import { NODE_H, NODE_W, edgeSides } from './dfd-edge-sides';
 
 // 色（navy / blue / emerald / slate）
@@ -931,6 +932,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
   // 画像要素（DiagramElement.type=IMAGE）— DFD ノード/フローとは別系統で管理する。
   const [imageElements, setImageElements] = useState<DiagramElementDto[]>([]);
   const diagramId = diagram.id;
+  const restored = useRestored();
   useEffect(() => {
     if (!projectId || !diagramId) return;
     let cancelled = false;
@@ -938,7 +940,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
       if (!cancelled) setImageElements(list.filter((e) => e.type === 'IMAGE'));
     }).catch(() => { /* 取得失敗は致命ではない */ });
     return () => { cancelled = true; };
-  }, [projectId, diagramId]);
+  }, [projectId, diagramId, restored]);
 
   // ノード訪問パネル（function/external/datastore クリック時）。
   const [panel, setPanel] = useState<{ nodeId: string; nodeLabel: string } | null>(null);

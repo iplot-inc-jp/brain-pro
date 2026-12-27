@@ -78,3 +78,24 @@ describe('describeChanges', () => {
     expect(describeChanges(changes, names)).toBe('「見積」を削除');
   });
 });
+
+describe('丸ごと送り直す表（俯瞰マトリクス）', () => {
+  const cell = (id: string, over: object) => ({ model: 'overviewMatrixCell', id, ...over }) as RowChange;
+  const item = (id: string, over: object) => ({ model: 'overviewMatrixAxisItem', id, ...over }) as RowChange;
+  const remade = [cell('c1', { before: { value: '●' }, after: null }), cell('c2', { before: null, after: { value: '○' } })];
+  it('マスを作り直しても、数ではなく「表のマスを変更」と言う', () => {
+    expect(describeChanges(remade, new Map())).toBe('表のマスを変更');
+    expect(describeChanges([...remade, { model: 'overviewMatrixAxis', id: 'a', before: null, after: { name: '行' } }, item('i', { before: { axisId: 'x' }, after: { axisId: 'y' } })], new Map([['i', '見積']]))).toBe('表のマスを変更');
+  });
+  it('行や列を足した・消した・直したときは、その名前を言う', () => {
+    expect(describeChanges([...remade, item('i', { before: null, after: { label: '廃番' } })], new Map())).toBe('表に「廃番」を追加');
+    expect(describeChanges([...remade, item('i', { before: { label: '廃番' }, after: null })], new Map())).toBe('表から「廃番」を削除');
+    expect(describeChanges([...remade, item('i', { before: { label: '廃番' }, after: { label: '廃止' } })], new Map())).toBe('表の「廃番」を「廃止」に変更');
+    expect(describeChanges([item('i', { before: null, after: { label: 'A' } }), item('j', { before: null, after: { label: 'B' } })], new Map())).toBe('表に2項目を追加');
+  });
+  it('表そのものを足した・消したときは、表の名前を言う', () => {
+    const matrix = { model: 'overviewMatrix', id: 'm', before: null, after: { name: '俯瞰' } } as RowChange;
+    const axis = { model: 'overviewMatrixAxis', id: 'a', before: null, after: { name: '行', matrixId: 'm' } } as RowChange;
+    expect(describeChanges([matrix, axis, item('i', { before: null, after: { label: 'A', axisId: 'a' } })], new Map())).toBe('「俯瞰」を追加');
+  });
+});

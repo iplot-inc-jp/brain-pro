@@ -374,30 +374,3 @@ export function earnedValue(tasks: Task[], today: Date): EarnedValue | null {
   const cpi = ac > 0 ? ev / ac : null;
   return { bac, pv, ev, ac, spi: pv > 0 ? ev / pv : null, cpi, eac: cpi ? bac / cpi : null };
 }
-
-/**
- * 元に戻すための変更に、保存時のロールアップで書き換わった日程を足す。
- *
- * 親の日程は子に合わせてサーバーが書き換える。タスクを別のタスクの子にすると、親になった側の
- * 元の日程はどこにも残らないので、変更前の値を記録しておかないと戻せない。
- */
-export function withRolledUpDates<T extends { id: string }>(
-  undo: T[],
-  before: Task[],
-  saved: Task[],
-): Array<T | Pick<Task, 'id' | 'startDate' | 'dueDate'>> {
-  const recorded = new Map(undo.map((u) => [u.id, u]));
-  const priorById = new Map(before.map((t) => [t.id, t]));
-  const ymd = (v: string | null) => v?.slice(0, 10) ?? null;
-  const extra: Pick<Task, 'id' | 'startDate' | 'dueDate'>[] = [];
-  for (const t of saved) {
-    const prior = priorById.get(t.id);
-    if (!prior) continue;
-    if (ymd(prior.startDate) === ymd(t.startDate) && ymd(prior.dueDate) === ymd(t.dueDate)) continue;
-    const dates = { startDate: prior.startDate, dueDate: prior.dueDate };
-    const own = recorded.get(t.id);
-    if (own) recorded.set(t.id, { ...dates, ...own });
-    else extra.push({ id: t.id, ...dates });
-  }
-  return [...undo.map((u) => recorded.get(u.id)!), ...extra];
-}

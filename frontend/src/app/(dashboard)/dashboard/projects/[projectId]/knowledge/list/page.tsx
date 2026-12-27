@@ -16,6 +16,7 @@
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useParams } from 'next/navigation'
+import { useKeptState } from '@/components/history/page-history'
 import Link from 'next/link'
 import { useTabParam } from '@/hooks/use-tab-param'
 import { PageHeader } from '@/components/ui/page-header'
@@ -266,9 +267,9 @@ function NodesTab({
   toast: ToastFn
   reload: () => Promise<void>
 }) {
-  const [query, setQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState<'all' | KnowledgeNodeType>('all')
-  const [kindFilter, setKindFilter] = useState<string>('all')
+  const [query, setQuery] = useKeptState('nodesQuery', '')
+  const [typeFilter, setTypeFilter] = useKeptState<'all' | KnowledgeNodeType>('typeFilter', 'all')
+  const [kindFilter, setKindFilter] = useKeptState<string>('kindFilter', 'all')
 
   const [editing, setEditing] = useState<KnowledgeNode | null>(null)
   const [merging, setMerging] = useState<KnowledgeNode | null>(null)
@@ -643,7 +644,7 @@ function NodeMergeDialog({
 }) {
   const [targetId, setTargetId] = useState<string>('')
   const [merging, setMerging] = useState(false)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useKeptState('relationsQuery', '')
 
   // 統合先候補: 自分以外・同 type（別 type は backend が 400 なので候補から外す）。
   const candidates = useMemo(() => {
@@ -764,7 +765,7 @@ function DocumentsTab({
   toast: ToastFn
   reload: () => Promise<void>
 }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useKeptState('mentionsQuery', '')
   const [editing, setEditing] = useState<KnowledgeDocument | null>(null)
 
   const filtered = useMemo(() => {
@@ -1025,7 +1026,7 @@ function RelationsTab({
   toast: ToastFn
   reload: () => Promise<void>
 }) {
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useKeptState('documentsQuery', '')
   const [editing, setEditing] = useState<KnowledgeEdge | null>(null)
 
   const nodeById = useMemo(

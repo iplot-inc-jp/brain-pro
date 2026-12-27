@@ -12,6 +12,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -68,8 +69,8 @@ export default function AgileBoardPage() {
   const [loading, setLoading] = useState(true);
 
   // フィルタ
-  const [filterSprint, setFilterSprint] = useState<string>(ALL);
-  const [filterIssueType, setFilterIssueType] = useState<string>(ALL);
+  const [filterSprint, setFilterSprint] = useKeptState<string>('filterSprint', ALL);
+  const [filterIssueType, setFilterIssueType] = useKeptState<string>('filterIssueType', ALL);
 
   const fetchAll = useCallback(async () => {
     setLoading(true);

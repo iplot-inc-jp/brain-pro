@@ -12,6 +12,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useParams } from 'next/navigation'
+import { usePageHistory } from '@/components/history/page-history'
 import Link from 'next/link'
 import { CanvasPage, CanvasToolbar, ToolButton } from '@/components/ui/canvas-page'
 import { HowToPanel } from '@/components/ui/how-to-panel'
@@ -162,8 +163,8 @@ export default function KnowledgeGraphPage() {
   const [fitSignal, setFitSignal] = useState(0)
   const fullScreen = useFullScreen(() => setFitSignal((n) => n + 1))
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async ({ fit = true } = {}) => {
+    setLoading(fit)
     setError(null)
     try {
       const g = await fetchGraph(projectId)
@@ -172,7 +173,7 @@ export default function KnowledgeGraphPage() {
       setDocuments(g.documents)
       setMentions(g.mentions ?? [])
       // 再取得のたびに全体表示し直す（初回 fit は canvas 内、以降はこのシグナルで）。
-      setFitSignal((s) => s + 1)
+      if (fit) setFitSignal((s) => s + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'ナレッジグラフの取得に失敗しました')
     } finally {
@@ -183,6 +184,7 @@ export default function KnowledgeGraphPage() {
   useEffect(() => {
     load()
   }, [load])
+  usePageHistory({ refresh: () => load({ fit: false }) })
 
   const nodeById = useMemo(
     () => new Map(nodes.map((n) => [n.id, n] as const)),
@@ -447,7 +449,7 @@ export default function KnowledgeGraphPage() {
             </span>
           )}
           {canEdit && <GraphUpdate projectId={projectId} version={fitSignal} onUpdated={load} />}
-          <ToolButton icon={RefreshCw} label="読み直す" onClick={load} title="最新の内容を読み直す" />
+          <ToolButton icon={RefreshCw} label="読み直す" onClick={() => void load()} title="最新の内容を読み直す" />
         </CanvasToolbar>
 
         {loading ? (

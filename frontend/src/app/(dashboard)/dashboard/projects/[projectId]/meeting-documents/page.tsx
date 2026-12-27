@@ -11,6 +11,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef, type ComponentProps, type DragEvent } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { usePageHistory } from '@/components/history/page-history';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
@@ -343,6 +344,7 @@ export default function MeetingDocumentsPage() {
   useEffect(() => {
     void loadList();
   }, [loadList]);
+  usePageHistory({ refresh: () => loadList() });
 
   const searchParams = useSearchParams();
   const router = useRouter();

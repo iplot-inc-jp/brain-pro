@@ -16,6 +16,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { usePageHistory } from '@/components/history/page-history';
+import { onBeforeRestore } from '@/lib/operation-history';
 import { Boxes, Database, Loader2, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { CanvasPage, SEGMENTED, segmentClass } from '@/components/ui/canvas-page';
@@ -79,7 +81,7 @@ export default function ErDiagramPage() {
 
   // ===== 取得 =====
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ savePlaced = true } = {}) => {
     setLoading(true);
     setError(null);
     try {
@@ -105,6 +107,7 @@ export default function ErDiagramPage() {
         if (p) init[id] = p;
       }
       setPositions(init);
+      if (!savePlaced) return;
       setAutoPlaced(
         Array.from(placed.keys())
           .filter((id) => !dirtyIdsRef.current.has(id))
@@ -120,6 +123,8 @@ export default function ErDiagramPage() {
   useEffect(() => {
     void load();
   }, [load]);
+  // 戻したあとに自動で置いた位置は、保存しない（保存すると新しい操作になり、続けて戻せない）
+  usePageHistory({ refresh: () => load({ savePlaced: false }) });
 
   // 自動で置いた位置を保存する。保存しないと、開くたびに・人によって並びが変わってしまう。
   useEffect(() => {
@@ -169,12 +174,17 @@ export default function ErDiagramPage() {
     }, SAVE_DEBOUNCE_MS);
   }, [flushSavePositions]);
 
-  // 画面を離れるときは、保存待ちの位置をその場で送る
+  // 画面を離れるときと操作を戻す前は、保存待ちの位置をその場で送る
   useEffect(() => {
-    return () => {
+    const flush = () => {
       if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
       void flushSavePositions();
+    };
+    const off = onBeforeRestore(flush);
+    return () => {
+      off();
+      flush();
     };
   }, [flushSavePositions]);
 

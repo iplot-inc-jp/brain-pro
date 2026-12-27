@@ -40,7 +40,7 @@ export function chooseGoTo(
   return { direction: 'undo', ids: ordered.filter((op) => !op.undoneAt && op.seq > (target?.seq ?? -1)).map((op) => op.id) };
 }
 
-export type HistoryScope = 'ER' | 'OBJECT_MAP' | 'SETTINGS' | null;
+export type HistoryScope = 'ER' | 'OBJECT_MAP' | 'SETTINGS' | 'DEFINITION' | null;
 
 const ONLY_ON_OBJECT_MAP = new Set(['dataObjectRelation', 'dataObjectAnnotation', 'diagramElement']);
 const OBJECT_LOOK = new Set(['positionX', 'positionY', 'color', 'order', 'subProjectId', 'description']);
@@ -50,9 +50,10 @@ const SELF: Record<string, string> = { FLOW: 'businessFlow', DFD: 'dfdDiagram', 
 
 /**
  * DATA_MODEL では、同じデータを描く2つの図のうち、どちらで見える操作か。両方なら null。
- * ほかの図では、名前や置き場所だけを変えた操作なら SETTINGS。
+ * ほかの図では、名前や置き場所だけを変えた操作なら SETTINGS、業務フローの個別定義だけなら DEFINITION。
  */
 export function scopeOf(kind: string, changes: RowChange[]): HistoryScope {
+  if (kind === 'FLOW' && changes.every((change) => change.model === 'flowDefinition')) return 'DEFINITION';
   if (SELF[kind]) return changes.every((change) => change.model === SELF[kind]) ? 'SETTINGS' : null;
   if (kind !== 'DATA_MODEL') return null;
   const keysIn = (change: RowChange, allowed: (key: string) => boolean) =>
@@ -87,6 +88,7 @@ export function visibleOn(projectId: string, targets: HistoryTarget[]) {
     projectId,
     OR: targets.flatMap(({ name, id }): object[] => {
       if (name === 'ER' || name === 'OBJECT_MAP') return [{ kind: 'DATA_MODEL', OR: [{ scope: name }, { scope: null }] }];
+      if (name === 'DEFINITION') return [{ kind: 'FLOW', scope: name }];
       if (LIST_OF[name]) return [{ kind: name }, { kind: LIST_OF[name], scope: 'SETTINGS' }];
       return [{ kind: name, ...(id ? { OR: [{ targetId: id }, { touches: { has: id } }] } : {}) }];
     }),

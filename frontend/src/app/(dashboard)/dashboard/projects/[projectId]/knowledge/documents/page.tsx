@@ -7,6 +7,7 @@
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useParams } from 'next/navigation'
+import { useKeptState } from '@/components/history/page-history'
 import Link from 'next/link'
 import { FileText, Loader2, Search, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -39,7 +40,7 @@ export default function KnowledgeDocumentsPage() {
   const [documents, setDocuments] = useState<KnowledgeDocumentListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useKeptState('query', '')
   const [latestOnly, setLatestOnly] = useState(false)
   const [confidence, setConfidence] = useState('')
   const [found, setFound] = useState<{ q: string; items: KnowledgeLibraryResultItem[] } | null>(null)

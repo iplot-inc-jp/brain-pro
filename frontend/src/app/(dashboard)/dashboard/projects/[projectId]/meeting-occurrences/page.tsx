@@ -10,6 +10,7 @@
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import { CalendarRange, CheckCheck, ListTodo, Loader2, Plus, Trash2, X, Save, FileText, Search, ShieldAlert } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { MeetingTranscript } from '@/components/meetings/MeetingTranscript';
@@ -98,10 +99,10 @@ export default function MeetingOccurrencesPage() {
   const [error, setError] = useState<string | null>(null);
 
   // 検索フィルタ：キーワード（横断）・会議帯・開催日レンジ。
-  const [q, setQ] = useState('');
-  const [filterMeetingId, setFilterMeetingId] = useState(''); // '' = すべて
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [q, setQ] = useKeptState('q', '');
+  const [filterMeetingId, setFilterMeetingId] = useKeptState('filterMeetingId', ''); // '' = すべて
+  const [from, setFrom] = useKeptState('from', '');
+  const [to, setTo] = useKeptState('to', '');
   const hasFilter = q.trim() !== '' || filterMeetingId !== '' || from !== '' || to !== '';
 
   const [modalOpen, setModalOpen] = useState(false);

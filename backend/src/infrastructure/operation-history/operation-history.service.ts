@@ -10,6 +10,7 @@ import { isDiagram, isPartial } from './diagrams';
 import { combine, readArea, readCurrent, readDependents, readDiagram, readSame, type Reading } from './read';
 import type { HistoryRoute } from './routes';
 import { modelFields, referencesOf, table, type Db } from './schema';
+import { touchesOf } from './touches';
 import { dropMissingReferences, keepFiles, returnFiles, writePlan } from './write';
 
 /** 図1枚・分野1つごとに残す操作の数 */
@@ -25,7 +26,7 @@ export interface Actor {
   id: string;
   viaApi: boolean;
 }
-interface Place {
+export interface Place {
   kind: string;
   projectId: string;
   targetId: string;
@@ -120,15 +121,15 @@ export class OperationHistoryService {
     };
   }
 
-  /** 変更が済んだあとに呼ぶ。何も変わっていなければ残さない */
-  async finish({ place, before, startedAt, after: readAfter }: Recording, actor: Actor): Promise<void> {
+  /** 変更が済んだあとに呼ぶ。何も変わっていなければ残さず false を返す */
+  async finish({ place, before, startedAt, after: readAfter }: Recording, actor: Actor): Promise<boolean> {
     const after = await readAfter();
     const changes = diffSnapshots(before.snapshot, after.snapshot).filter((change) => isOperation(place.kind, change));
-    if (changes.length === 0) return;
+    if (changes.length === 0) return false;
     const names = new Map([...Array.from(after.names), ...Array.from(before.names)]);
-    const touches = touchesOf(changes, before, after);
+    const touches = touchesOf(changes, [before.snapshot, after.snapshot]);
 
-    await this.prisma.$transaction(async (db) => {
+    return this.prisma.$transaction(async (db) => {
       await lock(db, place.projectId);
       const at = { projectId: place.projectId, kind: place.kind, targetId: place.targetId };
       // 戻したあとに新しい操作をしたら、やり直しは無くなる
@@ -143,12 +144,12 @@ export class OperationHistoryService {
       const all = continues ? mergeChanges(earlier, changes) : changes;
       if (continues && all.length === 0) {
         await db.operationRecord.delete({ where: { id: last.id } });
-        return;
+        return false;
       }
       const size = JSON.stringify(all).length;
       if (size > MAX_BYTES) {
         console.warn(`[OperationHistory] too large to keep: ${place.kind} ${size} chars`);
-        return;
+        return false;
       }
       const data = {
         scope: scopeOf(place.kind, all),
@@ -159,10 +160,11 @@ export class OperationHistoryService {
       };
       if (continues) {
         await db.operationRecord.update({ where: { id: last.id }, data });
-        return;
+        return true;
       }
       await db.operationRecord.create({ data: { ...at, userId: actor.id, viaApi: actor.viaApi, ...data } });
       await this.forgetOld(db, at);
+      return true;
     });
   }
 
@@ -396,24 +398,6 @@ export class OperationHistoryService {
 /** 同じプロジェクトへの記録と復元を1つずつにする（トランザクションが終わると外れる） */
 async function lock(db: Db, projectId: string): Promise<void> {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`operation-history:${projectId}`}))`;
-}
-
-/** 変えた行と、その行が指している相手の id */
-function touchesOf(changes: RowChange[], before: Reading, after: Reading): string[] {
-  const rows = new Map<string, Row>();
-  for (const { snapshot } of [before, after]) {
-    for (const [model, list] of Object.entries(snapshot)) for (const row of list) rows.set(`${model}:${row.id}`, row);
-  }
-  const ids = new Set<string>();
-  for (const change of changes.slice(0, 500)) {
-    ids.add(change.id);
-    const row = { ...rows.get(`${change.model}:${change.id}`), ...change.before, ...change.after };
-    for (const { key, to } of referencesOf(change.model)) {
-      const id = (row as Record<string, unknown>)[key];
-      if (to !== 'project' && typeof id === 'string') ids.add(id);
-    }
-  }
-  return Array.from(ids);
 }
 
 function isOperation(kind: string, change: RowChange): boolean {

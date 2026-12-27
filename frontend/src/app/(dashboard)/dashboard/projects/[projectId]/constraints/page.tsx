@@ -13,6 +13,7 @@
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import { Loader2, Plus, Trash2, ShieldCheck } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -57,7 +58,7 @@ export default function ConstraintsPage() {
   const [creating, setCreating] = useState(false);
 
   // kind フィルタ（既定は両方表示）。
-  const [kindFilter, setKindFilter] = useState<'ALL' | ConstraintKind>('ALL');
+  const [kindFilter, setKindFilter] = useKeptState<'ALL' | ConstraintKind>('kindFilter', 'ALL');
 
   const load = useCallback(async () => {
     setError(null);

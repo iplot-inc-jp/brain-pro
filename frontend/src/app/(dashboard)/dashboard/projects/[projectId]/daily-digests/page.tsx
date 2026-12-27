@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import { Loader2, Plus, Trash2, NotebookText, ChevronDown, ChevronRight } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -48,7 +49,7 @@ export default function DailyDigestsPage() {
   const [newDate, setNewDate] = useState(() => localDateString());
   const [newTitle, setNewTitle] = useState('');
   const [creating, setCreating] = useState(false);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useKeptState<string | null>('expandedId', null);
 
   const load = useCallback(async () => {
     setError(null);

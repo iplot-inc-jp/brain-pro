@@ -31,6 +31,7 @@ import {
 import { Type } from 'class-transformer';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
+import { planMatrixSave } from '../../application/overview-matrix/save-plan';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
 import {
   CurrentUser,
@@ -258,12 +259,9 @@ export class OverviewMatrixController {
 //   素通りする。よって CRUOA 同様に、対象 matrix をロードして projectId を求め、
 //   ProjectAccessService.assertProjectAccess で明示的に認可する。
 //
-// replace-all の id 戦略:
-//   クライアントが軸項目の安定 id を採番して送り（cells はその id を参照）、
-//   サーバは $transaction 内で既存 axes（cascade で items 削除）と cells を全削除し、
-//   送られてきた id をそのまま使って axes/items/cells を createMany で再作成する。
-//   これにより rowItemId/colItemId/layerItemId が常に有効なまま保たれ、
-//   消滅した項目に紐づくセルは全削除で掃除される（CRUOA replace-all と同規律）。
+// 丸ごと置き換えるときの id:
+//   クライアントが軸項目の安定 id を採番して送り、cells はその id を参照する。
+//   サーバは保存済みの表と比べ、変わった行だけを書く（planMatrixSave）。
 // ========================================================================
 @ApiTags('俯瞰思考')
 @ApiBearerAuth()
@@ -287,7 +285,7 @@ export class OverviewMatrixByIdController {
 
   @Put(':matrixId')
   @ApiOperation({
-    summary: '俯瞰マトリクスを一括置換（axes+items+cells を全削除→再作成）',
+    summary: '俯瞰マトリクスを、送った内容に丸ごと置き換える（書くのは変わったところだけ）',
   })
   @ApiParam({ name: 'matrixId', description: '俯瞰マトリクスID' })
   async replace(
@@ -297,15 +295,16 @@ export class OverviewMatrixByIdController {
   ) {
     await this.assertAccess(matrixId, user, 'edit');
 
-    const axes = dto.axes ?? [];
-    const cells = dto.cells ?? [];
-
     await this.prisma.$transaction(async (tx) => {
-      // 1. 既存 cells と axes（cascade で items 削除）を全削除。
-      await tx.overviewMatrixCell.deleteMany({ where: { matrixId } });
-      await tx.overviewMatrixAxis.deleteMany({ where: { matrixId } });
+      // 同じ表の保存が重なっても、比べてから書くまでのあいだに割り込ませない
+      await tx.$queryRaw`SELECT id FROM overview_matrices WHERE id = ${matrixId} FOR UPDATE`;
+      const [savedAxes, savedCells] = await Promise.all([
+        tx.overviewMatrixAxis.findMany({ where: { matrixId }, include: { items: true } }),
+        tx.overviewMatrixCell.findMany({ where: { matrixId } }),
+      ]);
+      const plan = planMatrixSave({ axes: savedAxes, cells: savedCells }, { axes: dto.axes ?? [], cells: dto.cells ?? [] });
 
-      // 2. matrix のスカラ更新（送られたフィールドのみ）。
+      // matrix のスカラ更新（送られたフィールドのみ）。
       const matrixUpdate: Prisma.OverviewMatrixUpdateInput = {};
       if (dto.name !== undefined) matrixUpdate.name = dto.name;
       if (dto.purpose !== undefined) matrixUpdate.purpose = dto.purpose;
@@ -323,47 +322,24 @@ export class OverviewMatrixByIdController {
         });
       }
 
-      // 3. axes を再作成（クライアント採番 id を尊重、無ければ生成）。
-      const axisItems: Prisma.OverviewMatrixAxisItemCreateManyInput[] = [];
-      for (const [axisIdx, axis] of axes.entries()) {
-        const created = await tx.overviewMatrixAxis.create({
-          data: {
-            matrixId,
-            axisIndex: axis.axisIndex ?? axisIdx,
-            name: axis.name,
-            side: axis.side ?? 'COL',
-          },
-        });
-        for (const [itemIdx, item] of (axis.items ?? []).entries()) {
-          axisItems.push({
-            ...(item.id ? { id: item.id } : {}),
-            axisId: created.id,
-            label: item.label,
-            order: item.order ?? itemIdx,
-            sourceType: item.sourceType ?? 'FREE',
-            sourceId: item.sourceId ?? null,
-          });
-        }
+      // 項目を別の軸へ移すことがあるので、要らなくなった軸は最後に消す
+      await tx.overviewMatrixCell.deleteMany({ where: { id: { in: plan.cells.remove } } });
+      await tx.overviewMatrixAxis.createMany({ data: plan.axes.create.map((axis) => ({ ...axis, matrixId })) });
+      for (const { id, data } of plan.axes.update) await tx.overviewMatrixAxis.update({ where: { id }, data });
+      await tx.overviewMatrixAxisItem.createMany({ data: plan.items.create });
+      for (const { id, data } of plan.items.update) await tx.overviewMatrixAxisItem.update({ where: { id }, data });
+      await tx.overviewMatrixAxisItem.deleteMany({ where: { id: { in: plan.items.remove } } });
+      await tx.overviewMatrixAxis.deleteMany({ where: { id: { in: plan.axes.remove } } });
+      await tx.overviewMatrixCell.createMany({ data: plan.cells.create.map((cell) => ({ ...cell, matrixId })) });
+      // まとめて同じ値を入れたときは、1回で書く
+      const same = new Map<string, { ids: string[]; data: (typeof plan.cells.update)[number]['data'] }>();
+      for (const { id, data } of plan.cells.update) {
+        const key = JSON.stringify(data);
+        const group = same.get(key) ?? { ids: [], data };
+        group.ids.push(id);
+        same.set(key, group);
       }
-
-      // 4. items / cells を createMany で一括作成。
-      if (axisItems.length > 0) {
-        await tx.overviewMatrixAxisItem.createMany({ data: axisItems });
-      }
-      if (cells.length > 0) {
-        await tx.overviewMatrixCell.createMany({
-          data: cells.map((c) => ({
-            matrixId,
-            rowItemId: c.rowItemId,
-            colItemId: c.colItemId,
-            layerItemId: c.layerItemId ?? null,
-            value: c.value ?? null,
-            note: c.note ?? null,
-            isApplicable: c.isApplicable ?? true,
-            reason: c.reason ?? null,
-          })),
-        });
-      }
+      for (const { ids, data } of same.values()) await tx.overviewMatrixCell.updateMany({ where: { id: { in: ids } }, data });
     });
 
     return this.getSnapshot(matrixId);

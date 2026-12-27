@@ -8,8 +8,9 @@
  * ボード一覧は 領域（SubProject）ごとの折りたたみフォルダでグルーピングする。
  */
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams } from 'next/navigation';
+import { usePageHistory, useRestored } from '@/components/history/page-history';
 import dynamic from 'next/dynamic';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,7 +41,7 @@ import {
 import { PickField } from '@/components/ui/pick-field';
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
 import { treeOptions } from '@/lib/pick-options';
-import type { SaveState } from './_components/ExcalidrawBoard';
+import type { BoardView, SaveState } from './_components/ExcalidrawBoard';
 
 // Excalidraw は window 依存なので ssr:false で動的読込（このページ専用）。
 const ExcalidrawBoard = dynamic(() => import('./_components/ExcalidrawBoard'), {
@@ -68,6 +69,8 @@ export default function ImageBoardPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [board, setBoard] = useState<ImageBoardDto | null>(null);
   const [loadingBoard, setLoadingBoard] = useState(false);
+  // 見ていた場所と拡大率（戻したあとも同じ所を見せる）
+  const boardView = useRef<BoardView | null>(null);
 
   // どのフォルダで作成中か（領域ID or UNGROUPED）。null=未作成。
   const [creatingIn, setCreatingIn] = useState<string | null>(null);
@@ -143,6 +146,20 @@ export default function ImageBoardPage() {
       cancelled = true;
     };
   }, [selectedId]);
+
+  const restored = useRestored();
+  usePageHistory({
+    refresh: async () => {
+      if (selectedId) {
+        const again = await imageBoardApi.get(selectedId).catch(() => null);
+        if (again) {
+          setBoard(again);
+          setTitleDraft(again.title);
+        }
+      }
+      await loadList();
+    },
+  });
 
   // 選択ボードが無くなったらフルスクリーンを必ず解除する。
   // （全画面中に選択中ボードを削除すると、トグルボタンを含むヘッダが selectedId 分岐の
@@ -487,8 +504,9 @@ export default function ImageBoardPage() {
                   </div>
                 ) : (
                   <ExcalidrawBoard
-                    key={board.id}
+                    key={`${board.id}:${restored}`}
                     boardId={board.id}
+                    view={boardView}
                     initialScene={board.scene}
                     readOnly={!canEdit}
                     onSaveStateChange={setSaveState}

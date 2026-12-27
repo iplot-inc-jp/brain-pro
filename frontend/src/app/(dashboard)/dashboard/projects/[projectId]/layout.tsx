@@ -10,6 +10,7 @@ import { WhoIsOnline } from '@/components/presence/WhoIsOnline'
 import { LiveCursors } from '@/components/presence/LiveCursors'
 import { PresencePageSync } from '@/components/presence/PresencePageSync'
 import { RoomConnectionGuard } from '@/components/presence/RoomConnectionGuard'
+import { PageHistoryBody, PageHistoryControls, PageHistoryProvider } from '@/components/history/page-history'
 import { RagSummaryAction } from '@/components/rag/RagSummaryAction'
 
 /**
@@ -19,6 +20,7 @@ import { RagSummaryAction } from '@/components/rag/RagSummaryAction'
  * - Liveblocks RoomProvider（room=project:{projectId}）で全サブページにプレゼンスを付与。
  *   オンライン表示（WhoIsOnline）とライブカーソル（LiveCursors）を1回だけ設置する。
  *   トークン取得に失敗（秘密鍵未設定/401）してもページは通常表示される（グレースフルデグレード）。
+ * - 右上に「戻す・やり直す・操作履歴」を出し、⌘Z をどのページでも効かせる。
  */
 export default function ProjectScopedLayout({
   children,
@@ -43,26 +45,29 @@ export default function ProjectScopedLayout({
 
   return (
     <ReadOnlyProvider value={{ canEdit, level, loading }}>
-      <RoomProvider
-        id={roomIdForProject(projectId)}
-        initialPresence={{ page: pathname, cursor: null, space: 'screen' }}
-      >
-        {/* タブ非表示/アイドル時に切断して Liveblocks の「毎分課金」を抑える。 */}
-        <RoomConnectionGuard />
-        <ClientSideSuspense fallback={null}>
-          {() => (
-            <>
-              <PresencePageSync />
-              <LiveCursors />
-            </>
-          )}
-        </ClientSideSuspense>
-        <PageStrip>
-          <RagSummaryAction projectId={projectId} pathname={pathname} />
-          <ClientSideSuspense fallback={null}>{() => <WhoIsOnline />}</ClientSideSuspense>
-        </PageStrip>
-        {body}
-      </RoomProvider>
+      <PageHistoryProvider projectId={projectId} canEdit={canEdit}>
+        <RoomProvider
+          id={roomIdForProject(projectId)}
+          initialPresence={{ page: pathname, cursor: null, space: 'screen' }}
+        >
+          {/* タブ非表示/アイドル時に切断して Liveblocks の「毎分課金」を抑える。 */}
+          <RoomConnectionGuard />
+          <ClientSideSuspense fallback={null}>
+            {() => (
+              <>
+                <PresencePageSync />
+                <LiveCursors />
+              </>
+            )}
+          </ClientSideSuspense>
+          <PageStrip>
+            <PageHistoryControls />
+            <RagSummaryAction projectId={projectId} pathname={pathname} />
+            <ClientSideSuspense fallback={null}>{() => <WhoIsOnline />}</ClientSideSuspense>
+          </PageStrip>
+          <PageHistoryBody>{body}</PageHistoryBody>
+        </RoomProvider>
+      </PageHistoryProvider>
     </ReadOnlyProvider>
   )
 }

@@ -144,8 +144,24 @@ function describeEdit(change: RowChange, names: Map<string, string>): string {
   return field ? `${what}の${field}を変更` : `${what}を編集`;
 }
 
+/** 俯瞰マトリクスは、直すたびに中身を丸ごと送り直す。作り直した数ではなく、変えたことを言う */
+function describeMatrix(changes: RowChange[]): string | null {
+  if (!changes.some((c) => c.model.startsWith('overviewMatrix')) || changes.some((c) => c.model === 'overviewMatrix')) return null;
+  const items = changes.filter((c) => c.model === 'overviewMatrixAxisItem');
+  const say = (list: RowChange[], before: string, after: string) =>
+    list.length === 0 ? null : `${before}${list.length === 1 ? quote(nameIn(list[0].after ?? list[0].before) ?? '') : `${list.length}項目`}${after}`;
+  const renamed = items.find((c) => isEdit(c) && typeof c.after?.label === 'string');
+  return (
+    say(items.filter((c) => c.before === null), '表に', 'を追加') ??
+    say(items.filter((c) => c.after === null), '表から', 'を削除') ??
+    (renamed ? `表の${quote(String(renamed.before?.label ?? ''))}を${quote(String(renamed.after?.label))}に変更` : '表のマスを変更')
+  );
+}
+
 /** 操作履歴に出す、何をしたかの短い文 */
 export function describeChanges(changes: RowChange[], names: Map<string, string>): string {
+  const matrix = describeMatrix(changes);
+  if (matrix) return matrix;
   const owned = changes.filter((c) => OWNER_KEY[c.model]);
   if (owned.length > 0 && owned.length === changes.length) {
     const row = (owned[0].after ?? owned[0].before) as Record<string, unknown>;

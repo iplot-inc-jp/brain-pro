@@ -207,6 +207,8 @@ const ENTITY_LABELS: Record<string, string> = {
   'crm-connection': 'CRM受信箱の受け口',
   'ai-jobs': 'AI処理',
   jobs: '処理状況',
+  'risk-suggest': 'リスクの洗い出し',
+  'operation-history': '戻す・やり直す',
 };
 
 /** 内容の列に出す文。背景・目的は名前を持たないので、変えた項目名を出す。 */

@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams } from 'next/navigation';
+import { usePageHistory } from '@/components/history/page-history';
 import Link from 'next/link';
 import {
   ReactFlow,
@@ -1060,6 +1061,8 @@ function IssueTreeMindMap() {
   useEffect(() => {
     if (projectId) fetchTasks();
   }, [projectId, fetchTasks]);
+
+  usePageHistory({ refresh: () => Promise.all([fetchTree(), fetchTasks(), fetchLinkedGap()]) });
 
   // 指定ノードの紐づくタスクのみを再取得（GET tasks?issueNodeId=<nodeId>）。
   const refreshNodeTasks = useCallback(

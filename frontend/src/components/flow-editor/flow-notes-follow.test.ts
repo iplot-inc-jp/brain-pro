@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearOfNodes, isOnNode, notesFollowingNodes, notesToRealign, type TidySide } from './flow-notes-follow';
+import { clearOfNodes, isOnNode, notesFollowingNodes } from './flow-notes-follow';
 
 const node = (id: string, x: number, y: number) => ({ id, x, y, width: 156, height: 52 });
 const before = [node('check', 460, 170), node('calc', 860, 170), node('fax', 1260, 170)];
@@ -60,27 +60,5 @@ describe('clearOfNodes（縦横を切り替えたときに付箋を工程の外�
 
   it('重なっていなければ動かさない', () => {
     expect(clearOfNodes({ ...note, x: 400 }, [step])).toEqual({ x: 400, y: 90 });
-  });
-});
-
-describe('notesToRealign（元に戻す・やり直し）', () => {
-  const a: TidySide = { nodes: [{ id: 'fax', x: 1260, y: 170 }], notes: [{ id: 'n2', positionX: 1260, positionY: 246 }] };
-  const b: TidySide = { nodes: [{ id: 'fax', x: 1726, y: 200 }], notes: [{ id: 'n2', positionX: 1726, positionY: 276 }] };
-  const nodes = (s: TidySide) => new Map(s.nodes.map((n) => [n.id, n]));
-  const notes = (s: TidySide) => new Map(s.notes.map((n) => [n.id, n]));
-
-  it('工程が戻ったら付箋も戻し、やり直したら付箋も進める', () => {
-    expect(notesToRealign([a, b], nodes(a), notes(b))).toEqual(a.notes);
-    expect(notesToRealign([a, b], nodes(b), notes(a))).toEqual(b.notes);
-  });
-
-  it('そろっていれば何もしない', () => {
-    expect(notesToRealign([a, b], nodes(b), notes(b))).toEqual([]);
-    expect(notesToRealign([a, b], nodes(a), notes(a))).toEqual([]);
-  });
-
-  it('整形のあとに手で動かした付箋や、消した付箋には触らない', () => {
-    expect(notesToRealign([a, b], nodes(a), new Map([['n2', { id: 'n2', positionX: 1500, positionY: 400 }]]))).toEqual([]);
-    expect(notesToRealign([a, b], nodes(a), new Map())).toEqual([]);
   });
 });

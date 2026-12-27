@@ -35,9 +35,6 @@ export interface SheetColumn {
   };
 }
 
-/** 1回の操作。行ごとの、値の変更か、行の削除。 */
-type Step = (SheetChange | { id: string; removed: true })[];
-
 /** 選んでいる範囲。row / col がいま居るセルで、toRow / toCol が反対側の角。 */
 interface Selection {
   row: number;
@@ -61,7 +58,7 @@ const valueOf = (column: SheetColumn, text: string): Record<string, unknown> =>
  * Excel のように使える表。
  *
  *  - セルを選んで打つと書き換わる。矢印・Tab・Enter で動き、範囲のコピーと貼り付け、
- *    Delete、元に戻す（Ctrl / ⌘ + Z）が使える。下にはいつも空いている行がある。
+ *    Delete が使える。下にはいつも空いている行がある。元に戻す（Ctrl / ⌘ + Z）は、画面の「戻す」に任せる。
  *  - 選んでいるセルには、見えない入力欄を置いて文字を待つ。日本語の変換を、
  *    打ち始めの1文字目から受け取るため。
  *  - 保存は呼び出し側に任せる。1回の操作（貼り付けなど）を、まとめて1回で渡す。
@@ -90,7 +87,6 @@ export function SheetTable({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const movedByKey = useRef(false);
   const touch = useRef(false);
-  const history = useRef<{ undo: Step[]; redo: Step[] }>({ undo: [], redo: [] });
   // 保存の順番で行が入れ替わらないよう、最初に見えた順を覚えておく（消した行も、戻す場所のために残す）。
   const order = useRef<string[]>([]);
 
@@ -137,43 +133,14 @@ export function SheetTable({
 
   // ---- 値を変える ---------------------------------------------------------------
 
-  /** 変わる列だけを渡す。戻り値は、元に戻すための操作。 */
-  const run = (step: Step): Step => {
-    const effective: SheetChange[] = [];
-    const removed: string[] = [];
-    const inverse: Step = [];
-    for (const { id, ...cells } of step) {
+  /** 変わる列だけを、まとめて1回で渡す。 */
+  const apply = (changes: SheetChange[]) => {
+    const effective = changes.flatMap(({ id, ...cells }): SheetChange[] => {
       const row = saved.get(id);
-      if ('removed' in cells) {
-        if (!row) continue;
-        removed.push(id);
-        inverse.push(row);
-        continue;
-      }
-      const changed = Object.entries(cells).filter(
-        ([key, value]) => !sameValue(row?.[key] ?? emptyLike(value), value),
-      );
-      if (changed.length === 0) continue;
-      effective.push({ id, ...Object.fromEntries(changed) });
-      inverse.push(
-        row
-          ? { id, ...Object.fromEntries(changed.map(([key, value]) => [key, row[key] ?? emptyLike(value)])) }
-          : { id, removed: true },
-      );
-    }
+      const changed = Object.entries(cells).filter(([key, value]) => !sameValue(row?.[key] ?? emptyLike(value), value));
+      return changed.length > 0 ? [{ id, ...Object.fromEntries(changed) }] : [];
+    });
     if (effective.length > 0) onChange(effective);
-    if (removed.length > 0) onDelete(removed);
-    return inverse;
-  };
-
-  const apply = (step: Step) => {
-    const inverse = run(step);
-    if (inverse.length > 0) history.current = { undo: [...history.current.undo, inverse], redo: [] };
-  };
-
-  const travel = (from: 'undo' | 'redo', to: 'undo' | 'redo') => {
-    const last = history.current[from].pop();
-    if (last) history.current[to].push(run(last));
   };
 
   const commit = () => {
@@ -187,7 +154,7 @@ export function SheetTable({
     if (!isBlank(row) && !window.confirm(`${title}の${label}を削除しますか？`)) return;
     setSelection(null);
     setBlanks((now) => now.filter((id) => id !== row.id));
-    apply([{ id: row.id, removed: true }]);
+    if (saved.has(row.id)) onDelete([row.id]);
   };
 
   // ---- 選ぶ・動く ----------------------------------------------------------------
@@ -279,10 +246,6 @@ export function SheetTable({
       fill('');
     } else if (command && e.key.toLowerCase() === 'a') {
       setSelection({ row: 0, col: 0, toRow: shown.length - 1, toCol: columns.length - 1 });
-    } else if (command && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
-      travel('redo', 'undo');
-    } else if (command && e.key.toLowerCase() === 'z') {
-      travel('undo', 'redo');
     } else {
       return;
     }
@@ -467,6 +430,7 @@ export function SheetTable({
                             aria-label={label}
                             aria-describedby={cellId}
                             value={draft ?? ''}
+                            data-page-undo={draft === null || undefined}
                             onFocus={() => {
                               if (!sel) setSelection({ row: r, col: c, toRow: r, toCol: c });
                             }}

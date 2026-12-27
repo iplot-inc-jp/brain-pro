@@ -13,6 +13,7 @@
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useState, useEffect, useCallback, useMemo, Fragment, type ReactNode } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { CanvasPage, CanvasToolbar, SEGMENTED, segmentClass } from '@/components/ui/canvas-page';
@@ -251,7 +252,7 @@ export default function CrudMatrixPage() {
   const [flows, setFlows] = useState<Flow[]>([]);
   const [aggs, setAggs] = useState<Agg[]>([]);
   const [loading, setLoading] = useState(true);
-  const [mode, setMode] = useState<Mode>('features');
+  const [mode, setMode] = useKeptState<Mode>('mode', 'features');
   // 機能の一覧・権限チェックは、表と切り替えて見る
   const [showList, setShowList] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);

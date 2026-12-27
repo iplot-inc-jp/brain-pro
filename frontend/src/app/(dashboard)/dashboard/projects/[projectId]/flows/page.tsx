@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -105,12 +106,12 @@ export default function ProjectFlowsPage() {
 
   const [flows, setFlows] = useState<FlowData[]>([]);
   const [subProjects, setSubProjects] = useState<SubProject[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useKeptState('searchQuery', '');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [kindFilter, setKindFilter] = useState<'ALL' | FlowKind>(initialKindFilter);
+  const [kindFilter, setKindFilter] = useKeptState<'ALL' | FlowKind>('kindFilter', initialKindFilter);
   // サイドバーで選択中の領域（ALL_DOMAINS=すべて / UNASSIGNED=領域なし / 領域ID）
-  const [selectedDomainId, setSelectedDomainId] = useState<string>(ALL_DOMAINS);
+  const [selectedDomainId, setSelectedDomainId] = useKeptState<string>('selectedDomainId', ALL_DOMAINS);
   const [newFlow, setNewFlow] = useState<{
     name: string;
     description: string;
@@ -123,7 +124,7 @@ export default function ProjectFlowsPage() {
   const [editingFlowId, setEditingFlowId] = useState<string | null>(null);
   const [editingFlowName, setEditingFlowName] = useState('');
   // 折りたたみ状態（領域ID -> 折りたたみ中か）
-  const [collapsedDomains, setCollapsedDomains] = useState<Record<string, boolean>>({});
+  const [collapsedDomains, setCollapsedDomains] = useKeptState<Record<string, boolean>>('collapsedDomains', {});
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [howToOpen, setHowToOpen] = useState(false);

@@ -7,6 +7,7 @@
  * ページのまわりの余白は app/(dashboard)/layout.tsx が data-canvas-page を見て消す。
  */
 
+import { PageHistoryControls } from '@/components/history/page-history'
 import * as React from 'react'
 import Link from 'next/link'
 import { createPortal } from 'react-dom'
@@ -114,6 +115,8 @@ export function CanvasToolbar({
         className,
       )}
     >
+      {/* 全画面では右上の「戻す・操作履歴」が隠れるので、ここに出す */}
+      {inline && <PageHistoryControls />}
       {children}
     </div>
   )

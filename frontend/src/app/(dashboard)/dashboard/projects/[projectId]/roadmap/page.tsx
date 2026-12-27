@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -234,13 +235,13 @@ export default function RoadmapPage() {
   const [howToOpen, setHowToOpen] = useState(false);
 
   // 表示切替（既定 'TOBE'。localStorage に保持）
-  const [view, setView] = useState<RoadmapView>('TOBE');
+  const [view, setView] = useKeptState<RoadmapView>('view', 'TOBE');
   // 領域フィルタ（TOBE/両方ビューのみ。'ALL' = すべて）
-  const [areaFilter, setAreaFilter] = useState<string>(AREA_ALL);
+  const [areaFilter, setAreaFilter] = useKeptState<string>('areaFilter', AREA_ALL);
   // 領域ごとにグループ表示（列内に領域見出しを挿入）
   const [groupByArea, setGroupByArea] = useState(false);
   // TOBEカードの「GAP n件」展開状態（tobeRoadmapId の集合）
-  const [openGapLists, setOpenGapLists] = useState<Set<string>>(new Set());
+  const [openGapLists, setOpenGapLists] = useKeptState<Set<string>>('openGapLists', new Set());
 
   // ＋打ち手を追加 ダイアログ
   const [isAddOpen, setIsAddOpen] = useState(false);

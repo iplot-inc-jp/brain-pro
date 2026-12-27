@@ -7,7 +7,6 @@ import {
   isMilestonePoint,
   moveTask,
   rollupProgress,
-  withRolledUpDates,
 } from './schedule';
 
 let seq = 0;
@@ -289,30 +288,5 @@ describe('effectiveSpans（描画する期間）', () => {
     expect(r.get('P')).toEqual({ start: day('03'), end: day('05') });
     expect(r.get('E')).toEqual({ start: day('03'), end: day('09'), derived: true });
     expect(r.has('none')).toBe(false);
-  });
-});
-
-describe('withRolledUpDates（元に戻すための記録）', () => {
-  it('保存時のロールアップで変わった、親の元の日程も含める', () => {
-    // 結合テストを DB設計 の子にすると、DB設計 の日程は子に合わせて書き換わる。
-    const db = task('DB設計', '11', '13');
-    const it1 = task('結合テスト', '20', '25', { parentId: '親' });
-    const parent = task('親', '11', '25');
-    const saved = [
-      { ...db, startDate: it1.startDate, dueDate: it1.dueDate },
-      { ...it1, parentId: 'DB設計' },
-      parent,
-    ];
-    expect(withRolledUpDates([{ id: '結合テスト', parentId: '親' }], [db, it1, parent], saved)).toEqual([
-      { id: '結合テスト', parentId: '親' },
-      { id: 'DB設計', startDate: db.startDate, dueDate: db.dueDate },
-    ]);
-  });
-
-  it('自分で変えた日程は、変更前の値のまま二重に足さない', () => {
-    const a = task('a', '11', '13');
-    const undo = [{ id: 'a', startDate: a.startDate, dueDate: a.dueDate }];
-    const saved = [task('a', '14', '16'), task('後から増えた', '01', '02')];
-    expect(withRolledUpDates(undo, [a], saved)).toEqual(undo);
   });
 });

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { HeaderMenuAction } from '@/components/ui/header-menu';
@@ -93,7 +94,7 @@ export default function ProjectCatalogPage() {
   const [tableObjectIds, setTableObjectIds] = useState<Record<string, string>>({});
   // オブジェクト紐付け保存中のテーブルID（select を一時的に無効化）
   const [savingObjectLinkId, setSavingObjectLinkId] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useKeptState('searchQuery', '');
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
   const [loading, setLoading] = useState(true);

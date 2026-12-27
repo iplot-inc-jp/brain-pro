@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
+import { onBeforeRestore } from '@/lib/operation-history';
 
 /**
  * 図の位置やサイズの変更を id ごとにためて、操作が止まって delay ms 後にまとめて保存する。
- * 待っている間に画面を離れた場合は、その時点で保存する。
+ * 待っている間に画面を離れた場合と、操作を戻す前は、その時点で保存する。
  */
 export function useBatchedSave<T extends object>(
   save: (items: Map<string, T>) => void,
@@ -27,7 +28,13 @@ export function useBatchedSave<T extends object>(
     latestSave.current(items);
   }, []);
 
-  useEffect(() => flush, [flush]);
+  useEffect(() => {
+    const off = onBeforeRestore(flush);
+    return () => {
+      off();
+      flush();
+    };
+  }, [flush]);
 
   const add = useCallback(
     (id: string, change: T) => {

@@ -1,7 +1,8 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
+import { flushPendingSaves } from '@/lib/operation-history';
 import type { OverviewMatrixSnapshot } from '@/lib/overview-matrix';
 import { OverviewMatrixEditor } from './OverviewMatrixEditor';
 
@@ -74,7 +75,7 @@ describe('俯瞰マトリクスの編集画面', () => {
     expect(screen.queryByRole('region', { name: '表の設定' })).toBeNull();
   });
 
-  it('行をまとめて貼り付けると、表に並び、保存で送られる', async () => {
+  it('行をまとめて貼り付けると、表に並び、ボタンを押さなくても保存される', async () => {
     show();
     await userEvent.click(screen.getByRole('button', { name: '編集' }));
     await userEvent.click(screen.getByLabelText('行を追加'));
@@ -82,9 +83,34 @@ describe('俯瞰マトリクスの編集画面', () => {
     const table = screen.getByRole('table');
     expect(within(table).getByText('仕様変更')).toBeInTheDocument();
     expect(within(table).getByText('廃番')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: /保存/ }));
-    await waitFor(() => expect(sent?.axes[0].items.map((i) => i.label)).toEqual(['新規', '図面変更', '仕様変更', '廃番']));
+    await waitFor(() => expect(sent?.axes[0].items.map((i) => i.label)).toEqual(['新規', '図面変更', '仕様変更', '廃番']), { timeout: 2000 });
     expect(sent?.cells).toHaveLength(8);
+    expect(await screen.findByText('保存しました')).toBeInTheDocument();
+    // 返ってきた内容で、画面を上書きしない（保存のあいだに打った分が消えるため）
+    expect(within(table).getByText('廃番')).toBeInTheDocument();
+  });
+
+  it('操作を戻す前と画面を離れるときは、待たずに保存する', async () => {
+    const { unmount } = show();
+    await userEvent.click(screen.getByRole('button', { name: '編集' }));
+    await userEvent.type(screen.getByDisplayValue('図面変更'), '2');
+    act(() => flushPendingSaves());
+    expect(sent?.axes[0].items[1].label).toBe('図面変更2');
+    sent = null;
+    unmount();
+    expect(sent).toBeNull();
+  });
+
+  it('保存できなかったら、そう出して、もう一度送れる', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('{}', { status: 500 }));
+    show();
+    await userEvent.click(screen.getByRole('button', { name: '編集' }));
+    await userEvent.type(screen.getByDisplayValue('図面変更'), '2');
+    act(() => flushPendingSaves());
+    expect(await screen.findByRole('alert')).toHaveTextContent('保存できませんでした');
+    await userEvent.click(screen.getByRole('button', { name: 'もう一度保存' }));
+    expect(await screen.findByText('保存しました')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('行も列もまだ無い表では、はじめから設定を開いておく', () => {

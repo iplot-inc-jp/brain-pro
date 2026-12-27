@@ -3,7 +3,7 @@
 // Excalidraw 埋め込みキャンバス本体。
 // このファイルは window 依存の Excalidraw を静的 import するため、
 // 親ページから next/dynamic(ssr:false) 経由でのみ読み込むこと。
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import { Excalidraw, getSceneVersion } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import type {
@@ -11,14 +11,23 @@ import type {
   BinaryFiles,
 } from '@excalidraw/excalidraw/types';
 import { imageBoardApi, type ImageBoardScene } from '@/lib/image-board';
+import { onBeforeRestore } from '@/lib/operation-history';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+/** 見ている場所と拡大率 */
+export interface BoardView {
+  boardId: string;
+  appState: ExcalidrawInitialDataState['appState'];
+}
 
 interface Props {
   boardId: string;
   /** サーバから読み込んだ保存済みシーン（新規は null）。 */
   initialScene: ImageBoardScene;
   readOnly: boolean;
+  /** 同じボードを読み直したときに、同じ所を見せるための控え */
+  view?: MutableRefObject<BoardView | null>;
   onSaveStateChange?: (state: SaveState) => void;
 }
 
@@ -28,6 +37,7 @@ export default function ExcalidrawBoard({
   boardId,
   initialScene,
   readOnly,
+  view,
   onSaveStateChange,
 }: Props) {
   // 直近に保存（or 読込）した要素バージョン。変化が無い onChange（純粋なビュー操作）は無視する。
@@ -46,10 +56,13 @@ export default function ExcalidrawBoard({
     return {
       elements: (initialScene.elements ??
         []) as ExcalidrawInitialDataState['elements'],
-      appState: (initialScene.appState ??
-        {}) as ExcalidrawInitialDataState['appState'],
+      appState: {
+        ...initialScene.appState,
+        ...(view?.current?.boardId === boardId ? view.current.appState : {}),
+      } as ExcalidrawInitialDataState['appState'],
       files: (initialScene.files ?? {}) as BinaryFiles,
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 開いたときの場所だけを使う
   }, [initialScene]);
 
   // 最後に onChange で受け取ったシーン。保存は必ずここから行う。
@@ -92,9 +105,13 @@ export default function ExcalidrawBoard({
   const handleChange = useCallback(
     (
       elements: Parameters<typeof getSceneVersion>[0],
-      appState: { viewBackgroundColor: string },
+      appState: { viewBackgroundColor: string; scrollX: number; scrollY: number; zoom: { value: number } },
       files: BinaryFiles,
     ) => {
+      if (view) {
+        const { scrollX, scrollY, zoom } = appState;
+        view.current = { boardId, appState: { scrollX, scrollY, zoom } as BoardView['appState'] };
+      }
       if (readOnly) return;
       // 画像の実体（files）は要素より遅れて届くことがあるため、毎回控える。
       latestSceneRef.current = {
@@ -108,14 +125,19 @@ export default function ExcalidrawBoard({
       unsavedRef.current = true;
       scheduleSave();
     },
-    [readOnly, scheduleSave],
+    [readOnly, scheduleSave, view, boardId],
   );
 
-  // アンマウント時に、まだ届いていない変更だけを保存する（ボード切替/離脱で取りこぼさない）。
+  // アンマウント時（ボード切替/離脱）と操作を戻す前に、まだ届いていない変更だけを保存する。
   useEffect(() => {
-    return () => {
+    const flush = () => {
       if (saveTimer.current) clearTimeout(saveTimer.current);
       if (!readOnly) flushSave();
+    };
+    const off = onBeforeRestore(flush);
+    return () => {
+      off();
+      flush();
     };
   }, [flushSave, readOnly]);
 

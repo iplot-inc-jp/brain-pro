@@ -7,21 +7,22 @@ const X = '22222222-2222-4222-8222-222222222222';
 
 function setup(over: Partial<Record<'begin' | 'finish', jest.Mock>> = {}) {
   const steps: string[] = [];
-  const recording = { target: { kind: 'DFD', projectId: 'p', targetId: X } };
+  const recording = { place: { kind: 'DFD', projectId: 'p', targetId: X } };
+  const setHeader = jest.fn();
   const history = {
     begin: jest.fn(async () => (steps.push('begin'), recording)),
-    finish: jest.fn(async () => void steps.push('finish')),
+    finish: jest.fn(async () => (steps.push('finish'), true)),
     ...over,
   };
   const interceptor = new OperationHistoryInterceptor(history as unknown as OperationHistoryService);
   const run = (request: object, handle: CallHandler['handle'] = () => (steps.push('handler'), of('ok'))) => {
     const context = {
       getType: () => 'http',
-      switchToHttp: () => ({ getRequest: () => ({ body: {}, user: { id: 'me' }, ...request }) }),
+      switchToHttp: () => ({ getRequest: () => ({ body: {}, user: { id: 'me' }, ...request }), getResponse: () => ({ setHeader, headersSent: false }) }),
     } as unknown as ExecutionContext;
     return firstValueFrom(interceptor.intercept(context, { handle }));
   };
-  return { history, recording, run, steps };
+  return { history, recording, run, setHeader, steps };
 }
 
 const edit = { method: 'PATCH', originalUrl: `/api/dfd-nodes/${X}?a=1` };
@@ -35,6 +36,18 @@ describe('OperationHistoryInterceptor', () => {
     await expect(run(edit)).resolves.toBe('ok');
     expect(steps).toEqual(['begin', 'handler', 'finish']);
     expect(history.finish).toHaveBeenCalledWith(recording, { id: 'me', viaApi: false });
+  });
+
+  it('どの範囲の操作になったかを応答の見出しで伝え、画面がその範囲を戻せるようにする', async () => {
+    const diagram = setup();
+    await diagram.run(edit);
+    expect(diagram.setHeader).toHaveBeenCalledWith('X-Operation', `DFD:${X}`);
+    const area = setup({ begin: jest.fn(async () => ({ place: { kind: 'TASK', projectId: 'p', targetId: 'p' } })) });
+    await area.run(edit);
+    expect(area.setHeader).toHaveBeenCalledWith('X-Operation', 'TASK');
+    const nothing = setup({ finish: jest.fn(async () => false) });
+    await nothing.run(edit);
+    expect(nothing.setHeader).not.toHaveBeenCalled();
   });
 
   it('API キーからの変更は、画面からの操作と分けて残す', async () => {

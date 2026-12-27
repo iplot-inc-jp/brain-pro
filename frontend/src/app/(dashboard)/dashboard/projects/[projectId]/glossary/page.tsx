@@ -16,6 +16,7 @@ import { CellInput } from '@/components/ui/cell-input';
 import { ResizableTable } from '@/components/ui/resizable-table';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
+import { useKeptState } from '@/components/history/page-history';
 import { Loader2, Plus, Trash2, ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
@@ -70,11 +71,11 @@ export default function GlossaryPage() {
   const [creating, setCreating] = useState(false);
 
   // 絞り込み。
-  const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
+  const [categoryFilter, setCategoryFilter] = useKeptState<string>('categoryFilter', 'ALL');
   const [keyword, setKeyword] = useState('');
 
   // 展開中の用語（用語対応の編集領域）。
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useKeptState<Set<string>>('expanded', new Set());
 
   const load = useCallback(async () => {
     setError(null);

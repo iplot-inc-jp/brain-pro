@@ -6,6 +6,7 @@ import {
   flowDefinitionApi,
   type FlowDefinition,
 } from '@/lib/flow-definition';
+import { onBeforeRestore } from '@/lib/operation-history';
 import type { DerivedDefinition } from '@/lib/derive-flow-definition';
 
 /** 入力が止まってから自動保存するまでの時間。 */
@@ -202,6 +203,15 @@ export function useFlowDefinitionDraft({
     const t = setTimeout(() => void save(), AUTOSAVE_MS);
     return () => clearTimeout(t);
   }, [canEdit, def, steps, savedAt, saving, save]);
+
+  // 操作を戻す前に、まだ届いていない編集を保存する（戻したあとに上書きしないため）。
+  useEffect(
+    () =>
+      onBeforeRestore(() => {
+        if (revRef.current !== savedRevRef.current) void save();
+      }),
+    [save],
+  );
 
   // 離れるとき（タブ切替・画面遷移）に、まだ届いていない編集を保存する。
   useEffect(

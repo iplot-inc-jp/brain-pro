@@ -140,6 +140,7 @@ export function GanttTaskPanel({
   return (
     <aside
       role="dialog"
+      data-side-panel
       aria-label={`${task.title}の詳細`}
       // 広い画面では図の横に並べ、狭い画面では上に重ねる
       className="fixed inset-y-0 right-0 z-[60] flex w-[440px] max-w-full flex-col border-l border-gray-200 bg-white shadow-2xl lg:relative lg:z-auto lg:w-[max(var(--panel-w,20rem),360px)] lg:shrink-0 lg:shadow-none"

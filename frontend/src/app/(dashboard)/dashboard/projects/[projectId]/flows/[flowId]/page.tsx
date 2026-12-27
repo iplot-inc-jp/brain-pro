@@ -90,9 +90,8 @@ import { PickField } from '@/components/ui/pick-field';
 import { roleOptions, textOptions } from '@/lib/pick-options';
 import { InformationTypePicker } from '@/components/masters/InformationTypePicker';
 import { useKeyboardShortcuts } from '@/hooks/use-keyboard-shortcuts';
-import { useFlowUndoRedo } from '@/hooks/use-flow-undo-redo';
+import { usePageHistory, useRestored } from '@/components/history/page-history';
 import { useNotifyingRequest } from '@/hooks/use-notifying-request';
-import { type ImageUndoApi } from '@/hooks/use-image-op-log';
 import {
   EMPTY_DEFINITION,
   type FlowDefinition,
@@ -638,6 +637,7 @@ export default function ProjectFlowDetailPage() {
   const [nodeImages, setNodeImages] = useState<Map<string, NodeImageRef[]>>(new Map());
   // ノード集合が変わったときだけまとめて取得（編集のたびの flowData 変化では再取得しない）。
   const flowNodeIdsKey = (flowData?.nodes ?? []).map((n) => n.id).join(',');
+  const restored = useRestored();
   useEffect(() => {
     if (!projectId || !flowNodeIdsKey) {
       setNodeImages(new Map());
@@ -671,11 +671,11 @@ export default function ProjectFlowDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [projectId, flowNodeIdsKey]);
+  }, [projectId, flowNodeIdsKey, restored]);
   const [informationTypes, setInformationTypes] = useState<InformationType[]>([]);
   // システムマスタ（ロールの type==='SYSTEM' のとき紐づけ先選択肢）
   const [systems, setSystems] = useState<SystemMaster[]>([]);
-  // 注釈（付箋・コメント）。flowData.nodes/edges とは別系統で扱う（整形/転置/Undo-Redo 対象外）。
+  // 注釈（付箋・コメント）。flowData.nodes/edges とは別系統で扱う（整形/転置の対象外）。
   const [annotations, setAnnotations] = useState<FlowAnnotation[]>([]);
   // プロジェクトの API エンドポイント一覧（矢印×API 紐づけの選択肢。コードカタログで抽出済み）。
   const [apiEndpoints, setApiEndpoints] = useState<ApiEndpointItem[]>([]);
@@ -778,7 +778,7 @@ export default function ProjectFlowDetailPage() {
   }, [getHeaders]);
 
   // フローデータを取得
-  // silent=true（Undo/Redo の restore 直後の再取得）では全画面ローディングを出さず、
+  // silent=true（操作を戻した直後の再取得）では全画面ローディングを出さず、
   // 図がちらつかないようにする（キャンバスは前回状態を保ったまま差し替わる）。
   const fetchFlowData = useCallback(async (id: string, silent = false) => {
     const seq = ++fetchSeqRef.current;
@@ -2252,114 +2252,13 @@ export default function ProjectFlowDetailPage() {
     }
   }, [flowData, mermaidImportText, mermaidImportMode, getHeaders, fetchFlowData]);
 
-  // ===========================================
-  // Undo/Redo（スナップショット型）
-  //  - flowData の変化を捕捉してスタックへ push（debounce, restore 由来は除外）
-  //  - localStorage `flow-undo-<flowId>` で状態を、DB /snapshots で履歴を保持
-  //  - undo/redo は PUT /restore → fetchFlowData(silent) で適用
-  // ===========================================
-  const refetchSilent = useCallback(
-    (id: string) => fetchFlowData(id, true),
-    [fetchFlowData],
-  );
-  // Undo/Redo は「今表示しているフロー」を対象にする。子フローへドリルダウン中は
-  // flowData.id がルートの params.flowId と異なる（router は変えず flowData だけ差し替える）ため、
-  // ルート固定だと ⌘Z で親フローに飛んでしまう。表示中フロー id を渡してフローごとに履歴を持つ。
-  const undoFlowId = flowData?.id ?? flowId;
-
-  // 画像Undo（op-log）は SwimlaneCanvas 内の useImageOpLog が保持する。ここでは命令的ハンドルと
-  // 操作可否だけを受け取り、フローのスナップショット Undo と ⌘Z を seq で統合する。
-  const imageUndoApiRef = useRef<ImageUndoApi | null>(null);
-  const [imgCanUndo, setImgCanUndo] = useState(false);
-  const [imgCanRedo, setImgCanRedo] = useState(false);
-  const handleImageUndoState = useCallback((s: { canUndo: boolean; canRedo: boolean }) => {
-    setImgCanUndo(s.canUndo);
-    setImgCanRedo(s.canRedo);
-  }, []);
-
-  // Undo/Redo の復元失敗を知らせる（履歴位置は進めないので、もう一度押せば同じ 1 手を再試行できる）。
-  const handleRestoreError = useCallback(() => {
-    toast({
-      variant: 'destructive',
-      title: '元に戻す／やり直しに失敗しました',
-      description: '図は変更されていません。もう一度お試しください。',
-    });
-  }, [toast]);
-
-  const {
-    canUndo: flowCanUndo,
-    canRedo: flowCanRedo,
-    undo: flowUndo,
-    redo: flowRedo,
-    peekUndoSeq: flowPeekUndo,
-    peekRedoSeq: flowPeekRedo,
-  } = useFlowUndoRedo({
-    flowId: undoFlowId,
-    flowData,
-    getHeaders,
-    refetch: refetchSilent,
-    onRestoreError: handleRestoreError,
+  // 戻す・やり直す（⌘Z・操作履歴）。子フローへ移っているときは、表示中のフローを対象にする。
+  // 拡大率や選んでいる工程を失わないよう、画面は開き直さずに中身だけ読み直す。
+  const shownFlowId = flowData?.id ?? flowId;
+  usePageHistory({
+    on: `FLOW:${shownFlowId}`,
+    refresh: () => Promise.all([fetchFlowData(shownFlowId, true), fetchInformationTypes(), fetchSystems(), fetchOtherFlows()]),
   });
-
-  // ⌘Z ルーター: フロー履歴と画像 op-log のうち「直近の操作」を seq で選んで取り消す/やり直す。
-  // seq が大きいほど新しい。undo は大きい seq から、redo は（mirror として）小さい seq から戻す。
-  // 一方が端（null）なら他方へ振る。両方端なら no-op。
-  const combinedUndo = useCallback(() => {
-    const img = imageUndoApiRef.current;
-    const imgSeq = img ? img.peekUndoSeq() : null;
-    const flowSeq = flowPeekUndo();
-    if (imgSeq === null && flowSeq === null) return;
-    if (flowSeq === null || (imgSeq !== null && imgSeq > flowSeq)) img?.undo();
-    else flowUndo();
-  }, [flowUndo, flowPeekUndo]);
-  const combinedRedo = useCallback(() => {
-    const img = imageUndoApiRef.current;
-    const imgSeq = img ? img.peekRedoSeq() : null;
-    const flowSeq = flowPeekRedo();
-    if (imgSeq === null && flowSeq === null) return;
-    if (flowSeq === null || (imgSeq !== null && imgSeq < flowSeq)) img?.redo();
-    else flowRedo();
-  }, [flowRedo, flowPeekRedo]);
-
-  const canUndo = flowCanUndo || imgCanUndo;
-  const canRedo = flowCanRedo || imgCanRedo;
-  const undo = combinedUndo;
-  const redo = combinedRedo;
-
-  // ⌘Z=Undo / ⌘⇧Z（＋⌘Y）=Redo の専用キーバインド。
-  // 共有の useKeyboardShortcuts は mod 系を「入力中でも常に発火」させる仕様（mod+s/i 用）のため、
-  // 「INPUT/TEXTAREA/select/contentEditable フォーカス中は無視」を満たすべく window keydown を直接張る。
-  // フロー図タブがアクティブな時のみ有効。最新の undo/redo/activeTab を ref 経由で参照する。
-  const undoRef = useRef(undo);
-  const redoRef = useRef(redo);
-  const activeTabRef = useRef(activeTab);
-  undoRef.current = undo;
-  redoRef.current = redo;
-  activeTabRef.current = activeTab;
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const mod = e.metaKey || e.ctrlKey;
-      if (!mod) return;
-      const key = e.key.toLowerCase();
-      if (key !== 'z' && key !== 'y') return;
-      if (activeTabRef.current !== 'flow') return;
-      // 入力フォーカス中は無視（テキスト編集の Undo を奪わない）
-      const t = e.target;
-      if (t instanceof HTMLElement) {
-        const tag = t.tagName.toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable) {
-          return;
-        }
-      }
-      // ⌘⇧Z または ⌘Y = Redo、⌘Z = Undo
-      const isRedo = (key === 'z' && e.shiftKey) || key === 'y';
-      e.preventDefault();
-      if (isRedo) redoRef.current();
-      else if (key === 'z') undoRef.current();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
 
   // キーボードショートカット
   // ⌘/Ctrl+S … ブラウザ保存を抑止しつつ Mermaid出力（フローはノード編集時に自動保存される）
@@ -2872,8 +2771,6 @@ export default function ProjectFlowDetailPage() {
           onOpenRoleVisibility={() => setShowRolePanel(true)}
           projectId={projectId}
           nodeImages={nodeImages}
-          onImageUndoStateChange={handleImageUndoState}
-          imageUndoApiRef={imageUndoApiRef}
           lanePositionRef={lanePositionRef}
           onInspectorClose={ro(() => void fetchFlowData(flowData.id, true))}
           otherFlows={otherFlows}
@@ -2895,10 +2792,6 @@ export default function ProjectFlowDetailPage() {
           onUpdateNode={ro(handleNodeUpdate)}
           onUpdateLaneHeight={ro(handleUpdateLaneHeight)}
           onTidyNodes={ro(handleTidyNodes)}
-          onUndo={ro(undo)}
-          onRedo={ro(redo)}
-          canUndo={canEdit && canUndo}
-          canRedo={canEdit && canRedo}
           onCreateChildFlow={ro(handleNodeDrillDown)}
           onNodeDoubleClick={handleNodeDrillDown}
           onFetchNodeLinks={handleFetchNodeLinks}
@@ -2931,7 +2824,7 @@ export default function ProjectFlowDetailPage() {
           </div>
           <EditGate dim={false}>
           <FlowDefinitionPanel
-            key={flowData.id}
+            key={`${flowData.id}:${restored}`}
             flowId={flowData.id}
             canEdit={canEdit}
             projectId={projectId}
@@ -2960,7 +2853,7 @@ export default function ProjectFlowDetailPage() {
               C=作成 / R=参照 / U=更新 / O=出力 / A=承認 を付与し、二重管理（複数ロールが C/U）・属人化（作成者1名）を発見します。
             </p>
           </div>
-          <CruoaMatrix key={flowData.id} flowId={flowData.id} roles={roles} />
+          <CruoaMatrix key={`${flowData.id}:${restored}`} flowId={flowData.id} roles={roles} />
         </div>
       )}
 

@@ -14,6 +14,7 @@ import {
 import { getManualEntry } from '@/components/manual/manual-content'
 import { guideMediaOf } from '@/components/manual/guide-media'
 import { GuideVideoList } from '@/components/manual/guide-media-view'
+import { useCanUndo } from '@/components/history/page-history'
 
 export interface ManualButtonProps {
   /** 表示する機能のキー（MANUAL_ENTRIES のキー）。未登録なら何も描画しません。 */
@@ -36,6 +37,7 @@ export function ManualButton({
 }: ManualButtonProps) {
   const entry = getManualEntry(feature)
   const [open, setOpen] = React.useState(false)
+  const undoable = useCanUndo()
   const inMenu = useHeaderMenuItem(
     entry ? { menu: 'help', label, icon: BookOpen, onSelect: () => setOpen(true), order: 1 } : null,
   )
@@ -98,6 +100,11 @@ export function ManualButton({
                 <li key={i}>{step}</li>
               ))}
             </ol>
+            {undoable && (
+              <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700">
+                変えた内容は、右上の「戻す」か ⌘Z（Windows は Ctrl+Z）で戻せます。右上の「操作履歴」を開くと、だれが何をしたかを見て、何回分でもまとめて戻せます。
+              </p>
+            )}
           </section>
         </div>
       </DialogContent>
