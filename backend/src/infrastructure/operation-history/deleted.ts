@@ -1,8 +1,8 @@
 import { Prisma } from '@prisma/client';
 import { DELETED_MARKS, KEPT_MODELS } from '../persistence/prisma/soft-delete';
-import type { RestorePlan } from './changes';
+import type { RestorePlan, RowChange } from './changes';
 import { nameIn } from './read';
-import { columnsOf, modelFields, referencesOf, table, writeOrder, type Db } from './schema';
+import { columnsOf, inProject, modelFields, referencesOf, selectAll, table, writeOrder, type Db } from './schema';
 import { createRows, dropMissingReferences } from './write';
 
 /**
@@ -75,6 +75,33 @@ export async function keepDeleted(db: Db, lost: NewRow[], made: { model: string;
   await forgetDeleted(db, copies);
   const { create } = await dropMissingReferences(db, { create: copies, update: [], remove: [], kept: 0 });
   await createRows(db, create);
+}
+
+/** 削除した行と、一緒に消えた行・外れたつながり。restore で逆向きに書けるよう、削除したときの変更の形で返す */
+export async function deletionOf(db: Db, projectId: string, model: string, id: string): Promise<RowChange[]> {
+  const [copy] = await table(db, model).findMany({
+    where: { AND: [inProject(model, projectId), { id: copyId(id), isDeleted: true }] },
+    select: selectAll(model),
+    take: 1,
+  });
+  if (!copy) return [];
+  const operation = await db.operationRecord.findFirst({
+    where: { projectId, undoneAt: null, changes: { array_contains: [{ model, id, after: null }] } },
+    orderBy: { seq: 'desc' },
+  });
+  if (!operation) {
+    const data = Object.fromEntries(Object.entries(originalValues(model, copy)).filter(([key]) => !(DELETED_MARKS as readonly string[]).includes(key)));
+    return [{ model, id, before: data, after: null }];
+  }
+  const changes = operation.changes as unknown as RowChange[];
+  const back = new Set([`${model}:${id}`]);
+  const pointsBack = (change: RowChange, how: (reference: { cascades: boolean }) => boolean) =>
+    referencesOf(change.model).some((reference) => how(reference) && back.has(`${reference.to}:${String(change.before?.[reference.key])}`));
+  for (let size = 0; size !== back.size; ) {
+    size = back.size;
+    for (const change of changes) if (!change.after && pointsBack(change, (reference) => reference.cascades)) back.add(`${change.model}:${change.id}`);
+  }
+  return changes.filter((change) => (change.after ? change.before && pointsBack(change, () => true) : back.has(`${change.model}:${change.id}`)));
 }
 
 /** 控えを消す。行を元に戻すときと、同じ行をもう一度消すとき */

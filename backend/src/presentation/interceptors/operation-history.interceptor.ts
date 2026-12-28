@@ -1,4 +1,5 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
+import type { Response } from 'express';
 import { from, Observable, of } from 'rxjs';
 import { catchError, concatMap, map } from 'rxjs/operators';
 import { OperationHistoryService, type Place } from '../../infrastructure/operation-history/operation-history.service';
@@ -37,7 +38,7 @@ export class OperationHistoryInterceptor implements NestInterceptor {
               ? from(this.history.finish(recording, actor)).pipe(
                   catchError(ignore),
                   map((kept) => {
-                    if (kept) tell(context, recording.place);
+                    if (kept) markOperation(context.switchToHttp().getResponse(), recording.place);
                     return result;
                   }),
                 )
@@ -50,7 +51,6 @@ export class OperationHistoryInterceptor implements NestInterceptor {
 }
 
 /** 記録した範囲（例: DFD:<id>、TASK）。画面は、自分が起こした操作をこれで戻せるようにする */
-function tell(context: ExecutionContext, { kind, projectId, targetId }: Place) {
-  const response = context.switchToHttp().getResponse();
+export function markOperation(response: Response, { kind, projectId, targetId }: Place): void {
   if (!response.headersSent) response.setHeader('X-Operation', targetId === projectId ? kind : `${kind}:${targetId}`);
 }

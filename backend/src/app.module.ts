@@ -557,6 +557,7 @@ import { SyncSchedulerService } from './infrastructure/services/sync-scheduler.s
 import { QStashService } from './infrastructure/services/qstash.service';
 import { JobService } from './infrastructure/services/job.service';
 import { OperationHistoryService } from './infrastructure/operation-history/operation-history.service';
+import { DeletedItemsController } from './presentation/controllers/deleted-items.controller';
 import { OperationHistoryController } from './presentation/controllers/operation-history.controller';
 import { OperationHistoryInterceptor } from './presentation/interceptors/operation-history.interceptor';
 import { TaskWebhookService } from './infrastructure/services/task-webhook.service';
@@ -716,6 +717,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     DiagramElementController,
     DiagramElementByIdController,
     // 操作履歴（⌘Z・⌘⇧Z・一覧から戻す）
+    DeletedItemsController,
     OperationHistoryController,
     // ノード添付ファイル（KG自動登録つき）
     NodeAttachmentController,

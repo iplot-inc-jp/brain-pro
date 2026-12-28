@@ -6,12 +6,12 @@ import { SECTIONS } from '../services/project-bundle.service';
 import { TaskWebhookService, type TaskWebhookSnapshot } from '../services/task-webhook.service';
 import { diffSnapshots, isTyping, mergeChanges, planRestore, type Direction, type RestorePlan, type Row, type RowChange } from './changes';
 import { chooseGoTo, chooseRedo, chooseUndo, scopeOf, visibleOn, type HistoryTarget } from './choose';
-import { forgetDeleted, keepDeleted } from './deleted';
+import { deletionOf, forgetDeleted, keepDeleted } from './deleted';
 import { describeChanges } from './describe';
 import { isDiagram, isPartial } from './diagrams';
 import { followNames } from './names';
-import { combine, readArea, readCurrent, readDependents, readDiagram, readSame, type Reading } from './read';
-import type { HistoryRoute } from './routes';
+import { combine, nameIn, readArea, readCurrent, readDependents, readDiagram, readSame, type Reading } from './read';
+import { areaOf, type HistoryRoute } from './routes';
 import { columnsOf, modelFields, referencesOf, table, type Db } from './schema';
 import { touchesOf } from './touches';
 import { dropMissingReferences, keepFiles, returnFiles, writePlan } from './write';
@@ -320,56 +320,96 @@ export class OperationHistoryService {
     });
   }
 
-  private async restore(
-    { projectId, targets }: HistoryView,
-    userId: string,
-    choose: (heads: Parameters<typeof chooseGoTo>[0]) => { direction: Direction; ids: string[] } | null,
-  ): Promise<RestoreResult | null> {
-    try {
-      const done = await this.prisma.$transaction(
-        async (db) => {
-          await lock(db, projectId);
-          const heads = await db.operationRecord.findMany({
-            where: visibleOn(projectId, targets),
-            orderBy: { seq: 'desc' },
-            take: KEEP,
-            select: { id: true, seq: true, userId: true, undoneAt: true, undoneById: true },
-          });
-          const picked = choose(heads);
-          if (!picked || picked.ids.length === 0) return null;
-          const { direction } = picked;
-          const operations = await db.operationRecord.findMany({ where: { id: { in: picked.ids } }, orderBy: { seq: 'asc' } });
-          const parts = operations.map((op) => op.changes as unknown as RowChange[]);
-          const changes = parts.reduce<RowChange[]>((all, part) => mergeChanges(all, part), []);
-          const plan = await dropMissingReferences(db, planRestore(changes, await readCurrent(db, changes), direction));
-          const { rewritten, gone } = await this.keepLost(db, plan, parts, direction);
-          await forgetDeleted(db, plan.create);
-          await writePlan(db, plan);
-          await returnFiles(db, plan.create);
-          await keepDeleted(db, gone, plan.create, userId);
-          for (const [index, op] of operations.entries()) {
-            await db.operationRecord.update({
-              where: { id: op.id },
-              data: {
-                ...(direction === 'undo' ? { undoneAt: new Date(), undoneById: userId } : { undoneAt: null, undoneById: null }),
-                ...(rewritten ? { changes: parts[index] as unknown as Prisma.InputJsonValue } : {}),
-              },
-            });
-          }
-          const label = operations.length === 1 ? operations[0].label : `${operations.length}件の操作`;
-          return { plan, result: { direction, label, count: operations.length, kept: plan.kept } };
+  /** 削除した行を、一緒に消えた行とつながりごと元に戻す。これも1つの操作として残す */
+  async restoreDeleted(projectId: string, model: string, id: string, actor: Actor): Promise<{ place: Place; label: string }> {
+    const { place, plan, label } = await this.writing(async (db) => {
+      await lock(db, projectId);
+      const lost = await deletionOf(db, projectId, model, id);
+      const root = lost.find((change) => change.model === model && change.id === id)?.before;
+      if (!root) throw new NotFoundException('削除済みの項目に見つかりません。すでに復元されている可能性があります。');
+      const plan = await dropMissingReferences(db, planRestore(lost, await readCurrent(db, lost), 'undo'));
+      if (!plan.create.some((row) => row.model === model && row.id === id)) {
+        throw new ConflictException('この項目が入っていた図や表が削除されています。先にそちらを復元してください。');
+      }
+      await forgetDeleted(db, plan.create);
+      await writePlan(db, plan);
+      await returnFiles(db, plan.create);
+
+      const place = {
+        projectId,
+        ...(model === 'issueNode' ? { kind: 'ISSUE_TREE', targetId: String(root.treeId) }
+        : model === 'knowledgeNode' || model === 'knowledgeRelation' ? { kind: 'KNOWLEDGE_GRAPH', targetId: projectId }
+        : model === 'dataObject' ? { kind: 'DATA_MODEL', targetId: projectId }
+        : { kind: areaOf(model) ?? 'PROJECT', targetId: projectId }),
+      };
+      const changes = lost.map(({ before, after, ...at }) => ({ ...at, before: after, after: before }));
+      const name = nameIn(root)?.replace(/\s+/g, ' ').trim() ?? '';
+      const label = `「${name.length > 20 ? `${name.slice(0, 20)}…` : name}」を復元`;
+      await db.operationRecord.deleteMany({ where: { ...place, undoneById: actor.id, NOT: { undoneAt: null } } });
+      await db.operationRecord.create({
+        data: {
+          ...place, userId: actor.id, viaApi: actor.viaApi, scope: scopeOf(place.kind, changes), label,
+          changes: changes as unknown as Prisma.InputJsonValue, touches: touchesOf(changes, []),
         },
-        { maxWait: 10_000, timeout: 60_000 },
-      );
-      if (!done) return null;
-      await this.tellTaskWebhooks(projectId, done.plan, userId);
-      return done.result;
+      });
+      return { place, plan, label };
+    });
+    await this.tellTaskWebhooks(projectId, plan, actor.id);
+    return { place, label };
+  }
+
+  /** 戻す・復元するときの書き込み。同じ名前のものがあって書けないときは、理由を伝える */
+  private async writing<T>(work: (db: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    try {
+      return await this.prisma.$transaction(work, { maxWait: 10_000, timeout: 60_000 });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new ConflictException('同じ名前のものが別にあるため、戻せませんでした。名前を変更してから、再度お試しください。');
       }
       throw error;
     }
+  }
+
+  private async restore(
+    { projectId, targets }: HistoryView,
+    userId: string,
+    choose: (heads: Parameters<typeof chooseGoTo>[0]) => { direction: Direction; ids: string[] } | null,
+  ): Promise<RestoreResult | null> {
+    const done = await this.writing(async (db) => {
+      await lock(db, projectId);
+      const heads = await db.operationRecord.findMany({
+        where: visibleOn(projectId, targets),
+        orderBy: { seq: 'desc' },
+        take: KEEP,
+        select: { id: true, seq: true, userId: true, undoneAt: true, undoneById: true },
+      });
+      const picked = choose(heads);
+      if (!picked || picked.ids.length === 0) return null;
+      const { direction } = picked;
+      const operations = await db.operationRecord.findMany({ where: { id: { in: picked.ids } }, orderBy: { seq: 'asc' } });
+      const parts = operations.map((op) => op.changes as unknown as RowChange[]);
+      const changes = parts.reduce<RowChange[]>((all, part) => mergeChanges(all, part), []);
+      const plan = await dropMissingReferences(db, planRestore(changes, await readCurrent(db, changes), direction));
+      const { rewritten, gone } = await this.keepLost(db, plan, parts, direction);
+      await forgetDeleted(db, plan.create);
+      await writePlan(db, plan);
+      await returnFiles(db, plan.create);
+      await keepDeleted(db, gone, plan.create, userId);
+      for (const [index, op] of operations.entries()) {
+        await db.operationRecord.update({
+          where: { id: op.id },
+          data: {
+            ...(direction === 'undo' ? { undoneAt: new Date(), undoneById: userId } : { undoneAt: null, undoneById: null }),
+            ...(rewritten ? { changes: parts[index] as unknown as Prisma.InputJsonValue } : {}),
+          },
+        });
+      }
+      const label = operations.length === 1 ? operations[0].label : `${operations.length}件の操作`;
+      return { plan, result: { direction, label, count: operations.length, kept: plan.kept } };
+    });
+    if (!done) return null;
+    await this.tellTaskWebhooks(projectId, done.plan, userId);
+    return done.result;
   }
 
   /**

@@ -1,0 +1,79 @@
+import type { PrismaService } from '../persistence/prisma/prisma.service';
+import { knownSection, readKnown, splitKnown, toKnownItems } from './known-items';
+
+const at = new Date('2026-12-20T16:00:00Z');
+const risk = (id: string, event: string, lifecycle = 'IDENTIFIED', over = {}) => ({ id, event, lifecycle, ...over });
+const gone = { isDeleted: true, deletedAt: at, deletedById: 'u1' };
+
+describe('登録済み・削除済みの項目', () => {
+  const items = toKnownItems('risk', [
+    risk('r1', '納期が遅れる', 'RESPONDING'),
+    risk('r2', '予算が足りない', 'CLOSED'),
+    risk('r3~deleted', '担当者が辞める', 'IDENTIFIED', gone),
+    risk('r4~deleted', 'データが壊れる', 'IDENTIFIED', { ...gone, deletedById: null }),
+    risk('r5', '  '),
+  ]);
+
+  it('進行中・終わったもの・削除したものを分け、だれが消したかを残す', () => {
+    expect(items.map(({ ref, id, name, state, status }) => [ref, id, name, state, status])).toEqual([
+      ['K1', 'r1', '納期が遅れる', 'ACTIVE', '対応中'],
+      ['K2', 'r2', '予算が足りない', 'DONE', '終了'],
+      ['K3', 'r3', '担当者が辞める', 'DELETED', '2026-12-21に人が削除'],
+      ['K4', 'r4', 'データが壊れる', 'DELETED', '2026-12-21にAPIから削除'],
+    ]);
+  });
+
+  it('同じ名前を避けるために足した目印は、名前に出さない', () => {
+    expect(toKnownItems('role', [{ id: 'a~deleted', name: '営業~deleted:a', ...gone }])[0]).toMatchObject({ id: 'a', name: '営業' });
+    expect(toKnownItems('apiEndpoint', [{ id: 'a', method: 'GET', path: '/orders' }])[0].name).toBe('GET /orders');
+    expect(toKnownItems('gapItem', [{ id: 'g', businessArea: '発注', gapDescription: '承認が紙のまま', status: 'OPEN' }])[0].name).toBe('発注: 承認が紙のまま');
+  });
+
+  it('AI には、番号と状態を付けて渡し、同じ内容には番号を返させる', () => {
+    const text = knownSection('リスク', items).join('\n');
+    expect(text).toContain('K1 [対応中] 納期が遅れる');
+    expect(text).toContain('K3 [2026-12-21に人が削除] 担当者が辞める');
+    expect(text).toContain('sameAs');
+    expect(knownSection('リスク', [])).toEqual([]);
+  });
+
+  it('AI の返事を、新しい候補と、登録済み・削除済みに分ける', () => {
+    const { fresh, known } = splitKnown(
+      [
+        { event: '新しいリスク' },
+        { sameAs: 'K3', reason: '会議で再び話題になった' },
+        { sameAs: 'k1' },
+        { event: ' 予算が　足りない。' },
+        { event: '別の候補', sameAs: 'K99' },
+        { sameAs: 'K3' },
+        { event: '新しいリスク' },
+      ],
+      items,
+      (item) => item.event,
+    );
+    expect(fresh).toEqual([{ event: '新しいリスク' }, { event: '別の候補', sameAs: 'K99' }]);
+    expect(known).toEqual([
+      { model: 'risk', id: 'r1', name: '納期が遅れる', state: 'ACTIVE', status: '対応中', reason: null },
+      { model: 'risk', id: 'r2', name: '予算が足りない', state: 'DONE', status: '終了', reason: null },
+      { model: 'risk', id: 'r3', name: '担当者が辞める', state: 'DELETED', status: '2026-12-21に人が削除', reason: '会議で再び話題になった' },
+    ]);
+  });
+
+  it('同じ名前が、いまも登録されていて前にも消されていれば、いまのほうを返す', () => {
+    const both = toKnownItems('risk', [risk('a~deleted', '遅延', 'IDENTIFIED', gone), risk('b', '遅延', 'MONITORING')]);
+    expect(splitKnown([{ event: '遅延' }, { sameAs: 'K1' }], both, (i) => i.event).known.map((k) => k.id)).toEqual(['b']);
+  });
+
+  it('いまある行と、新しく消した行を読む', async () => {
+    const asked: unknown[] = [];
+    const prisma = { risk: { findMany: async (args: { where: { isDeleted?: boolean } }) => {
+      asked.push(args.where);
+      return args.where.isDeleted ? [risk('x~deleted', '消した', 'IDENTIFIED', gone)] : [risk('y', '残っている')];
+    } } } as unknown as PrismaService;
+    expect((await readKnown(prisma, 'risk', { projectId: 'p' })).map((item) => [item.ref, item.name, item.state])).toEqual([
+      ['K1', '残っている', 'ACTIVE'],
+      ['K2', '消した', 'DELETED'],
+    ]);
+    expect(asked).toEqual([{ projectId: 'p' }, { projectId: 'p', isDeleted: true }]);
+  });
+});

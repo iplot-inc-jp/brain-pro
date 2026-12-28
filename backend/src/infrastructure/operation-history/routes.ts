@@ -187,6 +187,9 @@ const AREA_RULES: AreaRule[] = [
   ['PUT', `projects/${ID}/knowledge/settings`, 'KNOWLEDGE_SETTINGS', ['projectKnowledgeSettings'], 'project'],
 ];
 
+/** その行を持つ画面の、操作履歴の分け方 */
+export const areaOf = (model: string): string | undefined => AREA_RULES.find(([, , , models]) => models[0] === model)?.[2];
+
 /** 機能ごとの取り込み → その機能の画面の分野 */
 const SECTION_KINDS: Record<string, string> = {
   phases: 'PHASE', domains: 'SUB_PROJECT', systems: 'SYSTEM', informationTypes: 'INFORMATION_TYPE', constraints: 'CONSTRAINT',
@@ -235,6 +238,7 @@ export const NOT_RECORDED: [RegExp, string][] = [
   [/^organizations(\/|$)/, '会社の設定。プロジェクトの画面ではない'],
   [/^(webhooks|trackers)\//, '外からの受信'],
   [/operation-history/, '戻す・やり直すそのもの'],
+  [/deleted-items/, '削除した行の復元。復元の処理の中で、操作履歴に残す'],
   [/(webhook|connection|api-key|service-account|github|drive|introspect|ipro-|share-link)/, '鍵・外部との接続・共有のURL。戻すと、止めたはずの接続が生き返る'],
   [/^projects\/:projectId\/crm\//, 'CRM から届くものの入り先。外す・入れるは画面のボタンで逆にたどれ、ほかのプロジェクトの中身も一緒に動く'],
   [/\/members(\/|$)/, '見てよい人の設定。戻すと、外したはずの人が見えるようになる'],
