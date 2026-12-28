@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, ChevronDown, Loader2, Plus } from 'lucide-react';
+import { deletedItemsApi } from '@/lib/known-items';
 import { createRisk, listRiskSigns, type Risk, type RiskSign } from '@/lib/risks';
 import { signToInput } from '@/lib/risk-view';
 
@@ -43,11 +44,12 @@ export function RiskSignsPanel({
     };
   }, [projectId, risks]);
 
-  const register = async (sign: RiskSign) => {
+  const register = async (sign: RiskSign, restoreId?: string) => {
     setBusy(sign.key);
     setError(null);
     try {
-      await createRisk(projectId, signToInput(sign, risks.length));
+      if (restoreId) await deletedItemsApi.restore(projectId, { model: 'risk', id: restoreId });
+      else await createRisk(projectId, signToInput(sign, risks.length));
       await onRegistered();
     } catch (e) {
       setError(e instanceof Error ? e.message : '登録に失敗しました。');
@@ -88,6 +90,9 @@ export function RiskSignsPanel({
                     <span className="flex-1 text-gray-800">{sign.title}</span>
                     {sign.registeredRiskId && (
                       <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-xs text-emerald-800">登録済み</span>
+                    )}
+                    {sign.deletedRisk && (
+                      <span className="whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">{sign.deletedRisk.status}</span>
                     )}
                     {sign.count > 0 && <span className="font-bold tabular-nums text-gray-900">{sign.count}件</span>}
                   </summary>
@@ -131,6 +136,16 @@ export function RiskSignsPanel({
                           リスクに登録
                         </button>
                       )
+                    )}
+                    {canEdit && sign.deletedRisk && (
+                      <button
+                        type="button"
+                        disabled={busy !== null}
+                        onClick={() => void register(sign, sign.deletedRisk!.id)}
+                        className="ml-2 text-sm font-medium text-blue-700 hover:underline disabled:opacity-50"
+                      >
+                        削除したリスクを復元
+                      </button>
                     )}
                   </div>
                 </details>

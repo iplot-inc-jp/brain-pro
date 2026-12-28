@@ -13,6 +13,8 @@ import {
   ObjectMapCardinality,
 } from '../../../infrastructure/services/claude.service';
 import { CompanyKeyService } from '../../../infrastructure/services/company-key.service';
+import { watchGone, type KnownMatch } from '../../../infrastructure/known-items/known-items';
+import { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 import { authorizeProject } from './data-object-authz';
 import { AccessPrincipal, ProjectAccessService } from '../../../infrastructure/services/project-access.service';
 import { ObjectGraphOutput, toObjectGraphOutput } from './data-object.output';
@@ -47,9 +49,11 @@ export class ImportMermaidUseCase {
     private readonly claude: ClaudeService,
     private readonly companyKey: CompanyKeyService,
     private readonly projectAccess: ProjectAccessService,
+    private readonly prisma: PrismaService,
   ) {}
 
-  async execute(input: ImportMermaidInput): Promise<ObjectGraphOutput> {
+  /** known は、前に削除されているので作り直さなかったもの */
+  async execute(input: ImportMermaidInput): Promise<ObjectGraphOutput & { known: KnownMatch[] }> {
     await authorizeProject(this.projectRepo, this.orgRepo, input.projectId, input.principal, this.projectAccess, 'edit');
 
     const mermaid = input.mermaid?.trim();
@@ -69,14 +73,18 @@ export class ImportMermaidUseCase {
       area: 'MERMAID_OBJECT' as const,
       userId: input.userId,
     };
+    const existing = await this.repo.findObjectGraph(input.projectId);
+    const liveNames = existing.entries.map((e) => e.object.name);
+    const gone = await watchGone(this.prisma, 'dataObject', { projectId: input.projectId }, liveNames);
     let parsed;
     if (mermaid) {
       parsed = await this.claude.parseMermaidToObjectMap(mermaid, apiKey, usageCtx);
     } else {
       // 自然言語生成: 既存オブジェクト名を文脈に渡して表記ゆれ（同義の新規乱造）を防ぐ
-      const existing = await this.repo.findObjectGraph(input.projectId);
-      const names = existing.entries.map((e) => e.object.name).slice(0, 100);
-      const context = names.length ? `既存オブジェクト: ${names.join(' / ')}` : '';
+      const context = [
+        liveNames.length && `既存オブジェクト: ${liveNames.slice(0, 100).join(' / ')}`,
+        gone.names.length && `人が削除したオブジェクト（作り直さない）: ${gone.names.slice(0, 100).join(' / ')}`,
+      ].filter(Boolean).join('\n');
       parsed = await this.claude.generateObjectMapFromText(description!, context, apiKey, usageCtx);
     }
 
@@ -87,7 +95,7 @@ export class ImportMermaidUseCase {
     for (const obj of parsed.objects) {
       const name = obj?.name?.trim();
       if (!name) continue;
-      if (objectByName.has(name)) continue;
+      if (objectByName.has(name) || gone.skips(name)) continue;
 
       const result = await this.repo.getOrCreateByName(input.projectId, name, order);
       const object = result.object;
@@ -150,6 +158,6 @@ export class ImportMermaidUseCase {
 
     // 3. 更新後の関係性マップを返す
     const graph = await this.repo.findObjectGraph(input.projectId);
-    return toObjectGraphOutput(graph);
+    return { ...toObjectGraphOutput(graph), known: gone.known() };
   }
 }

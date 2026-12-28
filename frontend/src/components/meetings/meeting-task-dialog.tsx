@@ -5,6 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CalendarRange, Diamond, ExternalLink, Loader2, Sparkles } from 'lucide-react';
+import { KnownItems } from '@/components/known/known-items';
 import { ErrorNote, Field, RecordModal, inputClass, primaryButton, subtleButton } from '@/components/records/record-modal';
 import { PickField } from '@/components/ui/pick-field';
 import { ResizableTable } from '@/components/ui/resizable-table';
@@ -240,6 +241,7 @@ export function MeetingTaskDialog({
               </ResizableTable>
             </>
           )}
+          <KnownItems projectId={projectId} items={result?.known} />
           {made === 0 && (
             <Field label="日程の要望" hint="任意">
               <textarea

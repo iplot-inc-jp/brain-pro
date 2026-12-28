@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { EntityNotFoundError } from '../../domain';
+import { watchGone, type KnownMatch } from '../known-items/known-items';
 import { PrismaService } from '../persistence/prisma/prisma.service';
 import { buildMergePlan, type ExtractionInput } from './lib/merge-plan';
 import { normalizeLabel } from './lib/normalize-label';
@@ -9,6 +10,8 @@ export interface GraphWriteResult {
   nodes: number;
   mentions: number;
   relations: number;
+  /** 前に削除されているので、作り直さなかったもの */
+  known: KnownMatch[];
 }
 
 /** 文書1件とグラフとのつながり。READ=読んだ / CHANGED=読んだあとに文が変わった / null=まだ */
@@ -34,7 +37,7 @@ export function snippetOf(text: string | null | undefined, label: string): strin
 
 /**
  * 文書1件から取り出したタグ・実体・関係を、グラフにつなぐ。その文書の前の分は入れ替える。
- * 同じ名前のノードがもうあれば、種類が違ってもそこにつなぐ（同じものを2つ作らない）。
+ * 同じ名前のノードがもうあれば、種類が違ってもそこにつなぐ（同じものを2つ作らない）。前に削除したものは作り直さない。
  */
 export async function mergeIntoGraph(
   tx: Prisma.TransactionClient,
@@ -42,6 +45,7 @@ export async function mergeIntoGraph(
 ): Promise<GraphWriteResult> {
   const { projectId, documentId, text } = input;
   const plan = buildMergePlan(input.extraction);
+  const gone = await watchGone(tx, 'knowledgeNode', { projectId });
 
   // 外れたノードの件数も数え直すため、消す前に控える
   const before = await tx.knowledgeMention.findMany({ where: { documentId }, select: { nodeId: true } });
@@ -55,7 +59,8 @@ export async function mergeIntoGraph(
       })
     : [];
   const idOf = new Map<string, string>();
-  for (const node of plan.nodes) {
+  const nodes = plan.nodes.filter((node) => existing.some((e) => e.normalizedLabel === node.normalizedLabel) || !gone.skips(node.label));
+  for (const node of nodes) {
     const same = existing.filter((e) => e.normalizedLabel === node.normalizedLabel);
     const hit = same.find((e) => e.type === node.type) ?? same[0];
     if (hit) {
@@ -85,7 +90,7 @@ export async function mergeIntoGraph(
     idOf.set(node.normalizedLabel, made.id);
   }
 
-  const mentions = plan.nodes.map((node) => ({
+  const mentions = nodes.map((node) => ({
     projectId,
     documentId,
     nodeId: idOf.get(node.normalizedLabel)!,
@@ -109,7 +114,7 @@ export async function mergeIntoGraph(
     const mentionCount = await tx.knowledgeMention.count({ where: { nodeId } });
     await tx.knowledgeNode.update({ where: { id: nodeId }, data: { mentionCount } });
   }
-  return { nodes: idOf.size, mentions: mentions.length, relations: relations.size };
+  return { nodes: idOf.size, mentions: mentions.length, relations: relations.size, known: gone.known() };
 }
 
 /** 文書をナレッジグラフにつなぐ。取り出すのは AI でも、API・MCP から渡された内容でもよい。 */

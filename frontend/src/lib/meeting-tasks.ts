@@ -1,6 +1,7 @@
 /** 会議の記録から、日程つきのタスクの案を作る。 */
 
 import { parseDay } from './gantt';
+import type { KnownItem } from './known-items';
 import { localDateString } from './local-date';
 import { responseMessage } from './response-message';
 import { isMilestonePoint } from './schedule';
@@ -35,6 +36,8 @@ export interface MeetingTaskPlan {
 
 export interface MeetingTaskResult {
   tasks: MeetingTaskPlan[];
+  /** 会議の記録に出てくるが、前に削除したタスク */
+  known: KnownItem[];
   milestones: TaskMilestone[];
   /** 記録が長く、途中までしか読めなかった */
   cut: boolean;

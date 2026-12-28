@@ -10,6 +10,8 @@
  * プリセット追加（AI不要のワンクリック追加）は「AI精度指標」ページ(/ai-accuracy)へ移設済み。
  */
 
+import { KnownItems } from '@/components/known/known-items';
+import type { KnownItem } from '@/lib/known-items';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Server, GitBranch, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
 import { AiModelSelect } from '@/components/prompts/ai-model-select';
@@ -51,6 +53,7 @@ export function AiQualityKpiTab({
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [known, setKnown] = useState<KnownItem[]>([]);
 
   // 生成ポーリングの中断用。アンマウント時に abort して無限ポーリング/解放後 setState を防ぐ。
   const genAbortRef = useRef<AbortController | null>(null);
@@ -103,8 +106,9 @@ export function AiQualityKpiTab({
     setGenerating(true);
     setGenerateError(null);
     setSuccessMessage(null);
+    setKnown([]);
     try {
-      const created = await kpiApi.generateViaJob(
+      const { kpis: created, known } = await kpiApi.generateViaJob(
         projectId,
         {
           category: 'AI_QUALITY',
@@ -119,8 +123,9 @@ export function AiQualityKpiTab({
       );
       if (controller.signal.aborted) return;
       onGenerated(created);
+      setKnown(known);
       setSuccessMessage(
-        `${created.length}件の下書きを生成しました。「AI精度指標」ページで内容を確認し、採用してください。`,
+        created.length === 0 ? '新しいKPIはありませんでした。' : `${created.length}件の下書きを生成しました。「AI精度指標」ページで内容を確認し、採用してください。`,
       );
     } catch (err) {
       // アンマウント等で中断された場合は無視（解放後 setState を避ける）。
@@ -255,6 +260,7 @@ export function AiQualityKpiTab({
                 {successMessage}
               </p>
             )}
+            <KnownItems projectId={projectId} items={known} onRestored={() => onGenerated([])} />
           </div>
         </>
       )}

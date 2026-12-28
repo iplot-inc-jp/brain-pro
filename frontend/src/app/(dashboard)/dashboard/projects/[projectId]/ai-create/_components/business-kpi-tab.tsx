@@ -9,6 +9,8 @@
  * 下書きKPI（status=DRAFT・aiGenerated=true）を生成する。
  */
 
+import { KnownItems } from '@/components/known/known-items';
+import type { KnownItem } from '@/lib/known-items';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { GitBranch, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
 import { AiModelSelect } from '@/components/prompts/ai-model-select';
@@ -43,6 +45,7 @@ export function BusinessKpiTab({
   const [generating, setGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [known, setKnown] = useState<KnownItem[]>([]);
 
   // 生成ポーリングの中断用。アンマウント時に abort して無限ポーリング/解放後 setState を防ぐ。
   const genAbortRef = useRef<AbortController | null>(null);
@@ -97,8 +100,9 @@ export function BusinessKpiTab({
     setGenerating(true);
     setGenerateError(null);
     setSuccessMessage(null);
+    setKnown([]);
     try {
-      const created = await kpiApi.generateViaJob(
+      const { kpis: created, known } = await kpiApi.generateViaJob(
         projectId,
         {
           category: 'BUSINESS',
@@ -112,8 +116,9 @@ export function BusinessKpiTab({
       );
       if (controller.signal.aborted) return;
       onGenerated(created);
+      setKnown(known);
       setSuccessMessage(
-        `${created.length}件の下書きKPIを作成しました。下のKPI一覧（ハイライト表示）で内容を確認し、採用してください。`,
+        created.length === 0 ? '新しいKPIはありませんでした。' : `${created.length}件の下書きKPIを作成しました。下のKPI一覧（ハイライト表示）で内容を確認し、採用してください。`,
       );
     } catch (err) {
       // アンマウント等で中断された場合は無視（解放後 setState を避ける）。
@@ -224,6 +229,7 @@ export function BusinessKpiTab({
                 {successMessage}
               </p>
             )}
+            <KnownItems projectId={projectId} items={known} onRestored={() => onGenerated([])} />
           </div>
         </>
       )}

@@ -35,15 +35,16 @@ export class DeletedItemsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: '削除した項目の一覧（新しい順、種類ごとに100件まで）。いつ、人と API のどちらが削除したかも返す' })
+  @ApiOperation({ summary: '削除した項目の一覧（新しい順、種類ごとに100件まで）。いつ、人と API のどちらが削除したかと、削除したときの中身も返す' })
   @ApiQuery({ name: 'model', description: `${MODELS}。カンマ区切り。省くと全種類`, required: false })
-  async list(@Param('projectId') projectId: string, @Query('model') model?: string) {
+  @ApiQuery({ name: 'treeId', description: '課題ツリーの項目（issueNode）を、このツリーの分に絞る', required: false })
+  async list(@Param('projectId') projectId: string, @Query('model') model?: string, @Query('treeId') treeId?: string) {
     const models = model?.split(',').map((name) => name.trim()).filter(Boolean) ?? [...KNOWN_MODELS];
     const known = models.map((name) => {
       if (!isKnownModel(name)) throw new BadRequestException(`model は ${KNOWN_MODELS.join('、')} のいずれかを指定してください。`);
       return name;
     });
-    return { items: await readDeleted(this.prisma, projectId, known) };
+    return { items: await readDeleted(this.prisma, projectId, known, { treeId }) };
   }
 
   @Post('restore')

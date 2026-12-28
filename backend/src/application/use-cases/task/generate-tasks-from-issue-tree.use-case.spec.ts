@@ -10,7 +10,7 @@ const node = (id: string, parentId: string | null, order = 0, kind = 'ACTION', r
   recommendation,
 });
 
-function setup(nodes: ReturnType<typeof node>[], existing: Task[] = []) {
+function setup(nodes: ReturnType<typeof node>[], existing: Task[] = [], deleted: object[] = []) {
   let seq = 0;
   const saveMany = jest.fn(async (_tasks: Task[]) => undefined);
   const useCase = new GenerateTasksFromIssueTreeUseCase(
@@ -24,6 +24,7 @@ function setup(nodes: ReturnType<typeof node>[], existing: Task[] = []) {
     { findByTreeId: async () => nodes } as any,
     { findById: async () => ({ id: 'tree', projectId: 'p1' }) } as any,
     { assertPrincipalAccess: async () => undefined } as any,
+    { task: { findMany: async () => deleted } } as any,
   );
   const run = (nodeIds?: string[]) =>
     useCase.execute({ nodeIds, userId: 'u1', principal: { id: 'u1' } as any, projectId: 'p1', issueTreeId: 'tree' });
@@ -44,7 +45,7 @@ describe('GenerateTasksFromIssueTreeUseCase', () => {
       [node('A', null), node('A1', 'A', 0), node('A2', 'A', 1)],
       [task('tA', { issueNodeId: 'A' }), task('tA1', { issueNodeId: 'A1', parentId: 'tA', order: 0 })],
     );
-    expect(await run()).toEqual({ created: 1, skipped: 2 });
+    expect(await run()).toEqual({ created: 1, skipped: 2, known: [] });
     expect(saved()).toEqual({ A2: ['tA', 1] });
   });
 
@@ -57,6 +58,18 @@ describe('GenerateTasksFromIssueTreeUseCase', () => {
     expect(saved()).toEqual({ A: [null, 5], B: [null, 6], B1: ['new2', 0] });
   });
 
+  it('人が削除したタスクは作り直さない。新しい下の行動は1つ上に入れる。選んだときだけ、もう一度作る', async () => {
+    const gone = { id: 'tB~deleted', title: 'B', status: 'OPEN', issueNodeId: 'B', isDeleted: true, deletedAt: new Date('2026-12-20T01:00:00Z'), deletedById: 'u9' };
+    const nodes = [node('A', null), node('B', 'A'), node('B1', 'B')];
+    const all = setup(nodes, [], [gone]);
+    expect(await all.run()).toEqual({
+      created: 2, skipped: 1,
+      known: [{ model: 'task', id: 'tB', name: 'B', state: 'DELETED', status: '2026-12-20に人が削除', reason: null }],
+    });
+    expect(all.saved()).toEqual({ A: [null, 0], B1: ['new1', 0] });
+    expect(await setup(nodes, [], [gone]).run(['B'])).toEqual({ created: 1, skipped: 0, known: [] });
+  });
+
   it('保留・不採用の打ち手と、その下の行動はタスクにしない', async () => {
     const { run, saved } = setup([
       node('採用', null, 0, 'OPTION', 'ADOPT'),
@@ -65,13 +78,13 @@ describe('GenerateTasksFromIssueTreeUseCase', () => {
       node('不採用の行動', '不採用'),
       node('採用の行動', '採用'),
     ]);
-    expect(await run()).toEqual({ created: 2, skipped: 0 });
+    expect(await run()).toEqual({ created: 2, skipped: 0, known: [] });
     expect(Object.keys(saved())).toEqual(['採用', '採用の行動']);
   });
 
   it('選んだ打ち手だけをタスクにできる', async () => {
     const { run, saved } = setup([node('A', null), node('B', null, 1), node('B1', 'B')]);
-    expect(await run(['B1'])).toEqual({ created: 1, skipped: 0 });
+    expect(await run(['B1'])).toEqual({ created: 1, skipped: 0, known: [] });
     expect(saved()).toEqual({ B1: [null, 0] });
   });
 

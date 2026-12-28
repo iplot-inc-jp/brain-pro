@@ -104,6 +104,7 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import { AiSuggestDialog } from '@/components/issue-trees/ai-suggest-dialog';
+import type { KnownItem } from '@/lib/known-items';
 import { LinkTasksDialog } from '@/components/issue-trees/link-tasks-dialog';
 import { MergeTreeDialog } from '@/components/issue-trees/merge-tree-dialog';
 import { TaskCard, type TaskCardData } from '@/components/issue-trees/task-card';
@@ -1269,6 +1270,7 @@ function IssueTreeMindMap() {
     ): Promise<{
       ok: boolean;
       suggestions: { label: string; kind: IssueNodeKind }[];
+      known?: KnownItem[];
       keyMissing: boolean;
       message?: string;
     }> => {
@@ -1299,7 +1301,7 @@ function IssueTreeMindMap() {
               kind: s.kind,
             }))
           : [];
-        return { ok: true, suggestions, keyMissing: false };
+        return { ok: true, suggestions, known: data?.known ?? [], keyMissing: false };
       } catch {
         return {
           ok: false,
@@ -1323,6 +1325,7 @@ function IssueTreeMindMap() {
     }): Promise<{
       ok: boolean;
       suggestions: { label: string; kind: IssueNodeKind }[];
+      known?: KnownItem[];
       keyMissing: boolean;
       message?: string;
     }> => {
@@ -1357,7 +1360,7 @@ function IssueTreeMindMap() {
               kind: s.kind,
             }))
           : [];
-        return { ok: true, suggestions, keyMissing: false };
+        return { ok: true, suggestions, known: data?.known ?? [], keyMissing: false };
       } catch {
         return {
           ok: false,
@@ -2301,6 +2304,8 @@ function IssueTreeMindMap() {
       <IdeationAssistDialog
         open={ideateOpen}
         onOpenChange={setIdeateOpen}
+        projectId={projectId}
+        onRestored={fetchTree}
         parentId={ideateParentId}
         parentLabel={
           ideateParentId === null
@@ -2323,6 +2328,8 @@ function IssueTreeMindMap() {
       <AiSuggestDialog
         open={aiSuggestOpen}
         onOpenChange={setAiSuggestOpen}
+        projectId={projectId}
+        onRestored={fetchTree}
         parentId={aiSuggestParentId}
         parentLabel={
           aiSuggestParentId === null

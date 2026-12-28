@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { KnownItems } from '@/components/known/known-items';
 import { AiModelSelect } from '@/components/prompts/ai-model-select';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -104,6 +105,7 @@ export function ExcelAiImportDialog({
                 </ul>
               </div>
             )}
+            <KnownItems projectId={projectId} items={result.known} onRestored={onImported} />
             <p className="text-xs text-gray-400">
               内容が想定と違う場合は、タスク一覧から個別に編集・削除できます。
             </p>

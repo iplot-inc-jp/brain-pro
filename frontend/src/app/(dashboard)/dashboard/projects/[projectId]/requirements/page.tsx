@@ -1,5 +1,7 @@
 'use client';
 
+import { KnownItems } from '@/components/known/known-items';
+import type { KnownItem } from '@/lib/known-items';
 import { useState, useEffect, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
@@ -125,6 +127,9 @@ function patchTree(items: Requirement[], id: string, patch: Partial<Requirement>
   );
 }
 
+type Saved = { children?: Saved[] };
+const countRequirements = (saved: Saved[] = []): number => saved.reduce((sum, one) => sum + 1 + countRequirements(one.children), 0);
+
 export default function RequirementsPage() {
   const params = useParams();
   const projectId = params.projectId as string;
@@ -145,6 +150,8 @@ export default function RequirementsPage() {
   const [aiInput, setAiInput] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  /** 変換のあと、登録しなかったものを見せている間の結果 */
+  const [aiDone, setAiDone] = useState<{ created: number; known: KnownItem[] } | null>(null);
 
   // 手動追加・編集（同じ入力欄を使う。editing があれば編集）
   const [editing, setEditing] = useState<Requirement | null>(null);
@@ -252,6 +259,7 @@ export default function RequirementsPage() {
 
     setAiLoading(true);
     setAiError(null);
+    setAiDone(null);
 
     try {
       const headers = getHeaders();
@@ -265,9 +273,12 @@ export default function RequirementsPage() {
       });
 
       if (res.ok) {
+        const { saved, known } = await res.json();
         await fetchRequirements();
-        setIsAiDialogOpen(false);
         setAiInput('');
+        // 登録しなかったものがあるときは、何と同じだったかを見せてから閉じる
+        if (known?.length > 0) setAiDone({ created: countRequirements(saved), known });
+        else setIsAiDialogOpen(false);
       } else {
         const data = await res.json();
         setAiError(data.message || 'AI変換に失敗しました');
@@ -767,7 +778,13 @@ export default function RequirementsPage() {
       </Card>
 
       {/* AI生成ダイアログ */}
-      <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
+      <Dialog
+        open={isAiDialogOpen}
+        onOpenChange={(open) => {
+          setIsAiDialogOpen(open);
+          if (!open) setAiDone(null);
+        }}
+      >
         <DialogContent size="lg">
           <DialogHeader>
             <DialogTitle className="text-gray-900 flex items-center gap-2">
@@ -795,6 +812,15 @@ export default function RequirementsPage() {
               <AiModelSelect promptKey="requirement-parse" disabled={aiLoading} />
             </div>
 
+            {aiDone && (
+              <div className="space-y-2">
+                <p role="status" className="text-sm text-gray-700">
+                  {aiDone.created > 0 ? `${aiDone.created}件を登録しました。` : '新しい要求はありませんでした。'}次の要求は、登録済みまたは削除済みのため除外しました。
+                </p>
+                <KnownItems projectId={projectId} items={aiDone.known} onRestored={fetchRequirements} />
+              </div>
+            )}
+
             {aiError && (
               <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
                 {aiError}
@@ -803,8 +829,14 @@ export default function RequirementsPage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsAiDialogOpen(false)}>
-              キャンセル
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsAiDialogOpen(false);
+                setAiDone(null);
+              }}
+            >
+              {aiDone ? '閉じる' : 'キャンセル'}
             </Button>
             <Button
               onClick={handleAiParse}

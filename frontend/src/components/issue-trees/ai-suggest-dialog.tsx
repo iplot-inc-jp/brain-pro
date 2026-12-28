@@ -10,12 +10,14 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog';
+import { KnownItems } from '@/components/known/known-items';
 import { AiModelSelect } from '@/components/prompts/ai-model-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { Wand2, Loader2, Check, AlertCircle, Settings, RefreshCw } from 'lucide-react';
 import { KIND_CONFIG, type IssueNodeKind } from '@/lib/issue-tree-patterns';
+import type { KnownItem } from '@/lib/known-items';
 
 export type AiSuggestion = { label: string; kind: IssueNodeKind };
 
@@ -34,14 +36,17 @@ const nextId = () => `aisug-${seq++}`;
 export function AiSuggestDialog({
   open,
   onOpenChange,
+  projectId,
   parentId,
   parentLabel,
   settingsHref,
   onFetch,
   onAdopt,
+  onRestored,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  projectId: string;
   /** 対象（親）ノードID。AIは対象ノード必須なので null は呼ばれない想定。 */
   parentId: string | null;
   /** 対象ノードのラベル（見出し用） */
@@ -59,14 +64,19 @@ export function AiSuggestDialog({
   ) => Promise<{
     ok: boolean;
     suggestions: AiSuggestion[];
+    /** 登録済み・削除済みと同じだったもの */
+    known?: KnownItem[];
     keyMissing: boolean;
     message?: string;
   }>;
   /** チェック済み候補を子ノードとして採用（一括追加）。@returns 成功したか */
   onAdopt: (parentId: string | null, items: AiSuggestion[]) => Promise<boolean>;
+  /** 削除済みの項目を復元したあと、ツリーを読み直す */
+  onRestored?: () => unknown;
 }) {
   const [context, setContext] = useState('');
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [known, setKnown] = useState<KnownItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [adopting, setAdopting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -86,6 +96,7 @@ export function AiSuggestDialog({
     const res = await onFetch(parentId, context.trim() || undefined);
     setLoading(false);
     setFetched(true);
+    setKnown(res.known ?? []);
     if (!res.ok) {
       setKeyMissing(res.keyMissing);
       setError(
@@ -110,6 +121,7 @@ export function AiSuggestDialog({
     if (!open) return;
     setContext('');
     setCandidates([]);
+    setKnown([]);
     setError(null);
     setKeyMissing(false);
     setFetched(false);
@@ -124,6 +136,7 @@ export function AiSuggestDialog({
       if (cancelled) return;
       setLoading(false);
       setFetched(true);
+      setKnown(res.known ?? []);
       if (!res.ok) {
         setKeyMissing(res.keyMissing);
         setError(
@@ -275,10 +288,12 @@ export function AiSuggestDialog({
             </ul>
           ) : fetched ? (
             <div className="flex h-[140px] items-center justify-center text-sm text-gray-400">
-              候補が得られませんでした。補足を入力して「再生成」をお試しください。
+              新しい候補はありませんでした。補足を入力して「再生成」をお試しください。
             </div>
           ) : null}
         </div>
+
+        {!loading && <KnownItems projectId={projectId} items={known} onRestored={onRestored} />}
 
         {error && !keyMissing && (
           <div className="flex items-center gap-2 rounded border border-red-200 bg-red-50 p-2 text-sm text-red-700">

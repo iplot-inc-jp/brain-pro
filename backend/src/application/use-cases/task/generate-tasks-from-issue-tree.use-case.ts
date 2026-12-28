@@ -25,6 +25,8 @@ import { nextSiblingOrder } from './task-graph';
 type IssueNodeLike = Awaited<
   ReturnType<IIssueNodeRepository['findByTreeId']>
 >[number];
+import { toKnownItems, toMatch, type KnownMatch } from '../../../infrastructure/known-items/known-items';
+import { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 
 /** タスク化する「打ち手・行動」ノードの種別。 */
 const ACTIONABLE_KINDS: IssueNodeKind[] = ['ACTION', 'COUNTERMEASURE', 'OPTION'];
@@ -43,6 +45,8 @@ export interface GenerateTasksFromIssueTreeResult {
   created: number;
   /** 既にタスク化済みでスキップしたノード数。 */
   skipped: number;
+  /** 前に作ったタスクが削除されているので、作り直さなかったもの */
+  known: KnownMatch[];
 }
 
 /**
@@ -55,6 +59,7 @@ export interface GenerateTasksFromIssueTreeResult {
  *  - 日付は空（後から調整）
  *  - 保留・不採用の打ち手と、その下はタスクにしない
  * とする。既にタスク化済みのノードはスキップし、再実行で増殖しない。
+ * 作ったタスクが削除されているノードも作り直さない（nodeIds で選んだときだけ、もう一度作る）。
  */
 @Injectable()
 export class GenerateTasksFromIssueTreeUseCase {
@@ -69,6 +74,7 @@ export class GenerateTasksFromIssueTreeUseCase {
     @Inject(ISSUE_TREE_REPOSITORY)
     private readonly issueTreeRepository: IIssueTreeRepository,
     private readonly projectAccess: ProjectAccessService,
+    private readonly prisma: PrismaService,
   ) {}
 
   async execute(
@@ -127,7 +133,10 @@ export class GenerateTasksFromIssueTreeUseCase {
       n.label.trim().length > 0 &&
       (chosen ? chosen.has(n.id) : !isSetAside(n));
 
-    const actionable = nodes.filter(isActionable);
+    const gone = chosen ? new Map<string, KnownMatch>() : await this.deletedTasks(input.projectId);
+    const wanted = nodes.filter((n) => isActionable(n));
+    const actionable = wanted.filter((n) => nodeIdToTaskId.has(n.id) || !gone.has(n.id));
+    const known = wanted.filter((n) => !actionable.includes(n)).map((n) => gone.get(n.id)!);
     const targets = actionable.filter((n) => !nodeIdToTaskId.has(n.id));
     const skipped = actionable.length - targets.length;
 
@@ -187,6 +196,12 @@ export class GenerateTasksFromIssueTreeUseCase {
     // 親が先に並んでいるので、この順のまま 1 トランザクションで保存する。
     if (created.length > 0) await this.taskRepository.saveMany(created);
 
-    return { created: created.length, skipped };
+    return { created: created.length, skipped: skipped + known.length, known };
+  }
+
+  /** 論点のノード → そこから作って、そのあと削除したタスク */
+  private async deletedTasks(projectId: string): Promise<Map<string, KnownMatch>> {
+    const rows = await this.prisma.task.findMany({ where: { projectId, isDeleted: true, issueNodeId: { not: null } }, orderBy: { deletedAt: 'asc' } });
+    return new Map(rows.flatMap((row) => toKnownItems('task', [row]).map((item) => [row.issueNodeId!, toMatch(item)] as const)));
   }
 }

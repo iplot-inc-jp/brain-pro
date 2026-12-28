@@ -8,6 +8,8 @@ import {
   ExtractResult,
 } from './code-extraction.service';
 import { toColumnDataType } from './column-data-type';
+import { watchGone, type KnownMatch, type KnownModel } from '../known-items/known-items';
+import { originalValues } from '../operation-history/deleted';
 
 interface SyncSummary {
   apis: number;
@@ -15,6 +17,8 @@ interface SyncSummary {
   columns: number;
   statuses: number;
   roles: number;
+  /** 前に削除されているので、作り直さなかったもの */
+  known: KnownMatch[];
   noop?: boolean;
 }
 
@@ -82,6 +86,7 @@ export class SyncService {
           columns: 0,
           statuses: 0,
           roles: 0,
+          known: [],
           noop: true,
         };
         await this.prisma.syncRun.update({
@@ -170,17 +175,13 @@ export class SyncService {
     projectId: string,
     schemaText: string,
     apiKey: string,
-  ): Promise<{ tables: number; columns: number; statuses: number }> {
+  ): Promise<{ tables: number; columns: number; statuses: number; known: KnownMatch[] }> {
     const extracted = await this.extraction.extractFromSchemaText(
       schemaText,
       apiKey,
       { projectId, area: 'CODE_EXTRACTION', userId: null },
     );
-    const { tables, columns, statuses } = await this.upsertTables(
-      projectId,
-      extracted.tables,
-    );
-    return { tables, columns, statuses };
+    return this.upsertTables(projectId, extracted.tables);
   }
 
   /** 抽出結果をプロジェクトに反映（API/テーブル/ロール）。 */
@@ -193,21 +194,32 @@ export class SyncService {
     const roles = await this.upsertRoles(projectId, extracted.roles);
 
     return {
-      apis,
+      apis: apis.count,
       tables: tableCounts.tables,
       columns: tableCounts.columns,
       statuses: tableCounts.statuses,
-      roles,
+      roles: roles.count,
+      known: [...apis.known, ...tableCounts.known, ...roles.known],
     };
+  }
+
+  /** 前に削除したものを止める見張り。同じ名前で作り直してあるものは止めない */
+  private async watch(projectId: string, model: KnownModel, select: Record<string, true>) {
+    const live = await (this.prisma[model] as unknown as { findMany(args: object): Promise<Record<string, string>[]> }).findMany({
+      where: { projectId },
+      select,
+    });
+    return watchGone(this.prisma, model, { projectId }, live.map((row) => Object.keys(select).map((key) => row[key]).join(' ')));
   }
 
   private async upsertApiEndpoints(
     projectId: string,
     apis: ExtractResult['apis'],
-  ): Promise<number> {
+  ): Promise<{ count: number; known: KnownMatch[] }> {
+    const gone = await this.watch(projectId, 'apiEndpoint', { method: true, path: true });
     let count = 0;
     for (const api of apis) {
-      if (!api.method || !api.path) continue;
+      if (!api.method || !api.path || gone.skips(`${api.method} ${api.path}`)) continue;
       await this.prisma.apiEndpoint.upsert({
         where: {
           projectId_method_path: {
@@ -230,19 +242,20 @@ export class SyncService {
       });
       count++;
     }
-    return count;
+    return { count, known: gone.known() };
   }
 
   private async upsertTables(
     projectId: string,
     tables: ExtractResult['tables'],
-  ): Promise<{ tables: number; columns: number; statuses: number }> {
+  ): Promise<{ tables: number; columns: number; statuses: number; known: KnownMatch[] }> {
+    const gone = await this.watch(projectId, 'table', { name: true });
     let tableCount = 0;
     let columnCount = 0;
     let statusCount = 0;
 
     for (const table of tables) {
-      if (!table.name) continue;
+      if (!table.name || gone.skips(table.name)) continue;
 
       const savedTable = await this.prisma.table.upsert({
         where: {
@@ -260,9 +273,10 @@ export class SyncService {
       tableCount++;
 
       // カラム upsert（[tableId, name] でユニーク）。
+      const droppedColumns = await this.droppedColumns(savedTable.id);
       let order = 0;
       for (const col of table.columns ?? []) {
-        if (!col.name) continue;
+        if (!col.name || droppedColumns.has(col.name)) continue;
         const dataType = toColumnDataType(col.dataType);
         await this.prisma.column.upsert({
           where: {
@@ -303,17 +317,29 @@ export class SyncService {
       }
     }
 
-    return { tables: tableCount, columns: columnCount, statuses: statusCount };
+    return { tables: tableCount, columns: columnCount, statuses: statusCount, known: gone.known() };
+  }
+
+  /** 前に削除して、いまは無いカラムの名前 */
+  private async droppedColumns(tableId: string): Promise<Set<string>> {
+    const [gone, live] = await Promise.all([
+      this.prisma.column.findMany({ where: { tableId, isDeleted: true }, select: { id: true, name: true } }),
+      this.prisma.column.findMany({ where: { tableId }, select: { name: true } }),
+    ]);
+    const names = new Set(gone.map((column) => String(originalValues('column', column).name)));
+    for (const { name } of live) names.delete(name);
+    return names;
   }
 
   private async upsertRoles(
     projectId: string,
     roles: ExtractResult['roles'],
-  ): Promise<number> {
+  ): Promise<{ count: number; known: KnownMatch[] }> {
+    const gone = await this.watch(projectId, 'role', { name: true });
     // Role は [projectId, name] のユニーク制約があるので upsert 可能。
     let count = 0;
     for (const role of roles) {
-      if (!role.name) continue;
+      if (!role.name || gone.skips(role.name)) continue;
       await this.prisma.role.upsert({
         where: {
           projectId_name: { projectId, name: role.name },
@@ -329,6 +355,6 @@ export class SyncService {
       });
       count++;
     }
-    return count;
+    return { count, known: gone.known() };
   }
 }

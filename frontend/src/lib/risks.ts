@@ -4,6 +4,7 @@
 // 専用テーブル Risk を直接 CRUD する。
 // 既存の他ページと同じく API_URL + /api への raw fetch（localStorage の accessToken）を使う。
 
+import type { KnownItem } from './known-items';
 import { responseMessage } from './response-message';
 
 export const API_URL =
@@ -156,6 +157,8 @@ export interface RiskSuggestion {
 
 export interface RiskSuggestResult {
   suggestions: RiskSuggestion[];
+  /** 登録済み・削除済みと同じだったもの */
+  known: KnownItem[];
   sources: { label: string; count: number }[];
 }
 
@@ -196,6 +199,8 @@ export interface RiskSign {
   firstStep: string;
   risk: RiskInput;
   registeredRiskId: string | null;
+  /** この兆しから登録して、そのあと削除したリスク */
+  deletedRisk: { id: string; status: string } | null;
 }
 
 /** 自動の点検。開くたびに今の記録で見直す（AI は使わない）。 */

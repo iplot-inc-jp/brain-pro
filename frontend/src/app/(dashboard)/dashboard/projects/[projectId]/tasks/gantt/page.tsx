@@ -1,5 +1,6 @@
 'use client';
 
+import type { KnownItem } from '@/lib/known-items';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { usePageHistory } from '@/components/history/page-history';
@@ -80,6 +81,15 @@ function localToday(): Date {
   const d = new Date();
   return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
 }
+
+/** 課題ツリーからタスクを作ったとき、作らなかった分を伝える文 */
+const generatedNote = ({ skipped, known }: { skipped: number; known: KnownItem[] }) =>
+  [
+    skipped > known.length && `タスク化済みの${skipped - known.length}件は除外しました。`,
+    known.length > 0 && `削除済みのため、次の${known.length}件は作成していません: ${known.map((item) => item.name).join('、')}`,
+  ]
+    .filter(Boolean)
+    .join('') || undefined;
 
 export default function GanttPage() {
   const projectId = useParams().projectId as string;
@@ -398,7 +408,7 @@ export default function GanttPage() {
       await fetchAll();
       toast({
         title: `タスクを ${res.created} 件生成しました`,
-        description: res.skipped ? `タスク化済みの ${res.skipped} 件はスキップしました` : undefined,
+        description: generatedNote(res),
       });
     } catch (err) {
       toast({ title: '生成できませんでした', description: errorText(err), variant: 'destructive' });

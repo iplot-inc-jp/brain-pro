@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Plus, Sparkles } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { KnownItems } from '@/components/known/known-items';
 import { PickField } from '@/components/ui/pick-field';
 import { listMeetingOccurrences, type MeetingOccurrence } from '@/lib/meeting-occurrences';
 import { occurrenceOptions } from '@/lib/pick-options';
@@ -35,6 +36,7 @@ export function RiskSuggestDialog({
   nextOrder,
   personName,
   onRegistered,
+  onRestored,
   onClose,
 }: {
   projectId: string;
@@ -44,6 +46,8 @@ export function RiskSuggestDialog({
   personName?: (id: string) => string | undefined;
   /** 1件でも登録できたら呼ぶ */
   onRegistered: (count: number) => void;
+  /** 前に削除したリスクを復元したら呼ぶ */
+  onRestored?: () => unknown;
   onClose: () => void;
 }) {
   const [source, setSource] = useState<Source>(meeting ? 'meeting' : 'project');
@@ -174,6 +178,7 @@ export function RiskSuggestDialog({
                     />
                   ))}
                 </ul>
+                <KnownItems projectId={projectId} items={result.known} onRestored={onRestored} className="mt-2" />
                 <div className="mt-2 flex gap-2">
                   <input
                     value={own}

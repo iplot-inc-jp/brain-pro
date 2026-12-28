@@ -5,16 +5,30 @@ import { LlmRequestError } from './llm-error';
 import { ClaudeService, ExtractedTaskNode } from './claude.service';
 import { FileExtractionService } from '../knowledge/file-extraction.service';
 import { LlmUsageContext } from './llm-usage-recorder.service';
+import { nameKey, toKnownItems, toMatch, type KnownMatch } from '../known-items/known-items';
+import { originalValues } from '../operation-history/deleted';
 
 export interface ExcelImportResult {
   created: number; // 作成タスク総数（子含む）
   rootCount: number; // ルート（大項目相当）件数
   preview: { title: string; childCount: number }[]; // 確認用プレビュー（最大30件）
+  known: KnownMatch[]; // 登録済み・削除済みと同じだったので、作らなかったもの
 }
+
+/** 同じ場所にある、同じ名前のタスクを見つけるための一覧 */
+interface Placed {
+  live: Map<string, { id: string; match: KnownMatch }>;
+  gone: Map<string, KnownMatch>;
+  /** 親 → 次の表示順 */
+  nextOrder: Map<string | null, number>;
+  found: Map<string, KnownMatch>;
+}
+const placeOf = (parentId: string | null, title: string) => `${parentId ?? ''}|${nameKey(title)}`;
 
 /**
  * Excel(.xlsx) を生成AIで読み取り、大項目/中項目などの階層を推測して Task を自動生成するサービス。
  * xlsx → Markdown(表) → Claude(入れ子JSON) → Task を parentId で再帰生成。
+ * 同じ場所に同じ名前のタスクがあれば作らず、その下に新しいものだけを足す。前に削除したタスクは、その下も含めて作らない。
  */
 @Injectable()
 export class ExcelTaskImportService {
@@ -64,18 +78,13 @@ export class ExcelTaskImportService {
       );
     }
 
-    // 既存ルートタスクの最大 order の続きから採番。
-    const max = await this.prisma.task.aggregate({
-      where: { projectId: opts.projectId, parentId: null },
-      _max: { order: true },
-    });
-    let order = (max._max.order ?? -1) + 1;
+    const placed = await this.readPlaced(opts.projectId);
 
     let created = 0;
     let rootCount = 0;
     const preview: { title: string; childCount: number }[] = [];
     for (const node of nodes) {
-      const n = await this.createNode(opts.projectId, node, null, order++);
+      const n = await this.createNode(opts.projectId, node, null, placed);
       if (n > 0) {
         created += n;
         rootCount++;
@@ -89,7 +98,29 @@ export class ExcelTaskImportService {
     this.logger.log(
       `Excel import: created ${created} tasks (${rootCount} roots) for project ${opts.projectId}`,
     );
-    return { created, rootCount, preview: preview.slice(0, 30) };
+    return { created, rootCount, preview: preview.slice(0, 30), known: Array.from(placed.found.values()) };
+  }
+
+  private async readPlaced(projectId: string): Promise<Placed> {
+    const columns = { id: true, parentId: true, title: true, status: true, order: true } as const;
+    const [live, gone] = await Promise.all([
+      this.prisma.task.findMany({ where: { projectId }, select: columns, orderBy: { order: 'desc' } }),
+      this.prisma.task.findMany({
+        where: { projectId, isDeleted: true },
+        select: { ...columns, isDeleted: true, deletedAt: true, deletedById: true },
+        orderBy: { deletedAt: 'asc' },
+      }),
+    ]);
+    const placed: Placed = { live: new Map(), gone: new Map(), nextOrder: new Map(), found: new Map() };
+    for (const row of live) {
+      placed.nextOrder.set(row.parentId, Math.max(placed.nextOrder.get(row.parentId) ?? 0, row.order + 1));
+      for (const item of toKnownItems('task', [row])) placed.live.set(placeOf(row.parentId, row.title), { id: row.id, match: toMatch(item) });
+    }
+    for (const row of gone) {
+      const { parentId } = originalValues('task', row) as { parentId: string | null };
+      for (const item of toKnownItems('task', [row])) placed.gone.set(placeOf(parentId, item.name), toMatch(item));
+    }
+    return placed;
   }
 
   /** 1ノードを作成し、children を再帰生成する。作成総数を返す（title空はスキップ=0）。 */
@@ -97,11 +128,26 @@ export class ExcelTaskImportService {
     projectId: string,
     node: ExtractedTaskNode,
     parentId: string | null,
-    order: number,
+    placed: Placed,
   ): Promise<number> {
     const title = (node.title ?? '').trim();
     if (!title) return 0;
 
+    const children = node.children ?? [];
+    const addChildren = async (id: string) => {
+      let count = 0;
+      for (const child of children) count += await this.createNode(projectId, child, id, placed);
+      return count;
+    };
+    const place = placeOf(parentId, title);
+    const same = placed.live.get(place);
+    const known = same?.match ?? placed.gone.get(place);
+    if (known) placed.found.set(known.id, known);
+    if (same) return addChildren(same.id);
+    if (known) return 0;
+
+    const order = placed.nextOrder.get(parentId) ?? 0;
+    placed.nextOrder.set(parentId, order + 1);
     const task = await this.prisma.task.create({
       data: {
         projectId,
@@ -117,13 +163,7 @@ export class ExcelTaskImportService {
       },
     });
 
-    let count = 1;
-    const children = node.children ?? [];
-    let childOrder = 0;
-    for (const child of children) {
-      count += await this.createNode(projectId, child, task.id, childOrder++);
-    }
-    return count;
+    return 1 + (await addChildren(task.id));
   }
 }
 

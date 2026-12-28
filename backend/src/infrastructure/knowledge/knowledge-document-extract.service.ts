@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../persistence/prisma/prisma.service';
+import { watchGone } from '../known-items/known-items';
 import { ClaudeService, type ExtractInput } from '../services/claude.service';
 import { CompanyKeyService } from '../services/company-key.service';
 import { BlobStorageService } from '../services/blob-storage.service';
@@ -36,7 +37,7 @@ export class KnowledgeDocumentExtractService {
     documentId: string,
     userId: string,
   ): Promise<{ created: GraphWriteResult; skipped?: 'NO_SOURCE' | 'AI_DISABLED' }> {
-    const none = { nodes: 0, mentions: 0, relations: 0 };
+    const none = { nodes: 0, mentions: 0, relations: 0, known: [] };
     const doc = await this.prisma.knowledgeDocument.findUnique({
       where: { id: documentId },
       select: { projectId: true, title: true, contentText: true, sourceType: true, sourceRef: true, mimeType: true },
@@ -67,10 +68,11 @@ export class KnowledgeDocumentExtractService {
       take: KNOWN_LABELS,
     });
     const knownLabels = known.map((node) => node.label);
+    const removedLabels = (await watchGone(this.prisma, 'knowledgeNode', { projectId }, knownLabels)).names.slice(0, KNOWN_LABELS);
     const inputs = text ? this.textInputs(text, doc.title) : [await this.fileInput(attachmentId!, doc)];
     const found: ExtractionInput = { summary: '', tags: [], entities: [], relations: [] };
     for (const input of inputs) {
-      const part = await this.claude.extractKnowledge({ ...input, knownLabels }, apiKey, undefined, {
+      const part = await this.claude.extractKnowledge({ ...input, knownLabels, ...(removedLabels.length > 0 && { removedLabels }) }, apiKey, undefined, {
         projectId,
         area: 'KNOWLEDGE_EXTRACTION',
         userId,

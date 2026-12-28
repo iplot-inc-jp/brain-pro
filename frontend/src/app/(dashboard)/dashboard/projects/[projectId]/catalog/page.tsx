@@ -1,5 +1,7 @@
 'use client';
 
+import { KnownItems } from '@/components/known/known-items';
+import type { KnownItem } from '@/lib/known-items';
 import { BarSearch } from '@/components/ui/page-bar-tools';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
@@ -71,6 +73,7 @@ type SchemaAnalyzeResult = {
   tables: number;
   columns: number;
   statuses: number;
+  known: KnownItem[];
 };
 
 type IntrospectResult = {
@@ -289,6 +292,7 @@ export default function ProjectCatalogPage() {
           tables: result?.tables ?? 0,
           columns: result?.columns ?? 0,
           statuses: result?.statuses ?? 0,
+          known: result?.known ?? [],
         });
         await fetchTables();
       } else {
@@ -596,6 +600,7 @@ export default function ProjectCatalogPage() {
                       生成されたテーブル/カラムは各テーブルの詳細画面から編集できます。
                     </p>
                   </div>
+                  <KnownItems projectId={projectId} items={schemaResult.known} onRestored={fetchTables} className="mt-3" />
                 </div>
               )}
 

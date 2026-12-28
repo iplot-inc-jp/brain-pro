@@ -200,6 +200,8 @@ export interface ExtractInput {
   filename: string;
   /** いまナレッジグラフにある名前。同じものは同じ表記で返してもらう */
   knownLabels?: string[];
+  /** 人が不要として消した名前。もう取り出さない */
+  removedLabels?: string[];
 }
 
 /** 期限を過ぎたかどうかを AI が決めつけないよう、日本時間の今日の日付を渡す。 */
@@ -954,9 +956,12 @@ ${description}`,
       ? `,
   "fullText": "文書本文の全文をできるだけ忠実にプレーンテキストで書き起こす（レイアウトは無視可）"`
       : '';
-    const known = input.knownLabels?.length
-      ? `すでに登録されている名前: ${input.knownLabels.join('、')}\n同じものを指すときは、上の表記をそのまま使ってください。\n\n`
-      : '';
+    const known = [
+      input.knownLabels?.length &&
+        `すでに登録されている名前: ${input.knownLabels.join('、')}\n同じものを指すときは、上の表記をそのまま使ってください。\n\n`,
+      input.removedLabels?.length &&
+        `人が不要として削除した名前: ${input.removedLabels.join('、')}\nこれらと、その言い換えは取り出さず、ほかの大事なものを取り出してください。\n\n`,
+    ].filter(Boolean).join('');
     content.push({
       type: 'text',
       text: `${known}上記は「${input.filename}」の内容です。日本語で、次のJSONのみを返してください（説明文・コードフェンス以外の文章は不要）：

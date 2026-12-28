@@ -2,6 +2,7 @@
 // fetch 作法・headers()・エラーメッセージは dfd.ts の informationTypeApi / data-objects.ts を踏襲する。
 
 import { enqueueAiJob, getJob, isTerminalStatus } from '@/lib/jobs';
+import type { KnownItem } from '@/lib/known-items';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
@@ -191,6 +192,13 @@ export interface GenerateKpisBody {
   count?: number;
 }
 
+export interface GeneratedKpis {
+  /** 新しく作った下書き */
+  kpis: KpiDto[];
+  /** 登録済み・削除済みと同じだったので、作らなかったもの */
+  known: KnownItem[];
+}
+
 // ========== APIクライアント ==========
 
 export const kpiApi = {
@@ -252,7 +260,7 @@ export const kpiApi = {
   },
 
   /** AIでKPI候補を生成（status=DRAFT・aiGenerated=true で保存される）。POST /api/projects/:projectId/kpis/generate */
-  async generate(projectId: string, body: GenerateKpisBody): Promise<KpiDto[]> {
+  async generate(projectId: string, body: GenerateKpisBody): Promise<GeneratedKpis> {
     const res = await fetch(`${API_URL}/api/projects/${projectId}/kpis/generate`, {
       method: 'POST', headers: headers(), body: JSON.stringify(body),
     });
@@ -275,7 +283,7 @@ export const kpiApi = {
    * AIでKPI候補を生成（バックグラウンドジョブ AI_KPI 経由）。
    *
    * ジョブを起票し 1.5 秒間隔でポーリングして終端まで待つ。
-   *   SUCCEEDED: result = { kind: 'KPIS', kpis } の kpis を返す。
+   *   SUCCEEDED: result = { kind: 'KPIS', kpis, known } の kpis と known を返す。
    *   FAILED:    job.error を throw（同期 generate と同じくダイアログがエラー表示）。
    * onEnqueued は起票直後（jobId 確定時）に一度だけ呼ばれる（一覧の更新トリガー用）。
    *
@@ -291,7 +299,7 @@ export const kpiApi = {
     body: GenerateKpisBody,
     onEnqueued?: (jobId: string) => void,
     options?: { signal?: AbortSignal; timeoutMs?: number },
-  ): Promise<KpiDto[]> {
+  ): Promise<GeneratedKpis> {
     const signal = options?.signal;
     const timeoutMs = options?.timeoutMs ?? 5 * 60 * 1000; // 既定 5 分
 
@@ -339,8 +347,8 @@ export const kpiApi = {
         if (job.status === 'FAILED') {
           throw new Error(job.error ?? 'KPIのAI生成に失敗しました');
         }
-        const result = job.result as { kind?: string; kpis?: KpiDto[] } | null;
-        return result?.kpis ?? [];
+        const result = job.result as Partial<GeneratedKpis> | null;
+        return { kpis: result?.kpis ?? [], known: result?.known ?? [] };
       }
       if (Date.now() - startedAt >= timeoutMs) {
         throw new Error(

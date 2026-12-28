@@ -50,6 +50,45 @@ const show = (page: React.ReactNode = <Page />, canEdit = true) => {
 };
 const key = (target: Element | Window, over = {}) => fireEvent.keyDown(target, { key: 'z', metaKey: true, ...over });
 
+describe('削除済みの一覧', () => {
+  const gone = { model: 'task', id: 't9', name: '見積の確認', status: '2026-12-20に人が削除', deletedAt: '2026-12-20T01:00:00Z', byPerson: true };
+  const open = async () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: '操作履歴' }));
+    fireEvent.click(await screen.findByRole('tab', { name: '削除済み' }));
+  };
+  const serve = (items: object[], restoreReply = () => Response.json({ restored: { model: 'task', id: 't9', label: '「見積の確認」' } })) =>
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      calls.push([url.split('/projects/p1')[1], init?.body ? JSON.parse(String(init.body)) : undefined]);
+      if (url.includes('/restore')) return restoreReply();
+      return Response.json(url.includes('/deleted-items') ? { items } : { ...state, restored });
+    });
+
+  it('そのページで扱う種類だけを読み、復元すると画面を読み直す', async () => {
+    serve([gone]);
+    await open();
+    fireEvent.click(await screen.findByRole('button', { name: '「見積の確認」を復元' }));
+    await screen.findByText('復元済み');
+    expect(calls.map(([url]) => url)).toContain('/deleted-items?model=task');
+    expect(calls).toContainEqual(['/deleted-items/restore', { model: 'task', id: 't9' }]);
+    expect(opened).toBe(2);
+  });
+
+  it('削除したものが無ければ、そう伝える。扱う種類の無いページには出さない', async () => {
+    serve([]);
+    await open();
+    expect(await screen.findByText('削除した項目はありません。')).toBeTruthy();
+  });
+
+  it('扱う種類の無いページには、一覧を出さない', async () => {
+    path.now = '/dashboard/projects/p1/daily-digests';
+    show();
+    fireEvent.click(screen.getByRole('button', { name: '操作履歴' }));
+    await screen.findByText('「見積」を追加');
+    expect(screen.queryByRole('tab')).toBeNull();
+  });
+});
+
 describe('⌘Z', () => {
   it('そのページの範囲で1つ戻し、画面を読み直して、何を戻したかを出す', async () => {
     show();

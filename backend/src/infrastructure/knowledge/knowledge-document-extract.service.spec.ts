@@ -2,13 +2,16 @@ import { KnowledgeDocumentExtractService } from './knowledge-document-extract.se
 
 const FOUND = { summary: '', tags: ['見積'], entities: [], relations: [] };
 
-function setup({ doc = {}, aiEnabled = true, known = [] as string[], apiKey = 'sk-test' as string | null } = {}) {
+function setup({ doc = {}, aiEnabled = true, known = [] as string[], removed = [] as string[], apiKey = 'sk-test' as string | null } = {}) {
   const prisma = {
     knowledgeDocument: {
       findUnique: jest.fn(async () => ({ id: 'doc1', projectId: 'p1', title: '見積のメモ', sourceType: 'UPLOAD', sourceRef: null, mimeType: null, contentText: '見積は夜に締める。', ...doc })),
     },
     projectKnowledgeSettings: { findUnique: jest.fn(async () => ({ aiExtractionEnabled: aiEnabled })) },
-    knowledgeNode: { findMany: jest.fn(async () => known.map((label) => ({ label }))) },
+    knowledgeNode: {
+      findMany: jest.fn(async ({ where }: any) =>
+        where.isDeleted ? removed.map((label, i) => ({ id: `g${i}~deleted`, label, isDeleted: true, deletedAt: new Date(), deletedById: 'u' })) : known.map((label) => ({ label }))),
+    },
     attachment: { findFirst: jest.fn(async () => ({ data: Buffer.from('%PDF'), blobUrl: null, url: '', mimeType: 'application/pdf', filename: '資料.pdf' })) },
   } as any;
   const claude = { extractKnowledge: jest.fn(async () => FOUND) };
@@ -28,7 +31,7 @@ const inputs = (claude: { extractKnowledge: jest.Mock }) => claude.extractKnowle
 describe('KnowledgeDocumentExtractService', () => {
   it('does nothing and returns zeros when aiExtractionEnabled is false', async () => {
     const { claude, run } = setup({ aiEnabled: false });
-    expect(await run()).toEqual({ created: { nodes: 0, mentions: 0, relations: 0 }, skipped: 'AI_DISABLED' });
+    expect(await run()).toEqual({ created: { nodes: 0, mentions: 0, relations: 0, known: [] }, skipped: 'AI_DISABLED' });
     expect(claude.extractKnowledge).not.toHaveBeenCalled();
   });
 
@@ -37,9 +40,9 @@ describe('KnowledgeDocumentExtractService', () => {
   });
 
   it('画面で書いた文書や JSON で入れた文書は、全文を読んでグラフにつなぐ', async () => {
-    const { claude, graph, run } = setup({ known: ['基幹システム'] });
+    const { claude, graph, run } = setup({ known: ['基幹システム'], removed: ['紙の伝票', '基幹システム'] });
     expect(await run()).toEqual({ created: { nodes: 1, mentions: 1, relations: 0 } });
-    expect(inputs(claude)).toEqual([{ text: '見積は夜に締める。', filename: '見積のメモ', knownLabels: ['基幹システム'] }]);
+    expect(inputs(claude)).toEqual([{ text: '見積は夜に締める。', filename: '見積のメモ', knownLabels: ['基幹システム'], removedLabels: ['紙の伝票'] }]);
     expect(graph.write).toHaveBeenCalledWith('p1', 'doc1', FOUND);
   });
 

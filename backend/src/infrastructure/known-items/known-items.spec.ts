@@ -1,5 +1,5 @@
 import type { PrismaService } from '../persistence/prisma/prisma.service';
-import { knownSection, readKnown, splitKnown, toKnownItems } from './known-items';
+import { knownSection, readDeleted, readKnown, splitKnown, toKnownItems } from './known-items';
 
 const at = new Date('2026-12-20T16:00:00Z');
 const risk = (id: string, event: string, lifecycle = 'IDENTIFIED', over = {}) => ({ id, event, lifecycle, ...over });
@@ -34,6 +34,7 @@ describe('登録済み・削除済みの項目', () => {
     expect(text).toContain('K1 [対応中] 納期が遅れる');
     expect(text).toContain('K3 [2026-12-21に人が削除] 担当者が辞める');
     expect(text).toContain('sameAs');
+    expect(text).toContain('まだ挙がっていない次の候補');
     expect(knownSection('リスク', [])).toEqual([]);
   });
 
@@ -62,6 +63,24 @@ describe('登録済み・削除済みの項目', () => {
   it('同じ名前が、いまも登録されていて前にも消されていれば、いまのほうを返す', () => {
     const both = toKnownItems('risk', [risk('a~deleted', '遅延', 'IDENTIFIED', gone), risk('b', '遅延', 'MONITORING')]);
     expect(splitKnown([{ event: '遅延' }, { sameAs: 'K1' }], both, (i) => i.event).known.map((k) => k.id)).toEqual(['b']);
+  });
+
+  it('削除した行の一覧には、復元するか決められるよう、中身も付ける', async () => {
+    const row = risk('x~deleted', '消した', 'IDENTIFIED', { ...gone, owner: '佐藤', responsePlan: '予備の人を\n決めておく', deadline: '2027-01-08', reviewedAt: new Date('2027-01-07T15:00:00Z'), note: ' ', signKey: 'k' });
+    const asked: object[] = [];
+    const prisma = { risk: { findMany: async (args: { where: object }) => (asked.push(args.where), [row]) } } as unknown as PrismaService;
+    expect(await readDeleted(prisma, 'p', ['risk'])).toEqual([{
+      model: 'risk', id: 'x', name: '消した', status: '2026-12-21に人が削除', deletedAt: at, byPerson: true,
+      details: [{ label: '担当', value: '佐藤' }, { label: '対応策', value: '予備の人を 決めておく' }, { label: '期限', value: '2027-01-08' }, { label: '確認日', value: '2027-01-08' }],
+    }]);
+    expect(asked).toEqual([{ AND: [{ projectId: 'p' }, {}], isDeleted: true }]);
+  });
+
+  it('課題ツリーの項目は、開いているツリーの分だけを読める', async () => {
+    const asked: object[] = [];
+    const prisma = { issueNode: { findMany: async (args: { where: object }) => (asked.push(args.where), []) } } as unknown as PrismaService;
+    await readDeleted(prisma, 'p', ['issueNode'], { treeId: 't1' });
+    expect(JSON.stringify(asked[0])).toContain('"treeId":"t1"');
   });
 
   it('いまある行と、新しく消した行を読む', async () => {

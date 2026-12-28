@@ -546,6 +546,7 @@ export function RiskTableBoard({
           nextOrder={risks.length}
           personName={(id) => personName.get(id)}
           onRegistered={registered}
+          onRestored={reload}
           onClose={() => setOpen(null)}
         />
       )}

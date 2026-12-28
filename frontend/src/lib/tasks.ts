@@ -4,6 +4,8 @@
 // エクスポートしています。fetch ヘルパー群は API_URL と localStorage の accessToken を
 // 用いた raw fetch で実装しています。
 
+import type { KnownItem } from './known-items';
+
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
@@ -140,6 +142,8 @@ export interface ImportExcelAiResult {
   created: number; // 作成タスク総数（子含む）
   rootCount: number; // ルート（大項目相当）件数
   preview: { title: string; childCount: number }[];
+  /** 登録済み・削除済みと同じだったので、作らなかったもの */
+  known: KnownItem[];
 }
 
 /** 作成/更新時に送る入力（id・projectId はパス側で扱うため除外可能） */
@@ -533,7 +537,7 @@ export const tasksApi = {
       method: 'POST',
       headers: authHeaders(),
       body: JSON.stringify({ issueTreeId, nodeIds }),
-    }).then((r) => handle<{ created: number; skipped: number }>(r)),
+    }).then((r) => handle<{ created: number; skipped: number; known: KnownItem[] }>(r)),
 };
 
 /** Authorization のみ（multipart は Content-Type をブラウザに任せる） */

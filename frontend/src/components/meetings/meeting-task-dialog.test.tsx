@@ -46,6 +46,16 @@ const open = async (focus?: string) => {
 const row = (title: string) => screen.getByDisplayValue(title).closest('tbody') as HTMLElement;
 
 describe('MeetingTaskDialog', () => {
+  it('人が前に削除したタスクは、案と分けて出す', async () => {
+    const first = reply;
+    reply = (path, body) =>
+      path.endsWith('/suggest-from-meeting')
+        ? { ...(first(path, body) as object), known: [{ model: 'task', id: 'z', name: '紙の帳票を作り直す', state: 'DELETED', status: '2026-12-20に人が削除', reason: null }] }
+        : first(path, body);
+    await open();
+    expect(within(screen.getByRole('region', { name: '削除済み 1件' })).getByRole('button', { name: '「紙の帳票を作り直す」を復元' })).toBeTruthy();
+  });
+
   it('開いただけでは AI を使わない。作ると、日程・理由・根拠・マイルストーンが並ぶ', async () => {
     const { unmount } = render(<MeetingTaskDialog projectId="p1" meeting={{ id: 'm1', title: '連携の打合せ', heldAt: null }} onClose={() => undefined} />);
     expect(sent).toEqual([]);

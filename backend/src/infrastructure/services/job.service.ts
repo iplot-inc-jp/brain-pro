@@ -881,7 +881,7 @@ export class JobService {
         // KPI 生成（DRAFT で永続）。use-case がクリーンに呼べるので永続まで実施。
         const projectId = this.requireString(job.projectId, 'projectId');
         const userId = this.requireString(job.createdById, 'createdById');
-        const kpis = await this.generateKpis.execute({
+        const { kpis, known } = await this.generateKpis.execute({
           userId,
           principal: { id: userId },
           projectId,
@@ -896,7 +896,7 @@ export class JobService {
           instructions: (payload.instructions as string | null) ?? null,
           count: typeof payload.count === 'number' ? payload.count : undefined,
         });
-        return { kind: 'KPIS', kpis };
+        return { kind: 'KPIS', kpis, known };
       }
 
       case 'AI_RAG_SUMMARIZE': {

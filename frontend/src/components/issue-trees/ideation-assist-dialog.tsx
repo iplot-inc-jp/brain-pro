@@ -35,6 +35,8 @@ import {
   type IdeationDefaultKind,
 } from '@/lib/ideation-methods';
 import { KIND_CONFIG, type IssueNodeKind } from '@/lib/issue-tree-patterns';
+import { KnownItems } from '@/components/known/known-items';
+import type { KnownItem } from '@/lib/known-items';
 
 type AddNodeKind = 'CAUSE' | 'COUNTERMEASURE';
 
@@ -71,6 +73,8 @@ export function IdeationAssistDialog({
   treeType,
   suggestMethodKey,
   onAdd,
+  projectId,
+  onRestored,
   treeId,
   onAiSuggest,
   onAdoptAi,
@@ -89,6 +93,9 @@ export function IdeationAssistDialog({
    * チェック済み候補を子ノードとして一括追加する。
    * @returns 追加が成功したか
    */
+  projectId: string;
+  /** 削除済みの項目を復元したあと、ツリーを読み直す */
+  onRestored?: () => unknown;
   onAdd: (
     parentId: string | null,
     kind: AddNodeKind,
@@ -110,6 +117,8 @@ export function IdeationAssistDialog({
   }) => Promise<{
     ok: boolean;
     suggestions: AiSuggestion[];
+    /** 登録済み・削除済みと同じだったもの */
+    known?: KnownItem[];
     keyMissing: boolean;
     message?: string;
   }>;
@@ -136,6 +145,7 @@ export function IdeationAssistDialog({
   const [aiLoading, setAiLoading] = useState(false);
   const [aiAdopting, setAiAdopting] = useState(false);
   const [aiCandidates, setAiCandidates] = useState<AiCandidate[]>([]);
+  const [aiKnown, setAiKnown] = useState<KnownItem[]>([]);
   const [aiError, setAiError] = useState<string | null>(null);
   const [aiKeyMissing, setAiKeyMissing] = useState(false);
   const [aiFetched, setAiFetched] = useState(false);
@@ -146,6 +156,7 @@ export function IdeationAssistDialog({
     setAiLoading(false);
     setAiAdopting(false);
     setAiCandidates([]);
+    setAiKnown([]);
     setAiError(null);
     setAiKeyMissing(false);
     setAiFetched(false);
@@ -243,6 +254,7 @@ export function IdeationAssistDialog({
     });
     setAiLoading(false);
     setAiFetched(true);
+    setAiKnown(res.known ?? []);
     if (!res.ok) {
       setAiKeyMissing(res.keyMissing);
       setAiError(
@@ -601,13 +613,15 @@ export function IdeationAssistDialog({
                   </>
                 ) : aiFetched ? (
                   <p className="text-[11px] text-violet-700/80">
-                    AI候補が得られませんでした。レンズを見直して再度お試しください。
+                    新しい候補はありませんでした。レンズを見直して再度お試しください。
                   </p>
                 ) : (
                   <p className="text-[11px] text-violet-700/80">
                     チェック中のレンズ（{checkedCount}件）を使って、AIが具体的な子候補を生成します。
                   </p>
                 )}
+
+                {!aiLoading && <KnownItems projectId={projectId} items={aiKnown} onRestored={onRestored} />}
 
                 {aiError && !aiKeyMissing && (
                   <div className="flex items-center gap-2 rounded border border-red-200 bg-red-50 p-2 text-[11px] text-red-700">
