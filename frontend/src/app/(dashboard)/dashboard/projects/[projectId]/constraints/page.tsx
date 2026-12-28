@@ -34,6 +34,7 @@ import {
 } from '@/lib/masters';
 import { subProjectOptions } from '@/components/ui/sub-project-picker';
 import { textOptions } from '@/lib/pick-options';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 // カテゴリの候補。これと、もう使っている言葉から選べる。
 const CATEGORY_EXAMPLES = ['法令', '社内規定', '技術', '予算'];
@@ -41,6 +42,7 @@ const CATEGORY_EXAMPLES = ['法令', '社内規定', '技術', '予算'];
 export default function ConstraintsPage() {
   const params = useParams();
   const projectId = params.projectId as string;
+  const deleted = useDeletedItems(projectId, ['constraint']);
   const { canEdit } = useReadOnly();
 
   const [constraints, setConstraints] = useState<ConstraintMaster[]>([]);
@@ -202,6 +204,7 @@ export default function ConstraintsPage() {
         }
       />
 
+      <DeletedToggle deleted={deleted} />
       {alert}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -230,6 +233,7 @@ export default function ConstraintsPage() {
               : canEdit ? undefined : 'まだ制約条件・前提条件がありません。'
           }
           confirmDelete={(row) => `制約条件「${row.title}」を削除しますか？`}
+          footer={(span) => <DeletedRows deleted={deleted} colSpan={span} />}
         />
       )}
     </div>

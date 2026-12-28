@@ -143,6 +143,7 @@ export function registerTools(server, call) {
   server.tool(
     'issue_node_suggest',
     'イシューノードの下に足す候補（原因・打ち手・論点など）を AI に考えさせる。登録はしないので、採用するものだけ issue_node_add で足す。' +
+      '戻り値の known は、登録済み（ACTIVE=進行中 / DONE=終わった）か、前に削除された（DELETED）ため、新しい候補に入れなかったもの。' +
       'AI の料金がかかる。',
     {
       treeId: z.string().describe('イシューツリーID'),

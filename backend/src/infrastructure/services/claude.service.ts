@@ -772,6 +772,8 @@ ${description}`,
         await this.extractKnowledge(
           {
             text: chunks[index],
+            knownLabels: input.knownLabels,
+            removedLabels: input.removedLabels,
             filename: `${input.filename}#metadata=${index + 1}/${chunks.length}`,
           },
           apiKey,

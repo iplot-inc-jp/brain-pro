@@ -25,6 +25,7 @@ let risks: Row[];
 let sent: Array<[string, string, Record<string, unknown>]>;
 let suggest: () => Response;
 let failCreate: string | null;
+let gone: { model: string; id: string; name: string; status: string }[];
 let signs: unknown[];
 let fills: unknown;
 const SIGN = {
@@ -38,6 +39,7 @@ beforeEach(() => {
   risks = [];
   sent = [];
   failCreate = null;
+  gone = [{ model: 'risk', id: 'g1', name: '担当が辞める', status: '2026-12-20に人が削除' }];
   signs = [];
   fills = { fills: [], remaining: 0 };
   suggest = () =>
@@ -48,7 +50,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
-      const path = String(url).replace(/^.*\/api/, '');
+      const path = String(url).replace(/^.*\/api/, '').replace(/\?model=risk$/, '');
       const method = init?.method ?? 'GET';
       const body = init?.body ? JSON.parse(String(init.body)) : {};
       if (method !== 'GET') sent.push([method, path, body]);
@@ -63,6 +65,12 @@ beforeEach(() => {
         risks = risks.map((r) => (r.id === id ? { ...r, reviewedAt: new Date().toISOString(), ...grew, ...closed } : r));
         return json(risks.find((r) => r.id === id));
       }
+      if (path === '/projects/p1/deleted-items/restore') {
+        risks = [...risks, row(gone[0].name)];
+        gone = [];
+        return json({ restored: {} });
+      }
+      if (path === '/projects/p1/deleted-items') return json({ items: gone });
       if (path === '/projects/p1/risks' && method === 'POST') {
         if (body.event === failCreate) return json({}, 500);
         risks = [...risks, row(`n${risks.length}`, body)];
@@ -105,6 +113,16 @@ describe('リスクマネジメント', () => {
     expect(screen.getByRole('button', { name: '質問から抽出' })).toBeTruthy();
     await user.click(screen.getByRole('button', { name: '手動で追加' }));
     expect(screen.getByRole('dialog', { name: 'リスクを追加' })).toBeTruthy();
+  });
+
+  it('「削除済みを除く」を外すと、削除したリスクが同じ表に並び、その行から復元できる', async () => {
+    risks = [row('前からある')];
+    const user = await open();
+    await user.click(screen.getByRole('checkbox', { name: '削除済みを除く' }));
+    const table = within(screen.getByRole('table', { name: 'リスク一覧' }));
+    await user.click(await table.findByRole('button', { name: '「担当が辞める」を復元' }));
+    await waitFor(() => expect(names()).toContain('担当が辞める'));
+    expect(table.queryByRole('button', { name: '「担当が辞める」を復元' })).toBeNull();
   });
 
   it('「リスクを追加」は画面の右上にあり、自動点検を読み終える前でも押せる', async () => {

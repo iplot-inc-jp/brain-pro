@@ -1,17 +1,14 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../persistence/prisma/prisma.service';
-import { watchGone } from '../known-items/known-items';
 import { ClaudeService, type ExtractInput } from '../services/claude.service';
 import { CompanyKeyService } from '../services/company-key.service';
 import { BlobStorageService } from '../services/blob-storage.service';
 import { FileExtractionService, FileKind } from './file-extraction.service';
-import { KnowledgeGraphService, type GraphWriteResult } from './knowledge-graph.service';
+import { graphLabels, KnowledgeGraphService, type GraphWriteResult } from './knowledge-graph.service';
 import type { ExtractionInput } from './lib/merge-plan';
 
 /** 1回に読ませる文字数 */
 const TEXT_PART = 40_000;
-/** 名前をそろえるために見せる、今あるノードの数 */
-const KNOWN_LABELS = 300;
 
 /**
  * 文書1件をオンデマンドで AI に読ませ、ナレッジグラフにつなぐ。
@@ -61,18 +58,11 @@ export class KnowledgeDocumentExtractService {
       );
     }
 
-    const known = await this.prisma.knowledgeNode.findMany({
-      where: { projectId },
-      select: { label: true },
-      orderBy: { mentionCount: 'desc' },
-      take: KNOWN_LABELS,
-    });
-    const knownLabels = known.map((node) => node.label);
-    const removedLabels = (await watchGone(this.prisma, 'knowledgeNode', { projectId }, knownLabels)).names.slice(0, KNOWN_LABELS);
+    const labels = await graphLabels(this.prisma, projectId);
     const inputs = text ? this.textInputs(text, doc.title) : [await this.fileInput(attachmentId!, doc)];
     const found: ExtractionInput = { summary: '', tags: [], entities: [], relations: [] };
     for (const input of inputs) {
-      const part = await this.claude.extractKnowledge({ ...input, knownLabels, ...(removedLabels.length > 0 && { removedLabels }) }, apiKey, undefined, {
+      const part = await this.claude.extractKnowledge({ ...input, ...labels }, apiKey, undefined, {
         projectId,
         area: 'KNOWLEDGE_EXTRACTION',
         userId,

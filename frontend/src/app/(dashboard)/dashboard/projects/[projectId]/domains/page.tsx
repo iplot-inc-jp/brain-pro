@@ -50,6 +50,7 @@ import {
   type Stakeholder,
   type Meeting,
 } from '@/lib/stakeholders';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 /** 領域行に出す担当者チップ1件（ステークホルダー × RACI）。 */
 type Assignee = { stakeholder: Stakeholder; raci: string | null };
@@ -414,6 +415,7 @@ export default function DomainsPage() {
           <FlowList projectId={projectId} flows={unassignedFlows} />
         </Card>
       )}
+      <DeletedSection projectId={projectId} models={['subProject']} />
     </div>
   );
 }
@@ -517,7 +519,7 @@ function DomainRow({
     const label = depth === 0 ? '領域' : 'サブ領域';
     const cascade =
       descendantCount > 0 ? `\nこの下のサブ領域 ${descendantCount} 件も一緒に削除されます。` : '';
-    if (!confirm(`${label}「${item.name}」を削除しますか？${cascade}\n元に戻せません。`)) return;
+    if (!confirm(`${label}「${item.name}」を削除しますか？${cascade}\n「削除済みを除く」を外すと、復元できます。`)) return;
     setBusy(true);
     try {
       await subProjectApi.delete(item.id);

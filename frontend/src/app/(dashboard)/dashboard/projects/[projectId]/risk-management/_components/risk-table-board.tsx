@@ -44,6 +44,7 @@ import {
 } from '@/lib/risks';
 import { tasksApi } from '@/lib/tasks';
 import { useTableSort } from '@/lib/use-table-sort';
+import { DeletedList, DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 import { RiskAddRow } from './risk-add-row';
 import { RiskCategoryManager } from './risk-category-manager';
 import { RiskEditDialog } from './risk-edit-dialog';
@@ -75,6 +76,7 @@ export function RiskTableBoard({
   const { risks, categories, subProjects, stakeholders, meetings, tasks, reload } = data;
 
   const [filter, setFilter] = useState(NO_FILTER);
+  const deleted = useDeletedItems(projectId, ['risk'], { reload });
   const [open, setOpen] = useState<'suggest' | 'question' | 'fill' | 'review' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -509,12 +511,15 @@ export function RiskTableBoard({
                     </td>
                   </tr>
                 )}
+                <DeletedRows deleted={deleted} colSpan={7} query={filter.word} />
               </tbody>
             </ResizableTable>
           </div>
         </>
       )}
 
+      <DeletedToggle deleted={deleted} />
+      {risks.length === 0 && <DeletedList deleted={deleted} />}
       {canEdit && (
         <RiskCategoryManager
           projectId={projectId}

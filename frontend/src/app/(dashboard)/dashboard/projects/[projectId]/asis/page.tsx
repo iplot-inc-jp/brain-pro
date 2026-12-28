@@ -40,6 +40,7 @@ import {
 // 領域（SubProject）は TOBE と共通の SubProject マスタから取得する（@/lib/masters に統一）。
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
+import { DeletedSection } from '@/components/known/deleted-filter';
 import { LinkedTobeList } from './_components/LinkedTobeList';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -629,6 +630,7 @@ export default function AsisManagementPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DeletedSection projectId={projectId} models={['businessFlow', 'asisMemo']} group="ASIS" />
     </div>
   );
 }

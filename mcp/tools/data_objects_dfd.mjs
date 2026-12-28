@@ -279,6 +279,7 @@ export function registerTools(server, call) {
     'Mermaid 記法（erDiagram 等）をAIで解析してオブジェクト関係性マップに冪等インポートする（同期）。' +
       'mermaid テキストは呼び出し側が用意する。内部で Anthropic API を呼ぶため Anthropic APIキーが必要' +
       '（未設定だと 400「Anthropic APIキーが未設定です」）。' +
+      '人が削除したオブジェクトは作り直さず、戻り値の known に入る。' +
       '同じ取り込みを非同期ジョブで回したい場合は ai_job_enqueue(type=AI_MERMAID_OBJECTMAP, payload={mermaid:...}) ' +
       'を使う（こちらもジョブ内で取り込みまで行うので、別途ここへ渡し直す必要はない）。',
     {

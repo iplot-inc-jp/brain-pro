@@ -122,7 +122,8 @@ export function registerTools(server, call) {
 
   server.tool(
     'requirement_parse',
-    '文章（議事録やメモなど）をAIで読み取り、要求にして保存する。Anthropic APIキーの設定が必要。',
+    '文章（議事録やメモなど）をAIで読み取り、要求にして保存する。Anthropic APIキーの設定が必要。' +
+      '登録済み・削除済みの要求と同じものは保存せず、戻り値の known に入る（state は ACTIVE / DONE / DELETED）。',
     {
       projectId: z.string().describe('プロジェクトID'),
       text: z.string().describe('元の文章'),

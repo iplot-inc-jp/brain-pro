@@ -104,7 +104,7 @@ describe('signToInput', () => {
   it('点検の結果を登録の内容にし、見つけたものを備考に残す', () => {
     const draft = { event: '遅れるおそれがある', probabilityScore: 4, impactScore: 3, strategy: '軽減', responsePlan: '聞く', contingencyPlan: 'ずらす', trigger: '減らない', categoryId: null };
     expect(
-      signToInput({ key: 'k', title: '期限切れのタスクがある', count: 6, items: [{ text: '設計', path: 'tasks/t1' }], firstStep: '', risk: draft, registeredRiskId: null }, 3),
+      signToInput({ key: 'k', title: '期限切れのタスクがある', count: 6, items: [{ text: '設計', path: 'tasks/t1' }], firstStep: '', risk: draft, registeredRiskId: null, deletedRisk: null }, 3),
     ).toEqual({
       ...draft, type: 'リスク', riskType: 'THREAT', lifecycle: 'IDENTIFIED', order: 3, signKey: 'k',
       note: '自動点検：期限切れのタスクがある（6件）\n・設計\nほか5件',

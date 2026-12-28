@@ -55,6 +55,7 @@ import {
   type ProjectAttachment,
 } from '@/lib/project-attachments';
 import { uploadProjectFile } from '@/lib/upload';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 // このページの関連資料を識別するフォルダタグ（共有プールを「要求定義」だけに絞り込む）。
 const MATERIAL_FOLDER = '要求定義';
@@ -650,6 +651,7 @@ export default function RequirementsPage() {
         </Card>
       )}
 
+      <DeletedSection projectId={projectId} models={['requirement']} />
       {/* 関連資料（プロジェクト直下の共有プール。folder='要求定義' タグ付き。アップロード即保存） */}
       <Card className="bg-white border-gray-200">
         <CardContent className="space-y-3 p-4">

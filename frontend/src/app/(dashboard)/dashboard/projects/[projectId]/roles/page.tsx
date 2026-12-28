@@ -33,6 +33,7 @@ import { PickField } from '@/components/ui/pick-field';
 import { systemApi, type SystemMaster } from '@/lib/masters';
 import { systemOptions } from '@/lib/pick-options';
 import { useNotifyingRequest } from '@/hooks/use-notifying-request';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
@@ -434,6 +435,7 @@ export default function ProjectRolesPage() {
         </Card>
       )}
 
+      <DeletedSection projectId={projectId} models={['role']} />
       {/* 編集ダイアログ（種別・紐付けシステム含む） */}
       <Dialog open={!!editingRole} onOpenChange={(open) => { if (!open) setEditingRole(null); }}>
         <DialogContent>

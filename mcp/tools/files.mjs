@@ -195,7 +195,7 @@ export function registerTools(server, call) {
   server.tool(
     'task_import_excel_ai',
     '手元の Excel（.xlsx / .xls、4MB まで）を AI に読ませ、大項目・中項目などの階層を読み取ってタスクをまとめて作る。' +
-      '確認なしで登録され、同じ Excel をもう一度送ると二重に作られる。AI の料金がかかる。' +
+      '確認なしで登録される。同じ場所に同じ名前のタスクがあれば作らず、前に削除したタスクも作り直さない（戻り値の known）。AI の料金がかかる。' +
       'Backlog・Jira から書き出した CSV は task_import_csv を使う。',
     {
       projectId: z.string().describe('プロジェクトID'),

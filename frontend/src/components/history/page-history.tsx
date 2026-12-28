@@ -6,6 +6,9 @@ import * as Popover from '@radix-ui/react-popover';
 import { History, Loader2, Redo2, Undo2, X } from 'lucide-react';
 import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/components/ui/use-toast';
+import { BarTabs } from '@/components/ui/page-bar-tools';
+import { DeletedRow } from '@/components/known/known-items';
+import { canvasDeleted, deletedItemsApi, type DeletedItem } from '@/lib/known-items';
 import { cn } from '@/lib/utils';
 import { putTableWidths, watchWidthChanges, type WidthChange } from '@/lib/table-widths';
 import {
@@ -37,6 +40,7 @@ interface PageHistory {
   enabled: boolean;
   busy: boolean;
   restore: (action: RestoreAction) => Promise<HistoryState | null>;
+  reload: () => Promise<void>;
   register: (own: PageOwn) => () => void;
   /** 開き直した回数 */
   opening: number;
@@ -71,6 +75,12 @@ export function usePageHistory({ on, refresh }: PageOwn) {
 
 /** 戻した・やり直した回数。図の画像など、部品が自分で読む内容を読み直すのに使う */
 export const useRestored = () => useContext(Context)?.restored ?? 0;
+
+/** ページを読み直す（読み直し方を伝えていないページは、開き直す） */
+export function useReloadPage(): () => Promise<void> {
+  const reload = useContext(Context)?.reload;
+  return useCallback(async () => reload?.(), [reload]);
+}
 
 /** このページで操作を戻せるか */
 export const useCanUndo = () => useContext(Context)?.enabled ?? false;
@@ -170,6 +180,20 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
     [headOf],
   );
 
+  const reload = useCallback(async () => {
+    // ページと、その中の部品が、それぞれ読み直し方を伝えていることがある
+    const refreshes = own.current.flatMap((page) => page.refresh ?? []);
+    if (refreshes.length > 0) await Promise.all(refreshes.map((refresh) => refresh()));
+    else {
+      keepScroll();
+      setOpening((n) => n + 1);
+    }
+    setRestoredCount((n) => n + 1);
+    // サイドメニュー（プロジェクト名・会議の資料）も合わせる
+    window.dispatchEvent(new Event('brain-pro:project-updated'));
+    window.dispatchEvent(new Event('meeting-docs-changed'));
+  }, []);
+
   const restore = useCallback(
     async (action: RestoreAction): Promise<HistoryState | null> => {
       if (running.current) return null;
@@ -190,17 +214,7 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
           if (action.type !== 'go-to' && !(await stepWidth(action.type, true))) toast({ title: action.type === 'undo' ? '元に戻せる操作はありません' : 'やり直せる操作はありません' });
           return state;
         }
-        // ページと、その中の部品が、それぞれ読み直し方を伝えていることがある
-        const refreshes = own.current.flatMap((page) => page.refresh ?? []);
-        if (refreshes.length > 0) await Promise.all(refreshes.map((refresh) => refresh()));
-        else {
-          keepScroll();
-          setOpening((n) => n + 1);
-        }
-        setRestoredCount((n) => n + 1);
-        // サイドメニュー（プロジェクト名・会議の資料）も合わせる
-        window.dispatchEvent(new Event('brain-pro:project-updated'));
-        window.dispatchEvent(new Event('meeting-docs-changed'));
+        await reload();
         const opposite = restored.direction === 'undo' ? 'redo' : 'undo';
         toast({
           title: `${restored.label} を${restored.direction === 'undo' ? '元に戻しました' : 'やり直しました'}`,
@@ -226,7 +240,7 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
         if (active?.isConnected && document.activeElement === document.body) active.focus({ preventScroll: true });
       }
     },
-    [projectId, targets, stepWidth],
+    [projectId, targets, stepWidth, reload],
   );
   const restoreRef = useRef(restore);
   restoreRef.current = restore;
@@ -266,8 +280,8 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
   }, [enabled]);
 
   const value = useMemo(
-    () => ({ targets, enabled, busy, restore, register, opening, restored: restoredCount, kept }),
-    [targets, enabled, busy, restore, register, opening, restoredCount, kept],
+    () => ({ targets, enabled, busy, restore, reload, register, opening, restored: restoredCount, kept }),
+    [targets, enabled, busy, restore, reload, register, opening, restoredCount, kept],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -301,8 +315,9 @@ export function PageHistoryControls() {
 const time = (at: string) =>
   new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(at));
 
-function HistoryPanel({ history: { targets, busy, restore } }: { history: PageHistory }) {
+function HistoryPanel({ history: { targets, busy, restore, reload } }: { history: PageHistory }) {
   const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<'operations' | 'deleted'>('operations');
   const [state, setState] = useState<HistoryState | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ operationId: string | null; others: number } | null>(null);
@@ -327,6 +342,7 @@ function HistoryPanel({ history: { targets, busy, restore } }: { history: PageHi
     if (next) setState(next);
   };
   const operations = state?.operations ?? [];
+  const canvas = open ? canvasDeleted(targets()) : null;
   // いちばん新しい、効いている操作が「いま」
   const now = operations.findIndex((op) => !op.undone);
   const choose = (operationId: string | null) => {
@@ -383,14 +399,21 @@ function HistoryPanel({ history: { targets, busy, restore } }: { history: PageHi
           <div className="flex items-start justify-between gap-2 border-b border-gray-200 px-3 py-2">
             <div>
               <p className="text-sm font-bold text-gray-900">操作履歴</p>
-              <p className="text-xs text-gray-500">選択した操作の直後の状態に戻ります</p>
+              <p className="text-xs text-gray-500">{tab === 'deleted' && canvas ? '復元すると、一緒に削除された項目も戻ります' : '選択した操作の直後の状態に戻ります'}</p>
             </div>
             <Popover.Close aria-label="閉じる" className="rounded p-1 text-gray-500 hover:bg-gray-100">
               <X className="h-4 w-4" aria-hidden="true" />
             </Popover.Close>
           </div>
+          {canvas && (
+            <div className="border-b border-gray-200 px-3 py-1.5">
+              <BarTabs label="表示" value={tab} onChange={setTab} items={[{ value: 'operations', label: '操作' }, { value: 'deleted', label: '削除済み' }]} />
+            </div>
+          )}
           <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
-            {failed ? (
+            {tab === 'deleted' && canvas ? (
+              <DeletedOnCanvas projectId={projectId} {...canvas} onRestored={reload} />
+            ) : failed ? (
               <p role="alert" className="p-3 text-sm text-red-700">{failed}</p>
             ) : !state ? (
               <p role="status" className="p-3 text-sm text-gray-500">読込中…</p>
@@ -406,6 +429,28 @@ function HistoryPanel({ history: { targets, busy, restore } }: { history: PageHi
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** 図から削除した項目。図には並べる場所が無いので、ここから復元する */
+function DeletedOnCanvas({ projectId, models, treeId, onRestored }: { projectId: string; models: string[]; treeId?: string; onRestored: () => Promise<void> }) {
+  const [items, setItems] = useState<DeletedItem[] | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const kinds = models.join(',');
+  useEffect(() => {
+    deletedItemsApi.list(projectId, kinds.split(','), treeId).then(setItems, (error) => setFailed(error instanceof Error ? error.message : '取得できませんでした'));
+  }, [projectId, kinds, treeId]);
+  if (failed) return <p role="alert" className="p-3 text-sm text-red-700">{failed}</p>;
+  if (!items) return <p role="status" className="p-3 text-sm text-gray-500">読込中…</p>;
+  if (items.length === 0) return <p className="p-3 text-sm text-gray-600">削除済みの項目はありません。</p>;
+  return (
+    <ul className="divide-y divide-gray-100">
+      {items.map((item) => (
+        <li key={`${item.model}:${item.id}`} className="px-2 py-1.5">
+          <DeletedRow projectId={projectId} item={item} onRestored={onRestored} />
+        </li>
+      ))}
+    </ul>
   );
 }
 

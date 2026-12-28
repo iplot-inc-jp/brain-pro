@@ -98,6 +98,11 @@ function makeService(
     },
   };
   const prisma = {
+    knowledgeNode: {
+      findMany: jest.fn(async ({ where }: { where: { isDeleted?: boolean } }) =>
+        where.isDeleted ? [{ id: 'n2~deleted', label: '紙の伝票', isDeleted: true, deletedAt: new Date(), deletedById: 'u1' }] : [{ label: '基幹システム' }],
+      ),
+    },
     knowledgeDocument: {
       upsert: jest.fn(async () => ({ id: 'doc-1' })),
     },
@@ -321,6 +326,13 @@ describe('KnowledgeIngestionService paged documents', () => {
         dedupeId: expect.any(String),
       }),
     );
+  });
+
+  it('登録済みの名前と、人が削除した名前を伝えて読ませる', async () => {
+    const fixture = makeService({ pages: [pageRow(1, { jobId: 'child-1' })] });
+    await fixture.service.processPage('page-1', 'child-1');
+    const calls = fixture.claude.extractPageKnowledge.mock.calls as unknown as [object][];
+    expect(calls[0][0]).toMatchObject({ knownLabels: ['基幹システム'], removedLabels: ['紙の伝票'] });
   });
 
   it('marks only the failing page and leaves successful siblings untouched', async () => {

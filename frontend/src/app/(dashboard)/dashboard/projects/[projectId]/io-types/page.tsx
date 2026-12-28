@@ -43,6 +43,7 @@ import { SubProjectPicker } from '@/components/ui/sub-project-picker';
 import { useSyncedDraft } from '@/hooks/use-synced-draft';
 import { tablesApi, type Table } from '@/lib/api';
 import { PickManyField, type PickOption } from '@/components/ui/pick-field';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 /** 分類バッジ（情報/物体/帳票）。InformationTypeRegistry と同じ配色。 */
 function CategoryBadge({ category }: { category: InformationCategory }) {
@@ -267,6 +268,7 @@ export default function IoTypesPage() {
           )}
         </div>
       </Card>
+      <DeletedSection projectId={projectId} models={['informationType']} />
     </div>
   );
 }

@@ -39,6 +39,7 @@ import { listMeetingOccurrences, type MeetingOccurrence } from '@/lib/meeting-oc
 import { requestJson } from '@/lib/record-fields';
 import { listStakeholders, type Stakeholder } from '@/lib/stakeholders';
 import { downloadXlsx } from '@/lib/xlsx-lite';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 const SORT_BY: Record<string, (r: Inquiry) => string | number | null> = {
   ref: (r) => r.externalRef,
@@ -63,6 +64,7 @@ const uniq = (values: (string | null | undefined)[]) => Array.from(new Set(value
 
 export default function InquiriesPage() {
   const projectId = useParams().projectId as string;
+  const deleted = useDeletedItems(projectId, ['inquiry']);
   const openId = useSearchParams().get('id');
   const { canEdit } = useReadOnly();
   const today = localDateString();
@@ -279,6 +281,7 @@ export default function InquiriesPage() {
 
       <ErrorNote>{error}</ErrorNote>
 
+      <DeletedToggle deleted={deleted} />
       {loading ? (
         <div className="flex h-[200px] items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -310,6 +313,7 @@ export default function InquiriesPage() {
                   </td>
                 </tr>
               )}
+              <DeletedRows deleted={deleted} colSpan={9} query={filter.q} stacked />
             </tbody>
           </ResizableTable>
         </div>

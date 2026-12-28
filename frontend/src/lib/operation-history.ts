@@ -157,6 +157,13 @@ export const clearSeenOperations = () => {
   seen = [];
 };
 
+const deleteListeners = new Set<() => void>();
+/** このページから何かを削除したときに知らせる。返り値で外す */
+export function onDeleted(listener: () => void): () => void {
+  deleteListeners.add(listener);
+  return () => void deleteListeners.delete(listener);
+}
+
 /** window.fetch を包んで、保存の途中かどうかと、どの範囲の操作になったかを知る。返り値で元に戻す */
 export function watchOperations(): () => void {
   const original = window.fetch;
@@ -170,6 +177,7 @@ export function watchOperations(): () => void {
       const response = await original.apply(window, args);
       const target = response.headers?.get('X-Operation');
       if (target && !seen.includes(target)) seen = [...seen, target].slice(-10);
+      if (method === 'DELETE' && response.ok) deleteListeners.forEach((notify) => notify());
       return response;
     } finally {
       writing -= 1;

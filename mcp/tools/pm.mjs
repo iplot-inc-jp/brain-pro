@@ -199,6 +199,7 @@ export function registerTools(server, call) {
   server.tool(
     'kpi_generate',
     'KPI の案を AI に作らせて、下書き（DRAFT）として保存する。直すのは kpi_update、いらないものは record_delete の type=kpi。' +
+      '登録済み・削除済みの KPI と同じものは保存せず、戻り値の known に入る。' +
       'AI の料金がかかる。',
     {
       projectId: z.string().describe('プロジェクトID'),

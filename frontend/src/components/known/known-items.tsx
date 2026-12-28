@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ArchiveRestore, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useReadOnly } from '@/components/read-only-context';
 import { deletedItemsApi, type DeletedItem, type KnownItem } from '@/lib/known-items';
 
 /** AI の候補のうち、もう登録されているものと、前に削除したもの。新しい候補の下に置く */
@@ -75,6 +76,7 @@ export function DeletedRow({
   reason?: string | null;
   onRestored?: () => unknown;
 }) {
+  const { canEdit } = useReadOnly();
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const [error, setError] = useState<string | null>(null);
   const restore = async () => {
@@ -98,10 +100,19 @@ export function DeletedRow({
             {item.status}
             {reason && ` ・ ${reason}`}
           </span>
+          {item.details && item.details.length > 0 && (
+            <span className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-500">
+              {item.details.map(({ label, value }) => (
+                <span key={label} className="line-clamp-2 max-w-full">
+                  {label}: <span>{value}</span>
+                </span>
+              ))}
+            </span>
+          )}
         </span>
         {state === 'done' ? (
           <span role="status" className="shrink-0 py-0.5 text-xs font-medium text-emerald-700">復元済み</span>
-        ) : (
+        ) : canEdit && (
           <button
             type="button"
             onClick={() => void restore()}

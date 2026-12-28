@@ -96,6 +96,16 @@ describe('制約条件ページ', () => {
     expect(screen.queryByRole('button', { name: '追加' })).toBeNull();
   });
 
+  it('「削除済みを除く」を外すと、削除した行が表の最後に並ぶ', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items: [{ model: 'constraint', id: 'x', name: '夜間は止める', status: '2026-12-20に人が削除' }] })));
+    const user = await renderPage();
+    await user.click(screen.getByRole('checkbox', { name: '削除済みを除く' }));
+    const grid = within(screen.getByRole('grid'));
+    expect(await grid.findByText('夜間は止める')).toBeTruthy();
+    expect(within(grid.getAllByRole('row').at(-1)!).getByRole('button', { name: '「夜間は止める」を復元' })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
   it('閲覧専用でも並べ替えはでき、行の編集だけが無効になる', async () => {
     await renderPage(false);
     expect(within(screen.getByRole('grid')).queryByRole('textbox')).toBeNull();

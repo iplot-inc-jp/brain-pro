@@ -61,6 +61,7 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { documentHref } from '@/lib/knowledge-documents'
+import { DeletedSection } from '@/components/known/deleted-filter'
 import {
   knowledgeGraphApi,
   knowledgeEditApi,
@@ -215,22 +216,24 @@ export default function KnowledgeListPage() {
         </Card>
       ) : (
         <Tabs value={tab} onValueChange={setTab}>
-          <TabsContent value="nodes">
+          <TabsContent value="nodes" className="space-y-4">
             <NodesTab
               nodes={nodes}
               canEdit={canEdit}
               toast={toast}
               reload={load}
             />
+            <DeletedSection projectId={projectId} models={['knowledgeNode']} reload={load} />
           </TabsContent>
 
-          <TabsContent value="documents">
+          <TabsContent value="documents" className="space-y-4">
             <DocumentsTab
               documents={documents}
               canEdit={canEdit}
               toast={toast}
               reload={load}
             />
+            <DeletedSection projectId={projectId} models={['knowledgeDocument']} reload={load} />
           </TabsContent>
 
           <TabsContent value="relations">

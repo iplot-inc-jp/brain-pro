@@ -29,3 +29,17 @@ test('GO_TO で戻す先が無いときは、何も変えない', async () => {
   assert.equal(result.isError, true);
   assert.deepEqual(calls, []);
 });
+
+test('削除済みの項目を、種類と課題ツリーで絞って見る', async () => {
+  const items = { items: [{ model: 'risk', id: 'r1', name: '担当が辞める', status: '2026-12-20に人が削除', byPerson: true }] };
+  const all = await run(history, 'deleted_item_list', { projectId: 'p1' }, async () => items);
+  assert.deepEqual(all.calls, [['GET', '/projects/p1/deleted-items', { query: {} }]]);
+  assert.deepEqual(JSON.parse(all.text), items);
+  const some = await run(history, 'deleted_item_list', { projectId: 'p1', models: ['issueNode', 'task'], treeId: 't1' }, async () => items);
+  assert.deepEqual(some.calls, [['GET', '/projects/p1/deleted-items', { query: { model: 'issueNode,task', treeId: 't1' } }]]);
+});
+
+test('削除済みの項目を復元する', async () => {
+  const { calls } = await run(history, 'deleted_item_restore', { projectId: 'p1', model: 'risk', id: 'r1' }, async () => ({ restored: {} }));
+  assert.deepEqual(calls, [['POST', '/projects/p1/deleted-items/restore', { body: { model: 'risk', id: 'r1' } }]]);
+});

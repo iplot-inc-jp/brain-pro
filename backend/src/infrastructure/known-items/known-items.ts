@@ -167,8 +167,16 @@ const detailsOf = (model: KnownModel, row: Row): { label: string; value: string 
 export type DeletedItem = Pick<KnownItem, 'model' | 'id' | 'name' | 'status'> & {
   deletedAt: Date;
   byPerson: boolean;
+  /** 同じ種類が別の一覧に分かれているときの、どちらか（KPI の区分、フローの ASIS / TOBE） */
+  group?: string;
   /** 削除したときの中身。空の項目は入らない */
   details: { label: string; value: string }[];
+};
+
+const GROUP_KEYS: Partial<Record<KnownModel, string>> = { kpi: 'category', businessFlow: 'kind' };
+const groupOf = (model: KnownModel, row: Row) => {
+  const key = GROUP_KEYS[model];
+  return key ? { group: String(row[key]) } : {};
 };
 
 /** プロジェクトの中の、削除した行の一覧。新しい順。treeId は、課題ツリーの項目をそのツリーの分に絞る */
@@ -182,7 +190,7 @@ export async function readDeleted(prisma: Db, projectId: string, models: readonl
         take: MAX_DELETED,
       });
       return rows.flatMap((row) =>
-        toKnownItems(model, [row]).map(({ id, name, status }) => ({ model, id, name, status, deletedAt: row.deletedAt as Date, byPerson: !!row.deletedById, details: detailsOf(model, originalValues(model, row)) })),
+        toKnownItems(model, [row]).map(({ id, name, status }) => ({ model, id, name, status, deletedAt: row.deletedAt as Date, byPerson: !!row.deletedById, ...groupOf(model, row), details: detailsOf(model, originalValues(model, row)) })),
       );
     }),
   );

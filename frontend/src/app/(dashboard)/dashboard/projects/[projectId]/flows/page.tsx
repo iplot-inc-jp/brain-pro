@@ -29,6 +29,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { DeletedSection } from '@/components/known/deleted-filter';
 import {
   GitBranch,
   Plus,
@@ -286,7 +287,7 @@ export default function ProjectFlowsPage() {
     cancelRenameFlow();
   };
 
-  // 業務フローを削除（DELETE /business-flows/:id）。確認つき・元に戻せない。
+  // 業務フローを削除（DELETE /business-flows/:id）。確認つき。あとで復元できる。
   const handleDeleteFlow = async (flowId: string, name: string) => {
     // この一覧は最上位のフローしか持たないので、一緒に消える詳細フローの数は全件から数える。
     let cascade = 'この下に詳細フローがあれば、それも一緒に削除されます。';
@@ -303,7 +304,7 @@ export default function ProjectFlowsPage() {
     }
     if (
       !window.confirm(
-        `業務フロー「${name}」を削除します。\nノード・矢印・図の内容もすべて削除され、元に戻せません。${
+        `業務フロー「${name}」を削除します。\nノード・矢印・図の内容もすべて削除されます。「削除済みを除く」を外すと、復元できます。${
           cascade && `\n${cascade}`
         }\nよろしいですか？`,
       )
@@ -1036,6 +1037,7 @@ export default function ProjectFlowsPage() {
           )}
         </div>
       </div>
+      <DeletedSection projectId={projectId} models={['businessFlow']} query={searchQuery} />
     </div>
   );
 }

@@ -102,7 +102,7 @@ export function ManualButton({
             </ol>
             {undoable && (
               <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700">
-                変更した内容は、右上の「元に戻す」か ⌘Z（Windows は Ctrl+Z）で元に戻せます。「操作履歴」では、誰が何をしたかを確認し、何回分でもまとめて戻せます。
+                変更した内容は、右上の「元に戻す」か ⌘Z（Windows は Ctrl+Z）で元に戻せます。「操作履歴」では、誰が何をしたかを確認し、何回分でもまとめて戻せます。削除した項目は、上部の「削除済みを除く」を外すと一覧に表示され、行の「復元」で元に戻せます（図の画面では「操作履歴」の「削除済み」）。
               </p>
             )}
           </section>

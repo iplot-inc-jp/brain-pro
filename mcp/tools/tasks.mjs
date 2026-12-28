@@ -192,6 +192,7 @@ export function registerTools(server, call) {
       '登録済みのタスクの日程・マイルストーン・これからの会議・期限・休み（祝日と年末年始）を AI が見て日付を決める。登録はしない。' +
       '採用するものは、taskId が null なら task_create、taskId があれば task_update で日付を入れ、predecessors は task_dependency_add でつなぐ。' +
       '開始日と期限が同じタスクに milestone を入れると、ガントではマイルストーンそのもの（◆）になるので、1日だけの作業には入れない。' +
+      '戻り値の known は、登録済み（ACTIVE=進行中 / DONE=終わった）か、前に削除された（DELETED）ため、新しい候補に入れなかったもの。' +
       'warnings には日程の問題が入る。Brain Pro に設定された AI の鍵を使い、1〜2分かかることがある。',
     {
       projectId: z.string().describe('プロジェクトID'),
@@ -226,7 +227,8 @@ export function registerTools(server, call) {
   server.tool(
     'task_generate_from_issue_tree',
     'イシューツリーの打ち手・行動ノードから、タスクをまとめて作る（親子関係と論点への紐付けも引き継ぐ）。' +
-      'すでにタスクになっているノードと、保留・不採用の打ち手は飛ばす。同じ内容のタスクがもうあるときは、作らずに task_update の issueNodeId でつなぐ。戻り値は { created, skipped }。',
+      'すでにタスクになっているノードと、保留・不採用の打ち手は飛ばす。同じ内容のタスクがもうあるときは、作らずに task_update の issueNodeId でつなぐ。' +
+      '前にタスクを削除したノードも飛ばす（nodeIds で選んだときは作る）。戻り値は { created, skipped, known }。known が、削除済みのため飛ばしたもの。',
     {
       projectId: z.string().describe('プロジェクトID'),
       issueTreeId: z.string().describe('イシューツリーID'),

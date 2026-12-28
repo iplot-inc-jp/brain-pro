@@ -11,41 +11,28 @@ export interface KnownItem {
   /** AI の判断の根拠 */
   reason: string | null;
 }
-export type DeletedItem = Pick<KnownItem, 'model' | 'id' | 'name' | 'status'>;
+export interface DeletedItem extends Pick<KnownItem, 'model' | 'id' | 'name' | 'status'> {
+  /** 同じ種類が別の一覧に分かれているときの、どちらか（KPI の BUSINESS / AI_QUALITY、フローの ASIS / TOBE） */
+  group?: string;
+  /** 削除したときの中身 */
+  details?: { label: string; value: string }[];
+}
 
 export const deletedItemsApi = {
-  list: async (projectId: string, models: readonly string[]) =>
-    (await api<{ items: DeletedItem[] }>(`/projects/${projectId}/deleted-items?model=${models.join(',')}`)).items,
+  /** treeId は、課題ツリーの項目をそのツリーの分に絞る */
+  list: async (projectId: string, models: readonly string[], treeId?: string) =>
+    (await api<{ items: DeletedItem[] }>(`/projects/${projectId}/deleted-items?model=${models.join(',')}${treeId ? `&treeId=${treeId}` : ''}`)).items,
   /** 一緒に消えた行と、外れたつながりも戻る */
   restore: (projectId: string, { model, id }: Pick<KnownItem, 'model' | 'id'>) =>
     api<unknown>(`/projects/${projectId}/deleted-items/restore`, { method: 'POST', body: JSON.stringify({ model, id }) }),
 };
 
-/** 操作履歴の範囲 → そのページで復元できる種類 */
-const AREA_MODELS: Record<string, string[]> = {
-  CONSTRAINT: ['constraint'],
-  DECISION: ['decision'],
-  ER: ['table'],
-  FLOW_LIST: ['businessFlow'],
-  GAP: ['gapItem'],
-  GLOSSARY: ['glossaryTerm'],
-  INFORMATION_TYPE: ['informationType'],
-  INQUIRY: ['inquiry'],
-  ISSUE_TREE: ['issueNode'],
-  KNOWLEDGE_GRAPH: ['knowledgeNode'],
-  KPI: ['kpi'],
-  MEETING: ['meeting'],
-  OBJECT_MAP: ['dataObject'],
-  REQUIREMENT: ['requirement'],
-  RISK: ['risk'],
-  ROADMAP: ['roadmapPhase'],
-  ROLE: ['role'],
-  SCREEN: ['screen'],
-  STAKEHOLDER: ['stakeholder'],
-  SYSTEM: ['system'],
-  TABLE: ['table', 'apiEndpoint'],
-  TASK: ['task'],
-};
-/** 範囲（'TASK' や 'CHARTER,STAKEHOLDER'、'ISSUE_TREE:id'）で復元できる種類 */
-export const modelsOn = (targets: string | null): string[] =>
-  Array.from(new Set((targets ?? '').split(',').flatMap((target) => AREA_MODELS[target.split(':')[0]] ?? [])));
+/** 表の無い、図のページで復元できる種類（操作履歴の範囲 → 種類）。表のページは、絞込「削除済みを除く」で見る */
+const CANVAS_MODELS: Record<string, string> = { ER: 'table', ISSUE_TREE: 'issueNode', KNOWLEDGE_GRAPH: 'knowledgeNode', OBJECT_MAP: 'dataObject' };
+/** 図のページの範囲（'ISSUE_TREE:id' など）で、削除した項目を読む条件。図のページでなければ null */
+export function canvasDeleted(targets: string | null): { models: string[]; treeId?: string } | null {
+  const areas = (targets ?? '').split(',').map((target) => target.split(':'));
+  const models = Array.from(new Set(areas.flatMap(([area]) => CANVAS_MODELS[area] ?? [])));
+  const treeId = areas.find(([area]) => area === 'ISSUE_TREE')?.[1];
+  return models.length > 0 ? { models, ...(treeId && { treeId }) } : null;
+}

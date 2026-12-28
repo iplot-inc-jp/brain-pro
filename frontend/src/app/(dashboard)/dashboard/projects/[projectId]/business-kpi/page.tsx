@@ -18,6 +18,7 @@ import { useReadOnly } from '@/components/read-only-context';
 import { FeatureSectionIo } from '@/components/io/FeatureSectionIo';
 import { EditGate } from '@/components/edit-gate';
 import { kpiApi, type KpiDto } from '@/lib/kpis';
+import { DeletedSection } from '@/components/known/deleted-filter';
 import { useKpiMasters } from '../ai-create/_components/use-kpi-masters';
 import { KpiList } from '../ai-create/_components/kpi-list';
 import { KpiEditModal } from '../ai-create/_components/kpi-edit-modal';
@@ -97,6 +98,7 @@ export default function BusinessKpiPage() {
         />
       </EditGate>
 
+      <DeletedSection projectId={projectId} models={['kpi']} group="BUSINESS" />
       {/* 手動作成モーダル（新規作成・区分は業務KPIに固定） */}
       {creating && (
         <KpiEditModal

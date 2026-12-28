@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 246 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 248 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -306,6 +306,8 @@ URLをチャットに貼るとOGPで図のプレビューが展開される（PU
 |---|---|
 | `operation_history_list` | GET /projects/:projectId/operation-history?on=… |
 | `operation_history_restore` | `UNDO`: POST …/operation-history/undo / `REDO`: POST …/redo / `GO_TO`: POST …/go-to（選んだ時点まで戻す・やり直す） |
+| `deleted_item_list` | GET /projects/:projectId/deleted-items?model=…&treeId=…（削除済みの項目。だれが・いつ削除したかと中身） |
+| `deleted_item_restore` | POST /projects/:projectId/deleted-items/restore（一緒に削除された項目とつながりごと復元） |
 
 ### 図の位置と、図に置いた画像（tools/diagrams.mjs）
 
@@ -659,7 +661,7 @@ mcp/
     ├── projects.mjs           # 組織・プロジェクト・フェーズ
     ├── flows.mjs              # 業務フロー・業務定義
     ├── flow_snapshots.mjs     # 業務フローの控えを残す・戻す
-    ├── operation_history.mjs  # 操作履歴（戻す・やり直す）
+    ├── operation_history.mjs  # 操作履歴（戻す・やり直す）と、削除済みの項目
     ├── diagrams.mjs           # 図の位置の一括保存・図に置いた画像
     ├── issues_gaps.mjs        # イシューツリー・GAP
     ├── tobe_requirements.mjs  # TOBEビジョン/ロードマップ・要求

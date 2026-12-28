@@ -40,6 +40,7 @@ import {
   type GlossaryTermMaster,
   type GlossaryTermStatus,
 } from '@/lib/masters';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 // カテゴリの例（自由文字列なので、使用中のカテゴリと一緒に候補へ出す）。
 const CATEGORY_EXAMPLES = ['取引先', '商品', '在庫', '受注・出荷', '仕入', '金額'];
@@ -63,6 +64,7 @@ const sourceOptions = (projectId: string) => async () => {
 export default function GlossaryPage() {
   const params = useParams();
   const projectId = params.projectId as string;
+  const deleted = useDeletedItems(projectId, ['glossaryTerm']);
   const { canEdit } = useReadOnly();
 
   const [terms, setTerms] = useState<GlossaryTermMaster[]>([]);
@@ -282,6 +284,7 @@ export default function GlossaryPage() {
         }
       />
 
+      <DeletedToggle deleted={deleted} />
       {alert}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
@@ -308,6 +311,7 @@ export default function GlossaryPage() {
               : canEdit ? undefined : '用語がまだ登録されていません。'
           }
           confirmDelete={(row) => `用語「${row.name}」を削除します。用語対応も一緒に削除されます。`}
+          footer={(span) => <DeletedRows deleted={deleted} colSpan={span} query={keyword} />}
           rowDetail={(row) => {
             const term = itemOf(row);
             return term && expanded.has(term.id) ? (

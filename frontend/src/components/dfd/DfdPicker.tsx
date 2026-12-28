@@ -193,7 +193,7 @@ export function DfdDeleteDialog({
         <DialogHeader>
           <DialogTitle>「{name}」を削除しますか？</DialogTitle>
           <DialogDescription>
-            図の中の{nodeCount}個の要素と矢印、付箋が削除され、元に戻せません。オブジェクトの登録は残ります。
+            図の中の{nodeCount}個の要素と矢印、付箋が削除されます。オブジェクトの登録は残ります。
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

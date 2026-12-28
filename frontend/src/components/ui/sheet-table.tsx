@@ -67,6 +67,8 @@ export interface SheetTableProps {
   rowDetail?: (row: SheetRow) => React.ReactNode;
   /** 削除する前に確かめる文 */
   confirmDelete?: (row: SheetRow) => string;
+  /** 表の最後に足す行（削除済みの行など）。columns は、またがる列の数 */
+  footer?: (columns: number) => React.ReactNode;
   /** 1行も無いときの文。渡すと、例は出さない */
   emptyText?: string;
   /** 表の上の右に出す短い文（保存の途中など） */
@@ -102,6 +104,7 @@ export function SheetTable({
   rowActions,
   rowDetail,
   confirmDelete,
+  footer,
   emptyText,
   note,
   onUndo,
@@ -655,6 +658,7 @@ export function SheetTable({
               );
             })}
           </tbody>
+          {footer && <tbody>{footer(columns.length + (hasActions ? 2 : 1))}</tbody>}
         </ResizableTable>
       </div>
       {menu && (

@@ -296,7 +296,9 @@ claude mcp add brain-pro \
 | オブジェクト関係性マップ | `GET /projects/:projectId/data-objects` | `POST /projects/:projectId/data-objects`・`/data-object-relations` | `POST .../import-from-dfd`・`.../import-mermaid`（**AI解析。Anthropic APIキー必須**）・`PUT /data-objects/:id/sub-project` |
 | ジョブ | `GET /projects/:projectId/jobs` | `POST /projects/:projectId/ai-jobs`（*type） | `GET /jobs/:id`（ポーリング） |
 | 操作履歴 | `GET /projects/:projectId/change-logs`（管理者限定） | — | — |
+| 削除済みの項目 | `GET /projects/:projectId/deleted-items?model=risk,task`（だれが・いつ削除したかと、削除したときの中身） | `POST /projects/:projectId/deleted-items/restore`（*model, *id） | — |
 
+> 削除した項目は `is_deleted` の印を付けて残る。項目を追加する前に、登録済みの一覧と `deleted-items` を見て、人が削除したもの（`byPerson: true`）を作り直さず、まだ挙がっていない次の候補を追加する。AI が候補を出す API の返事の `known` には、登録済み（`ACTIVE`・`DONE`）か削除済み（`DELETED`）のため候補に入れなかったものが入る。
 > enum は仕様の候補値のみを使う（例 `kind`=ASIS｜TOBE、`accessLevel`=VIEW｜EDIT、ジョブ `type`=上記4種）。
 > `analysis-*`・`cruoa`・`overview-matrices` の PUT は、まるごと置換する。渡さなかった行は消えるので、先に GET で読む。`gap-ledgers` の PUT は、渡した行の渡した項目だけを更新する。
 

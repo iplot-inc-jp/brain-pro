@@ -41,6 +41,7 @@ import { Field, RecordModal, inputClass, primaryButton, subtleButton, useGuarded
 import { NamesField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
 import { namedOptions } from '@/lib/pick-options';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 interface Draft {
   title: string;
@@ -93,6 +94,7 @@ const tellSidebar = () => window.dispatchEvent(new Event('meeting-docs-changed')
 export default function MeetingOccurrencesPage() {
   const params = useParams();
   const projectId = params.projectId as string;
+  const deleted = useDeletedItems(projectId, ['meetingOccurrence']);
 
   const { canEdit } = useReadOnly();
   const [occurrences, setOccurrences] = useState<MeetingOccurrence[]>([]);
@@ -321,6 +323,7 @@ export default function MeetingOccurrencesPage() {
         }
       />
 
+      <DeletedToggle deleted={deleted} />
       <EditGate dim={false}>
         {error && (
           <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
@@ -403,6 +406,7 @@ export default function MeetingOccurrencesPage() {
                         </td>
                       </tr>
                     )}
+                    <DeletedRows deleted={deleted} colSpan={6} query={q} />
                   </tbody>
                 </ResizableTable>
               </div>

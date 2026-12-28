@@ -9,7 +9,7 @@ import { JobService } from '../services/job.service';
 import { FileExtractionService, FileKind } from './file-extraction.service';
 import { DriveDownload, DriveService } from './drive.service';
 import { classifyDriveFetchError } from './lib/drive-error';
-import { GRAPH_READ, mergeIntoGraph } from './knowledge-graph.service';
+import { GRAPH_READ, graphLabels, mergeIntoGraph } from './knowledge-graph.service';
 import { readPptxSlides, splitPdfPages } from './lib/document-pages';
 import { KnowledgePageRepository } from './knowledge-page.repository';
 import {
@@ -188,7 +188,7 @@ export class KnowledgeIngestionService {
         }
         const input = this.buildExtractInput(kind, bytes, extractedText, file.filename);
         extraction = await this.claude.extractKnowledge(
-          input,
+          { ...input, ...(await graphLabels(this.prisma, file.projectId)) },
           apiKey,
           gate.model ?? undefined,
           {
@@ -495,7 +495,7 @@ export class KnowledgeIngestionService {
           );
         }
         const result = await this.claude.extractPageKnowledge(
-          input,
+          { ...input, ...(await graphLabels(this.prisma, file.projectId)) },
           apiKey,
           gate.model ?? undefined,
           {

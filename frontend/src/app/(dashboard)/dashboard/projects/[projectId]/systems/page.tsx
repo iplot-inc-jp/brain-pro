@@ -38,6 +38,7 @@ import {
   listStakeholders,
   normalizeAdoptionStage,
 } from '@/lib/stakeholders';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 /** 導入サマリ集計（全ステークホルダー数 + システム別の定着+本稼働 人数）。 */
 interface AdoptionAggregate {
@@ -239,6 +240,7 @@ export default function SystemsPage() {
           </EditGate>
         )}
       </Card>
+      <DeletedSection projectId={projectId} models={['system']} />
     </div>
   );
 }

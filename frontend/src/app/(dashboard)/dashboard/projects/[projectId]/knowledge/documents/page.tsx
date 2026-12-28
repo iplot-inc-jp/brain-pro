@@ -24,6 +24,7 @@ import { knowledgeDocumentApi, documentHref, type KnowledgeDocumentListItem } fr
 import { knowledgeLibraryApi, type KnowledgeLibraryResultItem } from '@/lib/knowledge-library'
 import { CONFIDENCES, CONFIDENCE_LABEL, sourceText } from '@/lib/provenance'
 import { useTableSort } from '@/lib/use-table-sort'
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 const ACCESSORS = {
   title: (d: KnowledgeDocumentListItem) => d.title,
@@ -36,6 +37,7 @@ const ACCESSORS = {
 
 export default function KnowledgeDocumentsPage() {
   const projectId = useParams().projectId as string
+  const deleted = useDeletedItems(projectId, ['knowledgeDocument']);
   const [documents, setDocuments] = useState<KnowledgeDocumentListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -171,6 +173,7 @@ export default function KnowledgeDocumentsPage() {
         </div>
       )}
 
+      <DeletedToggle deleted={deleted} />
       {found ? (
         <Card className="border-gray-200 bg-white">
           <CardContent className="space-y-3 p-4">
@@ -255,6 +258,7 @@ export default function KnowledgeDocumentsPage() {
                       </td>
                     </tr>
                   )}
+                  <DeletedRows deleted={deleted} colSpan={6} query={query} />
                 </tbody>
               </ResizableTable>
             </div>

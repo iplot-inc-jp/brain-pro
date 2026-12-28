@@ -108,6 +108,7 @@ import {
   type TaskSortKey,
   type TaskSortDir,
 } from '@/lib/tasks';
+import { DeletedList, DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 type FormState = {
   title: string;
@@ -178,6 +179,7 @@ const sortableTaskGridColumns = new Set<TaskSortKey>([
 export default function TasksPage() {
   const params = useParams();
   const projectId = params.projectId as string;
+  const deleted = useDeletedItems(projectId, ['task']);
   const { canEdit } = useReadOnly();
   const { toast } = useToast();
   const showError = useCallback(
@@ -1197,12 +1199,15 @@ export default function TasksPage() {
                     );
                   })
                 )}
+                <DeletedRows deleted={deleted} colSpan={11} query={query} />
               </tbody>
             </table>
           </div>
         </Card>
       )}
 
+      <DeletedToggle deleted={deleted} />
+      {tasks.length === 0 && <DeletedList deleted={deleted} query={query} />}
       {/* 作成/編集ダイアログ */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent size="lg">

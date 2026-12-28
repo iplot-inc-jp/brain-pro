@@ -50,38 +50,38 @@ const show = (page: React.ReactNode = <Page />, canEdit = true) => {
 };
 const key = (target: Element | Window, over = {}) => fireEvent.keyDown(target, { key: 'z', metaKey: true, ...over });
 
-describe('削除済みの一覧', () => {
-  const gone = { model: 'task', id: 't9', name: '見積の確認', status: '2026-12-20に人が削除', deletedAt: '2026-12-20T01:00:00Z', byPerson: true };
+describe('図のページの、削除済みの一覧', () => {
+  const gone = { model: 'issueNode', id: 'n9', name: '発注が遅い', status: '2026-12-20に人が削除', deletedAt: '2026-12-20T01:00:00Z', byPerson: true, details: [] };
   const open = async () => {
+    path.now = '/dashboard/projects/p1/issue-trees/t1';
     show();
     fireEvent.click(screen.getByRole('button', { name: '操作履歴' }));
     fireEvent.click(await screen.findByRole('tab', { name: '削除済み' }));
   };
-  const serve = (items: object[], restoreReply = () => Response.json({ restored: { model: 'task', id: 't9', label: '「見積の確認」' } })) =>
+  const serve = (items: object[]) =>
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
       calls.push([url.split('/projects/p1')[1], init?.body ? JSON.parse(String(init.body)) : undefined]);
-      if (url.includes('/restore')) return restoreReply();
+      if (url.includes('/restore')) return Response.json({ restored: { model: 'issueNode', id: 'n9', label: '「発注が遅い」' } });
       return Response.json(url.includes('/deleted-items') ? { items } : { ...state, restored });
     });
 
-  it('そのページで扱う種類だけを読み、復元すると画面を読み直す', async () => {
+  it('開いている図の分だけを読み、復元すると画面を読み直す', async () => {
     serve([gone]);
     await open();
-    fireEvent.click(await screen.findByRole('button', { name: '「見積の確認」を復元' }));
+    fireEvent.click(await screen.findByRole('button', { name: '「発注が遅い」を復元' }));
     await screen.findByText('復元済み');
-    expect(calls.map(([url]) => url)).toContain('/deleted-items?model=task');
-    expect(calls).toContainEqual(['/deleted-items/restore', { model: 'task', id: 't9' }]);
-    expect(opened).toBe(2);
+    expect(calls.map(([url]) => url)).toContain('/deleted-items?model=issueNode&treeId=t1');
+    expect(calls).toContainEqual(['/deleted-items/restore', { model: 'issueNode', id: 'n9' }]);
+    await waitFor(() => expect(opened).toBe(2));
   });
 
-  it('削除したものが無ければ、そう伝える。扱う種類の無いページには出さない', async () => {
+  it('削除したものが無ければ、そう伝える', async () => {
     serve([]);
     await open();
-    expect(await screen.findByText('削除した項目はありません。')).toBeTruthy();
+    expect(await screen.findByText('削除済みの項目はありません。')).toBeTruthy();
   });
 
-  it('扱う種類の無いページには、一覧を出さない', async () => {
-    path.now = '/dashboard/projects/p1/daily-digests';
+  it('表のページには出さない（表の絞込で見る）', async () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: '操作履歴' }));
     await screen.findByText('「見積」を追加');

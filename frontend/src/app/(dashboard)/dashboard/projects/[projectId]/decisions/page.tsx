@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils';
 import { DECISION_STATUSES, DECISION_STATUS_META, decisionApi, matchesDecision, type Decision, type DecisionStatus } from '@/lib/decisions';
 import { listMeetingOccurrences, type MeetingOccurrence } from '@/lib/meeting-occurrences';
 import { shortDate } from '@/lib/record-fields';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 const SORT_BY: Record<string, (d: Decision) => string | number | null> = {
   decidedAt: (d) => d.decidedAt,
@@ -34,6 +35,7 @@ const SORT_BY: Record<string, (d: Decision) => string | number | null> = {
 
 export default function DecisionsPage() {
   const projectId = useParams().projectId as string;
+  const deleted = useDeletedItems(projectId, ['decision']);
   const router = useRouter();
   const pathname = usePathname();
   // 開いている決定は URL（?id=）で持つ。リンクを人に渡せて、戻るボタンで前の決定に戻れる。
@@ -134,6 +136,7 @@ export default function DecisionsPage() {
         }
       />
 
+      <DeletedToggle deleted={deleted} />
       <ErrorNote>{error ?? (missing ? 'お探しの決定は見つかりませんでした。削除された可能性があります' : null)}</ErrorNote>
 
       {loading ? (
@@ -182,6 +185,7 @@ export default function DecisionsPage() {
                   </td>
                 </tr>
               )}
+              <DeletedRows deleted={deleted} colSpan={6} query={q} stacked />
             </tbody>
           </ResizableTable>
         </div>

@@ -47,6 +47,7 @@ import { useToast } from '@/components/ui/use-toast';
 import { useNotifyingRequest } from '@/hooks/use-notifying-request';
 import { responseMessage } from '@/lib/response-message';
 import { readFileAsText } from '@/lib/text-encoding';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
@@ -1105,6 +1106,7 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
         </Card>
       )}
       </div>
+      <DeletedSection projectId={projectId} models={['table', 'apiEndpoint']} query={searchQuery} />
     </div>
   );
 }

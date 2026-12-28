@@ -37,6 +37,7 @@ import {
 import { textOptions } from '@/lib/pick-options'
 import { CONFIDENCES } from '@/lib/provenance'
 import { useTableSort } from '@/lib/use-table-sort'
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 const ACCESSORS = {
   code: (s: ScreenSpec) => s.code,
@@ -49,6 +50,7 @@ const ACCESSORS = {
 
 export default function ScreensPage() {
   const projectId = useParams().projectId as string
+  const deleted = useDeletedItems(projectId, ['screen']);
   const { canEdit } = useReadOnly()
   const [screens, setScreens] = useState<ScreenSpec[]>([])
   const [loading, setLoading] = useState(true)
@@ -252,6 +254,7 @@ export default function ScreensPage() {
                       </td>
                     </tr>
                   )}
+                  <DeletedRows deleted={deleted} colSpan={8} query={query} />
                 </tbody>
               </ResizableTable>
             </div>
@@ -259,6 +262,7 @@ export default function ScreensPage() {
         </Card>
       )}
 
+      <DeletedToggle deleted={deleted} />
       {viewing !== null && (
         <ImageViewer images={viewerImages} index={viewing} onIndexChange={setViewing} onClose={() => setViewing(null)} />
       )}

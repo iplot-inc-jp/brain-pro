@@ -14,6 +14,16 @@ export interface GraphWriteResult {
   known: KnownMatch[];
 }
 
+/** AI に見せる、グラフの名前の数 */
+const MAX_LABELS = 300;
+/** 文書を読ませるときに伝える名前。登録済みは表記をそろえ、人が削除したものは取り出さない */
+export async function graphLabels(prisma: PrismaService, projectId: string): Promise<{ knownLabels: string[]; removedLabels?: string[] }> {
+  const known = await prisma.knowledgeNode.findMany({ where: { projectId }, select: { label: true }, orderBy: { mentionCount: 'desc' }, take: MAX_LABELS });
+  const knownLabels = known.map((node) => node.label);
+  const removedLabels = (await watchGone(prisma, 'knowledgeNode', { projectId }, knownLabels)).names.slice(0, MAX_LABELS);
+  return { knownLabels, ...(removedLabels.length > 0 && { removedLabels }) };
+}
+
 /** 文書1件とグラフとのつながり。READ=読んだ / CHANGED=読んだあとに文が変わった / null=まだ */
 export const GRAPH_READ = 'READ';
 export const GRAPH_CHANGED = 'CHANGED';

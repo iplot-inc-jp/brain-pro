@@ -204,9 +204,9 @@ export async function confirmDeleteMeeting(
   );
   const documents =
     count === null
-      ? 'この会議体の会議別ドキュメントもあれば一緒に削除され、元に戻せません。'
+      ? 'この会議体の会議別ドキュメントもあれば一緒に削除されます。'
       : count > 0
-        ? `この会議体の会議別ドキュメント ${count} 件も一緒に削除され、元に戻せません。`
+        ? `この会議体の会議別ドキュメント ${count} 件も一緒に削除されます。`
         : '';
   return confirm(
     [`会議体「${meeting.name || '（無題）'}」を削除しますか？`, documents].filter(Boolean).join('\n'),

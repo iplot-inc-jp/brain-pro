@@ -46,6 +46,7 @@ import {
   PATTERN_META,
   type IssueTreePattern,
 } from '@/lib/issue-tree-patterns';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
@@ -596,6 +597,7 @@ export default function IssueTreesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DeletedSection projectId={projectId} models={['issueTree']} />
     </div>
   );
 }

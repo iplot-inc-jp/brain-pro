@@ -49,6 +49,7 @@ import { FlowSelect } from '../ai-create/_components/flow-select';
 import { IoSummaryTable } from '../ai-create/_components/io-summary-table';
 import { AiQualityKpiTab } from '../ai-create/_components/ai-quality-kpi-tab';
 import type { IoSummaryItemDto } from '@/lib/kpis';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 /** 精度指標プリセット。definition / unit / direction を定義済みで、AIを使わず下書き追加する。 */
 const AI_QUALITY_PRESETS: ReadonlyArray<{
@@ -426,6 +427,7 @@ export default function AiAccuracyPage() {
         />
       </EditGate>
 
+      <DeletedSection projectId={projectId} models={['kpi']} group="AI_QUALITY" />
       {/* AI生成ダイアログ（対象システム → AI精度指標下書き生成） */}
       <Dialog open={aiOpen} onOpenChange={setAiOpen}>
         <DialogContent size="lg">

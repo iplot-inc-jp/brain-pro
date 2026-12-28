@@ -19,7 +19,7 @@ describe('confirmDeleteMeeting', () => {
     const confirm = setup({ ok: true, docs: 3 });
     expect(await confirmDeleteMeeting('p1', meeting)).toBe(true);
     expect(confirm.mock.calls[0][0]).toBe(
-      '会議体「週次定例」を削除しますか？\nこの会議体の会議別ドキュメント 3 件も一緒に削除され、元に戻せません。',
+      '会議体「週次定例」を削除しますか？\nこの会議体の会議別ドキュメント 3 件も一緒に削除されます。',
     );
   });
 
@@ -33,7 +33,7 @@ describe('confirmDeleteMeeting', () => {
     const confirm = setup({ ok: false });
     await confirmDeleteMeeting('p1', meeting);
     expect(confirm.mock.calls[0][0]).toBe(
-      '会議体「週次定例」を削除しますか？\nこの会議体の会議別ドキュメントもあれば一緒に削除され、元に戻せません。',
+      '会議体「週次定例」を削除しますか？\nこの会議体の会議別ドキュメントもあれば一緒に削除されます。',
     );
   });
 });

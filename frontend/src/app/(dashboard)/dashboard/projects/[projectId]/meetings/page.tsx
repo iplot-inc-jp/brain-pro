@@ -67,6 +67,7 @@ import {
   type Risk,
 } from '@/lib/risks';
 import { RecordModal, primaryButton, subtleButton, useGuardedClose } from '@/components/records/record-modal';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 // 形式の選択肢（schema 上は自由文字列だが UI では3択 + 未設定）。
 const FORMAT_OPTIONS = ['対面', 'オンライン', 'ハイブリッド'] as const;
@@ -180,6 +181,7 @@ function draftToInput(d: Draft): MeetingInput {
 export default function MeetingsPage() {
   const params = useParams();
   const projectId = params.projectId as string;
+  const deleted = useDeletedItems(projectId, ['meeting']);
   const { canEdit } = useReadOnly();
 
   const [meetings, setMeetings] = useState<Meeting[]>([]);
@@ -399,6 +401,7 @@ export default function MeetingsPage() {
         }
       />
 
+      <DeletedToggle deleted={deleted} />
       <EditGate dim={false}>
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -700,6 +703,7 @@ export default function MeetingsPage() {
                       </td>
                     </tr>
                   )}
+                  <DeletedRows deleted={deleted} colSpan={13} />
                 </tbody>
               </ResizableTable>
             </div>

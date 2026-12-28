@@ -29,6 +29,7 @@ import { subProjectOptions } from '@/components/ui/sub-project-picker';
 import { textOptions } from '@/lib/pick-options';
 import { ApprovalStatusView } from '@/components/ui/approval-status';
 import { emptyToNull, putItem, useSheetSave } from '@/hooks/use-sheet-save';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 const CATEGORY_EXAMPLES = ['共有ドライブ', '個人マイドライブ', 'Chat', '議事録', 'Box'];
 
@@ -43,6 +44,7 @@ function textToLinks(text: string): string[] {
 export default function DataSourceLocationsPage() {
   const params = useParams();
   const projectId = params.projectId as string;
+  const deleted = useDeletedItems(projectId, ['dataSourceLocation']);
   const { canEdit } = useReadOnly();
 
   const [locations, setLocations] = useState<DataSourceLocationMaster[]>([]);
@@ -188,6 +190,7 @@ export default function DataSourceLocationsPage() {
         }
       />
 
+      <DeletedToggle deleted={deleted} />
       {alert}
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</div>
@@ -209,6 +212,7 @@ export default function DataSourceLocationsPage() {
           orderKey={`${sortKey}:${sortDir}:${loads}`}
           emptyText={canEdit ? undefined : 'まだ一次データ所在がありません。'}
           confirmDelete={(row) => `一次データ所在「${row.name}」を削除しますか？`}
+          footer={(span) => <DeletedRows deleted={deleted} colSpan={span} />}
         />
       )}
     </div>

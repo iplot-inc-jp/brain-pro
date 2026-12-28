@@ -76,6 +76,12 @@ describe('登録済み・削除済みの項目', () => {
     expect(asked).toEqual([{ AND: [{ projectId: 'p' }, {}], isDeleted: true }]);
   });
 
+  it('業務KPIとAI精度指標、ASISとTOBEのフローは、どちらの一覧のものかも返す', async () => {
+    const rows = { kpi: [{ id: 'k', name: '欠品率', category: 'BUSINESS', ...gone }], businessFlow: [{ id: 'f', name: '受注', kind: 'TOBE', ...gone }] };
+    const prisma = { kpi: { findMany: async () => rows.kpi }, businessFlow: { findMany: async () => rows.businessFlow } } as unknown as PrismaService;
+    expect((await readDeleted(prisma, 'p', ['kpi', 'businessFlow'])).map((item) => item.group)).toEqual(['BUSINESS', 'TOBE']);
+  });
+
   it('課題ツリーの項目は、開いているツリーの分だけを読める', async () => {
     const asked: object[] = [];
     const prisma = { issueNode: { findMany: async (args: { where: object }) => (asked.push(args.where), []) } } as unknown as PrismaService;

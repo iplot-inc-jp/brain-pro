@@ -67,6 +67,7 @@ import { SortableTh } from '@/components/ui/sortable-th';
 import { RaciMatrix } from './raci-matrix';
 import { StakeholderDetailPanel } from './stakeholder-detail-panel';
 import { RecordModal, primaryButton, subtleButton, useGuardedClose } from '@/components/records/record-modal';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 
 // 編集モーダルに出す全フィールド（表示順とラベル・複数行可否）。
 const STAKEHOLDER_FIELDS: {
@@ -175,6 +176,7 @@ function draftToInput(d: Draft): StakeholderInput {
 }
 
 export function StakeholderTableBoard({ projectId }: { projectId: string }) {
+  const deleted = useDeletedItems(projectId, ['stakeholder']);
   const {
     stakeholders,
     roles,
@@ -529,6 +531,7 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
+      <DeletedToggle deleted={deleted} />
       <BarTools>
         <BarAdd label="ステークホルダーを追加" onClick={() => openCreate()} />
       </BarTools>
@@ -745,6 +748,7 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
                     </td>
                   </tr>
                 )}
+                <DeletedRows deleted={deleted} colSpan={TABLE_COLS.length + 4} />
               </tbody>
             </ResizableTable>
           </div>

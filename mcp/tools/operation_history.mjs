@@ -1,4 +1,4 @@
-/** 操作履歴。画面の ⌘Z・⌘⇧Z と同じもので、画面・API・MCP のどこから変えた操作も入っている。 */
+/** 操作履歴と、削除済みの項目。操作履歴は画面の ⌘Z・⌘⇧Z と同じもので、画面・API・MCP のどこから変えた操作も入っている。 */
 
 import { z } from 'zod';
 import { wrap } from '../lib/api.mjs';
@@ -38,5 +38,39 @@ export function registerTools(server, call) {
       if (operationId === undefined) throw new Error('GO_TO には operationId が必要です（operation_history_list で調べる）');
       return call('POST', `/projects/${projectId}/operation-history/go-to`, { body: { on, operationId } });
     }),
+  );
+
+  server.tool(
+    'deleted_item_list',
+    '削除済みの項目（新しい順に、種類ごとに100件まで）を、だれが（人 / API）いつ削除したかと、削除したときの中身つきで見る。' +
+      'リスク・タスク・要求・課題ツリーの項目などを自分で考えて追加するときは、先に登録済みの一覧とこれを見る。' +
+      'byPerson が true のものは、人が不要と判断したもの。同じ内容や言い換えを作り直さず、まだ挙がっていない次のものを追加する。',
+    {
+      projectId,
+      models: z
+        .array(z.string())
+        .optional()
+        .describe(
+          '種類。省略するとすべて。risk / task / requirement / issueNode / issueTree / kpi / gapItem / inquiry / decision / constraint / glossaryTerm / ' +
+            'stakeholder / role / system / informationType / screen / table / apiEndpoint / dataObject / knowledgeNode / knowledgeDocument / meeting / ' +
+            'meetingOccurrence / meetingDocument / businessFlow / subProject / roadmapPhase / tobeRoadmap / asisMemo / tobeVision / dataSourceLocation',
+        ),
+      treeId: z.string().optional().describe('issueNode を、この課題ツリーの分に絞る'),
+    },
+    wrap(({ projectId, models, treeId }) =>
+      call('GET', `/projects/${projectId}/deleted-items`, { query: { ...(models?.length && { model: models.join(',') }), ...(treeId && { treeId }) } }),
+    ),
+  );
+
+  server.tool(
+    'deleted_item_restore',
+    '削除済みの項目を1件、一緒に削除された項目とつながりごと復元する。同じ名前の項目がいまあるときと、親（ツリーや表）も削除済みのときは、409 で断る。' +
+      '人が削除したものを、頼まれずに復元しない。復元は operation_history_restore の UNDO で戻せる。',
+    {
+      projectId,
+      model: z.string().describe('deleted_item_list の model'),
+      id: z.string().describe('deleted_item_list の id'),
+    },
+    wrap(({ projectId, model, id }) => call('POST', `/projects/${projectId}/deleted-items/restore`, { body: { model, id } })),
   );
 }

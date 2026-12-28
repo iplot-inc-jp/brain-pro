@@ -33,6 +33,7 @@ import {
   type BusinessListRow,
 } from '@/lib/business-list';
 import { listStakeholders, type Stakeholder } from '@/lib/stakeholders';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 /** GAP 優先度バッジの配色。 */
 function priorityBadgeClasses(priority: string | null | undefined): string {
@@ -347,6 +348,7 @@ export default function BusinessListPage() {
           </CardContent>
         </Card>
       )}
+      <DeletedSection projectId={projectId} models={['businessFlow']} group="ASIS" />
     </div>
   );
 }

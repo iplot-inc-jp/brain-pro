@@ -81,6 +81,7 @@ export function registerTools(server, call) {
     'risk_suggest',
     'プロジェクトの記録（背景・目的、制約、GAP、要求、未回答の確認事項、決定、タスク、関係者の懸念、ナレッジの文書）を AI に読ませ、' +
       'まだ登録されていないリスクの候補を根拠つきで返す。登録はしない。採用するものだけ risk_create で登録する。' +
+      '戻り値の known は、登録済み（ACTIVE=進行中 / DONE=終わった）か、前に削除された（DELETED）ため、新しい候補に入れなかったもの。' +
       'Brain Pro に設定された AI の鍵を使い、1〜2分かかることがある。',
     {
       projectId: z.string().describe('プロジェクトID'),

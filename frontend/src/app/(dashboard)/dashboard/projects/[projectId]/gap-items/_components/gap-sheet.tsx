@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Ban, Check, ExternalLink, GitBranch, Loader2, RotateCcw } from 'lucide-react';
 import { SheetTable, type SheetColumn, type SheetRow, type SheetTableProps } from '@/components/ui/sheet-table';
+import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 import { subProjectOptions } from '@/components/ui/sub-project-picker';
 import { useReadOnly } from '@/components/read-only-context';
 import { emptyToNull, useSheetSave } from '@/hooks/use-sheet-save';
@@ -92,6 +93,7 @@ export function GapSheet({
 }) {
   const router = useRouter();
   const { canEdit } = useReadOnly();
+  const deleted = useDeletedItems(projectId, ['gapItem']);
   const [error, setError] = useState<string | null>(null);
   const [creatingTreeId, setCreatingTreeId] = useState<string | null>(null);
   const [statusPressed, setStatusPressed] = useState(false);
@@ -273,6 +275,7 @@ export function GapSheet({
           {error}
         </div>
       )}
+      <DeletedToggle deleted={deleted} />
       <SheetTable
         {...sheet}
         title="GAP一覧"
@@ -284,6 +287,7 @@ export function GapSheet({
         orderKey={orderKey}
         emptyText={emptyText}
         rowActions={statusButton}
+        footer={(span) => <DeletedRows deleted={deleted} colSpan={span} />}
         confirmDelete={(row) => `このGAP（課題）を削除してもよろしいですか？\n${row.businessArea ?? ''}`}
         rowClass={(row) =>
           cn(

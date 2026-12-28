@@ -47,6 +47,7 @@ import {
 import { listMeetingOccurrences, type MeetingOccurrence } from '@/lib/meeting-occurrences';
 import { SINGLE_MEETINGS, byNewest, heldOn, meetingTree, occurrenceLabel } from '@/lib/meeting-tree';
 import { listMeetings, type Meeting } from '@/lib/stakeholders';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 // MeetingDocPane は window 依存（Liveblocks/Tiptap）なので ssr:false で動的読込（このページ専用）。
 const MeetingDocPane = dynamic(() => import('./_components/MeetingDocPane'), {
@@ -450,7 +451,7 @@ export default function MeetingDocumentsPage() {
 
   const handleDelete = useCallback(
     async (id: string) => {
-      if (!window.confirm('この資料を削除しますか？ファイルも削除され、元に戻せません。')) return;
+      if (!window.confirm('この資料を削除しますか？「削除済みを除く」を外すと、復元できます。')) return;
       try {
         const meetingOf = documents.find((d) => d.id === id)?.occurrenceId;
         await meetingDocumentApi.remove(id);
@@ -674,6 +675,9 @@ export default function MeetingDocumentsPage() {
               );
             })
           )}
+          <div className="mt-auto space-y-2 pt-3">
+            <DeletedSection projectId={projectId} models={['meetingDocument']} reload={() => loadList()} />
+          </div>
         </div>
 
         {/* 右: 選んだ会議の記録か、選んだ資料 */}

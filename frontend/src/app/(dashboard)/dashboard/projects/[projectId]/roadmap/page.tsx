@@ -65,6 +65,7 @@ import {
 import { subProjectApi, type SubProjectMaster } from '@/lib/masters';
 import { PickField } from '@/components/ui/pick-field';
 import { SubProjectPicker } from '@/components/ui/sub-project-picker';
+import { DeletedSection } from '@/components/known/deleted-filter';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
@@ -1490,6 +1491,7 @@ export default function RoadmapPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DeletedSection projectId={projectId} models={['roadmapPhase', 'tobeRoadmap']} />
     </div>
   );
 }
