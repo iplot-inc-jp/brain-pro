@@ -169,6 +169,16 @@ ai_data_flow/
 └── pnpm-workspace.yaml      # pnpmワークスペース設定
 ```
 
+## 本番に出す
+
+```bash
+scripts/deploy-prod.sh --check   # 出せる状態かだけを確かめる
+scripts/deploy-prod.sh           # API → 画面の順に出す（api / web で片方だけ）
+```
+
+最新の main を取り込んでいないとき・コミットしていない変更があるときは、出さずに止まる。`vercel --prod` を直接使わない。
+2026-12-28 から添付と画像は非公開の保管庫にあり、それより前のコードを本番に出すと、すべて開けなくなる。
+
 ## 主要なスクリプト
 
 ```bash
