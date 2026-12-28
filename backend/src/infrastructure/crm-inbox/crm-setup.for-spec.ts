@@ -8,7 +8,7 @@ export const ORG = 'org-1';
 export const [A, B] = ['project-a', 'project-b'];
 
 /** 受信箱の部品一式と、CRM から届いたことにする関数。 */
-export function setup() {
+export function setup({ start = jest.fn(async (_occurrenceId: string): Promise<void> => undefined) } = {}) {
   const db = new FakePrisma();
   db.seed('organization', { id: ORG, name: '見本の会社', slug: 'sample' }, { id: 'org-2', name: '別の会社', slug: 'other' });
   db.seed(
@@ -18,7 +18,7 @@ export function setup() {
     { id: 'project-x', organizationId: 'org-2', name: '別会社の案件', slug: 'x' },
   );
   db.seed('crmConnection', { id: 'conn', organizationId: ORG, tokenHash: 'h', secretEnc: 's' });
-  const placement = new CrmPlacementService(db as any);
+  const placement = new CrmPlacementService(db as any, { start } as any);
   const ingest = new CrmIngestService(db as any, placement);
   const inbox = new CrmInboxService(db as any, placement);
   let serial = 0;
@@ -48,5 +48,5 @@ export function setup() {
   const customer = () => db.rows('crmCompany')[0].id as string;
   /** CRM の案件 ID から、こちらの ID。 */
   const dealId = (externalId: string) => db.rows('crmDeal').find((row) => row.externalId === externalId)!.id as string;
-  return { db, inbox, ingest, placement, receive, say, minutes, thread, idOf, texts, documents, meetings, list, customer, dealId };
+  return { db, start, inbox, ingest, placement, receive, say, minutes, thread, idOf, texts, documents, meetings, list, customer, dealId };
 }

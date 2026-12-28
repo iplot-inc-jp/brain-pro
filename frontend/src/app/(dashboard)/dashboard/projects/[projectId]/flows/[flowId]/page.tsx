@@ -236,7 +236,7 @@ export default function ProjectFlowDetailPage() {
   const [mermaidImportText, setMermaidImportText] = useState('');
   const [mermaidImporting, setMermaidImporting] = useState(false);
   const [mermaidImportError, setMermaidImportError] = useState<string | null>(null);
-  // 'mermaid': Mermaid記法を解析 / 'text': 自然言語からAI生成（ipro-bot連携時はIPLoT頭脳が効く）
+  // 'mermaid': Mermaid記法を解析 / 'text': 自然言語からAI生成
   const [mermaidImportMode, setMermaidImportMode] = useState<'mermaid' | 'text'>('mermaid');
 
   const [howToOpen, setHowToOpen] = useState(false);
@@ -2488,7 +2488,7 @@ export default function ProjectFlowDetailPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-1.5 text-gray-900">
               AIで生成
-              <HelpTooltip text="Mermaid記法（flowchart / sequenceDiagram）の解析に加え、自然言語の業務説明からもAIがフローを生成します。自然言語モードでは既存ロール・システム・帳票を文脈として渡し、ipro-bot連携が有効な会社ではIPLoT頭脳（ASIS/TOBE業務フローの方法論）が適用されます。" />
+              <HelpTooltip text="Mermaid記法（flowchart / sequenceDiagram）の解析に加え、自然言語の業務説明からもAIがフローを生成します。自然言語モードでは既存ロール・システム・帳票を文脈として渡します。" />
             </DialogTitle>
             <DialogDescription className="text-gray-500">
               {mermaidImportMode === 'mermaid'

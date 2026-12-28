@@ -1,6 +1,6 @@
 // 実会議（MeetingOccurrence）= 会議帯(Meeting)の「1回分の開催実体」の API クライアント。
 // 議事録・決定事項・ネクストアクションを持つ。会議帯に紐づく（meetingId）のが基本だが、
-// 単発/例外会議は meetingId なしで作れる。画面からの手動追加・ipro-agent の自動投入の両方がこの API を使う。
+// 単発/例外会議は meetingId なしで作れる。画面・API・AI のどれから追加しても、この API を使う。
 
 export const API_URL =
   process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';

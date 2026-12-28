@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 248 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 251 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -368,6 +368,9 @@ URLをチャットに貼るとOGPで図のプレビューが展開される（PU
 | `task_dependency_add` | POST /tasks/:id/dependencies（type: FS\|SS\|FF\|SF、lagDays） |
 | `task_dependency_remove` | DELETE /tasks/dependencies/:dependencyId |
 | `task_suggest_from_meeting` | POST /projects/:projectId/tasks/suggest-from-meeting（議事録から、開始日・期限つきのタスクの案を AI が作る。マイルストーンと全体の日程を見る。登録はしない） |
+| `meeting_task_draft_list` | GET /projects/:projectId/meeting-task-drafts（CRM から届いた会議に、自動で作ってあるタスク候補の件数と状態） |
+| `meeting_task_draft_get` | GET /projects/:projectId/meeting-task-drafts/:occurrenceId（その候補の中身。AI は使わない） |
+| `meeting_task_draft_finish` | PATCH /projects/:projectId/meeting-task-drafts/:occurrenceId（確認済みにする・確認待ちに戻す） |
 | `task_dates_check` | POST /projects/:projectId/tasks/check-dates（これから入れる日付を、全体の日程・マイルストーン・休みと見比べる。AI は使わない） |
 | `task_generate_from_issue_tree` | POST /projects/:projectId/tasks/generate-from-issue-tree（打ち手・行動ノードからタスクを作る） |
 | `task_import_csv` | POST /projects/:projectId/tasks/import-{backlog\|jira}（課題キーで照合。同じCSVを再度取り込んでも重複しない） |

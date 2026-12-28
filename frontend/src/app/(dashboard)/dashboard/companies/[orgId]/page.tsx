@@ -36,7 +36,6 @@ import { CompanyHeader, type CompanyTab } from '@/components/company/company-hea
 import { HelpTooltip } from '@/components/ui/help-tooltip';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { InviteLinksPanel } from '@/components/company/InviteLinksPanel';
-import { IproBotPanel } from '@/components/company/IproBotPanel';
 import { responseMessage } from '@/lib/response-message';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -608,8 +607,6 @@ export default function CompanySettingsPage() {
               </p>
             </CardContent>
           </Card>
-
-          <IproBotPanel orgId={orgId} />
         </div>
       )}
 
@@ -672,7 +669,7 @@ export default function CompanySettingsPage() {
                 外部連携用のAPIキー・トークンは「アカウント」設定で発行します
               </p>
               <p className="text-blue-700">
-                ipro などの外部連携で使う <b>APIキー（sk_…）</b> と <b>ユーザー追従トークン（JWT）</b> は、
+                外部連携で使う <b>APIキー（sk_…）</b> と <b>ユーザー追従トークン（JWT）</b> は、
                 会社スコープではなく<b>各メンバー個人</b>が発行します（発行したメンバーの現在の権限に追従します）。
               </p>
               <Button
@@ -862,13 +859,13 @@ export default function CompanySettingsPage() {
                         {tokenPanelFor === m.userId && (
                           <div className="px-4 pb-4 space-y-3 bg-gray-50 border-t border-gray-100">
                             <p className="text-xs text-gray-500 pt-3">
-                              このメンバーの権限で動作する、この会社専用のAPIトークン（JWT）です。ipro などの外部連携に貼り付けて使用します。
+                              このメンバーの権限で動作する、この会社専用のAPIトークン（JWT）です。外部連携に貼り付けて使用します。
                             </p>
                             <div className="flex gap-2">
                               <Input
                                 value={newMemberTokenName}
                                 onChange={(e) => setNewMemberTokenName(e.target.value)}
-                                placeholder="用途（例: ipro連携）"
+                                placeholder="用途（例: 社内システム連携）"
                                 className="bg-white border-gray-300 text-gray-900 h-9"
                               />
                               <Button

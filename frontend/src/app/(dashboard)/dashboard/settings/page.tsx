@@ -23,7 +23,7 @@ export default function AccountSettingsPage() {
   const [avatarBusy, setAvatarBusy] = useState(false);
   // Google ログインだけの人は false（現在のパスワードを聞かずに設定できる）
   const [hasPassword, setHasPassword] = useState(true);
-  // 公開API/MCP用のサービスアカウントAPIキー（sk_…）。IPROくん等の外部連携で使う。発行時だけ平文が返る。
+  // 公開API/MCP用のサービスアカウントAPIキー（sk_…）。外部連携で使う。発行時だけ平文が返る。
   const [apiKeys, setApiKeys] = useState<Array<{ id: string; name: string; role?: string; organizationId?: string | null; keyPrefix: string; projectId: string | null; projectIds?: string[]; createdAt: string }>>([]);
   const [newKeyName, setNewKeyName] = useState('');
   const [keyRole, setKeyRole] = useState<'COMPANY_ADMIN' | 'GENERAL_USER'>('COMPANY_ADMIN');
@@ -293,7 +293,7 @@ export default function AccountSettingsPage() {
   }, [keyRole, selectedOrgId, fetchOrgProjects]);
 
   const handleIssueKey = async () => {
-    const name = newKeyName.trim() || 'IPROくん連携';
+    const name = newKeyName.trim() || '外部連携';
     if (!selectedOrgId) {
       setMessage({ type: 'error', text: '会社を選択してください' });
       return;
@@ -651,7 +651,7 @@ export default function AccountSettingsPage() {
             <CardContent className="space-y-6">
               <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
                 <p className="text-sm text-gray-600 mb-4">
-                  公開API・AIエージェント（IPROくん等）向けの<strong>サービスアカウントAPIキー</strong>（<code className="font-mono">sk_…</code>）を発行します。
+                  公開API・AIエージェント向けの<strong>サービスアカウントAPIキー</strong>（<code className="font-mono">sk_…</code>）を発行します。
                   キーは<strong>会社とロール（企業管理者／一般ユーザー）</strong>を持ちます。
                   キーは<strong>発行時に一度だけ全体が表示され</strong>、以後は先頭のみ表示されます。必ず控えを保存してください。
                 </p>
@@ -726,7 +726,7 @@ export default function AccountSettingsPage() {
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row mt-3">
                   <Input
-                    placeholder="キーの名前（例: IPROくん連携）"
+                    placeholder="キーの名前（例: 社内システム連携）"
                     value={newKeyName}
                     onChange={(e) => setNewKeyName(e.target.value)}
                     className="bg-white border-gray-300 text-gray-700"
@@ -788,8 +788,7 @@ export default function AccountSettingsPage() {
               </div>
 
               <p className="text-xs text-gray-500">
-                発行したキーを IPROくんの <span className="font-mono">agent.ipro.iplot.jp/agent/links</span> の「APIキー」欄に貼り付け、
-                このBrain ProのURLと一緒に保存すると連携が有効になります。
+                発行したキーは、連携先のサービスの「APIキー」欄に貼り付けて使用します。
               </p>
             </CardContent>
           </Card>
@@ -798,7 +797,7 @@ export default function AccountSettingsPage() {
             <CardHeader>
               <CardTitle className="text-gray-900">APIトークン（ユーザー追従・JWT）</CardTitle>
               <CardDescription className="text-gray-500">
-                自分の権限で外部連携（IPROくん等）から brain-pro を操作するトークンです。操作範囲は現在の権限に追従するため、
+                自分の権限で外部連携から brain-pro を操作するトークンです。操作範囲は現在の権限に追従するため、
                 会社やロール、プロジェクトの選択は不要です。平文は発行時だけ表示され、失効するとそのトークンだけ即座に無効になります。
               </CardDescription>
             </CardHeader>
@@ -806,7 +805,7 @@ export default function AccountSettingsPage() {
               <div className="p-4 bg-gray-50 rounded-lg border border-gray-200">
                 <div className="flex flex-col gap-2 sm:flex-row">
                   <Input
-                    placeholder="トークンの名前（例: IPROくん連携）"
+                    placeholder="トークンの名前（例: 社内システム連携）"
                     value={newTokenName}
                     onChange={(e) => setNewTokenName(e.target.value)}
                     className="bg-white border-gray-300 text-gray-700"

@@ -240,6 +240,7 @@ export const NOT_RECORDED: [RegExp, string][] = [
   [/operation-history/, '戻す・やり直すそのもの'],
   [/deleted-items/, '削除した行の復元。復元の処理の中で、操作履歴に残す'],
   [/(webhook|connection|api-key|service-account|github|drive|introspect|ipro-|share-link)/, '鍵・外部との接続・共有のURL。戻すと、止めたはずの接続が生き返る'],
+  [/meeting-task-drafts/, '自動で作った候補の「確認済み」の印。画面の内容は変わらず、同じ API で戻せる'],
   [/^projects\/:projectId\/crm\//, 'CRM から届くものの入り先。外す・入れるは画面のボタンで逆にたどれ、ほかのプロジェクトの中身も一緒に動く'],
   [/\/members(\/|$)/, '見てよい人の設定。戻すと、外したはずの人が見えるようになる'],
   [/(^|\/)(prompts|rag)(\/|$)/, 'AIのモデルとプロンプトは、版の一覧から戻す'],

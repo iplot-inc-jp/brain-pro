@@ -56,6 +56,7 @@ function makeService() {
       status: 'STORED',
     })),
   };
+  const meetingTaskDrafts = { run: jest.fn(async () => undefined) };
   const service = new JobService(
     prisma as never,
     qstash as never,
@@ -68,6 +69,7 @@ function makeService() {
     knowledgeIngestion as never,
     {} as never,
     importExternalMaterial as never,
+    meetingTaskDrafts as never,
   );
   return {
     service,
@@ -75,6 +77,7 @@ function makeService() {
     qstash,
     knowledgeIngestion,
     importExternalMaterial,
+    meetingTaskDrafts,
   };
 }
 
@@ -606,5 +609,14 @@ describe('JobService.sweepStuckJobs', () => {
     qstash.publishEnabled = false;
     await expect(service.sweepStuckJobs(now)).resolves.toEqual({ requeued: 0, republished: 0, failed: 0 });
     expect(prisma.backgroundJob.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('JobService 会議のタスク候補', () => {
+  it('会議の候補を作り、画面からの起票は受け付けない', async () => {
+    const { service, meetingTaskDrafts } = makeService();
+    await service['dispatch'](jobRow({ type: 'MEETING_TASKS', payload: { occurrenceId: 'o1' } }));
+    expect(meetingTaskDrafts.run).toHaveBeenCalledWith('o1');
+    expect(JobService.isAllowedType('MEETING_TASKS')).toBe(false);
   });
 });

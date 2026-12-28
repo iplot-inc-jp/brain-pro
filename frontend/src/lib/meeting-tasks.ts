@@ -54,17 +54,39 @@ export interface PlannedDates {
   predecessorIndexes?: number[];
 }
 
-async function post<T>(path: string, body: unknown, fallback: string, signal?: AbortSignal): Promise<T> {
+/** 届いた会議から自動で作ってある、タスク候補の状態。PENDING=作成中 / READY=確認待ち / FAILED=作成失敗 / DONE=確認済み */
+export interface TaskDraftSummary {
+  occurrenceId: string;
+  title: string;
+  heldAt: string | null;
+  status: 'PENDING' | 'READY' | 'FAILED' | 'DONE';
+  /** まだ登録していない候補の件数 */
+  count: number;
+  error: string | null;
+}
+
+async function call(path: string, fallback: string, init: RequestInit = {}): Promise<Response> {
   const token = localStorage.getItem('accessToken');
   const res = await fetch(`${API_URL}/api/projects/${path}`, {
-    method: 'POST',
+    ...init,
     headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
-    body: JSON.stringify(body),
-    signal,
   });
   if (!res.ok) throw new Error(await responseMessage(res, fallback));
-  return res.json();
+  return res;
 }
+const post = async <T>(path: string, body: unknown, fallback: string, signal?: AbortSignal): Promise<T> =>
+  (await call(path, fallback, { method: 'POST', body: JSON.stringify(body), signal })).json();
+
+export const listTaskDrafts = async (projectId: string): Promise<TaskDraftSummary[]> =>
+  (await call(`${projectId}/meeting-task-drafts`, 'タスク候補を読み込めませんでした。')).json();
+
+/** 自動で作ってある候補。その後に登録・削除したものは除いてある。 */
+export const getTaskDraft = async (projectId: string, occurrenceId: string, signal?: AbortSignal): Promise<MeetingTaskResult> =>
+  (await call(`${projectId}/meeting-task-drafts/${occurrenceId}`, 'タスク候補を読み込めませんでした。', { signal })).json();
+
+export const finishTaskDraft = async (projectId: string, occurrenceId: string): Promise<void> => {
+  await call(`${projectId}/meeting-task-drafts/${occurrenceId}`, 'タスク候補を確認済みにできませんでした。', { method: 'PATCH', body: JSON.stringify({ done: true }) });
+};
 
 /** 会議の記録から、日程つきのタスクの案を AI で作る（登録はしない）。 */
 export const suggestMeetingTasks = (

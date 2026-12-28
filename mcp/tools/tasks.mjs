@@ -204,6 +204,38 @@ export function registerTools(server, call) {
   );
 
   server.tool(
+    'meeting_task_draft_list',
+    'CRM から届いた会議について、AI が自動で作ってあるタスク候補の一覧。会議ごとに { occurrenceId, title, heldAt, status, count, error }。' +
+      'status は PENDING=作成中 / READY=確認待ち / FAILED=作成できなかった（理由は error） / DONE=確認済み。count は、まだ登録していない候補の件数。',
+    { projectId: z.string().describe('プロジェクトID') },
+    wrap(({ projectId }) => call('GET', `/projects/${projectId}/meeting-task-drafts`)),
+  );
+
+  server.tool(
+    'meeting_task_draft_get',
+    '1つの会議に、自動で作ってあるタスク候補。中身は task_suggest_from_meeting の戻り値と同じで、AI は使わないので料金はかからない。' +
+      '候補を作ったあとに登録・削除・完了したものは除いてあり、warnings は、いまの全体の日程で見直してある。' +
+      '人に確認してもらってから、新しいものは task_create、既存のタスクの日付だけのもの（taskId つき）は task_update で登録し、終わったら meeting_task_draft_finish を呼ぶ。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+      meetingOccurrenceId: z.string().describe('実会議の id（meeting_task_draft_list の occurrenceId）'),
+    },
+    wrap(({ projectId, meetingOccurrenceId }) => call('GET', `/projects/${projectId}/meeting-task-drafts/${meetingOccurrenceId}`)),
+  );
+
+  server.tool(
+    'meeting_task_draft_finish',
+    '自動で作ってあるタスク候補を、確認済みにする（必要なものを登録したあと、または、どれも登録しないと人が決めたとき）。候補は消えない。done: false で、確認待ちに戻せる。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+      meetingOccurrenceId: z.string().describe('実会議の id'),
+      done: z.boolean().optional().describe('省略すると true（確認済み）'),
+    },
+    wrap(({ projectId, meetingOccurrenceId, done = true }) =>
+      call('PATCH', `/projects/${projectId}/meeting-task-drafts/${meetingOccurrenceId}`, { body: { done } })),
+  );
+
+  server.tool(
     'task_dates_check',
     'これから入れる日付を、プロジェクト全体の日程と見比べる。保存はしない。AI は使わず、料金もかからない。' +
       'マイルストーンに間に合わない・休みに当たる・先に終わらせるタスクより早く始まる・同じ人の仕事が重なりすぎる・期限が過ぎている、を warnings に、渡した順で返す。' +

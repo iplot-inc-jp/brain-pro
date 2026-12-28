@@ -2,7 +2,7 @@
 
 // 【管理者向け】タスク Webhook（outbound）設定パネル。
 //
-// 方向は Brain Pro → 外部（ipro-kun 等）。タスクの作成/更新/状態変更/削除を購読し、
+// 方向は Brain Pro → 外部。タスクの作成/更新/状態変更/削除を購読し、
 // 指定 URL へ配信する。配信そのものは backend の WEBHOOK_DELIVERY ジョブが行い、
 // その成否はバッチ管理（type=WEBHOOK_DELIVERY）で確認できる旨を案内する。
 //
@@ -367,7 +367,7 @@ export function WebhooksAdminPanel({ projectId }: { projectId: string }) {
                   <div className="space-y-1.5">
                     <Label className="text-gray-700">ラベル（任意）</Label>
                     <Input
-                      placeholder="例：ipro-kun 連携"
+                      placeholder="例：社内システム連携"
                       value={form.label}
                       onChange={(e) =>
                         setForm({ ...form, label: e.target.value })

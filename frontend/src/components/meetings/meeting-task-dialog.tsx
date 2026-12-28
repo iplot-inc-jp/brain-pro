@@ -9,7 +9,17 @@ import { KnownItems } from '@/components/known/known-items';
 import { ErrorNote, Field, RecordModal, inputClass, primaryButton, subtleButton } from '@/components/records/record-modal';
 import { PickField } from '@/components/ui/pick-field';
 import { ResizableTable } from '@/components/ui/resizable-table';
-import { checkTaskDates, planScale, planToTask, suggestMeetingTasks, type MeetingTaskPlan, type MeetingTaskResult } from '@/lib/meeting-tasks';
+import {
+  checkTaskDates,
+  finishTaskDraft,
+  getTaskDraft,
+  planScale,
+  planToTask,
+  suggestMeetingTasks,
+  type MeetingTaskPlan,
+  type MeetingTaskResult,
+  type TaskDraftSummary,
+} from '@/lib/meeting-tasks';
 import { textOptions } from '@/lib/pick-options';
 import { listStakeholders } from '@/lib/stakeholders';
 import { tasksApi } from '@/lib/tasks';
@@ -28,10 +38,16 @@ const CELL = 'block px-2 py-1 md:table-cell md:py-2 md:align-top';
 export function MeetingTaskDialog({
   projectId,
   meeting,
+  stored,
+  onReviewed,
   onClose,
 }: {
   projectId: string;
   meeting: { id: string; title: string; heldAt: string | null };
+  /** 届いたときに自動で作ってある候補 */
+  stored?: TaskDraftSummary;
+  /** 自動で作った候補の確認を終えた（登録した・見送った） */
+  onReviewed?: () => void;
   onClose: () => void;
 }) {
   const [focus, setFocus] = useState('');
@@ -40,25 +56,48 @@ export function MeetingTaskDialog({
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [made, setMade] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(stored?.status === 'FAILED' ? `自動作成に失敗しました。${stored.error ?? ''}` : null);
   const request = useRef<AbortController | null>(null);
-  useEffect(() => () => request.current?.abort(), []);
+  const [waiting, setWaiting] = useState(stored?.status === 'READY');
 
-  const run = async () => {
+  const read = async (load: (signal: AbortSignal) => Promise<MeetingTaskResult>, selected: boolean) => {
     const controller = new AbortController();
     request.current = controller;
     setReading(true);
     setError(null);
     try {
-      const next = await suggestMeetingTasks(projectId, { meetingOccurrenceId: meeting.id, focus }, controller.signal);
+      const next = await load(controller.signal);
       setResult(next);
-      setRows(next.tasks.map((task) => ({ ...task, selected: true })));
+      setRows(next.tasks.map((task) => ({ ...task, selected })));
       setMade(0);
     } catch (e) {
       if (controller.signal.aborted) return;
       setError(messageOf(e, '案を作成できませんでした。'));
     }
     setReading(false);
+  };
+  const run = () => read((signal) => suggestMeetingTasks(projectId, { meetingOccurrenceId: meeting.id, focus }, signal), true);
+  useEffect(() => {
+    // 一度見送ったものは、選び直してから登録する
+    if (stored && stored.count > 0) void read((signal) => getTaskDraft(projectId, stored.occurrenceId, signal), stored.status === 'READY');
+    return () => request.current?.abort();
+    // 開いたときに1回だけ読む
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const finish = async () => {
+    await finishTaskDraft(projectId, meeting.id);
+    setWaiting(false);
+    onReviewed?.();
+  };
+  const pass = async () => {
+    setSaving(true);
+    try {
+      await finish();
+      onClose();
+    } catch (e) {
+      setError(messageOf(e, '見送りにできませんでした。'));
+      setSaving(false);
+    }
   };
 
   // 直したら、少し待ってからまとめて見比べる
@@ -133,6 +172,8 @@ export function MeetingTaskDialog({
           ? `登録しましたが、前後関係を${unlinked}件設定できませんでした。ガントで設定してください。`
           : null,
     );
+    // 印を付けられなくても、登録は済んでいる。登録したものは次に開いたときに候補から外れる
+    if (waiting && !failure) await finish().catch(() => undefined);
     setSaving(false);
   };
 
@@ -164,6 +205,9 @@ export function MeetingTaskDialog({
             <Sparkles className="h-4 w-4" />
             {result ? '案を再作成' : '案を作成'}
           </button>
+          {waiting && made === 0 && (
+            <button type="button" onClick={() => void pass()} disabled={reading || saving} className={subtleButton}>見送り</button>
+          )}
           {chosen.length > 0 && (
             <button type="button" onClick={() => void register()} disabled={reading || saving} className={primaryButton}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -174,14 +218,16 @@ export function MeetingTaskDialog({
       }
     >
       <p className="text-sm text-gray-600">
-        「{meeting.title}」の議事録・決定事項・ネクストアクションからタスクを抽出します。日付は、登録済みタスクの日程、マイルストーン、今後の会議、祝日・年末年始をもとに決定します。選択したものだけを登録します。
+        「{meeting.title}」の議事録・決定事項・ネクストアクションから{stored && stored.count > 0 ? '自動で作成したタスク候補です' : 'タスクを抽出します'}。日付は、登録済みタスクの日程、マイルストーン、今後の会議、祝日・年末年始をもとに決定します。選択したものだけを登録します。
       </p>
       <ErrorNote>{error}</ErrorNote>
 
       {reading ? (
         <p aria-live="polite" className="flex items-center gap-2 rounded-md bg-gray-50 px-4 py-8 text-sm text-gray-600">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-          会議の記録と全体の日程を読み込んでいます。1〜2分かかることがあります。この画面を開いたままお待ちください。
+          {stored && stored.count > 0 && !result
+            ? 'タスク候補を読み込んでいます。'
+            : '会議の記録と全体の日程を読み込んでいます。1〜2分かかることがあります。この画面を開いたままお待ちください。'}
         </p>
       ) : (
         <>

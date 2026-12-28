@@ -203,7 +203,7 @@ const ENTITY_LABELS: Record<string, string> = {
   'tracker-connections': '課題トラッカー連携',
   webhooks: 'Webhook',
   webhook: 'Webhook',
-  'ipro-webhook-sources': 'IPROくん連携',
+  'ipro-webhook-sources': 'チャットの受信設定',
   'crm-inbox': 'CRM受信箱',
   'crm-connection': 'CRM受信箱の受信設定',
   'ai-jobs': 'AI処理',

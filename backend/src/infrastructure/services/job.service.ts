@@ -10,6 +10,7 @@ import { CryptoService } from './crypto.service';
 import { buildProjectContextText } from './project-context.util';
 import { ImportMermaidUseCase } from '../../application/use-cases/data-object/import-mermaid.use-case';
 import { GenerateKpisUseCase } from '../../application/use-cases/kpi/generate-kpis.use-case';
+import { MeetingTaskDraftsUseCase } from '../../application/use-cases/task/meeting-task-drafts.use-case';
 import { TrackerImportService } from './trackers/tracker-import.service';
 import { KnowledgeIngestionService } from '../knowledge/knowledge-ingestion.service';
 import { RagIndexService } from '../rag/rag-index.service';
@@ -51,7 +52,13 @@ export class JobService {
     private readonly ragIndex: RagIndexService,
     @Inject(forwardRef(() => ImportExternalMaterialUseCase))
     private readonly importExternalMaterial: ImportExternalMaterialUseCase,
+    private readonly meetingTaskDrafts: MeetingTaskDraftsUseCase,
   ) {}
+
+  /** 頼んだジョブが、別の処理として動くか。false（手元）では、enqueue の中で終わりまで動く。 */
+  get inBackground(): boolean {
+    return this.qstash.publishEnabled;
+  }
 
   /**
    * ジョブを QUEUED で起票する。
@@ -1046,6 +1053,12 @@ export class JobService {
       // ===== Webhook 配信ジョブ（タスクイベントを外部=ipro-kun 等へ POST） =====
       case 'WEBHOOK_DELIVERY': {
         return this.deliverWebhook(payload);
+      }
+
+      // ===== 届いた会議のタスク候補を作る =====
+      case 'MEETING_TASKS': {
+        await this.meetingTaskDrafts.run(this.requireString(payload.occurrenceId, 'payload.occurrenceId'));
+        return { kind: 'MEETING_TASKS' };
       }
 
       default:

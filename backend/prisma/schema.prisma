@@ -899,6 +899,32 @@ model CrmMeetingRecord {
   @@map("crm_meeting_records")
 }
 
+enum MeetingTaskDraftStatus {
+  PENDING // 作成待ち・作成中
+  READY // 人の確認待ち
+  FAILED // 作成できなかった
+  DONE // 確認済み（登録した・見送った・候補なし）
+}
+
+/// 届いた会議の記録から、AI が自動で作ったタスクの候補。人が確認して登録するまで残す
+model MeetingTaskDraft {
+  id           String                 @id @default(uuid())
+  occurrenceId String                 @unique @map("occurrence_id")
+  status       MeetingTaskDraftStatus @default(PENDING)
+  recordHash   String                 @map("record_hash") // もとにした記録。同じ記録で作り直さない
+  result       Json? // SuggestMeetingTasksOutput
+  error        String?                @db.Text
+  attempts     Int                    @default(0)
+  requestedAt  DateTime               @default(now()) @map("requested_at") // 最後に作成を依頼した日時
+  startedAt    DateTime?              @map("started_at") // 作成を始めた日時。二重に作らないための印
+  createdAt    DateTime               @default(now()) @map("created_at")
+  updatedAt    DateTime               @updatedAt @map("updated_at")
+
+  occurrence MeetingOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+
+  @@map("meeting_task_drafts")
+}
+
 // ===========================================
 // 共有リンク（図のログイン不要/組織限定の閲覧URL）
 // ===========================================
@@ -2876,6 +2902,7 @@ model MeetingOccurrence {
   documents       MeetingDocument[]
   crmRecord       CrmMeetingRecord?
   crmThreads      CrmInboxThread[]
+  taskDraft       MeetingTaskDraft?
   /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
   isDeleted   Boolean   @default(false) @map("is_deleted")
   deletedAt   DateTime? @map("deleted_at")

@@ -399,6 +399,11 @@
 - POST /api/projects/{projectId}/tasks/import-backlog  — Backlog の課題CSVを取り込み（課題キーで照合して作成か更新）。戻り値 {created, updated, skipped, errors} body:{*csv}
 - POST /api/projects/{projectId}/tasks/import-excel-ai  — Excel(.xlsx)を生成AIで読み取り、大項目/中項目などの階層を推測してタスクを自動生成
 - POST /api/projects/{projectId}/tasks/import-jira  — Jira の課題CSVを取り込み（課題キーで照合して作成か更新）。戻り値 {created, updated, skipped, errors} body:{*csv}
+- POST /api/projects/{projectId}/tasks/suggest-from-meeting  — 会議から、開始日・期限つきのタスク案を生成AIで作る（登録はしない） body:{meetingOccurrenceId, meetingText, focus}（会議か文のどちらか）
+- POST /api/projects/{projectId}/tasks/check-dates  — 日付を全体の日程と見比べる（保存しない・AI は使わない） body:{*tasks:[{taskId, title, startDate, dueDate, assigneeName, milestone}]}
+- GET /api/projects/{projectId}/meeting-task-drafts  — CRM から届いた会議に、自動で作ってあるタスク候補の一覧（status=PENDING|READY|FAILED|DONE、count）
+- GET /api/projects/{projectId}/meeting-task-drafts/{occurrenceId}  — その会議の候補の中身（AI は使わない）
+- PATCH /api/projects/{projectId}/meeting-task-drafts/{occurrenceId}  — 確認済みにする・確認待ちに戻す body:{*done:boolean}
 - DELETE /api/tasks/dependencies/{depId}  — 依存削除
 - GET /api/tasks/{id}  — タスク取得
 - PUT /api/tasks/{id}  — タスク更新 body:{title, description|null, parentId|null, status=OPEN|IN_PROGRESS|RESOLVED|CLOSED, priority=HIGH|MEDIUM|LOW, issueType=EPIC|STORY|TASK|SUBTASK|BUG|OTHER, epicId|null, storyPoints:number|null, sprint|null, assigneeName|null, assigneeRoleId|null, issueNodeId|null, acceptanceCriteria|null, subProjectId|null, riskId|null, gapItemId|null, startDate|null, dueDate|null, progress:number, estimatedHours:number|null, actualHours:number|null, milestone|null, category|null, order:number}

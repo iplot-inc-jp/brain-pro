@@ -1,6 +1,6 @@
 // タスク Webhook（outbound）設定の型・APIヘルパー。
 //
-// 方向は Brain Pro → 外部（ipro-kun 等）。実際の配信は backend の
+// 方向は Brain Pro → 外部。実際の配信は backend の
 // WEBHOOK_DELIVERY ジョブが行い、ここは設定 CRUD とテスト起票のみを扱う。
 // 認可: CRUD/一覧/test はすべてプロジェクト管理者限定。非管理者は 403 が返る。
 //

@@ -567,6 +567,9 @@ import { TrackerImportService } from './infrastructure/services/trackers/tracker
 import { IproActivityIngestService } from './infrastructure/services/ipro-activity-ingest.service';
 import { IproChatHistoryService } from './infrastructure/services/ipro-chat-history.service';
 import { CrmApiService } from './infrastructure/crm-inbox/crm-api.service';
+import { MeetingTaskDraftsUseCase } from './application/use-cases/task/meeting-task-drafts.use-case';
+import { MeetingTaskDraftQueue } from './infrastructure/services/meeting-task-draft-queue.service';
+import { MeetingTaskDraftController } from './presentation/controllers/meeting-task-draft.controller';
 import { CrmConnectionService } from './infrastructure/crm-inbox/crm-connection.service';
 import { CrmInboxService } from './infrastructure/crm-inbox/crm-inbox.service';
 import { CrmIngestService } from './infrastructure/crm-inbox/crm-ingest.service';
@@ -799,6 +802,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     CrmConnectionController,
     CrmInboxController,
     CrmProjectController,
+    MeetingTaskDraftController,
     // 外部トラッカー Webhook 秘密の管理（admin）
     TrackerWebhookController,
     LlmUsageController,
@@ -1327,6 +1331,8 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     IproActivityIngestService,
     IproChatHistoryService,
     CrmConnectionService,
+    MeetingTaskDraftsUseCase,
+    MeetingTaskDraftQueue,
     CrmPlacementService,
     CrmIngestService,
     CrmInboxService,

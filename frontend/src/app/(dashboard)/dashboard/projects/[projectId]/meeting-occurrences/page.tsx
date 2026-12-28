@@ -4,7 +4,7 @@
  * 実会議（議事録）ページ。会議帯(Meeting)の「1回分の開催実体」を管理する。
  * - 会議帯に紐づく開催回が基本。どの会議帯にも属さない単発/例外会議は「会議帯」を未選択で作成できる。
  * - 一覧：開催日・タイトル・会議帯・出典。行クリックで編集モーダル（議事録本文・決定・ネクストアクション）。
- * - ipro-agent が録画の文字起こしから自動投入するのと同じ API を、この画面の手動追加でも使う。
+ * - CRM から届いた会議も、この画面で手動追加した会議も、同じデータになる。
  */
 
 import { BAR_FIELD, BarAdd, BarSearch } from '@/components/ui/page-bar-tools';
@@ -42,6 +42,7 @@ import { NamesField } from '@/components/ui/name-field';
 import { PickField } from '@/components/ui/pick-field';
 import { namedOptions } from '@/lib/pick-options';
 import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
+import { listTaskDrafts, type TaskDraftSummary } from '@/lib/meeting-tasks';
 
 interface Draft {
   title: string;
@@ -123,6 +124,23 @@ export default function MeetingOccurrencesPage() {
   // 決定事項・ネクストアクションを、決定の記録・タスクに変える画面
   const [converting, setConverting] = useState<'decision' | 'task' | 'risk' | 'schedule' | null>(null);
 
+  // 届いた会議から、AI が自動で作ったタスク候補
+  const [taskDrafts, setTaskDrafts] = useState<Map<string, TaskDraftSummary>>(new Map());
+  const [reviewing, setReviewing] = useState<TaskDraftSummary | null>(null);
+  const loadTaskDrafts = useCallback(async () => {
+    if (!canEdit) return;
+    // 読めなくても、会議の一覧は使える
+    const list = await listTaskDrafts(projectId).catch(() => null);
+    if (list) setTaskDrafts(new Map(list.map((item) => [item.occurrenceId, item])));
+  }, [projectId, canEdit]);
+  useEffect(() => { void loadTaskDrafts(); }, [loadTaskDrafts]);
+  const drafting = Array.from(taskDrafts.values()).some((item) => item.status === 'PENDING');
+  useEffect(() => {
+    if (!drafting) return;
+    const timer = setInterval(() => void loadTaskDrafts(), 20_000);
+    return () => clearInterval(timer);
+  }, [drafting, loadTaskDrafts]);
+
   const spoken = (d: Draft | undefined) => [d?.decisions, d?.nextActions, d?.agenda, d?.minutes].map((t) => t?.trim() ?? '');
   const hasRecord = spoken(draft).some(Boolean) || spoken(saved || undefined).some(Boolean);
 
@@ -190,7 +208,8 @@ export default function MeetingOccurrencesPage() {
     setModalOpen(true);
   };
   // ミーティングドキュメントなどから ?id=<実会議> で来たら、その会議を開く（1度だけ）
-  const linkedId = useSearchParams().get('id');
+  const search = useSearchParams();
+  const linkedId = search.get('id');
   const openedLink = useRef<string | null>(null);
   useEffect(() => {
     const linked = linkedId !== openedLink.current && occurrences.find((o) => o.id === linkedId);
@@ -198,6 +217,16 @@ export default function MeetingOccurrencesPage() {
     openedLink.current = linkedId;
     openEdit(linked);
   }, [linkedId, occurrences]);
+
+  // タスク管理の「会議のタスク候補」から ?tasks=<実会議> で来たら、その候補を開く（1度だけ）
+  const linkedDraftId = search.get('tasks');
+  const openedDraft = useRef<string | null>(null);
+  useEffect(() => {
+    const linked = linkedDraftId !== openedDraft.current && taskDrafts.get(linkedDraftId ?? '');
+    if (!linked) return;
+    openedDraft.current = linkedDraftId;
+    setReviewing(linked);
+  }, [linkedDraftId, taskDrafts]);
 
   const closeModal = () => {
     setModalOpen(false);
@@ -265,7 +294,7 @@ export default function MeetingOccurrencesPage() {
       <PageHeader
         title="実会議（議事録）"
         description="会議帯（定例など）の1回ごとに、議事録・決定事項・ネクストアクションを記録します。"
-        help="会議帯（会議マスタ）は定義、実会議は実際に開催された1回です。単発／例外会議は、会議帯を未選択のまま作成できます。ipro-agent が録画の文字起こしから自動登録する議事録も、同じデータです。"
+        help="会議帯（会議マスタ）は定義、実会議は実際に開催された1回です。単発／例外会議は、会議帯を未選択のまま作成できます。CRM から届いた会議も、同じ一覧に入ります。"
         backHref={`/dashboard/projects/${projectId}/meetings`}
         backLabel="会議マスタへ戻る"
         toolbar={
@@ -315,8 +344,9 @@ export default function MeetingOccurrencesPage() {
               '会議帯を選択すると定例などに紐付きます。単発／例外会議は未選択のままにします。',
               '議事録本文・決定事項・ネクストアクションを記録します。発言の全文（文字起こし）も、貼り付けかファイルの選択で登録できます。',
               '決定事項の「決定の記録に登録」で、1 行ずつ選択して決定の記録に登録できます。',
+              'CRM から届いた会議は、AI がタスク候補を自動で作成します。会議の行の「タスク候補」で内容を確認し、必要なものだけを登録します。',
               '「AIでタスクと日程を作成」で、議事録からタスクを抽出し、マイルストーンや全体の日程を踏まえた開始日と期限の案を作成します。編集して、選択したものだけを登録します。',
-              'ネクストアクションの「タスク化」で、1 行ずつ選択してタスクに追加できます。ipro-agent の使用時は自動でもタスクになります。',
+              'ネクストアクションの「タスク化」で、1 行ずつ選択してタスクに追加できます。',
             ]}
           />
           </>
@@ -362,6 +392,7 @@ export default function MeetingOccurrencesPage() {
                           <td className="px-3 py-2.5 align-middle whitespace-nowrap text-gray-700">{fmtDate(o.heldAt)}</td>
                           <td className="px-3 py-2.5 align-middle">
                             <span className="font-medium text-[#050f3e]">{o.title || '（無題）'}</span>
+                            <TaskDraftChip draft={taskDrafts.get(o.id)} onOpen={setReviewing} />
                           </td>
                           <td className="px-3 py-2.5 align-middle">
                             {series ? (
@@ -565,7 +596,18 @@ export default function MeetingOccurrencesPage() {
           <MeetingTaskDialog
             projectId={projectId}
             meeting={{ id: editId, title: draft.title, heldAt: draft.heldAt || null }}
+            stored={taskDrafts.get(editId)}
+            onReviewed={() => void loadTaskDrafts()}
             onClose={() => setConverting(null)}
+          />
+        )}
+        {reviewing && (
+          <MeetingTaskDialog
+            projectId={projectId}
+            meeting={{ id: reviewing.occurrenceId, title: reviewing.title, heldAt: reviewing.heldAt }}
+            stored={reviewing}
+            onReviewed={() => void loadTaskDrafts()}
+            onClose={() => setReviewing(null)}
           />
         )}
         {(converting === 'decision' || converting === 'task') && editId && (
@@ -579,6 +621,36 @@ export default function MeetingOccurrencesPage() {
         )}
       </EditGate>
     </div>
+  );
+}
+
+const CHIP = 'ml-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium';
+
+/** 自動で作ったタスク候補の印。押すと、会議を開かずに候補だけを確認できる。 */
+function TaskDraftChip({ draft, onOpen }: { draft: TaskDraftSummary | undefined; onOpen: (draft: TaskDraftSummary) => void }) {
+  if (draft?.status === 'PENDING') {
+    return (
+      <span className={cn(CHIP, 'bg-gray-100 text-gray-600')}>
+        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+        タスク候補を作成中
+      </span>
+    );
+  }
+  const failed = draft?.status === 'FAILED';
+  if (!draft || (!failed && (draft.status !== 'READY' || draft.count === 0))) return null;
+  return (
+    <button
+      type="button"
+      title={failed ? (draft.error ?? undefined) : undefined}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(draft);
+      }}
+      className={cn(CHIP, failed ? 'bg-amber-100 text-amber-900 hover:bg-amber-200' : 'bg-blue-700 text-white hover:bg-blue-800')}
+    >
+      <ListTodo className="h-3 w-3" aria-hidden="true" />
+      {failed ? 'タスク候補の作成失敗' : `タスク候補 ${draft.count}件`}
+    </button>
   );
 }
 

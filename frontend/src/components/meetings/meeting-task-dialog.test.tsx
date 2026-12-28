@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MeetingTaskPlan } from '@/lib/meeting-tasks';
+import type { MeetingTaskPlan, TaskDraftSummary } from '@/lib/meeting-tasks';
 import { MeetingTaskDialog } from './meeting-task-dialog';
 
 const plan = (p: Partial<MeetingTaskPlan>): MeetingTaskPlan => ({
@@ -129,5 +129,59 @@ describe('MeetingTaskDialog', () => {
     expect(await screen.findByText(/新しいタスクは見つかりませんでした/)).toBeTruthy();
     expect(screen.getByText(/途中まで/)).toBeTruthy();
     await act(async () => undefined);
+  });
+});
+
+describe('届いた会議から自動で作ってある候補', () => {
+  const draft = (d: Partial<TaskDraftSummary> = {}): TaskDraftSummary => ({ occurrenceId: 'm1', title: '連携の打合せ', heldAt: null, status: 'READY', count: 3, error: null, ...d });
+  const show = async (stored: TaskDraftSummary, onReviewed = vi.fn(), onClose = vi.fn()) => {
+    const base = reply;
+    reply = (path, body) => (path.endsWith('/meeting-task-drafts/m1') ? (body ? new Response(null, { status: 204 }) : { ...stored, tasks: PLANS, known: [], milestones: [], cut: false }) : base(path, body));
+    render(<MeetingTaskDialog projectId="p1" meeting={{ id: 'm1', title: '連携の打合せ', heldAt: null }} stored={stored} onReviewed={onReviewed} onClose={onClose} />);
+    return { user: userEvent.setup(), onReviewed, onClose };
+  };
+
+  it('開くと、AI を使わずに候補が並ぶ。登録したら、確認済みにする', async () => {
+    const { user, onReviewed } = await show(draft());
+    await user.click(await screen.findByRole('button', { name: '3件を登録' }));
+    expect(await screen.findByText(/3件を登録しました/)).toBeTruthy();
+    expect(sent.some((s) => s.path.endsWith('/suggest-from-meeting'))).toBe(false);
+    expect(sent.at(-1)).toEqual({ method: 'PATCH', path: '/api/projects/p1/meeting-task-drafts/m1', body: { done: true } });
+    expect(onReviewed).toHaveBeenCalledTimes(1);
+  });
+
+  it('1件も登録しないときは、見送れる', async () => {
+    const { user, onReviewed, onClose } = await show(draft());
+    await screen.findByRole('table');
+    await user.click(screen.getByRole('button', { name: '見送り' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(sent).toEqual([{ method: 'PATCH', path: '/api/projects/p1/meeting-task-drafts/m1', body: { done: true } }]);
+    expect(onReviewed).toHaveBeenCalledTimes(1);
+  });
+
+  it('一部だけ登録できなかったときは、確認済みにしない', async () => {
+    const { user, onReviewed } = await show(draft());
+    const ok = reply;
+    await screen.findByRole('table');
+    reply = (path, body) => (body?.title === '試作を作る' ? Response.json({ message: '接続が切れました' }, { status: 500 }) : ok(path, body));
+    await user.click(screen.getByRole('button', { name: '3件を登録' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('接続が切れました');
+    expect(sent.some((s) => s.method === 'PATCH')).toBe(false);
+    expect(onReviewed).not.toHaveBeenCalled();
+  });
+
+  it('見送った候補も、開けば見られる。はじめは選ばれていない', async () => {
+    await show(draft({ status: 'DONE' }));
+    await screen.findByRole('table');
+    expect(screen.queryByRole('button', { name: '見送り' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /件を登録$/ })).toBeNull();
+    expect(within(row('調べる')).getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('自動で作れなかったときは、理由を出し、その場で作れる', async () => {
+    await show(draft({ status: 'FAILED', count: 0, error: 'APIキーが無効です' }));
+    expect(screen.getByRole('alert').textContent).toContain('APIキーが無効です');
+    expect(screen.getByRole('button', { name: '案を作成' })).toBeEnabled();
+    expect(sent).toEqual([]);
   });
 });

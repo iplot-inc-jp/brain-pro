@@ -30,6 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { TaskDraftLink } from '@/components/tasks/TaskDraftLink';
 import { TaskViewNav } from '@/components/tasks/TaskViewNav';
 import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { PageHeader } from '@/components/ui/page-header';
@@ -710,7 +711,12 @@ export default function TasksPage() {
         description="タスクを親子関係で整理し、状態・担当・期限を管理します。"
         help="タスクを親子（WBS）構造で管理します。マイルストーンや先行タスク（依存関係）も登録でき、ガントチャートと連動します。"
         backHref={`/dashboard/projects/${projectId}`}
-        tabs={<TaskViewNav projectId={projectId} current={view} />}
+        tabs={
+          <>
+            <TaskViewNav projectId={projectId} current={view} />
+            <TaskDraftLink projectId={projectId} />
+          </>
+        }
         toolbar={
           <>
             <BarSearch label="タスクを検索" value={query} onChange={setQuery} placeholder="キーワードで検索（タイトル・説明・担当・カテゴリ）" />

@@ -4,7 +4,7 @@ import { ReadOnlyProvider } from '@/components/read-only-context';
 import { pick } from '@/components/ui/pick-field.fixture';
 import MeetingOccurrencesPage from './page';
 
-const { nav, held } = vi.hoisted(() => ({ nav: { query: '' }, held: { none: false } }));
+const { nav, held, drafts } = vi.hoisted(() => ({ nav: { query: '' }, held: { none: false }, drafts: { list: [] as unknown[] } }));
 vi.mock('next/navigation', () => ({ useParams: () => ({ projectId: 'p1' }), useSearchParams: () => new URLSearchParams(nav.query) }));
 vi.mock('@/components/google/GoogleShareGuide', () => ({ GoogleShareButton: () => null }));
 vi.mock('@/lib/stakeholders', () => ({
@@ -25,8 +25,12 @@ vi.mock('@/components/risks/risk-suggest-dialog', () => ({
   RiskSuggestDialog: ({ meeting }: { meeting: { id: string; title: string } }) => <p>{`リスク/${meeting.id}/${meeting.title}`}</p>,
 }));
 
+vi.mock('@/lib/meeting-tasks', () => ({ listTaskDrafts: vi.fn(async () => drafts.list) }));
+
 vi.mock('@/components/meetings/meeting-task-dialog', () => ({
-  MeetingTaskDialog: ({ meeting }: { meeting: { id: string; title: string } }) => <p>{`日程/${meeting.id}/${meeting.title}`}</p>,
+  MeetingTaskDialog: ({ meeting, stored, onReviewed }: { meeting: { id: string; title: string }; stored?: { status: string }; onReviewed: () => void }) => (
+    <button type="button" onClick={onReviewed}>{`日程/${meeting.id}/${meeting.title}${stored ? `/${stored.status}` : ''}`}</button>
+  ),
 }));
 
 vi.mock('@/components/meetings/OccurrenceDocuments', () => ({
@@ -51,6 +55,7 @@ afterEach(() => {
   cleanup();
   nav.query = '';
   held.none = false;
+  drafts.list = [];
 });
 
 it('会議がまだ無いときは、CRM とつなぐところへ行ける', async () => {
@@ -182,5 +187,54 @@ describe('全文（文字起こし）', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(updateMeetingOccurrence).toHaveBeenCalled());
     expect(vi.mocked(updateMeetingOccurrence).mock.calls[0][1]).not.toHaveProperty('transcript');
+  });
+});
+
+describe('届いた会議のタスク候補', () => {
+  const ready = { occurrenceId: 'm1', title: '第3回 定例会', heldAt: null, status: 'READY', count: 3, error: null };
+  const show = (canEdit = true) =>
+    render(
+      <ReadOnlyProvider value={{ canEdit, level: canEdit ? 'EDIT' : 'VIEW', loading: false }}>
+        <MeetingOccurrencesPage />
+      </ReadOnlyProvider>,
+    );
+
+  it('会議の行に件数が出て、押すと候補だけが開く。確認を終えると消える', async () => {
+    drafts.list = [ready];
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'タスク候補 3件' }));
+    expect(screen.queryByRole('dialog')).toBeNull(); // 会議の編集は開かない
+    drafts.list = [{ ...ready, status: 'DONE' }];
+    fireEvent.click(screen.getByText('日程/m1/第3回 定例会/READY'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'タスク候補 3件' })).toBeNull());
+  });
+
+  it('作成中と、作成の失敗も分かる', async () => {
+    drafts.list = [{ ...ready, status: 'PENDING', count: 0 }];
+    show();
+    expect(await screen.findByText('タスク候補を作成中')).toBeTruthy();
+    cleanup();
+    drafts.list = [{ ...ready, status: 'FAILED', count: 0, error: 'APIキーが無効です' }];
+    show();
+    expect((await screen.findByRole('button', { name: 'タスク候補の作成失敗' })).getAttribute('title')).toBe('APIキーが無効です');
+  });
+
+  it('候補の残っていない会議と、閲覧だけの人には出さない', async () => {
+    drafts.list = [{ ...ready, count: 0 }];
+    show();
+    await screen.findByText('第3回 定例会');
+    expect(screen.queryByText(/タスク候補/)).toBeNull();
+    cleanup();
+    drafts.list = [ready];
+    show(false);
+    await screen.findByText('第3回 定例会');
+    expect(screen.queryByText(/タスク候補/)).toBeNull();
+  });
+
+  it('タスク管理から来たら、その会議の候補を開く', async () => {
+    drafts.list = [ready];
+    nav.query = 'tasks=m1';
+    show();
+    expect(await screen.findByText('日程/m1/第3回 定例会/READY')).toBeTruthy();
   });
 });

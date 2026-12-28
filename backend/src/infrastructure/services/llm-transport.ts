@@ -48,7 +48,8 @@ export class AnthropicTransport implements LlmTransport {
   constructor(private readonly apiKey: string) {}
 
   async run(req: LlmRunRequest): Promise<LlmRunResult> {
-    const client = new Anthropic({ apiKey: this.apiKey, maxRetries: 0 });
+    // 待ち時間は、呼び出しごとではなくここで渡す。SDK は、ここに無いと、回答の上限が約 21,000 を超える依頼を送る前に断る
+    const client = new Anthropic({ apiKey: this.apiKey, maxRetries: 0, timeout: 4 * 60 * 1000 });
     const spec = modelSpecFor(req.model);
     const params = {
       model: req.model,
@@ -58,7 +59,6 @@ export class AnthropicTransport implements LlmTransport {
       // 既定の思考量は世代で違うため、思考する世代には明示する
       ...(spec.thinksByDefault ? { output_config: { effort: 'medium' } } : {}),
     };
-    const options = { timeout: 4 * 60 * 1000 };
     // 安全判定で断られたとき、API 側が別モデルで答え直す（対応モデルのみ・beta）。
     // output_config / fallbacks は現行 SDK の型に無いが、本文としてそのまま送られる。
     let response: Anthropic.Message;
@@ -71,11 +71,9 @@ export class AnthropicTransport implements LlmTransport {
                 betas: [SERVER_FALLBACK_BETA],
                 fallbacks: 'default',
               } as unknown as Anthropic.Beta.MessageCreateParamsNonStreaming,
-              options,
             )
           : await client.messages.create(
               params as Anthropic.MessageCreateParamsNonStreaming,
-              options,
             )
       ) as Anthropic.Message;
     } catch (error) {

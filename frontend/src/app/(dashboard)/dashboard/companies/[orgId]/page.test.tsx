@@ -9,7 +9,6 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/contexts/ProjectContext', () => ({ useProject: () => ({ organizations: [] }) }))
 vi.mock('@/components/company/InviteLinksPanel', () => ({ InviteLinksPanel: () => null }))
-vi.mock('@/components/company/IproBotPanel', () => ({ IproBotPanel: () => null }))
 
 import CompanySettingsPage from './page'
 

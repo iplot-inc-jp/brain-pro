@@ -224,6 +224,7 @@ export class FakePrisma {
         throw validationError(`Invalid value for argument \`${k}\`. Expected ISO-8601 DateTime.`);
       }
       const prim = { String: 'string', Int: 'number', Float: 'number', Boolean: 'boolean' } as Row;
+      if (!creating && f.type === 'Int' && typeof v?.increment === 'number') continue;
       if (!f.isList && prim[f.type] && typeof v !== prim[f.type]) {
         throw validationError(`Argument \`${k}\`: Invalid value provided. Expected ${f.type}.`);
       }
@@ -309,6 +310,9 @@ export class FakePrisma {
         if (row[k] === cond.not) return false;
       }
       if ('equals' in cond && row[k] !== cond.equals) return false;
+      // Postgres と同じく、値の無い行は大小のどちらにも当てはまらない
+      if ('lt' in cond && !(row[k] !== null && row[k] < cond.lt)) return false;
+      if ('gt' in cond && !(row[k] !== null && row[k] > cond.gt)) return false;
     }
     return true;
   }
@@ -396,7 +400,7 @@ export class FakePrisma {
     const before = rows.map((r) => ({ ...r }));
     for (const r of rows) {
       for (const [k, v] of Object.entries(data)) {
-        if (v !== undefined) r[k] = v === Prisma.DbNull ? null : v;
+        if (v !== undefined) r[k] = v === Prisma.DbNull ? null : typeof v?.increment === 'number' ? r[k] + v.increment : v;
       }
     }
     try {

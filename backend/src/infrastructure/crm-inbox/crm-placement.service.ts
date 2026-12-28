@@ -1,9 +1,11 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { CrmInboxItem, CrmInboxThread, Prisma } from '@prisma/client';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { CrmInboxItem, CrmInboxThread, MeetingOccurrence, Prisma } from '@prisma/client';
 import { PrismaService } from '../persistence/prisma/prisma.service';
 import { chatMessageRows } from '../services/ipro-chat-rows';
+import { MeetingTaskDraftQueue } from '../services/meeting-task-draft-queue.service';
 import type { CrmMeetingData } from './crm-event';
 import { targetProjectId, WITH_SOURCES } from './crm-target';
+import { queueTaskDraft } from './crm-task-draft';
 
 /** CRM から作った実会議の出典。sourceRef は CRM の会議 ID。 */
 export const CRM_MEETING_SOURCE = 'CRM';
@@ -26,6 +28,8 @@ export interface SettleResult {
 interface Step {
   done: boolean;
   kept: KeptMeeting[];
+  /** タスク候補を作る会議 */
+  toDraft?: string;
 }
 
 type Tx = Prisma.TransactionClient;
@@ -43,7 +47,10 @@ const BATCH = 500;
 export class CrmPlacementService {
   private readonly logger = new Logger(CrmPlacementService.name);
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly drafts?: MeetingTaskDraftQueue,
+  ) {}
 
   /** 1回の呼び出しで使う時間。画面が待てる長さにして、残りは続きの呼び出しに任せる。 */
   get budgetMs(): number {
@@ -69,8 +76,15 @@ export class CrmPlacementService {
   }
 
   /** 1スレッドを1回ぶん進める。 */
-  step(threadId: string): Promise<Step> {
-    return this.prisma.$transaction((tx) => this.advance(tx, threadId), { maxWait: 10_000, timeout: 60_000 });
+  async step(threadId: string): Promise<Step> {
+    const step = await this.prisma.$transaction((tx) => this.advance(tx, threadId), { maxWait: 10_000, timeout: 60_000 });
+    if (step.toDraft) {
+      // 「作成待ち」はもう保存してあるので、頼めなくても会議の受け取りは成功にする（画面を開いたときに頼み直す）
+      await this.drafts?.start(step.toDraft).catch((error: unknown) => {
+        this.logger.error(`task draft ${step.toDraft}: ${error instanceof Error ? error.message : String(error)}`);
+      });
+    }
+    return step;
   }
 
   private async advance(tx: Tx, threadId: string): Promise<Step> {
@@ -97,7 +111,11 @@ export class CrmPlacementService {
       if (items.length > 0) {
         if (thread.kind === 'CHAT') await this.placeChat(tx, target, items);
         // 人がプロジェクト側で消した会議は、送り直されても作り直さない
-        else if (moving || occurrenceId) occurrenceId = await this.placeMeeting(tx, target, thread, occurrenceId, items[0]);
+        else if (moving || occurrenceId) {
+          const placed = await this.placeMeeting(tx, target, thread, occurrenceId, items[0]);
+          occurrenceId = placed.id;
+          if (placed.changed && (await queueTaskDraft(tx, placed.changed))) step.toDraft = placed.id;
+        }
         await tx.crmInboxItem.updateMany({ where: { id: { in: items.map((item) => item.id) } }, data: { placed: true } });
       }
       step.done = items.length < BATCH;
@@ -191,7 +209,7 @@ export class CrmPlacementService {
     thread: CrmInboxThread,
     occurrenceId: string | null,
     item: CrmInboxItem,
-  ): Promise<string> {
+  ): Promise<{ id: string; changed: MeetingOccurrence | null }> {
     const next = meetingValues(item.data as CrmMeetingData);
     // 前に割り当てたときの会議が残っていれば、それを使う（同じ会議を2つ作らない）
     const current = await tx.meetingOccurrence.findFirst({
@@ -207,24 +225,25 @@ export class CrmPlacementService {
         data: { projectId, ...next, source: CRM_MEETING_SOURCE, sourceRef: thread.externalId },
       });
       await tx.crmMeetingRecord.create({ data: { occurrenceId: created.id, sent } });
-      return created.id;
+      return { id: created.id, changed: created };
     }
     const last = lastSent(current.crmRecord);
     const changes = MEETING_FIELDS.filter(
       (field) => same(current[field], last[field]) && !same(current[field], next[field]),
     );
-    if (changes.length > 0) {
-      await tx.meetingOccurrence.update({
-        where: { id: current.id },
-        data: Object.fromEntries(changes.map((field) => [field, next[field]])),
-      });
-    }
+    const changed =
+      changes.length > 0
+        ? await tx.meetingOccurrence.update({
+            where: { id: current.id },
+            data: Object.fromEntries(changes.map((field) => [field, next[field]])),
+          })
+        : null;
     await tx.crmMeetingRecord.upsert({
       where: { occurrenceId: current.id },
       create: { occurrenceId: current.id, sent },
       update: { sent },
     });
-    return current.id;
+    return { id: current.id, changed };
   }
 
   /** 写した先のプロジェクトで、人が何かを付けたり直したりした会議か。 */

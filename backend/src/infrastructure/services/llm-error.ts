@@ -25,6 +25,9 @@ export function toLlmRequestError(error: unknown, model: string): unknown {
       error,
     );
   }
+  if (name === 'AnthropicError') {
+    return new LlmRequestError(`AI へのリクエストを送信できませんでした（モデル: ${model} / ${apiMessage(error)}）`, undefined, error);
+  }
   if (typeof status !== 'number') return error;
   const detail = apiMessage(error);
   if (status === 401) {

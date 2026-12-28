@@ -54,6 +54,16 @@ describe('AnthropicTransport', () => {
     });
   });
 
+  it('AI に届く前に SDK が止めたときは、読み取りの失敗ではなく、その理由を伝える', async () => {
+    class AnthropicError extends Error {}
+    mockCreate.mockRejectedValueOnce(new AnthropicError('Streaming is required'));
+    const failed = await new AnthropicTransport('sk-test')
+      .run({ model: 'claude-sonnet-4-6', maxTokens: 100, messages: [{ role: 'user', content: 'q' }], taskType: 'KPI' })
+      .catch((e: unknown) => e);
+    expect(failed).toBeInstanceOf(LlmRequestError);
+    expect((failed as Error).message).toContain('Streaming is required');
+  });
+
   it('messages.create を呼び text と usage を返す', async () => {
     const t = new AnthropicTransport('sk-test');
     const res = await t.run({
@@ -70,11 +80,11 @@ describe('AnthropicTransport', () => {
         system: 'SYS',
         messages: [{ role: 'user', content: 'q' }],
       },
-      { timeout: 240_000 },
     );
     expect(Anthropic).toHaveBeenCalledWith({
       apiKey: 'sk-test',
       maxRetries: 0,
+      timeout: 240_000,
     });
     expect(res).toEqual({
       text: 'hello',

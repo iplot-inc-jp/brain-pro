@@ -91,6 +91,20 @@ test('会議から日程つきのタスクの案を出し、自分で決めた�
   ]);
 });
 
+test('届いた会議から自動で作られたタスク候補を、読んで、確認済みにできる', async () => {
+  const { calls, run } = setup(registerTasks);
+  await run('meeting_task_draft_list', { projectId: 'p1' });
+  await run('meeting_task_draft_get', { projectId: 'p1', meetingOccurrenceId: 'm1' });
+  await run('meeting_task_draft_finish', { projectId: 'p1', meetingOccurrenceId: 'm1' });
+  await run('meeting_task_draft_finish', { projectId: 'p1', meetingOccurrenceId: 'm1', done: false });
+  assert.deepEqual(calls, [
+    ['GET', '/projects/p1/meeting-task-drafts'],
+    ['GET', '/projects/p1/meeting-task-drafts/m1'],
+    ['PATCH', '/projects/p1/meeting-task-drafts/m1', { body: { done: true } }],
+    ['PATCH', '/projects/p1/meeting-task-drafts/m1', { body: { done: false } }],
+  ]);
+});
+
 test('依存タイプ・ラグの指定と、依存の削除・ベースライン', async () => {
   const { calls, run } = setup(registerTasks);
   await run('task_dependency_add', { id: 'b', predecessorId: 'a', type: 'SS', lagDays: -1 });

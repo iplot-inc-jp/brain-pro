@@ -266,6 +266,8 @@ record_links_set { "type": "meeting_stakeholders", "id": "<meetingId>", "ids": [
 | `task_bulk_update` | `PUT /projects/:projectId/tasks/bulk`（スプリント割り当て・日程の一括変更など。1 件でも不正なら全件取り消し） |
 | `task_baseline_set` | `POST /projects/:projectId/tasks/baseline`（計画が固まったら記録。以後ガントにずれが出る） |
 | `task_dependency_add` / `task_dependency_remove` | `POST /tasks/:id/dependencies`（predecessorId、type=FS\|SS\|FF\|SF、lagDays） / `DELETE /tasks/dependencies/:dependencyId` |
+| `task_suggest_from_meeting` / `task_dates_check` | `POST /projects/:projectId/tasks/{suggest-from-meeting\|check-dates}`（議事録から日程つきのタスク案を作る / 日付を全体の日程と見比べる。どちらも登録はしない） |
+| `meeting_task_draft_list` / `meeting_task_draft_get` / `meeting_task_draft_finish` | `GET /projects/:projectId/meeting-task-drafts`、`GET / PATCH …/:occurrenceId`（CRM から届いた会議に、自動で作ってあるタスク候補） |
 | `task_generate_from_issue_tree` | `POST /projects/:projectId/tasks/generate-from-issue-tree`（打ち手・行動ノードからタスクを作る） |
 | `task_import_csv` | `POST /projects/:projectId/tasks/import-{backlog\|jira}`（課題キーで照合。同じCSVを再度取り込んでも重複しない） |
 
@@ -513,6 +515,12 @@ api_request { "method": "PUT", "path": "/projects/<projectId>/knowledge/settings
 2. `meeting_list` → `meeting_document_create { projectId, meetingId, kind:"GOOGLE_DOC", title, googleDocUrl }`
 3. `meeting_document_fetch { id }` → `meeting_document_get { id }` の `fetchedContent` を読む
 4. 会議の記録は `meeting_occurrence_create { projectId, meetingId, title, heldAt, minutes, decisions, nextActions }`
+
+### ⑦-2 会議からタスクを登録する（日程つき）
+- **CRM から届いた会議**: AI が候補を自動で作ってある。`meeting_task_draft_list { projectId }` で `status: READY` の会議を探す → `meeting_task_draft_get { projectId, meetingOccurrenceId }` で中身を読む（AI は使わない）
+- **それ以外の会議・貼り付けた議事録**: `task_suggest_from_meeting { projectId, meetingOccurrenceId }` または `{ projectId, meetingText }`（AI を使う）
+- どちらも登録はしない。**人に確認してもらってから**、新しいタスクは `task_create`、`taskId` つきの候補は `task_update` で登録する
+- 自動の候補は、登録・見送りが済んだら `meeting_task_draft_finish { projectId, meetingOccurrenceId }` で確認済みにする
 
 ### ⑧ プロジェクト権限（RBAC）
 1. `project_my_access { projectId }` で自分が EDIT か確認（VIEW なら書き込みは 403）。**my-access 自体も最低 VIEW を要する**ので、アクセス権の無い project では `null` でなく 403 が返る（= 403 ならその project には触れない）。
