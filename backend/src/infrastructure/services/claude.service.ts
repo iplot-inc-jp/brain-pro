@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   LlmUsageRecorder,
@@ -6,13 +6,8 @@ import {
 } from './llm-usage-recorder.service';
 import {
   AnthropicTransport,
-  IproBotTransport,
-  IproBotGatewayError,
-  hasNonTextContent,
-  LlmRunRequest,
   LlmRunResult,
 } from './llm-transport';
-import { IproBotGatewayService } from './ipro-bot-gateway.service';
 import {
   parseRagCompressionResponse,
   RagCompressionResult,
@@ -270,11 +265,8 @@ export interface ReadinessAnalysis {
 
 @Injectable()
 export class ClaudeService {
-  private readonly logger = new Logger(ClaudeService.name);
-
   constructor(
     private readonly usageRecorder: LlmUsageRecorder,
-    private readonly gatewayService: IproBotGatewayService,
     private readonly prompts: PromptService,
   ) {}
 
@@ -300,50 +292,22 @@ export class ClaudeService {
       promptVersionId: prompt.promptVersionId ?? usage.promptVersionId ?? null,
     };
   }
-  /**
-   * LLM 1回実行の共通経路。組織の ipro-bot 連携が有効ならゲートウェイ経由、
-   * それ以外・マルチモーダル・フォールバック時は直接 Anthropic を呼ぶ。
-   */
-  private async runLlm(input: {
+
+  /** LLM 1回実行の共通経路。 */
+  private runLlm(input: {
     apiKey: string;
     model: string;
     maxTokens: number;
     system?: string;
     messages: Anthropic.MessageParam[];
     usage?: LlmUsageContext;
-    /** ipro-bot の IPLoT頭脳(skill)を明示指定（ゲートウェイ経由時のみ効く）。 */
-    skill?: string;
   }): Promise<LlmRunResult> {
-    const direct = new AnthropicTransport(input.apiKey);
-    const req: LlmRunRequest = {
+    return new AnthropicTransport(input.apiKey).run({
       model: input.model,
       maxTokens: input.maxTokens,
       system: input.system,
       messages: input.messages,
-      taskType: input.usage?.area ?? 'OTHER',
-      skill: input.skill,
-      projectRef: input.usage?.projectId ? { projectId: input.usage.projectId } : undefined,
-    };
-
-    // マルチモーダル（PDF/画像）はゲートウェイのボディ上限にかかるため P1 では直接実行
-    if (hasNonTextContent(input.messages)) return direct.run(req);
-
-    const gateway = await this.gatewayService.resolveForProject(input.usage?.projectId);
-    if (!gateway) return direct.run(req);
-
-    const via = new IproBotTransport(gateway.baseUrl, gateway.apiToken);
-    try {
-      return await via.run(req);
-    } catch (err) {
-      const status = err instanceof IproBotGatewayError ? err.status : null;
-      if (status === 401 || gateway.strict) throw err; // 設定ミスは顕在化 / strict はフォールバック禁止
-      this.logger.warn(
-        `ipro-botゲートウェイ失敗のため直接Anthropicへフォールバック: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
-      );
-      return direct.run(req);
-    }
+    });
   }
 
   /**
@@ -566,7 +530,6 @@ ${mermaid}`,
   /**
    * 自然言語の業務説明から、スイムレーン業務フローの「ロール・ノード・エッジ」を生成する。
    * 出力契約は parseMermaidToFlow と同一（取り込み側の永続処理を共有するため）。
-   * ipro-bot 連携時は flowKind に応じた IPLoT頭脳（asis-flow / tobe-flow）が注入される。
    */
   async generateFlowFromText(
     description: string,
@@ -594,7 +557,6 @@ ${description}`,
         },
       ],
       usage: usageCtx,
-      skill: flowKind === 'TOBE' ? 'tobe-flow' : 'asis-flow',
     });
     await this.settleRun(run, usageCtx);
 
@@ -618,7 +580,6 @@ ${description}`,
   /**
    * 自然言語の説明から、オブジェクト関係性マップの「オブジェクト・関係」を生成する。
    * 出力契約は parseMermaidToObjectMap と同一（永続処理を共有するため）。
-   * ipro-bot 連携時は system-landscape（企業システムの全体像）の頭脳が注入される。
    */
   async generateObjectMapFromText(
     description: string,
@@ -643,7 +604,6 @@ ${description}`,
         },
       ],
       usage: usageCtx,
-      skill: 'system-landscape',
     });
     await this.settleRun(run, usageCtx);
 
@@ -691,7 +651,6 @@ ${description}`,
       usage: usage
         ? { ...usage, promptVersionId: config.promptVersionId }
         : undefined,
-      skill: 'birdseye',
     });
     await this.settleRun(
       run,

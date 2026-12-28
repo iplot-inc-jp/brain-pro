@@ -347,28 +347,13 @@ claude mcp add brain-pro \
 
 ---
 
-## 9. ipro-bot AIゲートウェイ連携
+## 9. 文章からの図の作成
 
-組織単位で AI 呼び出しを ipro-bot の `POST /api/ai/run` 経由に切り替えられる。
-設計: `docs/superpowers/specs/2026-07-11-ipro-bot-ai-gateway-design.md`
+業務フロー / オブジェクトマップの「AIで生成」ダイアログの自然言語モードは、
+既存ロール・システム・情報種別（オブジェクトマップは既存オブジェクト名）を文脈として渡し、
+「背景・目的」ページの記入内容（文章・小項目・人もの金の行。長い文章は先頭だけ）も参考として渡す。
 
-- **設定**: 会社設定ページ（`/dashboard/companies/[orgId]` の AIタブ）の「ipro-bot連携」パネル
-  （ゲートウェイURL / `aig_` トークン（伏字運用）/ 有効 / 厳格モード / 接続テスト）。
-  DB設定が無い場合は env `IPRO_BOT_URL` + `IPRO_BOT_API_TOKEN` にフォールバック。
-- **トークン発行（ipro-bot 側）**: `node --env-file=.env.local scripts/issue-ai-gateway-token.mjs <companyId> [label]`
-- **経由時の挙動**: taskType（LlmUsageArea）または明示 `skill` に応じて IPLoT頭脳（method.md、
-  ipro-bot のプロンプト管理DBで編集可能）が system 先頭に注入され、ipro-bot 側の会社別AI予算ガード・
-  usage記録（purpose=`gateway:<taskType>`）が適用される。usage は従来どおり Brain Pro の LlmUsageLog にも記録される。
-- **フォールバック**: ゲートウェイ障害時（5xx/断/429）は直接 Anthropic に自動フォールバック
-  （厳格モード時と 401 は即エラー）。env `ANTHROPIC_API_KEY` は引き続き必須。
-- **制限（P1）**: マルチモーダル（PDF/画像を含むナレッジ抽出）は常に直接 Anthropic（ボディ上限対策）。
-- **自然言語→図生成**: 業務フロー / オブジェクトマップの「AIで生成」ダイアログの自然言語モードは、
-  既存ロール・システム・情報種別（オブジェクトマップは既存オブジェクト名）を文脈注入し、
-  「背景・目的」ページの記入内容（文章・小項目・人もの金の行。長い文章は先頭だけ）も参考として渡す。
-  ゲートウェイ経由時は `asis-flow` / `tobe-flow` / `system-landscape` の頭脳が効く。
-- **逆方向の連携（ipro-bot側の機能）**: 定期「外部に保存」（ipro-bot の知識を Brain Pro 等へ構造化保存）と
-  `read_workspace`（Brain Pro の構造化データを毎回取得）は ipro-bot リポジトリの
-  `docs/external-save.md` / `docs/architecture-ai.md` を参照。
+AI の呼び出しは、すべて Anthropic の API へ直接送る（以前あった ipro-bot 経由の切り替えは 2026-12-28 に廃止）。
 
 ---
 

@@ -1,6 +1,6 @@
 # Brain Pro REST API 早見表（タグ別）
 
-`GET /api/docs-json`（OpenAPI 3, **524操作 / 353パス**）の全ルートをタグ別にまとめたもの。
+`GET /api/docs-json`（OpenAPI 3, **521操作 / 351パス**）の全ルートをタグ別にまとめたもの。
 機械で読むなら `/api/docs-json`、画面で見るなら `/api/docs`。食い違うときは `/api/docs-json` が正しい。
 長いので、タグの見出しかパスの一部で検索して、必要な所だけ読む。
 
@@ -734,11 +734,6 @@
 - PATCH /api/webhooks/{id}  — Webhookを更新（secret空文字は変更なし・明示nullで解除） body:{targetUrl, secret|null, events=task.created|task.updated|task.status_changed|task.deleted, label|null, active:boolean}
 - DELETE /api/webhooks/{id}  — Webhookを削除
 - POST /api/webhooks/{id}/test  — テスト配信を1件起票（動作確認用）
-
-### ipro-bot連携 (3)
-- GET /api/organizations/{organizationId}/ipro-bot  — ipro-bot 接続設定を取得（秘密は返さない）
-- PUT /api/organizations/{organizationId}/ipro-bot  — ipro-bot 接続設定を作成/更新（apiToken は空なら変更しない） body:{baseUrl, apiToken, enabled:boolean, strict:boolean}
-- POST /api/organizations/{organizationId}/ipro-bot/test  — 接続テスト（ipro-bot の /api/ai/health を叩く）
 
 ### ipro-db受信設定 (5)
 - GET /api/projects/{projectId}/ipro-webhook-sources  — ipro-db Webhook受信元を一覧（秘密は返さない）

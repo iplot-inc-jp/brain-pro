@@ -6,7 +6,7 @@ import { ValidationError } from '../../../domain';
  *
  * 会議の資料などを読むとき、利用者は Google 側の「共有」でこのアドレスを閲覧者に追加する。
  * 鍵は会社ごとに画面から登録する。登録の無い会社では環境変数 GOOGLE_SA_KEY_B64
- * （鍵 JSON を base64 にしたもの。ipro-bot と同じ形式）のアカウントを使う。
+ * （鍵 JSON を base64 にしたもの）のアカウントを使う。
  */
 export interface GoogleServiceAccount {
   email: string;

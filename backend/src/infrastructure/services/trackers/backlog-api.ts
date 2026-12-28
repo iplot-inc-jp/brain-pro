@@ -4,7 +4,6 @@
  * 認証は ?apiKey= のクエリ方式（GitHub/Jira の Authorization ヘッダとは異なる）。
  * host はテナント毎に異なる（{space}.backlog.com / .jp / 旧 backlogtool.com）ので接続設定で保持する。
  *
- * 参考: /Users/kazuyukijimbo/ipro-bot/src/integrations/backlog-api.ts（起票含むフル実装）。
  * 本ファイルは「移行/同期のための pull」に絞り、正規化済み NormalizedIssue[] を返す。
  */
 import { assertSafeOutboundUrl } from '../url-safety';

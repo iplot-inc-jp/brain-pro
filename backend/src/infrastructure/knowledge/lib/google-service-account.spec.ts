@@ -10,7 +10,7 @@ const account = { client_email: 'reader@example.iam.gserviceaccount.com', privat
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString('base64');
 
 describe('loadServiceAccount', () => {
-  it('base64 の鍵 JSON（ipro-bot と同じ形式）から、招待先のアドレスを取り出す', () => {
+  it('base64 の鍵 JSON から、招待先のアドレスを取り出す', () => {
     expect(loadServiceAccount(encode(account))?.email).toBe(account.client_email);
   });
 

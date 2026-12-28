@@ -45,9 +45,6 @@ export const EXCLUDED_ROUTES = [
       'DELETE /organizations/:id/invites/:inviteId',
       'GET /invites/:token',
       'POST /invites/:token/accept',
-      'GET /organizations/:id/ipro-bot',
-      'PUT /organizations/:id/ipro-bot',
-      'POST /organizations/:id/ipro-bot/test',
     ],
   },
   {

@@ -214,7 +214,7 @@ model Organization {
   @@map("organizations")
 }
 
-// 組織ごとの ipro-bot AIゲートウェイ接続設定。AI呼び出しを ipro-bot 経由に切り替える。
+// 廃止（2026-12-28）。どのコードも読み書きしない空のテーブル。1つ前の版が AI 呼び出しのたびに読むため、切り戻しが不要になった次の公開で消す。
 model IproBotConnection {
   id             String   @id @default(uuid())
   organizationId String   @map("organization_id")

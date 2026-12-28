@@ -537,7 +537,6 @@ import {
   NodeAttachmentByIdController,
 } from './presentation/controllers/node-attachment.controller';
 import { ClaudeService } from './infrastructure/services/claude.service';
-import { IproBotGatewayService } from './infrastructure/services/ipro-bot-gateway.service';
 import { ExcelTaskImportService } from './infrastructure/services/excel-task-import.service';
 import { ApiKeyService } from './infrastructure/services/api-key.service';
 import { UserApiTokenService } from './infrastructure/services/user-api-token.service';
@@ -581,7 +580,6 @@ import { CrmProjectController } from './presentation/controllers/crm-project.con
 import { CrmWebhookController } from './presentation/controllers/crm-webhook.controller';
 import { WebhookController } from './presentation/controllers/webhook.controller';
 import { TrackerConnectionController } from './presentation/controllers/tracker-connection.controller';
-import { IproBotConnectionController } from './presentation/controllers/ipro-bot-connection.controller';
 import { TrackerWebhookController } from './presentation/controllers/tracker-webhook.controller';
 import { LlmUsageController } from './presentation/controllers/llm-usage.controller';
 import { BlobUploadController } from './presentation/controllers/blob-upload.controller';
@@ -793,7 +791,6 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     WebhookController,
     // 外部トラッカー（Backlog/Jira）移行・同期
     TrackerConnectionController,
-    IproBotConnectionController,
     IproWebhookSourceController,
     IproActivityWebhookController,
     IproChatHistoryController,
@@ -1307,7 +1304,6 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     DecisionService,
     EntityJsonService,
     ClaudeService,
-    IproBotGatewayService,
     ApiKeyService,
     UserApiTokenService,
     CryptoService,

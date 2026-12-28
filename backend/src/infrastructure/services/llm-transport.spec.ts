@@ -1,8 +1,4 @@
-import {
-  AnthropicTransport,
-  IproBotTransport,
-  hasNonTextContent,
-} from './llm-transport';
+import { AnthropicTransport } from './llm-transport';
 import { LlmRequestError } from './llm-error';
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -17,34 +13,6 @@ jest.mock('@anthropic-ai/sdk', () => ({
   })),
 }));
 
-// 宛先の検証で DNS を引くため、名前解決を差し替える（internal.example だけ内部アドレスを返す）
-jest.mock('node:dns/promises', () => ({
-  lookup: async (host: string) => [{ address: host === 'internal.example' ? '10.0.0.5' : '93.184.216.34', family: 4 }],
-}));
-
-describe('hasNonTextContent', () => {
-  it('文字列 content は false', () => {
-    expect(hasNonTextContent([{ role: 'user', content: 'hi' }])).toBe(false);
-  });
-  it('text ブロックのみは false', () => {
-    expect(
-      hasNonTextContent([{ role: 'user', content: [{ type: 'text', text: 'hi' }] as any }]),
-    ).toBe(false);
-  });
-  it('document/image ブロックを含むと true', () => {
-    expect(
-      hasNonTextContent([
-        {
-          role: 'user',
-          content: [
-            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: 'x' } },
-          ] as any,
-        },
-      ]),
-    ).toBe(true);
-  });
-});
-
 describe('AnthropicTransport', () => {
   beforeEach(() => {
     mockCreate.mockReset();
@@ -58,7 +26,7 @@ describe('AnthropicTransport', () => {
     class AnthropicError extends Error {}
     mockCreate.mockRejectedValueOnce(new AnthropicError('Streaming is required'));
     const failed = await new AnthropicTransport('sk-test')
-      .run({ model: 'claude-sonnet-4-6', maxTokens: 100, messages: [{ role: 'user', content: 'q' }], taskType: 'KPI' })
+      .run({ model: 'claude-sonnet-4-6', maxTokens: 100, messages: [{ role: 'user', content: 'q' }] })
       .catch((e: unknown) => e);
     expect(failed).toBeInstanceOf(LlmRequestError);
     expect((failed as Error).message).toContain('Streaming is required');
@@ -71,7 +39,6 @@ describe('AnthropicTransport', () => {
       maxTokens: 100,
       system: 'SYS',
       messages: [{ role: 'user', content: 'q' }],
-      taskType: 'KPI',
     });
     expect(mockCreate).toHaveBeenCalledWith(
       {
@@ -100,7 +67,6 @@ describe('AnthropicTransport', () => {
       model: 'm',
       maxTokens: 10,
       messages: [{ role: 'user', content: 'q' }],
-      taskType: 'OTHER',
     });
     expect('system' in mockCreate.mock.calls[0][0]).toBe(false);
   });
@@ -110,7 +76,6 @@ describe('AnthropicTransport のモデル別の呼び方', () => {
   const req = {
     maxTokens: 4096,
     messages: [{ role: 'user' as const, content: 'q' }],
-    taskType: 'KPI',
   };
   const answer = (over: Record<string, unknown> = {}) => ({
     model: 'claude-opus-5-6',
@@ -186,71 +151,5 @@ describe('AnthropicTransport のモデル別の呼び方', () => {
       'messages',
       'model',
     ]);
-  });
-});
-
-describe('IproBotTransport', () => {
-  const fetchMock = jest.fn();
-  beforeEach(() => {
-    fetchMock.mockReset();
-    (global as any).fetch = fetchMock;
-  });
-
-  it('/api/ai/run に Bearer 付きでPOSTし、usage を snake_case に正規化して返す', async () => {
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        text: 'T',
-        model: 'claude-opus-4-8',
-        usage: { inputTokens: 5, outputTokens: 6, cacheReadInputTokens: 7, cacheCreationInputTokens: 8 },
-      }),
-    });
-    const t = new IproBotTransport('https://bot.example.com/', 'aig_x');
-    const res = await t.run({
-      model: 'claude-sonnet-4-6',
-      maxTokens: 100,
-      system: 'SYS',
-      messages: [{ role: 'user', content: 'q' }],
-      taskType: 'KPI',
-      projectRef: { projectId: 'p1' },
-    });
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('https://bot.example.com/api/ai/run'); // 末尾スラッシュは除去される
-    expect(init.headers.Authorization).toBe('Bearer aig_x');
-    expect(JSON.parse(init.body)).toMatchObject({ taskType: 'KPI', model: 'claude-sonnet-4-6' });
-    expect(res).toEqual({
-      text: 'T',
-      model: 'claude-opus-4-8',
-      stopReason: null,
-      usage: {
-        input_tokens: 5,
-        output_tokens: 6,
-        cache_read_input_tokens: 7,
-        cache_creation_input_tokens: 8,
-      },
-    });
-  });
-
-  const request = { model: 'm', maxTokens: 10, messages: [{ role: 'user' as const, content: 'q' }], taskType: 'KPI' };
-
-  it('内部アドレス宛の URL には、トークンも本文も送らない', async () => {
-    for (const url of ['http://169.254.169.254', 'http://localhost:3000', 'https://internal.example']) {
-      await expect(new IproBotTransport(url, 'aig_x').run(request)).rejects.toThrow();
-    }
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('リダイレクトは追わずにエラーにする（別のホストへ Bearer を送らない）', async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 302, text: async () => '' });
-    await expect(new IproBotTransport('https://bot.example.com', 'aig_x').run(request)).rejects.toMatchObject({ status: 302 });
-    expect(fetchMock.mock.calls[0][1].redirect).toBe('manual');
-  });
-
-  it('非2xxは IproBotGatewayError(status) を投げる', async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 429, text: async () => '{"error":"budget_exceeded"}' });
-    const t = new IproBotTransport('https://bot.example.com', 'aig_x');
-    await expect(
-      t.run({ model: 'm', maxTokens: 10, messages: [{ role: 'user', content: 'q' }], taskType: 'KPI' }),
-    ).rejects.toMatchObject({ status: 429 });
   });
 });

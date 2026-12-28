@@ -33,7 +33,7 @@ describe('AnthropicTransport（本物の SDK）', () => {
   });
 
   it.each(CLAUDE_MODELS.map((m) => m.id))('長い回答の上限（16000）でも送れる: %s', async (model) => {
-    const run = await new AnthropicTransport('test-key').run({ taskType: 'OTHER', model, maxTokens: 16000, messages: [{ role: 'user', content: 'x' }] });
+    const run = await new AnthropicTransport('test-key').run({ model, maxTokens: 16000, messages: [{ role: 'user', content: 'x' }] });
     expect(run.text).toBe('はい');
     expect(received.at(-1)?.model).toBe(model);
   });

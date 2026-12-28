@@ -17,7 +17,6 @@ function makeService() {
   };
   const service = new ClaudeService(
     usageRecorder as never,
-    { resolveForProject: jest.fn(async () => null) } as never,
     prompts as never,
   );
   return { service, usageRecorder };

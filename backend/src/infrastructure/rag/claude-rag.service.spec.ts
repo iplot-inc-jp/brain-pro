@@ -59,8 +59,7 @@ describe('ClaudeService.compressForRag', () => {
 
   it('既存LLM経路で圧縮し、使用モデルと検証済み文書を返す', async () => {
     const usageRecorder = { record: jest.fn(async () => {}) } as any;
-    const gateway = { resolveForProject: jest.fn(async () => null) } as any;
-    const service = new ClaudeService(usageRecorder, gateway, makePromptStub());
+    const service = new ClaudeService(usageRecorder, makePromptStub());
 
     const result = await (service.compressForRag as any)(items, 'sk-test', {
       model: 'claude-haiku-4-5',
@@ -88,7 +87,6 @@ describe('ClaudeService.compressForRag', () => {
   it('元データを命令ではなくデータとして扱うsystem指示を付ける', async () => {
     const service = new ClaudeService(
       { record: jest.fn(async () => {}) } as any,
-      { resolveForProject: jest.fn(async () => null) } as any,
       makePromptStub(),
     );
     await (service.compressForRag as any)(items, 'sk-test', {

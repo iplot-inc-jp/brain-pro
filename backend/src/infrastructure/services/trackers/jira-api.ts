@@ -4,8 +4,6 @@
  * 認証は Basic（email:apiToken を base64）。host はサイト URL（例 https://xxx.atlassian.net）。
  * 課題は GET /rest/api/3/search を JQL + startAt/maxResults でページングして全件取得する。
  * description/comment は ADF（Atlassian Document Format, JSON）なのでプレーンテキストに畳む。
- *
- * Backlog は ipro-bot に参考実装があるが Jira は無いため新規実装。
  */
 import { assertSafeOutboundUrl } from '../url-safety';
 import { fetchWithRetry } from './rate-limit';

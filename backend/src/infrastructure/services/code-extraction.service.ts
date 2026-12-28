@@ -98,7 +98,6 @@ export class CodeExtractionService {
       maxTokens: 8192,
       system: prompt.systemPrompt,
       messages: [{ role: 'user', content: userContent }],
-      taskType: usage?.area ?? 'CODE_EXTRACTION',
     });
     if (usageCtx) await this.usageRecorder.record(usageCtx, run.model, run.usage);
     if (run.stopReason === 'max_tokens') {
