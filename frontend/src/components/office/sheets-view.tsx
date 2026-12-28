@@ -109,7 +109,7 @@ function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
                 {name}
                 <span
                   aria-hidden="true"
-                  title="ドラッグで幅を変える。ダブルクリックでもとの幅に戻す"
+                  title="ドラッグで幅を変更。ダブルクリックで元の幅に戻す"
                   className="absolute -right-1 top-0 h-full w-2 cursor-col-resize touch-none select-none hover:bg-blue-300"
                   onDoubleClick={() => setWidths((now) => now.map((w, at) => (at === i ? sheet.widths[i] : w)))}
                   onPointerDown={(e) => {
@@ -137,7 +137,7 @@ function SheetTable({ sheet, zoom }: { sheet: SheetView; zoom: number }) {
           onClick={() => setLimit(limit + STEP)}
           className="sticky left-0 m-3 rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
         >
-          続きを出す（残り{rest}行）
+          続きを表示（残り{rest}行）
         </button>
       )}
     </div>

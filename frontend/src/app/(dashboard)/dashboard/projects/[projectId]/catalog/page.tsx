@@ -147,7 +147,7 @@ export default function ProjectCatalogPage() {
     try {
       const headers = getHeaders();
       const res = await fetch(`${API_URL}/api/tables/project/${projectId}?include=columns`, { headers });
-      if (!res.ok) throw new Error(await responseMessage(res, 'もう一度お試しください。'));
+      if (!res.ok) throw new Error(await responseMessage(res, '再度お試しください。'));
       const data: (TableData & { columns?: unknown[] })[] = await res.json();
       setTables(data.map(({ columns, ...t }) => ({ ...t, columnsCount: columns?.length })));
     } catch (err) {
@@ -214,7 +214,7 @@ export default function ProjectCatalogPage() {
     async (tableId: string, value: string) => {
       const informationTypeId = value === '__none__' ? null : value;
       setSavingLinkId(tableId);
-      const res = await request('帳票を紐づけられませんでした', `tables/${tableId}`, 'PUT', {
+      const res = await request('帳票を紐付けできませんでした', `tables/${tableId}`, 'PUT', {
         informationTypeId,
       });
       if (res) {
@@ -243,7 +243,7 @@ export default function ProjectCatalogPage() {
       } catch (err) {
         toast({
           variant: 'destructive',
-          title: 'オブジェクトを紐づけられませんでした',
+          title: 'オブジェクトを紐付けできませんでした',
           description: err instanceof Error ? err.message : undefined,
         });
       } finally {
@@ -516,8 +516,7 @@ export default function ProjectCatalogPage() {
     <div className="space-y-6">
       <PageHeader
         title="データカタログ"
-        description="システムが扱うテーブルとカラムの一覧です。"
-        help="システムが扱うデータの「設計図の一覧」です。テーブル（データのまとまり）とカラム（項目）のメタデータを一元管理し、CRUD表やER図の元データになります。"
+        help="テーブル（データのまとまり）とカラム（項目）のメタデータを一元管理します。CRUD表やER図の元データになります。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={<BarSearch label="テーブルを検索" value={searchQuery} onChange={setSearchQuery} inputRef={searchInputRef} />}
@@ -527,9 +526,9 @@ export default function ProjectCatalogPage() {
             open={howToOpen}
             onOpenChange={setHowToOpen}
               steps={[
-                'データの取り込み方法は3通り。①「DB直結」で接続文字列を登録し解析、②「スキーマから取り込み(AI)」でDDL/SQL/Prismaを貼り付けてAI解析、③「テーブル追加」で手動作成。',
+                'データの取込方法は3通りです。①「DB直結」で接続文字列を登録して解析、②「スキーマから取込(AI)」でDDL/SQL/Prismaを貼り付けてAI解析、③「テーブル追加」で手動作成。',
                 'DB直結またはスキーマ貼付で取り込むと、テーブル・カラム・ステータスがAIにより自動生成されます。',
-                '生成・作成されたテーブルカードをクリックすると詳細画面でカラムやCRUD操作を編集できます。',
+                'テーブルカードをクリックすると、詳細画面でカラムやCRUD操作を編集できます。',
                 '検索ボックスでテーブル名・表示名・説明を絞り込めます。',
               ]}
               shortcuts={[
@@ -546,15 +545,15 @@ export default function ProjectCatalogPage() {
             if (!open) closeSchemaDialog();
             else setIsSchemaDialogOpen(true);
           }}>
-            <HeaderMenuAction label="スキーマから取り込み(AI)" icon={Sparkles} onSelect={() => setIsSchemaDialogOpen(true)} />
+            <HeaderMenuAction label="スキーマから取込(AI)" icon={Sparkles} onSelect={() => setIsSchemaDialogOpen(true)} />
             <DialogContent size="lg">
               <DialogHeader>
                 <DialogTitle className="text-gray-900 flex items-center gap-2">
-                  スキーマから取り込み(AI)
-                  <HelpTooltip text="DBに接続せず、設計図テキスト（DDL/SQL/Prisma）を貼り付けるだけでAIがテーブル・カラム・ステータスを推定生成します。設計途中や接続情報が無い場面向け。実DBがある場合は「DB直結」の方が正確です。" />
+                  スキーマから取込(AI)
+                  <HelpTooltip text="DBに接続せず、設計図テキスト（DDL/SQL/Prisma）からAIがテーブル・カラム・ステータスを推定生成します。設計途中や接続情報がない場合に使います。実DBがある場合は「DB直結」の方が正確です。" />
                 </DialogTitle>
                 <DialogDescription className="text-gray-500">
-                  DDL/SQL/Prisma など任意のスキーマテキストを貼り付けると、AIが解析してテーブル/カラム/ステータスを生成します。生成結果は既存のカタログ編集UIから編集できます。
+                  DDL/SQL/Prisma などのスキーマテキストを貼り付けると、AIがテーブル/カラム/ステータスを生成します。生成結果はデータカタログで編集できます。
                 </DialogDescription>
               </DialogHeader>
 
@@ -767,7 +766,7 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="text-gray-900">新規テーブル作成</DialogTitle>
-              <DialogDescription className="text-gray-500">
+              <DialogDescription className="sr-only">
                 データカタログに新しいテーブルを追加します
               </DialogDescription>
             </DialogHeader>
@@ -828,7 +827,7 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
           <Server className="h-4 w-4 text-emerald-600" />
           <h2 className="font-semibold text-gray-900">DB直結</h2>
           <span className="text-xs text-gray-500">{dbConnections.length}件</span>
-          <HelpTooltip text="既存DBに接続文字列で直接つなぎ、解析(introspect)で実テーブル定義をそのまま取り込む方法。実装済みのDBが正解なので最も正確ですが、稼働中DBへの接続情報が必要です。一方「スキーマから取り込み(AI)」はDDL/SQLテキストを貼るだけで、接続不要・設計段階でも使えます。" />
+          <HelpTooltip text="既存DBに接続文字列で接続し、解析(introspect)で実テーブル定義を取り込む方法です。最も正確ですが、稼働中DBへの接続情報が必要です。「スキーマから取込(AI)」はDDL/SQLテキストを貼り付けるだけで、接続不要・設計段階でも使えます。" />
         </summary>
         <div className="border-t border-gray-100 px-3 py-3">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1047,7 +1046,7 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
                   >
                     <Label className="text-xs text-gray-500 flex items-center gap-1 mb-1">
                       帳票（input/output）の紐付け
-                      <HelpTooltip text="このテーブルが扱う帳票・情報を、「帳票一覧（input/output）」から選びます。1つの帳票に、複数のテーブルを紐づけられます。" />
+                      <HelpTooltip text="このテーブルが扱う帳票・情報を、「帳票一覧（input/output）」から選択します。1つの帳票に、複数のテーブルを紐付けできます。" />
                     </Label>
                     <InformationTypePicker
                       projectId={projectId}
@@ -1061,7 +1060,7 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
                     {/* オブジェクト（共通マスタ）紐付け */}
                     <Label className="text-xs text-gray-500 flex items-center gap-1 mb-1 mt-3">
                       オブジェクト紐付け
-                      <HelpTooltip text="このテーブルが属するオブジェクト（DFDのデータストア／オブジェクト関係性マップ／ER図の点線囲みを貫く共通マスタ）を選びます。1つのオブジェクトに複数テーブルを紐づけられます。" />
+                      <HelpTooltip text="このテーブルが属するオブジェクト（DFDのデータストア／オブジェクト関係性マップ／ER図の点線囲みに共通のマスタ）を選択します。1つのオブジェクトに複数テーブルを紐付けできます。" />
                     </Label>
                     <PickField
                       label="オブジェクト"

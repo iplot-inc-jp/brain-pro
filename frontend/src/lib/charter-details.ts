@@ -53,13 +53,13 @@ export const BACKGROUND_FIELDS = [
   },
   {
     key: 'problem',
-    label: 'いま困っていることと影響',
+    label: '現在の課題と影響',
     example: '例：転記ミスが月10件。直すのに毎月20時間かかっている。',
   },
   {
     key: 'whyNow',
-    label: 'なぜ今やるのか',
-    hint: 'やらないとどうなるか',
+    label: '今取り組む理由',
+    hint: '取り組まない場合の影響',
     example: '例：担当者が3月に退職し、今の手順を続けられなくなる。',
   },
 ] as const satisfies readonly CharterField<string>[];
@@ -67,7 +67,7 @@ export const BACKGROUND_FIELDS = [
 export const PURPOSE_FIELDS = [
   {
     key: 'strategy',
-    label: '会社の方針・経営目標とのつながり',
+    label: '会社の方針・経営目標との関連',
     example: '例：中期計画の「事務作業を3割減らす」に当たる。',
   },
   {
@@ -80,22 +80,22 @@ export const PURPOSE_FIELDS = [
 export const GOAL_FIELDS = [
   { key: 'goal', label: '目標', example: '例：発注ミスを減らす' },
   { key: 'metric', label: '指標', example: '例：月の件数' },
-  { key: 'current', label: 'いまの値', example: '例：10件' },
-  { key: 'target', label: '目指す値', example: '例：2件' },
+  { key: 'current', label: '現在値', example: '例：10件' },
+  { key: 'target', label: '目標値', example: '例：2件' },
   { key: 'due', label: '期限', example: '例：3月末' },
 ] as const satisfies readonly CharterField<string>[];
 
 export const CRITERION_FIELDS = [
   { key: 'criterion', label: '基準', example: '例：発注ミスが月2件以下' },
-  { key: 'method', label: '確かめ方', example: '例：毎月の集計表で見る' },
-  { key: 'judge', label: '判定する人', example: '例：購買部長' },
+  { key: 'method', label: '確認方法', example: '例：毎月の集計表で見る' },
+  { key: 'judge', label: '判定者', example: '例：購買部長' },
   { key: 'timing', label: '時期', example: '例：稼働の3か月後' },
 ] as const satisfies readonly CharterField<string>[];
 
 export const RESOURCE_STATES = [
-  { key: 'asis', label: 'ASIS', hint: 'いまの状態' },
-  { key: 'tobe', label: 'TOBE', hint: 'めざす状態' },
-  { key: 'gap', label: 'GAP', hint: '足りないもの・差' },
+  { key: 'asis', label: 'ASIS', hint: '現状' },
+  { key: 'tobe', label: 'TOBE', hint: '目指す状態' },
+  { key: 'gap', label: 'GAP', hint: '不足・差分' },
 ] as const;
 
 /** 人・もの・金。それぞれ何行でも書ける表にする。 */
@@ -136,8 +136,8 @@ export const RESOURCE_FIELDS = [
 ] as const;
 
 export const SCOPE_FIELDS = [
-  { key: 'scopeIn', label: '範囲', hint: 'やること', example: '例：調達と在庫の業務・システム' },
-  { key: 'scopeOut', label: '対象外', hint: 'やらないこと', example: '例：販売管理、生産計画との連携' },
+  { key: 'scopeIn', label: '範囲', hint: '実施すること', example: '例：調達と在庫の業務・システム' },
+  { key: 'scopeOut', label: '対象外', hint: '実施しないこと', example: '例：販売管理、生産計画との連携' },
   { key: 'budgetNote', label: '予算', example: '例：初期 1,800万円、年間の保守 240万円' },
 ] as const satisfies readonly CharterField<ScopeKey>[];
 

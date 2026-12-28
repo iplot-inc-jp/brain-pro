@@ -66,8 +66,8 @@ describe('帳票一覧（input/output）', () => {
 
   it('カタログ表を、ここで結べる', async () => {
     api.update.mockResolvedValue({});
-    expect(screen.getByRole('button', { name: '受注を外す' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '「受注書」のカタログ表を選ぶ' }));
+    expect(screen.getByRole('button', { name: '受注を解除' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '「受注書」のカタログ表を選択' }));
     fireEvent.click(await screen.findByRole('option', { name: /受注明細/ }));
     fireEvent.click(screen.getByRole('button', { name: '決定（2件）' }));
     await waitFor(() => expect(api.update).toHaveBeenCalledWith('i1', { tableIds: ['t1', 't2'] }));

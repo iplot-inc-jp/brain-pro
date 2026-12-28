@@ -62,7 +62,7 @@ export const serviceAccountApi = {
       { method: 'PUT', body: { keyJson } },
     ),
   remove: (organizationId: string) =>
-    request<void>(`organizations/${organizationId}/google-service-account`, '登録を外せませんでした', {
+    request<void>(`organizations/${organizationId}/google-service-account`, '登録を解除できませんでした', {
       method: 'DELETE',
     }),
 };
@@ -72,7 +72,7 @@ export type GoogleCheck =
   | { ok: false; reason: string; message: string };
 
 export const checkGoogleUrl = (projectId: string, url: string) =>
-  request<GoogleCheck>(`projects/${projectId}/google-check`, '確かめられませんでした', { method: 'POST', body: { url } });
+  request<GoogleCheck>(`projects/${projectId}/google-check`, '確認できませんでした', { method: 'POST', body: { url } });
 
 /** Google のファイルかフォルダの URL らしいか（つなぐ前の確認用）。 */
 export const isGoogleUrl = (url: string) => /^https:\/\/(docs|drive|sheets|slides)\.google\.com\/\S+/i.test(url.trim());

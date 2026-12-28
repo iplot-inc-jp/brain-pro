@@ -56,7 +56,7 @@ export function ProjectPicker({
       label={label}
       options={projects}
       value={byHand ? (row.project?.id ?? '') : ''}
-      emptyLabel={follow ? `${FOLLOWS[follow.via]}（${follow.project.name}）` : '未割り当て'}
+      emptyLabel={follow ? `${FOLLOWS[follow.via]}（${follow.project.name}）` : '未割当'}
       disabled={disabled}
       onChange={(value) => onPick(value || null)}
     />
@@ -101,7 +101,7 @@ function Row({
         <input
           type="checkbox"
           className="h-4 w-4"
-          aria-label={`${label}を選ぶ`}
+          aria-label={`${label}を選択`}
           checked={checked}
           onChange={() => onSelect(checked ? selected.filter((other) => !sameItem(other, item)) : [...selected, item])}
         />
@@ -118,16 +118,16 @@ function noteOf(row: CrmInboxRow, customerProject: NamedProject | null): { text:
   const chat = row.kind === 'CHAT'
   if (row.attention === 'DEALS_DISAGREE') {
     const deals = row.deals.filter((deal) => deal.project).map((deal) => `${deal.name} #${deal.externalId} → ${deal.project?.name}`)
-    return { text: `案件ごとにプロジェクトが違います（${deals.join('、')}）。届け先を選んでください。` }
+    return { text: `案件ごとにプロジェクトが異なります（${deals.join('、')}）。割当先を選択してください。` }
   }
   if (row.attention) {
-    const what = row.attention === 'DEAL_CHANGED' ? '案件' : 'お客様'
-    const changed = `CRM で${what}が変わりました。`
-    if (row.via === 'HAND') return { text: `${changed}届け先はそのままです。`, action: 'このままでよい' }
+    const what = row.attention === 'DEAL_CHANGED' ? '案件' : '顧客'
+    const changed = `CRM で${what}が変更されました。`
+    if (row.via === 'HAND') return { text: `${changed}割当先は変更していません。`, action: 'このまま維持' }
     const next = followed(row, customerProject)?.project.name
-    return { text: `${changed}${chat ? `前の${what}の発言も入っています。` : ''}`, action: next ? `${next}に入れる` : `今の${what}に従う` }
+    return { text: `${changed}${chat ? `変更前の${what}の発言も含まれています。` : ''}`, action: next ? `${next}に割当` : `現在の${what}に従う` }
   }
-  return row.removedInProject ? { text: 'プロジェクトで消された会議です。', action: 'もう一度入れる' } : null
+  return row.removedInProject ? { text: 'プロジェクトで削除された会議です。', action: '再度追加' } : null
 }
 
 function ThreadRow({ row, group, customer, shared }: { row: CrmInboxRow; group: CrmTreeGroup; customer: CrmTreeCustomer; shared: Shared }) {
@@ -140,7 +140,7 @@ function ThreadRow({ row, group, customer, shared }: { row: CrmInboxRow; group: 
   const note = noteOf(row, customer.project)
   const follow = followed(row, customer.project)
   const others = [...row.deals.filter((deal) => deal.id !== group.deal?.id).map((deal) => `${deal.name} #${deal.externalId}`), ...row.dealNames]
-  const release = follow ? `選択を外して${FOLLOWS[follow.via]}` : '選択を外す'
+  const release = follow ? `選択を解除して${FOLLOWS[follow.via]}` : '選択を解除'
   return (
     <Row
       item={item}
@@ -150,7 +150,7 @@ function ThreadRow({ row, group, customer, shared }: { row: CrmInboxRow; group: 
       picker={!ignored && (
         <>
           <ProjectPicker
-            label={`${title}の届け先`}
+            label={`${title}の割当先`}
             row={row}
             customerProject={customer.project}
             projects={projects}
@@ -181,7 +181,7 @@ function ThreadRow({ row, group, customer, shared }: { row: CrmInboxRow; group: 
       <button
         type="button"
         onClick={() => actions.open(row)}
-        aria-label={`${title}の中身を見る`}
+        aria-label={`${title}の内容を表示`}
         className="flex max-w-full items-start gap-1.5 rounded text-left text-sm text-gray-900 hover:text-blue-700"
       >
         <Icon className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
@@ -190,15 +190,15 @@ function ThreadRow({ row, group, customer, shared }: { row: CrmInboxRow; group: 
       <p className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-500">
         <span>{row.kind === 'CHAT' ? `${platformLabel(row.platform)}・${row.count}件` : '会議'}</span>
         <span>{shortDate(row.lastAt)}</span>
-        {others.length > 0 && <span>{group.deal ? 'ほかの案件' : '案件'}：{others.join('、')}</span>}
+        {others.length > 0 && <span>{group.deal ? '他の案件' : '案件'}：{others.join('、')}</span>}
         <button
           type="button"
           disabled={busy}
-          aria-label={ignored ? `「${title}」を取り込みに戻す` : `「${title}」を取り込まない`}
+          aria-label={ignored ? `「${title}」を取込対象に戻す` : `「${title}」を取込対象外に変更`}
           onClick={() => actions.ignore([row], !ignored)}
           className={cn(LINK, !ignored && 'text-gray-600')}
         >
-          {ignored ? '取り込みに戻す' : '取り込まない'}
+          {ignored ? '取込対象に戻す' : '取込対象外'}
         </button>
       </p>
     </Row>
@@ -240,8 +240,8 @@ function GroupRows({
     }
   }, [orgId, state, q, companyId, dealId, version, upTo])
 
-  if (failed) return <p role="alert" className="px-12 py-2 text-sm text-red-700">読み込めませんでした。もう一度開いてください。</p>
-  if (!page) return <Loader2 className="mx-auto my-3 h-5 w-5 animate-spin text-blue-600" aria-label="読み込み中" />
+  if (failed) return <p role="alert" className="px-12 py-2 text-sm text-red-700">読み込めませんでした。再度開いてください。</p>
+  if (!page) return <Loader2 className="mx-auto my-3 h-5 w-5 animate-spin text-blue-600" aria-label="読込中" />
 
   const items = page.threads.map(itemOf)
   const isIn = (list: CrmItem[]) => (item: CrmItem) => list.some((other) => sameItem(other, item))
@@ -254,11 +254,11 @@ function GroupRows({
           <input
             type="checkbox"
             className="h-4 w-4"
-            aria-label={`${group.deal ? 'この案件' : '案件なし'}の${items.length}件をすべて選ぶ`}
+            aria-label={`${group.deal ? 'この案件' : '案件なし'}の${items.length}件をすべて選択`}
             checked={all}
             onChange={() => shared.onSelect(all ? others : [...others, ...items])}
           />
-          すべて選ぶ
+          すべて選択
         </label>
       )}
       {page.threads.map((row) => <ThreadRow key={row.id} row={row} group={group} customer={customer} shared={shared} />)}
@@ -275,7 +275,7 @@ function Counts({ count, unassigned, lastAt }: Pick<CrmTreeGroup, 'count' | 'una
   return (
     <span className="flex flex-wrap gap-x-3 text-xs font-normal text-gray-500">
       <span>{count}件</span>
-      {unassigned > 0 && <span className="text-amber-800">未割り当て{unassigned}</span>}
+      {unassigned > 0 && <span className="text-amber-800">未割当{unassigned}</span>}
       {lastAt && <span>{shortDate(lastAt)}</span>}
     </span>
   )
@@ -313,7 +313,7 @@ export function SortTree({
               shared={shared}
               picker={(
                 <PickField
-                  label={`お客様「${customer.name}」の既定`}
+                  label={`顧客「${customer.name}」の既定`}
                   options={projects}
                   value={customer.project?.id ?? ''}
                   emptyLabel="既定なし"
@@ -342,7 +342,7 @@ export function SortTree({
                         label={`${dealLabel(deal)} のプロジェクト`}
                         options={projects}
                         value={deal.project?.id ?? ''}
-                        emptyLabel={customer.project ? `${FOLLOWS.CUSTOMER}（${customer.project.name}）` : '未割り当て'}
+                        emptyLabel={customer.project ? `${FOLLOWS.CUSTOMER}（${customer.project.name}）` : '未割当'}
                         disabled={busy}
                         onChange={(value) => actions.move([{ kind: 'deal', ...deal }], value || null)}
                       />
@@ -351,7 +351,7 @@ export function SortTree({
                     <button
                       type="button"
                       aria-expanded={open}
-                      aria-label={`${deal ? `${deal.name} #${deal.externalId}` : '案件なし'}（${group.count}件${group.unassigned > 0 ? `、未割り当て${group.unassigned}件` : ''}）`}
+                      aria-label={`${deal ? `${deal.name} #${deal.externalId}` : '案件なし'}（${group.count}件${group.unassigned > 0 ? `、未割当${group.unassigned}件` : ''}）`}
                       onClick={() => setToggled((last) => ({ ...last, [key]: !open }))}
                       className="flex w-full items-start gap-1 rounded text-left hover:text-blue-700"
                     >

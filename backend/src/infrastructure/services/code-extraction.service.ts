@@ -103,7 +103,7 @@ export class CodeExtractionService {
     if (usageCtx) await this.usageRecorder.record(usageCtx, run.model, run.usage);
     if (run.stopReason === 'max_tokens') {
       throw new LlmRequestError(
-        '抽出結果が長すぎて途中で切れました。対象のファイルやスキーマを分けて実行してください。',
+        '抽出結果が長すぎて途中で切れました。対象のファイルやスキーマを分割して実行してください。',
       );
     }
     if (!run.text) {

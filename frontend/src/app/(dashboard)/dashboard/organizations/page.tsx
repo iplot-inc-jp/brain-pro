@@ -75,8 +75,7 @@ export default function OrganizationsPage() {
             )}
           </>
         }
-        description="所属している会社の一覧です。"
-        help="あなたが所属している会社の一覧です。カードの「開く」で切り替え、会社管理者は「設定」からメンバー招待・APIキー設定ができます。"
+        help="カードの「開く」で会社を切り替えます。会社管理者は「設定」からメンバー招待・APIキー設定ができます。"
         actions={
           <>
           {isSuperAdmin && (
@@ -107,7 +106,7 @@ export default function OrganizationsPage() {
             </div>
             <p className="text-gray-700 mb-2 font-medium">所属している会社がありません</p>
             <p className="text-sm text-gray-500 mb-4">
-              会社を作成すると、あなたがオーナーになります。あとからメンバーを招待できます。
+              会社を作成すると、あなたがオーナーになります。後からメンバーを招待できます。
             </p>
             <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setCreateOpen(true)}>
               <Building2 className="h-4 w-4 mr-2" />

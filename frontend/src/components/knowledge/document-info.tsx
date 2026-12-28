@@ -65,7 +65,7 @@ export function DocumentInfoDialog({
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>資料の情報を直す</DialogTitle>
+          <DialogTitle>資料情報を編集</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
           <FieldLabel label="題名">
@@ -81,7 +81,7 @@ export function DocumentInfoDialog({
             <FieldLabel label="版">
               <Input value={draft.version} onChange={(e) => set({ version: e.target.value })} placeholder="例: 第3版" className="h-9" />
             </FieldLabel>
-            <FieldLabel label="最新か旧版か">
+            <FieldLabel label="最新・旧版の区分">
               <select
                 value={draft.isLatest === null ? '' : String(draft.isLatest)}
                 onChange={(e) => set({ isLatest: e.target.value === '' ? null : e.target.value === 'true' })}
@@ -95,20 +95,20 @@ export function DocumentInfoDialog({
           </div>
           <SourceFields value={draft.source} onChange={(source) => set({ source })} />
           <div className="grid gap-3 sm:grid-cols-3">
-            <FieldLabel label="確かさ">
+            <FieldLabel label="確度">
               <ConfidenceSelect value={draft.confidence} onChange={(confidence) => set({ confidence })} />
             </FieldLabel>
-            <FieldLabel label="取り込み元の番号" className="sm:col-span-2">
+            <FieldLabel label="取込元の番号" className="sm:col-span-2">
               <Input value={draft.externalRef} onChange={(e) => set({ externalRef: e.target.value })} className="h-9" />
             </FieldLabel>
           </div>
           <p className="text-xs text-gray-500">
-            取り込み元の番号が同じ文書をもう一度取り込むと、この文書が更新されます。
+            取込元の番号が同じ文書を再度取り込むと、この文書が更新されます。
           </p>
           {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>やめる</Button>
+          <Button variant="outline" onClick={onClose} disabled={saving}>キャンセル</Button>
           <Button onClick={() => void save()} disabled={saving || !draft.title.trim()}>
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
             保存

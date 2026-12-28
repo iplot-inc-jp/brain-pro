@@ -241,7 +241,7 @@ function InformationTypeRow({
   }, [name, category, informationType.id, informationType.name, informationType.category, onChanged]);
 
   const handleDelete = useCallback(async () => {
-    if (!confirm(`帳票「${informationType.name}」を削除しますか？（入れてあるファイルも削除されます）`)) return;
+    if (!confirm(`帳票「${informationType.name}」を削除しますか？（登録済みのファイルも削除されます）`)) return;
     setBusy(true);
     setRowError(null);
     try {

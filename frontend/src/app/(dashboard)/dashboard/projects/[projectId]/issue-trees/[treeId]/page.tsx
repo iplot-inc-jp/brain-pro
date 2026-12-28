@@ -454,7 +454,7 @@ function NodeAddControls({
               onAiSuggest(nodeId, ask);
             }}
             className="inline-flex items-center gap-0.5 rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700 hover:bg-violet-100"
-            title="AIがこの下に足す候補を考えます"
+            title="この下に追加する候補をAIが提案"
           >
             <Wand2 className="h-3 w-3" />
             {label}
@@ -469,7 +469,7 @@ function NodeAddControls({
           onInsertExample(nodeId);
         }}
         className="inline-flex items-center gap-0.5 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700 hover:bg-amber-100"
-        title="この型の例をまとめて足します"
+        title="この型の例を一括追加"
       >
         <ListPlus className="h-3 w-3" />
         例を挿入
@@ -666,7 +666,7 @@ const MindNode = memo(function MindNode({ data }: NodeProps) {
                 d.onDelete(node.id);
               }}
               className="ml-auto inline-flex items-center gap-0.5 rounded border border-red-200 bg-red-50 px-1.5 py-0.5 text-[10px] text-red-600 hover:bg-red-100"
-              title="このノードを削除"
+              title="ノードを削除"
             >
               <Trash2 className="h-3 w-3" />
             </button>
@@ -793,7 +793,7 @@ const IssueEdge = memo(function IssueEdge({
         {selected && d.detachable && d.onDetach && (
           <button
             type="button"
-            title="親リンクを外す（このノードをルート直下へ移動）"
+            title="親リンクを解除（ルート直下へ移動）"
             onClick={(e) => {
               e.stopPropagation();
               d.onDetach?.(d.childNodeId);
@@ -815,7 +815,7 @@ const IssueEdge = memo(function IssueEdge({
             className={`nodrag nopan flex items-center justify-center ${
               dragging ? 'cursor-grabbing' : 'cursor-grab'
             }`}
-            title="ドラッグして何もない所で離す: このノードを親から切り離す"
+            title="空白部分へドラッグ＆ドロップ: このノードを親から切り離す"
             onPointerDown={onAnchorDown}
             style={{
               position: 'absolute',
@@ -1424,7 +1424,7 @@ function IssueTreeMindMap() {
   const deleteNode = useCallback(
     async (nodeId: string) => {
       if (!canEdit) return;
-      if (!window.confirm('このノードと配下の子ノードを削除します。よろしいですか？')) return;
+      if (!window.confirm('このノードと配下の子ノードを削除しますか？')) return;
       setBusy(true);
       setActionError(null);
       try {
@@ -1453,8 +1453,8 @@ function IssueTreeMindMap() {
       if (ids.length === 0) return;
       const message =
         ids.length === 1
-          ? 'このノードと配下の子ノードを削除します。よろしいですか？'
-          : `${ids.length}個のノードと配下の子ノードを削除します。よろしいですか？`;
+          ? 'このノードと配下の子ノードを削除しますか？'
+          : `${ids.length}個のノードと配下の子ノードを削除しますか？`;
       if (!window.confirm(message)) return;
       setBusy(true);
       setActionError(null);
@@ -1553,13 +1553,13 @@ function IssueTreeMindMap() {
         headers: getHeaders(),
         body: JSON.stringify({ nodes, rootQuestion }),
       });
-      if (!res.ok) throw new Error('取り込みに失敗しました（項目は追加されていません）');
+      if (!res.ok) throw new Error('取込に失敗しました（項目は追加されていません）');
 
       setImportOpen(false);
       setImportText('');
       await fetchTree();
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : '取り込みに失敗しました');
+      setImportError(err instanceof Error ? err.message : '取込に失敗しました');
     } finally {
       setImporting(false);
     }
@@ -1957,7 +1957,7 @@ function IssueTreeMindMap() {
 
   if (loading || error || !tree) {
     return (
-      <CanvasPage title="課題ツリー" backHref={listHref} backLabel="課題ツリーの一覧へ戻る">
+      <CanvasPage title="課題ツリー" backHref={listHref} backLabel="課題ツリー一覧へ戻る">
         <div className="flex h-full items-center justify-center p-6 text-center">
           {loading ? (
             <Loader2 className="h-6 w-6 animate-spin text-blue-600" />
@@ -1974,7 +1974,7 @@ function IssueTreeMindMap() {
   return (
     <CanvasPage
       backHref={listHref}
-      backLabel="課題ツリーの一覧へ戻る"
+      backLabel="課題ツリー一覧へ戻る"
       title={
         <>
           <span
@@ -1993,7 +1993,7 @@ function IssueTreeMindMap() {
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) saveName();
               }}
               autoFocus
-              aria-label="ツリーの名前"
+              aria-label="ツリー名"
               className="h-8 w-52 border-gray-300 bg-white text-sm font-bold sm:w-72"
             />
           ) : canEdit ? (
@@ -2001,7 +2001,7 @@ function IssueTreeMindMap() {
               type="button"
               onClick={() => setEditingName(true)}
               className="group flex min-w-0 max-w-40 items-center gap-1.5 text-left sm:max-w-md"
-              title={`${name || '（無題）'}（押すと名前を変えられます）`}
+              title={`${name || '（無題）'}（クリックで名前を変更）`}
             >
               <span className="truncate">{name || '（無題）'}</span>
               <Pencil className="h-3.5 w-3.5 shrink-0 text-gray-400 group-hover:text-gray-700" aria-hidden="true" />
@@ -2011,12 +2011,12 @@ function IssueTreeMindMap() {
           )}
         </>
       }
-      help={`${patternMeta.description} 種別はあとから変えられ、混ぜて使えます。`}
+      help={`${patternMeta.description} 種別は後から変更でき、混在もできます。`}
       actions={
         <>
           {busy && <Loader2 className="h-4 w-4 animate-spin text-gray-400" aria-label="保存中" />}
           {canEdit && (
-            <Button size="sm" onClick={addRootChild} title="いちばん上の問いの下に追加（N）" className="h-8 bg-blue-600 px-2.5 text-xs hover:bg-blue-700">
+            <Button size="sm" onClick={addRootChild} title="ルートの問いの下に追加（N）" className="h-8 bg-blue-600 px-2.5 text-xs hover:bg-blue-700">
               <Plus className="mr-1 h-4 w-4" />
               {addButtonsFor(rootKindForPattern(pattern), pattern)[0]?.label ?? '追加'}
             </Button>
@@ -2024,7 +2024,7 @@ function IssueTreeMindMap() {
           <HeaderMenuAction label="再読み込み" icon={RefreshCw} onSelect={() => void fetchTree()} />
           {canEdit && (
             <HeaderMenuAction
-              label="テキストから取り込み"
+              label="テキストから取込"
               icon={FileText}
               order={15}
               onSelect={() => {
@@ -2034,7 +2034,7 @@ function IssueTreeMindMap() {
             />
           )}
           {canEdit && (
-            <HeaderMenuAction label="ほかのツリーをまとめる" icon={GitMerge} order={16} onSelect={() => setMergeOpen(true)} />
+            <HeaderMenuAction label="他のツリーを統合" icon={GitMerge} order={16} onSelect={() => setMergeOpen(true)} />
           )}
           <HowToPanel
             title={`課題ツリーの使い方（${patternMeta.label}）`}
@@ -2042,21 +2042,21 @@ function IssueTreeMindMap() {
             onOpenChange={setHowToOpen}
             steps={[
               `このツリーは「${patternMeta.label}」です。${patternMeta.guide}`,
-              'カードの「＋」で、その下に続きを足します。ボタンに無い種別は「他」から選べます。',
-              'カードの「AIで…」「発想法」では、続きの候補から選んで足せます。「例を挿入」は、この型の例をまとめて入れます（AI には設定が要ります）。',
-              'カードを押すと右に編集欄が開き、種別・文章・根拠のほか、確からしさ（○×△?）や採用・不採用を決められます。',
-              '原因の下に打ち手、打ち手の下にタスクをつなぎ、1本のツリーで最後までたどります。タスクは灰色のカードで並び、押すとそのタスクが開きます。上の「タスク」で隠せます。',
-              '上に「打ち手のない原因」「タスクのない打ち手」の数が出ます。前のほうは押すとそのカードへ、後のほうは押すと、もうあるタスクにつなぐか新しいタスクを作れます。保留・不採用の打ち手は数えません。',
-              'カードをほかのカードの下へ移すときは、右の欄の「つなぎ先」で選びます。',
-              '原因と打ち手を別々のツリーに分けていたときは、「…」の「ほかのツリーをまとめる」で1本にできます。',
-              '線を押すと出る鎖のボタンで、カードを親から切り離せます（カードは消えません）。',
-              'カードはドラッグで動かせます。何もない所をドラッグすると、まとめて選べます。画面を動かすときは、2本指でなぞるか、右ボタンでドラッグします。',
-              '「整形」で自動の並びに戻ります。その右で、カードの間隔と線の形を変えられます（間隔を変えると、動かした位置は自動の並びに戻ります）。',
-              '「…」の「テキストから取り込み」で、箇条書きをまとめて入れられます。',
+              'カードの「＋」で、その下にカードを追加します。ボタンにない種別は「他」から選択します。',
+              '「AIで…」「発想法」は候補から選択して追加、「例を挿入」はこの型の例を一括追加します（AI には設定が必要です）。',
+              'カードを押すと右に編集欄が開き、種別・文章・根拠・確度（○×△?）・採用・不採用を設定できます。',
+              '原因の下に打ち手、打ち手の下にタスクを紐付け、1本のツリーで管理します。タスクは灰色のカードで、押すと開きます。上の「タスク」で非表示にできます。',
+              '上の「打ち手のない原因」を押すと該当カードへ移動し、「タスクのない打ち手」を押すと既存タスクへの紐付けか新規作成ができます。保留・不採用の打ち手は件数に含みません。',
+              'カードを別のカードの下へ移動するときは、右の欄の「接続先」で選択します。',
+              '原因と打ち手を別々のツリーに分けている場合は、「…」の「他のツリーを統合」で1本にできます。',
+              '線を押すと表示される鎖のボタンで、カードを親から切り離せます（カードは削除されません）。',
+              'カードはドラッグで移動、空白部分のドラッグで複数選択できます。画面の移動は、2本指のスクロールか右ボタンのドラッグです。',
+              '「整形」で自動配置に戻ります。その右で、カードの間隔と線の形を変更できます（間隔を変更すると、移動した位置は自動配置に戻ります）。',
+              '「…」の「テキストから取込」で、箇条書きを一括追加できます。',
             ]}
             shortcuts={[
-              { keys: 'N', desc: 'いちばん上の問いの下に追加' },
-              { keys: 'Delete / Backspace', desc: '選んだカードを削除 / 選んだ線を切り離す' },
+              { keys: 'N', desc: 'ルートの問いの下に追加' },
+              { keys: 'Delete / Backspace', desc: '選択したカードを削除 / 選択した線を切り離す' },
               { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
             ]}
           />
@@ -2075,7 +2075,7 @@ function IssueTreeMindMap() {
             size="sm"
             canEdit={canEdit}
             withModeChoice={false}
-            importHint="選択した JSON の内容で、この課題ツリーのカードを置き換えます。このツリーから書き出した JSON なら、残っているカードは同じものとして更新され、タスクなどの紐づけは保たれます。JSON に無いカードは削除されます。"
+            importHint="選択した JSON の内容で、この課題ツリーのカードを置き換えます。このツリーから出力した JSON なら、残っているカードは同じものとして更新され、タスクなどの紐付けは維持されます。JSON に無いカードは削除されます。"
             getExport={() => entityJsonIo.exportIssueTree(treeId)}
             onImport={(parsed) =>
               entityJsonIo.importIssueTree(treeId, parsed as EntityBundle)
@@ -2101,7 +2101,7 @@ function IssueTreeMindMap() {
               showLabel="always"
               onClick={tidyLayout}
               disabled={busy}
-              title="動かした位置を消して、自動の並びに戻します"
+              title="移動した位置を破棄し、自動配置に戻します"
             />
           )}
           <ToolButton
@@ -2126,7 +2126,7 @@ function IssueTreeMindMap() {
           <ToolSeparator />
           <div role="group" aria-label="線の形" className={SEGMENTED}>
             {([
-              { shape: 'smoothstep', label: '角ばった線', Icon: Waypoints },
+              { shape: 'smoothstep', label: '折れ線', Icon: Waypoints },
               { shape: 'bezier', label: '曲線', Icon: Spline },
             ] as const).map(({ shape, label, Icon }) => (
               <button
@@ -2149,16 +2149,16 @@ function IssueTreeMindMap() {
             showLabel="always"
             active={showTasks}
             onClick={toggleTasks}
-            title={showTasks ? 'タスクのカードを隠す' : 'タスクもカードで並べる'}
+            title={showTasks ? 'タスクのカードを非表示' : 'タスクもカードで表示'}
           />
           {gaps.causes.length > 0 && (
-            <button type="button" onClick={showNextGap} title="押すと、そのカードへ順に移ります" className={GAP_CHIP}>
+            <button type="button" onClick={showNextGap} title="クリックで該当カードへ順に移動" className={GAP_CHIP}>
               打ち手のない原因 {gaps.causes.length}
             </button>
           )}
           {gapActions.length > 0 &&
             (canEdit ? (
-              <button type="button" onClick={() => setLinkTasksOpen(true)} title="もうあるタスクにつなぐか、新しいタスクを作ります" className={GAP_CHIP}>
+              <button type="button" onClick={() => setLinkTasksOpen(true)} title="既存タスクへの紐付け・新規タスクの作成" className={GAP_CHIP}>
                 タスクのない打ち手 {gapActions.length}
               </button>
             ) : (
@@ -2167,7 +2167,7 @@ function IssueTreeMindMap() {
           {linkedGap && (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <ToolButton icon={Target} label="起点の課題" title="このツリーのもとになった課題（GAP）を見る" />
+                <ToolButton icon={Target} label="起点の課題" title="このツリーの起点の課題（GAP）を表示" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-80 max-w-[calc(100vw-1rem)] bg-white p-3 text-sm">
                 <p className="font-semibold text-gray-900">{linkedGap.businessArea}</p>
@@ -2256,10 +2256,10 @@ function IssueTreeMindMap() {
       <Dialog open={importOpen} onOpenChange={(o) => !importing && setImportOpen(o)}>
         <DialogContent size="lg">
           <DialogHeader>
-            <DialogTitle>テキストから取り込み</DialogTitle>
+            <DialogTitle>テキストから取込</DialogTitle>
             <DialogDescription>
               インデント箇条書き（2スペース＝1階層 / 行頭マーク ○×△? / [採用]等）をノードとして作成します。
-              これは作成時の一括投入用です。以降の編集は GUI で行ってください。
+              作成時の一括追加用です。以降は GUI で編集してください。
             </DialogDescription>
           </DialogHeader>
           <Textarea
@@ -2287,10 +2287,10 @@ function IssueTreeMindMap() {
               {importing ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  取り込み中...
+                  取込中...
                 </>
               ) : (
-                '取り込む'
+                '取込'
               )}
             </Button>
           </DialogFooter>
@@ -2470,7 +2470,7 @@ function NodeEditPanel({
         <div>
           <div className="mb-1 flex items-center gap-1.5">
             <label className="block text-xs font-medium text-gray-500">種別</label>
-            <HelpTooltip text="ノードの種別です。生やす基（親ノード）の種別で選べる子種別が決まります。取り違えの修正は「全種別を表示」で全11種別から選べます（配置は強制されません）。" />
+            <HelpTooltip text="ノードの種別です。選択できる子種別は、親ノードの種別で決まります。種別の誤りは「全種別を表示」で全11種別から修正できます（配置は強制されません）。" />
           </div>
           <div
             className={`mb-1 inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[11px] font-medium ${cfg.chip} border-transparent`}
@@ -2514,7 +2514,7 @@ function NodeEditPanel({
                 onChange={(e) => setShowAllKinds(e.target.checked)}
                 className="h-3 w-3"
               />
-              全種別を表示（取り違えの修正用）
+              全種別を表示（種別の修正用）
             </label>
           )}
         </div>
@@ -2537,9 +2537,9 @@ function NodeEditPanel({
 
         {!isTop && (
           <div>
-            <p className="mb-1 text-xs font-medium text-gray-500">つなぎ先</p>
+            <p className="mb-1 text-xs font-medium text-gray-500">接続先</p>
             <PickField
-              label="つなぎ先"
+              label="接続先"
               options={parents.map((n) => ({
                 value: n.id,
                 label: n.label || '（空）',
@@ -2547,7 +2547,7 @@ function NodeEditPanel({
               }))}
               value={node.parentId ?? ''}
               onChange={(parentId) => onPatch(node.id, { parentId })}
-              placeholder="どこにもつながっていません"
+              placeholder="未接続"
               disabled={busy || !canEdit}
             />
           </div>
@@ -2558,7 +2558,7 @@ function NodeEditPanel({
           <div>
             <div className="mb-1 flex items-center gap-1.5">
               <label className="block text-xs font-medium text-gray-500">検証状態</label>
-              <HelpTooltip text="どれだけ確からしいかの記録です。○確定＝裏付けあり／×否定／△未確認／?要ヒアリング。検証結果(RESULT)は上位の論点へ集約されます。" />
+              <HelpTooltip text="確度の記録です。○確定＝裏付けあり／×否定／△未確認／?要ヒアリング。検証結果(RESULT)は上位の論点へ集約されます。" />
             </div>
             <div className="grid grid-cols-2 gap-1">
               {VERIFY_OPTIONS.map((v) => {
@@ -2588,7 +2588,7 @@ function NodeEditPanel({
           <div>
             <div className="mb-1 flex items-center gap-1.5">
               <label className="block text-xs font-medium text-gray-500">推奨</label>
-              <HelpTooltip text="打ち手候補を採用するかの判断です。採用＝実行する／保留＝判断待ち／不採用＝見送り。効果とコストを踏まえて取捨選択します。" />
+              <HelpTooltip text="打ち手候補の採否です。採用＝実行する／保留＝判断待ち／不採用＝見送り。効果とコストを踏まえて判断します。" />
             </div>
             <div className="grid grid-cols-2 gap-1">
               {RECO_OPTIONS.map((r) => {
@@ -2657,7 +2657,7 @@ function NodeEditPanel({
           <div className="rounded-lg border border-gray-200 bg-gray-50/60 p-3">
             <div className="mb-2 flex items-center gap-1.5">
               <flavor.icon className="h-3.5 w-3.5 text-gray-500" />
-              <span className="text-xs font-semibold text-gray-700">紐づくタスク</span>
+              <span className="text-xs font-semibold text-gray-700">紐付くタスク</span>
               {linkedTasks.length > 0 && (
                 <span className="rounded-full bg-gray-200 px-1.5 text-[10px] font-medium text-gray-600">
                   {linkedTasks.length}
@@ -2666,15 +2666,15 @@ function NodeEditPanel({
               <HelpTooltip
                 text={
                   kind === 'CAUSE'
-                    ? 'この「なぜ（原因）」を確かめるための調査タスクを作成・確認します。掘り下げた原因を「調べて確定させる」流れです。'
-                    : 'この「打ち手（対策）」を実行に移すためのタスクを作成・確認します。採用した打ち手を「実行に落とす」流れです。'
+                    ? 'この「なぜ（原因）」を検証する調査タスクを作成・確認します。'
+                    : 'この「打ち手（対策）」を実行するタスクを作成・確認します。'
                 }
               />
             </div>
 
             {linkedTasks.length === 0 ? (
               <p className="mb-2 text-[11px] text-gray-400">
-                まだタスクはありません。{canEdit && `下のボタンで${flavor.titlePrefix}タスクを作成できます。`}
+                タスクはありません。
               </p>
             ) : (
               <ul className="mb-2 space-y-1.5">
@@ -2740,8 +2740,8 @@ function NodeEditPanel({
           <>
             <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50/60 p-3">
               <div className="flex items-center gap-1.5">
-                <span className="text-xs font-semibold text-gray-700">子ノードを増やす</span>
-                <HelpTooltip text="このノードの下に子ノードを足す3つの方法です。AIで候補生成＝文脈に沿った候補を生成AIが提案／例を挿入＝このパターンの開始例を取り込む／発想法で分解＝IPLoT発想法のレンズで分解。" />
+                <span className="text-xs font-semibold text-gray-700">子ノードを追加</span>
+                <HelpTooltip text="子ノードを追加する3つの方法です。AIで候補生成＝文脈に沿った候補を生成AIが提案／例を挿入＝このパターンの開始例を追加／発想法で分解＝IPLoT発想法のレンズで分解。" />
               </div>
               {aiChoicesFor(kind).map(({ label: text, ask }) => (
                 <Button
@@ -2786,7 +2786,7 @@ function NodeEditPanel({
               className="w-full border-red-200 text-red-600 hover:bg-red-50"
             >
               <Trash2 className="mr-1 h-4 w-4" />
-              このノードを削除
+              ノードを削除
             </Button>
           </>
         )}

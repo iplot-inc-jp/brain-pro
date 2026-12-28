@@ -39,5 +39,5 @@ export function ragActionPresentation(input: {
   if (input.state === 'FAILED') {
     return { label: 'RAG概要 生成失敗', tone: 'error', disabled: !canEdit }
   }
-  return { label: 'RAG用の概要を作る', tone: 'neutral', disabled: !canEdit }
+  return { label: 'RAG概要を作成', tone: 'neutral', disabled: !canEdit }
 }

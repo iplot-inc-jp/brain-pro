@@ -160,7 +160,7 @@ export function RagSummaryAction({
           <DialogHeader>
             <DialogTitle className="text-xl text-slate-50">{route.label}のRAG概要</DialogTitle>
             <DialogDescription className="text-slate-400">
-              IPROくんが探しやすい全体概要とコンポーネント索引を作ります。
+              IPROくんが検索しやすい全体概要とコンポーネント索引を作成します。
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -180,7 +180,7 @@ export function RagSummaryAction({
             </div>
           ) : (
             <p className="text-sm leading-6 text-slate-600">
-              まだ索引はありません。生成すると、この機能の全体像と個別要素を検索できるようになります。
+              まだ索引がありません。生成すると、この機能の全体像と個別要素を検索できます。
             </p>
           )}
 

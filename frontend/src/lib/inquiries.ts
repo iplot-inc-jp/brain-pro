@@ -48,7 +48,7 @@ export type InquiryInput = Partial<
 export const KIND_META: Record<InquiryKind, { label: string; badge: string }> = {
   QUESTION: { label: '質問', badge: 'bg-blue-50 text-blue-700 border-blue-200' },
   DOCUMENT_REQUEST: { label: '資料の依頼', badge: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
-  DECISION_REQUEST: { label: '決めてほしいこと', badge: 'bg-violet-50 text-violet-700 border-violet-200' },
+  DECISION_REQUEST: { label: '決定依頼', badge: 'bg-violet-50 text-violet-700 border-violet-200' },
   FEEDBACK: { label: 'ご意見・要望', badge: 'bg-amber-50 text-amber-800 border-amber-200' },
 };
 export const INQUIRY_KINDS = Object.keys(KIND_META) as InquiryKind[];

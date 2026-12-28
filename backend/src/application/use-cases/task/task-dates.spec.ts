@@ -17,7 +17,7 @@ describe('milestonesOf', () => {
       task({ milestone: '要件の確定', start: '2027-01-10', due: '2027-01-20' }),
       task({ milestone: '要件の確定', start: '2027-01-22', due: '2027-01-22', title: '承認' }),
       task({ milestone: 'true', title: '本番開始', due: '2027-06-01' }),
-      task({ milestone: '終わったマイルストーン', due: '2026-11-01', status: 'CLOSED' }),
+      task({ milestone: '終了マイルストーン', due: '2026-11-01', status: 'CLOSED' }),
       task({ milestone: '日付なし' }),
     ])).toEqual([
       { name: '要件の確定', date: '2027-01-22' }, { name: '試験開始', date: '2027-03-01' }, { name: '本番開始', date: '2027-06-01' },
@@ -32,7 +32,7 @@ describe('checkTaskDates', () => {
 
   it('逆の日付・過ぎた期限・休みの日を知らせる', () => {
     expect(check([{ startDate: '2027-01-08', dueDate: '2027-01-05' }])[0]).toEqual(['期限が開始日より前になっています。']);
-    expect(check([{ dueDate: '2026-12-25' }])[0]).toEqual(['期限（12/25）が、もう過ぎています。']);
+    expect(check([{ dueDate: '2026-12-25' }])[0]).toEqual(['期限（12/25）を過ぎています。']);
     expect(check([{ startDate: '2027-01-02', dueDate: '2027-01-11' }])[0]).toEqual([
       '開始日の1/2は休みです（年末年始）。', '期限の1/11は休みです（成人の日）。',
     ]);
@@ -47,12 +47,12 @@ describe('checkTaskDates', () => {
   it('先に終わらせるタスクより早く始まるとき。同じ案の中のタスクも見る', () => {
     const before = task({ id: 'a', title: '項目の一覧を受け取る', due: '2027-01-15' });
     expect(check([{ startDate: '2027-01-15', dueDate: '2027-01-20', predecessorIds: ['a'] }], [before])[0]).toEqual([
-      '先に終わらせる「項目の一覧を受け取る」（1/15まで）が終わる前に始まります。',
+      '先行タスク「項目の一覧を受け取る」（1/15まで）の完了前に始まります。',
     ]);
     expect(check([
       { title: '調べる', startDate: '2027-01-05', dueDate: '2027-01-08' },
       { startDate: '2027-01-08', dueDate: '2027-01-12', predecessorIndexes: [0] },
-    ])[1]).toEqual(['先に終わらせる「調べる」（1/8まで）が終わる前に始まります。']);
+    ])[1]).toEqual(['先行タスク「調べる」（1/8まで）の完了前に始まります。']);
     // 終わっている先行タスクは、もう待たなくてよい
     expect(check([{ startDate: '2027-01-15', dueDate: '2027-01-20', predecessorIds: ['a'] }], [{ ...before, status: 'CLOSED' }])[0]).toEqual([]);
   });
@@ -65,7 +65,7 @@ describe('checkTaskDates', () => {
     ];
     const plan = { assigneeName: '田中', startDate: '2027-01-12', dueDate: '2027-01-14' };
     expect(check([plan], tasks)[0]).toEqual([]);
-    expect(check([plan, plan], tasks)[0]).toEqual(['同じ期間に、田中さんのほかのタスクが4件あります。']);
+    expect(check([plan, plan], tasks)[0]).toEqual(['同じ期間に、田中さんの他のタスクが4件あります。']);
     // いま直しているタスク自身は数えない
     expect(check([{ ...plan, taskId: tasks[1].id }, plan], tasks)[0]).toEqual([]);
   });

@@ -134,7 +134,7 @@ export class GapLedgerController {
         }
         if (ownerProjectId !== projectId) {
           throw new ForbiddenError(
-            'ほかのプロジェクトのGAPは変更できません',
+            '他のプロジェクトのGAPは変更できません',
           );
         }
       }

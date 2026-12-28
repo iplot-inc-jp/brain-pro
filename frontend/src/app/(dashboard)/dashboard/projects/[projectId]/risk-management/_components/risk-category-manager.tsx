@@ -38,7 +38,7 @@ export function RiskCategoryManager({
     void run(async () => {
       const saved = await riskCategoryApi.update(category.id, { name: next.trim() });
       onChange(categories.map((c) => (c.id === saved.id ? saved : c)));
-    }, '種別の名前を変えられませんでした');
+    }, '種別の名前を変更できませんでした');
   };
   const remove = (category: RiskCategory) => {
     if (!confirm(`種別「${category.name}」を削除しますか？\nこの種別が付いたリスクは未分類に戻ります。`)) return;
@@ -51,8 +51,8 @@ export function RiskCategoryManager({
 
   return (
     <details className="rounded-lg border border-gray-200 bg-white p-4">
-      <summary className="cursor-pointer text-sm font-medium text-gray-700">種別を編集する（{categories.length}件）</summary>
-      <p className="mt-2 text-xs text-gray-500">名前を変えると、その種別を付けたリスクの表示も変わります。</p>
+      <summary className="cursor-pointer text-sm font-medium text-gray-700">種別を編集（{categories.length}件）</summary>
+      <p className="mt-2 text-xs text-gray-500">名前を変更すると、その種別を付けたリスクの表示も変わります。</p>
       {error && <p role="alert" className="mt-2 text-xs text-red-600">{error}</p>}
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
         {categories.map((c) => (

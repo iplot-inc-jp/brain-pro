@@ -59,8 +59,8 @@ export class CrmWebhookController {
         HttpStatus.UNAUTHORIZED,
         'invalid webhook signature',
         late
-          ? '送られてきた時刻が5分以上ずれています。CRM のサーバーの時計を確かめてください'
-          : '署名が合いません。CRM に貼った「署名の鍵」を確かめてください',
+          ? '送信時刻が5分以上ずれています。CRM のサーバーの時刻を確認してください'
+          : '署名が一致しません。CRM に貼り付けた「署名キー」を確認してください',
       );
     }
     const event = parseCrmEvent(body);
@@ -69,7 +69,7 @@ export class CrmWebhookController {
       return reject(
         HttpStatus.BAD_REQUEST,
         'malformed webhook envelope',
-        '届いた内容の形が決まりと違うため、受け取れませんでした。CRM の送り方を確かめてください',
+        '受信内容の形式が規定と異なるため、受信できませんでした。CRM の送信方法を確認してください',
       );
     }
 
@@ -82,7 +82,7 @@ export class CrmWebhookController {
         return reject(
           HttpStatus.SERVICE_UNAVAILABLE,
           'temporarily unavailable',
-          '届いた内容を保存できませんでした。CRM が自動で送り直すのを待ってください',
+          '受信内容を保存できませんでした。CRM の自動再送信をお待ちください',
         );
       }
     }

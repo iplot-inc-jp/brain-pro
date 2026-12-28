@@ -60,7 +60,7 @@ describe('MarkdownView', () => {
   it('章を直すボタンは、渡したときだけ出る', () => {
     const onEditSection = vi.fn()
     const { unmount } = show('# A\n\n## B', { onEditSection })
-    fireEvent.click(screen.getByRole('button', { name: '「B」を直す' }))
+    fireEvent.click(screen.getByRole('button', { name: '「B」を編集' }))
     expect(onEditSection).toHaveBeenCalledWith(1)
     unmount()
     show('# A')

@@ -399,7 +399,7 @@ export function TrackerConnectionsAdminPanel({
   const handleDelete = async (c: TrackerConnection) => {
     if (
       !confirm(
-        `${trackerProviderLabel(c.provider)} 連携「${c.host}」を削除してもよろしいですか？`,
+        `${trackerProviderLabel(c.provider)} 連携「${c.host}」を削除しますか？`,
       )
     )
       return;
@@ -459,7 +459,7 @@ export function TrackerConnectionsAdminPanel({
       setActive({ connectionId: c.id, jobId: res.jobId, mode });
     } catch (err) {
       setImportError(
-        err instanceof Error ? err.message : '取り込みの起票に失敗しました',
+        err instanceof Error ? err.message : '取込の起票に失敗しました',
       );
     }
   };
@@ -499,7 +499,7 @@ export function TrackerConnectionsAdminPanel({
   const handleRegenerateWebhook = (c: TrackerConnection) => {
     if (
       !confirm(
-        'Webhook URL を再生成すると、現在の URL は無効になります。Jira/Backlog 側の設定も新しい URL に貼り替える必要があります。続行しますか？',
+        'Webhook URL を再生成すると、現在の URL は無効になります。Jira/Backlog 側の設定も新しい URL に変更する必要があります。続行しますか？',
       )
     )
       return;
@@ -539,7 +539,7 @@ export function TrackerConnectionsAdminPanel({
           <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
             <Plug className="h-5 w-5 text-gray-500" />
             課題トラッカー連携（Backlog / Jira）
-            <HelpTooltip text="Backlog / Jira の課題を CSV を介さず Task へ取り込みます。「フル移行」で全件、「差分同期」で前回同期以降の更新分のみを取り込みます（再実行しても重複作成しない冪等動作）。自動同期をONにすると、背景エージェントが指定間隔で差分を取り込みます。取り込みの詳細・試行履歴はバッチ管理（種別 TRACKER_IMPORT）で確認できます。" />
+            <HelpTooltip text="Backlog / Jira の課題を CSV なしでタスクへ取り込みます。「フル移行」は全件、「差分同期」は前回同期以降の更新分が対象です（再実行しても重複しません）。自動同期をONにすると、指定間隔で差分を取り込みます。" />
             <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-700">
               <ShieldAlert className="h-3 w-3" />
               管理者限定
@@ -582,7 +582,7 @@ export function TrackerConnectionsAdminPanel({
 
             {/* 取込の詳細案内（バッチ管理へのリンク） */}
             <p className="text-xs text-gray-500">
-              取り込みの詳細・進捗・失敗時の自動リトライ（試行履歴）は、下の{' '}
+              取込の詳細・進捗・失敗時の自動リトライ（試行履歴）は、下の{' '}
               <a
                 href="#batch-jobs"
                 className="inline-flex items-center gap-0.5 font-medium text-blue-600 hover:underline"
@@ -665,7 +665,7 @@ export function TrackerConnectionsAdminPanel({
                   <div className="space-y-1.5">
                     <Label className="text-gray-700 flex items-center gap-1.5">
                       プロジェクトキー（任意）
-                      <HelpTooltip text="取り込み対象を1プロジェクトに絞る場合に指定します（例: IPLOT / ABC）。未指定の場合は接続権限のある課題が対象になります。" />
+                      <HelpTooltip text="取込対象を1プロジェクトに絞る場合に指定します（例: IPLOT / ABC）。未指定の場合は接続権限のある課題が対象です。" />
                     </Label>
                     <Input
                       placeholder="例: IPLOT"
@@ -721,8 +721,8 @@ export function TrackerConnectionsAdminPanel({
                     className="bg-white border-gray-300 font-mono"
                   />
                   <p className="text-xs text-gray-400">
-                    保存後は値を表示できません（伏字運用）。
-                    {editingId && '空のままなら変更されません。'}
+                    保存後は値を表示できません。
+                    {editingId && '空欄の場合は変更されません。'}
                   </p>
                 </div>
 
@@ -736,8 +736,8 @@ export function TrackerConnectionsAdminPanel({
                       }
                     />
                     <Label className="text-gray-700 flex items-center gap-1.5">
-                      自動同期を有効にする
-                      <HelpTooltip text="ONにすると、背景エージェントが指定した間隔（分）ごとに差分同期（前回同期以降の更新分）を自動で取り込みます。" />
+                      自動同期
+                      <HelpTooltip text="ONにすると、前回同期以降の更新分を指定間隔（分）ごとに自動で取り込みます。" />
                     </Label>
                   </div>
                   <div className="space-y-1.5">
@@ -797,9 +797,6 @@ export function TrackerConnectionsAdminPanel({
                 </div>
                 <p className="text-sm text-gray-600">
                   登録済みのトラッカー連携はありません
-                </p>
-                <p className="mt-0.5 text-xs text-gray-400">
-                  Backlog / Jira の課題を CSV なしで Task へ取り込めます
                 </p>
               </div>
             ) : (
@@ -917,7 +914,7 @@ export function TrackerConnectionsAdminPanel({
                             onClick={() => handleImport(c, 'full')}
                             disabled={isImporting}
                             className="bg-blue-600 hover:bg-blue-700 gap-1.5"
-                            title="対象の課題を全件取り込みます（冪等：再実行しても重複しません）"
+                            title="対象の課題を全件取り込みます（再実行しても重複しません）"
                           >
                             {isImporting && active?.mode === 'full' ? (
                               <Loader2 className="h-4 w-4 animate-spin" />
@@ -997,22 +994,22 @@ export function TrackerConnectionsAdminPanel({
                               <>
                                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                                 <span className="font-medium text-emerald-800">
-                                  取り込みが完了しました
+                                  取込が完了しました
                                 </span>
                               </>
                             ) : job?.status === 'FAILED' ? (
                               <>
                                 <AlertCircle className="h-4 w-4 text-red-600" />
                                 <span className="font-medium text-red-700">
-                                  取り込みに失敗しました
+                                  取込に失敗しました
                                 </span>
                               </>
                             ) : jobError ? (
                               <span className="text-red-700">
-                                取り込みの状況を確認できません: {jobError}
+                                取込の状況を確認できません: {jobError}
                               </span>
                             ) : (
-                              <span>取り込みを起票しました</span>
+                              <span>取込を起票しました</span>
                             )}
                           </div>
 
@@ -1093,7 +1090,7 @@ export function TrackerConnectionsAdminPanel({
                               <span className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-800">
                                 <Webhook className="h-4 w-4 text-gray-500" />
                                 Webhook（インバウンド同期）
-                                <HelpTooltip text="Jira/Backlog で課題が作成/更新/削除されたとき、この URL に通知（Webhook）を送ると、該当の1課題だけを即座に取り込みます。有効化すると自動同期のポーリングは日次バックストップに間引かれます。" />
+                                <HelpTooltip text="Jira/Backlog で課題が作成/更新/削除されたとき、この URL に届く通知（Webhook）をもとに、該当の1課題だけを即座に取り込みます。有効化すると、自動同期の定期取込は1日1回の補完になります。" />
                                 <span
                                   className={`inline-flex items-center rounded border px-2 py-0.5 text-xs font-medium ${
                                     enabled
@@ -1104,7 +1101,7 @@ export function TrackerConnectionsAdminPanel({
                                   }`}
                                 >
                                   {!wh.loaded
-                                    ? '読み込み中…'
+                                    ? '読込中…'
                                     : enabled
                                       ? '有効'
                                       : wh.loadError
@@ -1182,14 +1179,14 @@ export function TrackerConnectionsAdminPanel({
                                     className="flex-shrink-0 gap-1.5 text-gray-600"
                                     title={
                                       wh.revealed
-                                        ? '秘密を隠す'
-                                        : '秘密を表示する'
+                                        ? '秘密情報を非表示'
+                                        : '秘密情報を表示'
                                     }
                                   >
                                     {wh.revealed ? (
                                       <>
                                         <EyeOff className="h-4 w-4" />
-                                        隠す
+                                        非表示
                                       </>
                                     ) : (
                                       <>
@@ -1203,7 +1200,7 @@ export function TrackerConnectionsAdminPanel({
                                     size="sm"
                                     onClick={() => handleCopyWebhookUrl(c)}
                                     className="flex-shrink-0 gap-1.5 border-gray-300 text-gray-700"
-                                    title="URL をコピー（表示せずにコピーできます）"
+                                    title="URL をコピー"
                                   >
                                     {wh.copied ? (
                                       <>
@@ -1222,7 +1219,7 @@ export function TrackerConnectionsAdminPanel({
                                   この URL を Jira/Backlog の Webhook 設定に貼り付けてください（課題の作成/更新/削除イベント）。
                                   <span className="font-medium text-amber-700">
                                     {' '}
-                                    URL には秘密が含まれます（既定では伏せています。「表示」せずそのままコピーできます）。
+                                    URL には秘密情報が含まれます（既定では非表示です。非表示のままコピーできます）。
                                   </span>
                                 </p>
                               </div>

@@ -121,14 +121,14 @@ export function NodeScreensSection({
   return (
     <div>
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-[11px] font-medium text-gray-500">画面（この工程で使うページ）</span>
+        <span className="text-[11px] font-medium text-gray-500">画面（この工程で使用）</span>
         {projectId && (
           <Link
             href={`/dashboard/projects/${projectId}/page-screenshots`}
             target="_blank"
             className="flex items-center gap-0.5 text-[11px] text-blue-600 hover:underline"
           >
-            画像を足す
+            画像を追加
             <ExternalLink className="h-3 w-3" />
           </Link>
         )}
@@ -142,8 +142,8 @@ export function NodeScreensSection({
                 type="button"
                 onClick={() => setViewing(images.findIndex((i) => i.id === s.images[0].id))}
                 className="shrink-0 cursor-zoom-in"
-                title="全画面で見る"
-                aria-label={`${s.slug} の画像を全画面で見る`}
+                title="全画面で表示"
+                aria-label={`${s.slug} の画像を全画面で表示`}
               >
                 <Thumbnail image={s.images[0]} />
               </button>
@@ -187,7 +187,7 @@ export function NodeScreensSection({
                 type="button"
                 onClick={() => save(current.filter((c) => c.slug !== s.slug))}
                 className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
-                title="紐づけを外す"
+                title="紐付け解除"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -203,7 +203,7 @@ export function NodeScreensSection({
           className="mt-1 flex items-center gap-1 text-xs text-blue-600 hover:underline"
         >
           <Plus className="h-3.5 w-3.5" />
-          画面を紐づける
+          画面を紐付け
         </button>
       )}
       {onSave && adding && (
@@ -220,7 +220,7 @@ export function NodeScreensSection({
                 if (canAddTyped) addTyped();
                 else if (typed && candidates.length > 0 && !isLinked(candidates[0].slug)) toggle(candidates[0]);
               }}
-              placeholder="画面の ID・名前・URL で探す（例: /orders/new）"
+              placeholder="画面の ID・名前・URL で検索（例: /orders/new）"
               className="min-w-0 flex-1 rounded border border-gray-300 px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-blue-400"
             />
             <button
@@ -240,7 +240,7 @@ export function NodeScreensSection({
               >
                 <Plus className="h-3.5 w-3.5 text-blue-600" />
                 <span className="truncate">
-                  <span className="font-mono">{typedSlug}</span> を紐づける
+                  <span className="font-mono">{typedSlug}</span> を紐付け
                 </span>
               </button>
             )}
@@ -266,7 +266,7 @@ export function NodeScreensSection({
             ))}
             {!canAddTyped && candidates.length === 0 && (
               <p className="px-1.5 py-1 text-[11px] text-gray-400">
-                候補がありません。URL を入力すると、登録の無い画面も紐づけられます。
+                候補がありません。URL を入力すると、未登録の画面も紐付けられます。
               </p>
             )}
           </div>

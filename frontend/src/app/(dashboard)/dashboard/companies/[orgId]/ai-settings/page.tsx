@@ -11,7 +11,7 @@ export default function CompanyAiSettingsPage() {
     <div className="space-y-5">
       <CompanyHeader orgId={orgId} current="prompts" />
       <p className="text-sm text-gray-600">
-        ここで決めたモデルと指示が、会社のすべてのプロジェクトで使われます。プロジェクトで独自に変えたものは、そのまま残ります。
+        ここで設定したモデルと指示を、会社のすべてのプロジェクトで使用します。プロジェクトで個別に変更した設定は維持されます。
       </p>
       <AiSettings owner={{ organizationId: orgId }} canEdit />
     </div>

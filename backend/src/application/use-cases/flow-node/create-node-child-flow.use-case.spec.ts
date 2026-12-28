@@ -49,7 +49,7 @@ describe('CreateNodeChildFlowUseCase', () => {
 
   it('詳細フローを持てない種別（開始など）では、フローを作る前に断る', async () => {
     const { run, flowRepo } = setup('START');
-    await expect(run()).rejects.toThrow('詳細フローを作れるのは');
+    await expect(run()).rejects.toThrow('詳細フローを作成できるのは');
     expect(flowRepo.save).not.toHaveBeenCalled();
   });
 

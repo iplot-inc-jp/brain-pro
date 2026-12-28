@@ -136,6 +136,6 @@ export class CrmConnectionController {
 
   private async assertAdmin(organizationId: string, user: CurrentUserPayload): Promise<void> {
     if (await this.access.isPrincipalOrganizationAdmin(user, organizationId)) return;
-    throw new ForbiddenError('CRM の受け口を扱えるのは、この会社の管理者だけです');
+    throw new ForbiddenError('CRM の受信設定を操作できるのは、この会社の管理者だけです');
   }
 }

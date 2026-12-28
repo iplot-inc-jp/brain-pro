@@ -36,7 +36,7 @@ export function FlowFiles({ flowId, version, canEdit }: { flowId: string; versio
     <div className="space-y-3">
       {canEdit && (
         <FileDropZone onFiles={(added) => void upload(added)} accept="image/*,.pdf" busy={busy} className="py-2.5">
-          写真・スクショ・PDF をここへ置くか、押して選ぶ
+          写真・スクリーンショット・PDF をドロップ、またはクリックして選択
         </FileDropZone>
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

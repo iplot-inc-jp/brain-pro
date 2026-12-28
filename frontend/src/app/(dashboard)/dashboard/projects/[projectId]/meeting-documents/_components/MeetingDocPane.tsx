@@ -177,7 +177,7 @@ function EditorToolbar({ editor }: { editor: Editor }) {
       </button>
       <button
         type="button"
-        title="やり直す"
+        title="やり直し"
         onClick={() => editor.chain().focus().redo().run()}
         className={tbtn(false)}
       >
@@ -388,7 +388,7 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
         text: `本文を取り込みました（${updated.fetchedTitle ?? ''}・${chars.toLocaleString()}文字）`,
       });
     } catch (e) {
-      setFetchMsg({ kind: 'err', text: e instanceof Error ? e.message : '取り込みに失敗しました' });
+      setFetchMsg({ kind: 'err', text: e instanceof Error ? e.message : '取込に失敗しました' });
     } finally {
       setFetching(false);
     }
@@ -513,10 +513,10 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
                 type="button"
                 onClick={retry}
                 className="inline-flex items-center gap-1 text-red-600 hover:underline"
-                title="保存できませんでした。クリックでもう一度保存します"
+                title="保存できませんでした。クリックで再保存します"
               >
                 <AlertCircle className="h-3.5 w-3.5" />
-                再保存する
+                再保存
               </button>
             ) : (
               <span className="text-gray-300">自動保存</span>
@@ -536,7 +536,7 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
             ) : (
               <Download className="mr-1 h-3.5 w-3.5" />
             )}
-            本文を取り込む
+            本文を取込
           </Button>
         )}
         {/* Google Drive 連携状態（本文取り込みに必要）。 */}
@@ -578,10 +578,10 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
           </a>
         )}
         {isValid && canReadGoogle && (
-          <div role="group" aria-label="表示のしかた" className="flex rounded-md border border-gray-200 bg-gray-50 p-0.5 text-xs">
+          <div role="group" aria-label="表示方法" className="flex rounded-md border border-gray-200 bg-gray-50 p-0.5 text-xs">
             {([
-              ['google', 'Google の画面', 'Google の画面をそのまま出します（見るには、その人の Google の権限が要ります）'],
-              ['here', 'この画面で読む', 'Google の画面で見られない人も、Brain Pro が読める資料なら中身を読めます'],
+              ['google', 'Google の画面', 'Google の画面をそのまま表示します（閲覧には、本人の Google の権限が必要です）'],
+              ['here', 'この画面で閲覧', 'Google の画面を閲覧できない人も、Brain Pro が読み取れる資料なら閲覧できます'],
             ] as const).map(([value, label, hint]) => (
               <button
                 key={value}
@@ -683,7 +683,7 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
           <span>
             {fetchMsg
               ? fetchMsg.text
-              : `DBに取り込み済み${fetchedAt ? `（${fetchedAt}）` : ''}`}
+              : `DBに取込済み${fetchedAt ? `（${fetchedAt}）` : ''}`}
           </span>
         </div>
       )}
@@ -713,7 +713,7 @@ function GoogleDocPane({ doc, canEdit, onSaveGoogleUrl, gtab, onSelectTab }: Pro
           <div className="flex h-full items-center justify-center p-6 text-center text-sm text-gray-400">
             Google ドキュメント / スライド / スプレッドシート / Drive の URL を貼り付けてください（自動保存）。
             <br />
-            （docs.google.com / drive.google.com のリンク。閲覧のみでも読み取り専用で表示されます。「本文を取り込む」でシート等の内容をアプリのDBに保存して検索対象にできます）
+            （docs.google.com / drive.google.com のリンク。閲覧のみでも読み取り専用で表示されます。「本文を取込」でシート等の内容をアプリのDBに保存して検索対象にできます）
           </div>
         )}
       </div>

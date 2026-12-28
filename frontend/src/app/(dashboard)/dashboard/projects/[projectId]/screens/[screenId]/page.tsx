@@ -66,7 +66,7 @@ export default function ScreenPage() {
     try {
       setScreen(await screenApi.get(screenId))
     } catch (e) {
-      setError(e instanceof Error ? e.message : '画面を読み込めませんでした')
+      setError(e instanceof Error ? e.message : '画面を取得できませんでした')
     }
   }, [screenId])
 
@@ -108,7 +108,7 @@ export default function ScreenPage() {
   }
 
   const remove = async () => {
-    if (!confirm(`画面「${screen.code} ${screen.name}」を削除しますか？ 登録した画像も消えます。`)) return
+    if (!confirm(`画面「${screen.code} ${screen.name}」を削除しますか？ 登録した画像も削除されます。`)) return
     try {
       await screenApi.remove(screen.id)
       router.push(listHref)
@@ -132,7 +132,7 @@ export default function ScreenPage() {
         actions={
           <>
             {canEdit && (
-              <span role="status" className="text-xs text-gray-500">{saving > 0 ? '保存しています…' : '入力欄から離れると保存します'}</span>
+              <span role="status" className="text-xs text-gray-500">{saving > 0 ? '保存中…' : '入力欄から離れると保存します'}</span>
             )}
             <ManualButton feature="screens" />
             {canEdit && (
@@ -170,7 +170,7 @@ export default function ScreenPage() {
           value={screen.purpose ?? ''}
           canEdit={canEdit}
           multiline
-          placeholder="だれが、何のために使う画面か"
+          placeholder="誰が、何のために使用する画面か"
           onSave={(purpose) => save({ purpose })}
         />
       </Section>
@@ -201,7 +201,7 @@ export default function ScreenPage() {
           blank={BLANK_ACTION}
           columns={[
             { key: 'name', label: '操作名', width: '14rem', example: '例：検索する' },
-            { key: 'description', label: '何が起きるか', width: '100%' },
+            { key: 'description', label: '動作', width: '100%' },
           ]}
           emptyText="操作はまだありません。"
           onSave={(actions) => save({ actions })}
@@ -209,33 +209,33 @@ export default function ScreenPage() {
       </Section>
 
       <div className="grid gap-5 lg:grid-cols-2">
-        <Section title="決まりごと">
+        <Section title="ルール">
           <EditableLines
-            label="決まりごと"
+            label="ルール"
             values={screen.rules}
-            emptyText="決まりごとはまだありません。"
+            emptyText="ルールはまだありません。"
             onSave={(rules) => save({ rules })}
           />
         </Section>
-        <Section title="決まっていないこと">
+        <Section title="未決事項">
           <EditableLines
-            label="決まっていないこと"
+            label="未決事項"
             values={screen.openQuestions}
-            emptyText="決まっていないことはありません。"
+            emptyText="未決事項はありません。"
             onSave={(openQuestions) => save({ openQuestions })}
           />
         </Section>
       </div>
 
-      <Section title="関係する資料">
+      <Section title="関連資料">
         <div className="grid gap-4 md:grid-cols-2">
           <LinkedNames
-            label="使う人（ロール）"
+            label="利用者（ロール）"
             values={screen.roleNames}
             options={options.roles}
             hrefOf={() => `${base}/roles`}
             canEdit={canEdit}
-            placeholder="ロールの名前"
+            placeholder="ロール名"
             onSave={(roleNames) => save({ roleNames })}
           />
           <LinkedNames
@@ -244,7 +244,7 @@ export default function ScreenPage() {
             options={options.requirements}
             hrefOf={() => `${base}/requirements`}
             canEdit={canEdit}
-            placeholder="要求の番号"
+            placeholder="要求番号"
             onSave={(requirementCodes) => save({ requirementCodes })}
           />
           <LinkedNames
@@ -253,7 +253,7 @@ export default function ScreenPage() {
             options={options.flows}
             hrefOf={(o) => `${base}/flows/${o.id}`}
             canEdit={canEdit}
-            placeholder="業務フローの名前"
+            placeholder="業務フロー名"
             onSave={(flowNames) => save({ flowNames })}
           />
           <LinkedNames
@@ -262,13 +262,13 @@ export default function ScreenPage() {
             options={options.tables}
             hrefOf={(o) => `${base}/catalog/${o.id}`}
             canEdit={canEdit}
-            placeholder="表の名前"
+            placeholder="表名"
             onSave={(tableNames) => save({ tableNames })}
           />
         </div>
       </Section>
 
-      <Section title="出どころ・確かさ">
+      <Section title="出典・確度">
         <Provenance screen={screen} canEdit={canEdit} save={save} />
       </Section>
     </div>
@@ -292,7 +292,7 @@ function Provenance({
     return (
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <ConfidencePill value={screen.confidence} />
-        <span>{sourceText(screen.source) || <span className="text-gray-400">出どころは未記入です。</span>}</span>
+        <span>{sourceText(screen.source) || <span className="text-gray-400">出典は未記入です。</span>}</span>
         {screen.externalRef && <span className="text-gray-500">番号 {screen.externalRef}</span>}
       </div>
     )
@@ -305,11 +305,11 @@ function Provenance({
         onBlur={() => sourceText(source) !== sourceText(screen.source) && save({ source })}
       />
       <div className="grid gap-3 sm:grid-cols-3">
-        <FieldLabel label="確かさ">
+        <FieldLabel label="確度">
           <ConfidenceSelect value={screen.confidence} onChange={(confidence) => save({ confidence })} />
         </FieldLabel>
         <EditableText
-          label="取り込み元の番号"
+          label="取込元の番号"
           value={screen.externalRef ?? ''}
           canEdit
           onSave={(externalRef) => save({ externalRef })}

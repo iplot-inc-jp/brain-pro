@@ -31,13 +31,13 @@ beforeEach(() => {
 describe('業務一覧の担当者', () => {
   it('まとめて選んで、1回で保存する', async () => {
     render(<BusinessListPage />);
-    fireEvent.click(await screen.findByRole('button', { name: '受注の担当者を選ぶ' }));
+    fireEvent.click(await screen.findByRole('button', { name: '受注の担当者を選択' }));
     const dialog = within(screen.getByRole('dialog'));
     fireEvent.click(dialog.getByRole('option', { name: '鈴木' }));
     expect(api.setFlowStakeholders).not.toHaveBeenCalled();
     fireEvent.click(dialog.getByRole('button', { name: /決定/ }));
     await waitFor(() => expect(api.setFlowStakeholders.mock.calls).toEqual([['f1', ['s1', 's2']]]));
-    expect(await screen.findByRole('button', { name: '鈴木を外す' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: '鈴木を解除' })).toBeEnabled();
   });
 
   it('閲覧だけの人には、名前だけを見せる', async () => {

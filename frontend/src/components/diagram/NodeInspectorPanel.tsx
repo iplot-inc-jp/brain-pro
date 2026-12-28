@@ -56,11 +56,11 @@ export function NodeInspectorPanel({ projectId, nodeKind, nodeId, nodeLabel, onC
   }, [projectId, nodeKind, nodeId, reload]);
 
   const remove = useCallback(async (id: string) => {
-    if (!window.confirm('この添付をノードから外しますか？（ファイル自体は残ります）')) return;
+    if (!window.confirm('ノードへの添付を解除しますか？（ファイル自体は残ります）')) return;
     try {
       await nodeAttachmentApi.remove(id);
     } catch (err) {
-      showError(err, '添付を外せませんでした');
+      showError(err, '添付を解除できませんでした');
     }
     reload();
   }, [reload, showError]);

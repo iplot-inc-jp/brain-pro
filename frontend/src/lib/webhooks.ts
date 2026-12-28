@@ -27,7 +27,7 @@ export const WEBHOOK_EVENTS: { value: WebhookEvent; label: string; desc: string 
   {
     value: 'task.status_changed',
     label: 'ステータス変更',
-    desc: 'タスクの状態（未対応→処理中など）が変わったとき',
+    desc: 'タスクの状態（未対応→処理中など）が変更されたとき',
   },
   { value: 'task.deleted', label: '削除', desc: 'タスクが削除されたとき' },
 ];

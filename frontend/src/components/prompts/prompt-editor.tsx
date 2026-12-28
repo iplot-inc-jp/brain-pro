@@ -75,7 +75,7 @@ export function PromptEditor({ api, promptKey, projectId, canEdit, onBack }: {
     return (
       <div className="space-y-3">
         {backButton}
-        {error ? <ErrorLine>{error}</ErrorLine> : <Loader2 className="mx-auto my-20 h-7 w-7 animate-spin text-gray-400" aria-label="読み込み中" />}
+        {error ? <ErrorLine>{error}</ErrorLine> : <Loader2 className="mx-auto my-20 h-7 w-7 animate-spin text-gray-400" aria-label="読込中" />}
       </div>
     )
   }

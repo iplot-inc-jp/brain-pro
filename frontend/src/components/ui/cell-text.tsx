@@ -19,9 +19,9 @@ const GAP = 6;
 const TIP_WIDTH = 480;
 
 const CHOICES: { mode: CellText; label: string; title: string }[] = [
-  { mode: 'file', label: '元のまま', title: 'Excelのファイルで決めてある見せ方' },
-  { mode: 'line', label: '1行', title: '1行で切る。マウスを乗せると全文が出る' },
-  { mode: 'wrap', label: '折り返す', title: '折り返して、最後まで見せる' },
+  { mode: 'file', label: '元のまま', title: 'Excelファイルで設定された表示方法' },
+  { mode: 'line', label: '1行', title: '1行で省略。マウスを重ねると全文を表示' },
+  { mode: 'wrap', label: '折り返し', title: '折り返して全文を表示' },
 ];
 
 /** 中身が枠に入りきらず、見えていない部分があるか */
@@ -103,8 +103,8 @@ function TextChoice({ tableId, mode, initial, options }: { tableId: string; mode
     <>
       <span ref={mark} hidden />
       {!inBar && (
-        <div role="group" aria-label="長い文字の見せ方" className="flex items-center gap-1.5 px-3 py-1 text-xs text-gray-600 print:hidden">
-          <span aria-hidden="true">長い文字</span>
+        <div role="group" aria-label="長い文字列の表示方法" className="flex items-center gap-1.5 px-3 py-1 text-xs text-gray-600 print:hidden">
+          <span aria-hidden="true">長い文字列</span>
           <TextButtons mode={mode} options={options} onPick={(next) => saveCellText(tableId, next)} />
         </div>
       )}
@@ -119,7 +119,7 @@ export function PageTextChoice() {
   const saved = useSyncExternalStore(subscribeCellText, () => (tables[0] ? getCellText(tables[0].tableId) : null), () => null);
   if (tables.length === 0) return null;
   return (
-    <div role="group" aria-label="長い文字の見せ方" title="長い文字の見せ方" className="hidden text-xs text-gray-600 md:block print:hidden">
+    <div role="group" aria-label="長い文字列の表示方法" title="長い文字列の表示方法" className="hidden text-xs text-gray-600 md:block print:hidden">
       <TextButtons
         mode={saved ?? tables[0].initial}
         options={LINE_OR_WRAP}

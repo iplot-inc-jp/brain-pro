@@ -58,7 +58,7 @@ export default function DailyDigestsPage() {
       const ds = await dailyDigestApi.list(projectId);
       setDigests(ds);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -98,8 +98,8 @@ export default function DailyDigestsPage() {
     <div className="space-y-6">
       <PageHeader
         title="日次ダイジェスト"
-        description="Chat/メール/Drive更新などの生ログを、その日の要約として1件記録する置き場。"
-        help="要約自体はこのページ（またはAIエージェント経由）で書きます。1プロジェクト・1日につき1件です。同じ日の分をもう一度作ることはできないので、既存のカードを開いて編集してください。"
+        description="Chat/メール/Drive更新などの生ログを、その日の要約として1件記録します。"
+        help="要約はこのページ（またはAIエージェント経由）で記入します。1プロジェクト・1日につき1件のため、同じ日の分は既存のカードを開いて編集してください。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -126,7 +126,7 @@ export default function DailyDigestsPage() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') void handleCreate();
                 }}
-                placeholder="未入力なら日付だけの表示になります"
+                placeholder="未入力の場合は日付だけの表示になります"
                 className="w-full rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
               />
             </div>
@@ -139,10 +139,10 @@ export default function DailyDigestsPage() {
             </AddPopover>
           <HowToPanel
             steps={[
-              '対象日とタイトル（任意）を指定して「追加」すると、その日のカードが作られます。',
+              '対象日とタイトル（任意）を指定して「追加」すると、その日のカードを作成します。',
               'カードをクリックして開き、本文・出典メモ・リンクを編集します。入力欄から離れると自動保存されます。',
-              'リンク欄は1行に1つのURLを入力すると、複数のリンクをまとめて登録できます。',
-              '同じ日の分は2件目を作れません（すでにある場合は既存カードを編集してください）。',
+              'リンク欄に1行に1つのURLを入力すると、複数のリンクを一括登録できます。',
+              '同じ日の分は2件目を作成できません（すでにある場合は既存カードを編集してください）。',
               '不要になったカードはゴミ箱ボタンで削除します。',
             ]}
           />
@@ -161,7 +161,7 @@ export default function DailyDigestsPage() {
       ) : digests.length === 0 ? (
         <Card className="bg-white border-gray-200">
           <CardContent className="px-4 py-10 text-center text-sm text-gray-400">
-            まだ日次ダイジェストがありません。右上の「追加」から足してください。
+            まだ日次ダイジェストがありません。右上の「追加」から追加してください。
           </CardContent>
         </Card>
       ) : (

@@ -81,7 +81,7 @@ export function MeetingRecordPane({
               className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-sm text-blue-700 hover:bg-blue-50"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              実会議で{canEdit ? '直す' : '見る'}
+              実会議で{canEdit ? '編集' : '表示'}
             </Link>
           </div>
           <p className="text-sm text-gray-600">
@@ -110,18 +110,18 @@ export function MeetingRecordPane({
           )}
           {canAdd ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-              <FileDropZone inputLabel="この回の資料を選ぶ" onFiles={onFiles} busy={uploading} className="flex-1 py-3" />
+              <FileDropZone inputLabel="この回の資料を選択" onFiles={onFiles} busy={uploading} className="flex-1 py-3" />
               {isGoogleEnabled && (
                 <Button type="button" variant="outline" onClick={onCreateGoogleDoc} className="h-auto min-h-10 bg-white">
                   <FilePlus2 className="mr-1.5 h-4 w-4" />
-                  Googleドキュメントを作る
+                  Googleドキュメントを作成
                 </Button>
               )}
             </div>
           ) : (
             documents.length === 0 && (
               <p className="text-sm text-gray-600">
-                {canEdit ? '会議体を選ぶと資料を置けます。実会議の画面で選んでください。' : 'まだありません。'}
+                {canEdit ? '会議体を選択すると資料を登録できます。実会議の画面で選択してください。' : 'まだありません。'}
               </p>
             )
           )}

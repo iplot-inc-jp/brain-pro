@@ -19,12 +19,12 @@ describe('ダイアログの大きさ', () => {
   it('文章を書くダイアログは広く開き、画面いっぱいにもできる。広げたことは次も覚えている', () => {
     const { unmount } = render(form('lg'));
     expect(panel()).toHaveClass('max-w-5xl');
-    fireEvent.click(screen.getByRole('button', { name: '画面いっぱいに広げる' }));
+    fireEvent.click(screen.getByRole('button', { name: '全画面で表示' }));
     expect(panel()).toHaveAttribute('data-expanded');
     unmount();
     render(form('lg'));
     expect(panel()).toHaveAttribute('data-expanded');
-    fireEvent.click(screen.getByRole('button', { name: '元の大きさに戻す' }));
+    fireEvent.click(screen.getByRole('button', { name: '元のサイズに戻す' }));
     expect(panel()).not.toHaveAttribute('data-expanded');
   });
 
@@ -43,7 +43,7 @@ describe('ダイアログの大きさ', () => {
   it('記録の編集（議事録・決定・確認事項）も、同じように広げられる', () => {
     render(<RecordModal title="議事録" onClose={() => undefined} wide>本文</RecordModal>);
     expect(panel()).toHaveClass('max-w-5xl');
-    fireEvent.click(screen.getByRole('button', { name: '画面いっぱいに広げる' }));
+    fireEvent.click(screen.getByRole('button', { name: '全画面で表示' }));
     expect(panel()).toHaveAttribute('data-expanded');
   });
 });

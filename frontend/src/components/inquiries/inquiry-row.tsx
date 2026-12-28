@@ -12,7 +12,7 @@ import {
 } from '@/lib/inquiries';
 import { shortDate, sourceText } from '@/lib/record-fields';
 
-const INLINE_LABEL = { answer: '回答を書く', response: '対応の内容を書く', declineReason: '見送りの理由を書く' };
+const INLINE_LABEL = { answer: '回答を入力', response: '対応の内容を入力', declineReason: '見送りの理由を入力' };
 
 /** 文の量に合わせた行数（1 行およそ 20 文字の幅）。 */
 const rowsFor = (text: string) =>
@@ -97,7 +97,7 @@ export const InquiryRow = memo(function InquiryRow({
           <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-gray-500">
             {row.category && <span className="rounded bg-gray-100 px-1.5 py-0.5">{row.category}</span>}
             {codes.map((c) => <span key={c} className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700">{c}</span>)}
-            {source && <span className="min-w-0 max-w-full truncate" title={source}>出どころ: {source}</span>}
+            {source && <span className="min-w-0 max-w-full truncate" title={source}>出典: {source}</span>}
           </p>
         )}
       </td>
@@ -136,13 +136,13 @@ export const InquiryRow = memo(function InquiryRow({
         {row.decisions.length > 0 ? (
           <Link href={`/dashboard/projects/${projectId}/decisions?id=${row.decisions[0].id}`} className="mt-0.5 inline-flex items-center gap-1 text-xs text-green-700 hover:underline">
             <CheckCheck className="h-3.5 w-3.5" />
-            決定の記録を見る
+            決定の記録を表示
           </Link>
         ) : (
           canEdit && answered && (
             <button type="button" disabled={busy} onClick={() => void run(() => onDecide(row))} className="mt-0.5 inline-flex items-center gap-1 text-xs text-blue-700 hover:underline disabled:opacity-50">
               <CheckCheck className="h-3.5 w-3.5" />
-              決定の記録にする
+              決定の記録に登録
             </button>
           )
         )}

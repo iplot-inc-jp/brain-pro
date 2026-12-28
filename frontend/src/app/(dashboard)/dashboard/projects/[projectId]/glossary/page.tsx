@@ -86,7 +86,7 @@ export default function GlossaryPage() {
       setTerms(await glossaryTermApi.list(projectId));
       if (arrange) setLoads((n) => n + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -192,7 +192,7 @@ export default function GlossaryPage() {
       choice: { options: sourceOptions(projectId), allowNew: true },
       example: '例：基幹システム',
     },
-    { key: 'sourceOfTruthNote', label: '正の補足', width: '12rem', help: '更新のしかたや、更新できる人など。', example: '例：営業事務だけが直せる' },
+    { key: 'sourceOfTruthNote', label: '正の補足', width: '12rem', help: '更新方法や、更新できる人など。', example: '例：営業事務だけが直せる' },
     {
       key: 'category',
       label: 'カテゴリ',
@@ -218,7 +218,7 @@ export default function GlossaryPage() {
       label: '対応',
       width: '5.5rem',
       readOnly: true,
-      help: '現場の言い方・DBカラム・画面項目など、ほかの名前。押すと、行の下に開きます。',
+      help: '現場の言い方・DBカラム・画面項目など、他の名前。押すと、行の下に開きます。',
       text: (row) => (itemOf(row)?.mappings.length ? `${itemOf(row)?.mappings.length} 件` : ''),
       render: (row) => {
         const term = itemOf(row);
@@ -244,13 +244,13 @@ export default function GlossaryPage() {
     <div className="space-y-6">
       <PageHeader
         title="用語集・用語対応表"
-        description="1つの概念について「意味」「正（どこを信じるか）」「名前の対応（現場・DB・画面・電文）」をまとめて管理します。"
-        help="同じものが場所によって違う名前で呼ばれ、しかも値が食い違うことがあります。用語ごとに、意味（それは何か）・正（値が食い違ったときにどこを信じるか）・名前の対応（現場の言い方 / DBカラム / 画面項目 / 電文フィールド）を登録してください。生成AIに読ませると、命名の揺れと値の取り違えを防げます。"
+        description="用語の「意味」「正（どこを信じるか）」「名前の対応（現場・DB・画面・電文）」を一元管理します。"
+        help="同じものでも、場所によって名前や値が食い違うことがあります。用語ごとに、意味・正（値が食い違ったときにどこを信じるか）・名前の対応（現場の言い方 / DBカラム / 画面項目 / 電文フィールド）を登録してください。生成AIに読ませると、命名の揺れと値の取り違えを防げます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={
           <>
-            <BarSearch label="用語を探す" value={keyword} onChange={setKeyword} placeholder="用語・意味・別名・カラム名を横断検索（例：客先）" />
+            <BarSearch label="用語を検索" value={keyword} onChange={setKeyword} placeholder="用語・意味・別名・カラム名を横断検索（例：客先）" />
             <BarFilter
               label="カテゴリ"
               value={categoryFilter}
@@ -268,14 +268,14 @@ export default function GlossaryPage() {
             <BarAdd label="追加" onClick={() => startNewRow('glossary')} />
             <HowToPanel
               steps={[
-                '「追加」を押すと、いちばん下の空いている行に移ります。そのまま打って Enter で足せます。',
-              '必ず書くのは「正式用語」だけです。コード（CPT-001 など）・カテゴリ・正は、あとからでも書けます。',
-                '一覧は Excel と同じように使えます。マスを選んで打つと書き換わり、書いたものはすぐ保存されます。いちばん下の空いている行に書いても増えます。',
-                'Excel の表をコピーして、まとめて貼り付けることもできます。',
+                '「追加」を押すと、最下部の空き行に移動します。そのまま入力して Enter で追加できます。',
+              '必須項目は「正式用語」だけです。コード（CPT-001 など）・カテゴリ・正は、後からでも入力できます。',
+                '一覧は Excel と同様に操作できます。セルを選択して入力すると上書きされ、すぐに保存されます。最下部の空き行に入力しても追加できます。',
+                'Excel の表をコピーして、一括で貼り付けることもできます。',
                 '「対応」の列の件数を押すと、行の下で用語対応（名前の対応）を編集できます。現場の言い方・DBカラム・画面項目・電文フィールドなどを追加してください。',
-                '「正」には値が食い違ったときにどこを信じるかを書きます（例：在庫数の正は倉庫管理システム）。ここが最も見落とされます。',
+                '「正」には値が食い違ったときにどこを信じるかを入力します（例：在庫数の正は倉庫管理システム）。ここが最も見落とされます。',
                 '文脈「使用禁止」に、使ってはいけない言い方（例：顧客）を登録できます。',
-                '検索欄は用語名だけでなく用語対応の値も横断して探します。「客先」で検索して「得意先」に辿り着けます。',
+                '用語名だけでなく用語対応の値も横断して検索します。「客先」で検索して「得意先」を見つけられます。',
               ]}
             />
           </>

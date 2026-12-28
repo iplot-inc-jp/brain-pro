@@ -12,7 +12,7 @@ import { RESOURCE_FIELDS, RESOURCE_STATES, splitResourceRow, type CharterDetails
 import type { GapItemLite } from '@/lib/gap-items';
 
 const ICONS = { people: Users, assets: Boxes, money: JapaneseYen } as const;
-const STATE_HEAD = { asis: 'いま（ASIS）', tobe: 'めざす姿（TOBE）', gap: '差（GAP）' } as const;
+const STATE_HEAD = { asis: '現状（ASIS）', tobe: '目指す姿（TOBE）', gap: '差（GAP）' } as const;
 const ICON_BUTTON = 'rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50';
 
 type Gap = Pick<GapItemLite, 'id' | 'businessArea' | 'gapDescription'>;
@@ -41,7 +41,7 @@ export function ResourceTables({
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
-    () => api<Gap[]>(`/projects/${projectId}/gap-items`).then(setGaps, () => setError('GAP一覧を読み込めませんでした。つなぐときは、画面を開き直してください。')),
+    () => api<Gap[]>(`/projects/${projectId}/gap-items`).then(setGaps, () => setError('GAP一覧を取得できませんでした。紐付けるには、画面を再読み込みしてください。')),
     [projectId],
   );
   useEffect(() => void load(), [load]);
@@ -96,7 +96,7 @@ export function ResourceTables({
       setGaps((now) => [...(now ?? []), gap]);
       onChange(kind, [{ id: row.id, gapItemIds: [...row.gapItemIds, gap.id] }]);
     } catch (err) {
-      setError(`GAP一覧に足せませんでした。${err instanceof Error ? err.message : ''}`);
+      setError(`GAP一覧に追加できませんでした。${err instanceof Error ? err.message : ''}`);
     } finally {
       setAdding(null);
     }
@@ -137,12 +137,12 @@ export function ResourceTables({
                 return (
                   <>
                     {parts && (
-                      <button type="button" className={ICON_BUTTON} aria-label="箇条書きを行に分ける" title="箇条書きを行に分ける（いま・めざす姿・差を、上から順に組にします）" onClick={() => onChange(kind, parts)}>
+                      <button type="button" className={ICON_BUTTON} aria-label="箇条書きを行に分割" title="箇条書きを行に分割（現状・目指す姿・差を、上から順に対応付けます）" onClick={() => onChange(kind, parts)}>
                         <Rows3 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     )}
                     {gaps && !parts && written && linked(raw).length === 0 && (
-                      <button type="button" className={ICON_BUTTON} disabled={adding !== null} aria-label="GAP一覧に足してつなぐ" title="GAP一覧に足してつなぐ" onClick={() => void addGap(kind, label, row)}>
+                      <button type="button" className={ICON_BUTTON} disabled={adding !== null} aria-label="GAP一覧に追加して紐付け" title="GAP一覧に追加して紐付け" onClick={() => void addGap(kind, label, row)}>
                         <ListPlus className="h-4 w-4" aria-hidden="true" />
                       </button>
                     )}
@@ -154,9 +154,9 @@ export function ResourceTables({
         );
       })}
       <p className="text-xs text-gray-600">
-        「GAP一覧」の列は、押して選びます。中身は{' '}
+        「GAP一覧」の列は、押して選択します。内容は{' '}
         <Link href={`/dashboard/projects/${projectId}/gap-items`} className="text-blue-700 underline">GAP一覧</Link>
-        {' '}で見られます。
+        {' '}で確認できます。
       </p>
     </div>
   );

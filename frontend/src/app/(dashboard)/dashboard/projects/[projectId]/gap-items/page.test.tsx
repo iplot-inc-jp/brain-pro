@@ -76,7 +76,7 @@ it('決めた列が並び、選んだ値は途中で切れない言葉で出る�
   expect(within(cell(2, '課題ツリー')).getByRole('link')).toHaveAttribute('href', '/dashboard/projects/p1/issue-trees/t1');
 });
 
-it('マスを選んで打つと書き換わる。領域と担当は、マスタから探して選ぶ', async () => {
+it('セルを選んで打つと書き換わる。領域と担当は、マスタから探して選ぶ', async () => {
   const user = await open();
   await user.click(cell(1, 'ASIS'));
   await user.keyboard('1件15分{Enter}');
@@ -96,7 +96,7 @@ it('下の空いている行に業務・項目を書くと、GAPが1行増える
   const user = await open();
   await user.click(cell(3, 'GAP'));
   await user.keyboard('待ち時間{Enter}');
-  expect(cell(3, '業務・項目')).toHaveTextContent('入れると保存します');
+  expect(cell(3, '業務・項目')).toHaveTextContent('入力すると保存されます');
   expect(sent).toEqual([]);
   await user.click(cell(3, '業務・項目'));
   await user.keyboard('検収{Enter}');
@@ -138,7 +138,7 @@ it('見出しで並べ替え、スコープで絞り込む。直した行は、�
   const user = await open();
   await user.click(screen.getByRole('button', { name: '優先度' }));
   expect(areas()).toEqual(['照合', '転記']);
-  const scope = screen.getByRole('combobox', { name: 'スコープで絞り込む' });
+  const scope = screen.getByRole('combobox', { name: 'スコープで絞込' });
   await user.selectOptions(scope, 'IN');
   await user.click(within(cell(1, '対象')).getByRole('button'));
   await waitFor(() => expect(cell(1, '対象')).toHaveTextContent('スコープ外'));

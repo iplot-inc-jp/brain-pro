@@ -53,7 +53,7 @@ describe('業務フローの「画面を表示」', () => {
     expect(leftOf('b')).toBeGreaterThan(70 + 156 + 168);
     expect(leftOf('c')).toBeGreaterThan(leftOf('b') + 156 + 168);
     // 並べている間は、場所を動かせないことを伝える
-    expect(screen.getByText(/場所と大きさは変えられません/)).toBeInTheDocument();
+    expect(screen.getByText(/位置とサイズを変更できません/)).toBeInTheDocument();
     expect(document.querySelector('[data-id="a"]')!.className).not.toContain('draggable');
     unmount();
     draw(withImages, { flowData: { id: 'f2', name: '別', nodes: withImages, edges: [], breadcrumbs: [], laneHeights: {} } });
@@ -63,7 +63,7 @@ describe('業務フローの「画面を表示」', () => {
   it('画像を押すと全画面で開き、続けて別の工程の画面へ送れる。同じ画像は1回だけ', async () => {
     draw(withImages);
     fireEvent.click(toggle());
-    fireEvent.click((await screen.findAllByRole('button', { name: /全画面で見る/ }))[1]);
+    fireEvent.click((await screen.findAllByRole('button', { name: /全画面で表示/ }))[1]);
     const viewer = screen.getByRole('dialog');
     expect(viewer).toHaveAccessibleName('注文一覧');
     expect(viewer).toHaveTextContent('1 / 3');

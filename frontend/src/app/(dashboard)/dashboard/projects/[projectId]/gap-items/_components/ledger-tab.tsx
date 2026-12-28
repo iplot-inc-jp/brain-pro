@@ -142,7 +142,7 @@ function useGapLedgerMeta(projectId: string) {
         setLoaded(true);
       } catch (err) {
         console.error('Failed to load gap ledger:', err);
-        if (active) setLoadError('GAP台帳の読み込みに失敗しました。再読み込みしてください');
+        if (active) setLoadError('GAP台帳の読込に失敗しました。再読み込みしてください');
       }
     })();
     return () => {
@@ -214,7 +214,7 @@ const LEDGER_COLUMNS: SheetColumn[] = [
     width: '11rem',
     readOnly: true,
     sortable: true,
-    help: 'ASIS/TOBE/GAPの各セルが埋まっているか（✓/✗）と、3つ揃ったか。1つでも✗なら補完すべきことを記入。',
+    help: 'ASIS/TOBE/GAPの各セルが入力済みか（✓/✗）と、3つ揃ったか。1つでも✗なら補完すべきことを記入。',
     text: (row) => checks(row).map(({ name, ok }) => `${name}${ok ? '✓' : '✗'}`).join(' '),
     render: (row) => (
       <span className="flex items-center gap-2 text-xs">
@@ -229,7 +229,7 @@ const LEDGER_COLUMNS: SheetColumn[] = [
       </span>
     ),
   },
-  { key: 'toComplete', label: '補完すべきこと', width: '15rem', help: '✗がある行に、次回のヒアリングで聞くことを書きます。' },
+  { key: 'toComplete', label: '補完すべきこと', width: '15rem', help: '✗がある行に、次回のヒアリングで確認することを記入します。' },
 ];
 
 export function LedgerTab({
@@ -354,7 +354,7 @@ export function LedgerTab({
     { key: 'rank', label: '順', width: '3rem', readOnly: true, className: 'text-gray-500', render: (row) => String(row.rank || '—') },
     { key: 'businessArea', label: '業務・領域', width: '14rem', readOnly: true, className: 'font-medium' },
     priorityColumn('priority', '主観優先度'),
-    { key: 'impact', label: 'インパクト(件/月)', width: '8rem', className: 'text-right', help: '1か月に何件へ効くか。減る数は -10 のように書きます。' },
+    { key: 'impact', label: 'インパクト(件/月)', width: '8rem', className: 'text-right', help: '1か月に影響する件数。減少する数は -10 のように入力します。' },
     {
       key: 'difficulty',
       label: '難易度',
@@ -416,18 +416,18 @@ export function LedgerTab({
             { value: 'incomplete', label: '要補完のみ', count: completeness.incomplete },
           ]}
         />
-        <HelpTooltip text="1業務1行の台帳です。対応表は、ASIS・TOBE・GAPが全て埋まっているかの確認です。本文と優先度は「GAP一覧」で直します。ここで書くインパクト・難易度・フェーズ・補完すべきことは、すぐ保存されます。優先度スコアは、インパクトの大きさ ÷ 難易度です。" />
+        <HelpTooltip text="1業務1行の台帳です。対応表で、ASIS・TOBE・GAPがすべて入力済みかを確認します。本文と優先度は「GAP一覧」で編集します。ここで入力するインパクト・難易度・フェーズ・補完すべきことは、すぐに保存されます。優先度スコアは、インパクトの大きさ ÷ 難易度です。" />
         <p role="status" className="text-xs text-gray-500">
-          {status === 'saving' ? '保存しています…' : status === 'saved' ? '保存しました' : ''}
+          {status === 'saving' ? '保存中…' : status === 'saved' ? '保存しました' : ''}
         </p>
       </BarTools>
 
       {(loadError || status === 'error') && (
         <div role="alert" className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
-          {loadError ?? '保存できませんでした。入力は残しています。'}
+          {loadError ?? '保存できませんでした。入力内容は残っています。'}
           {!loadError && (
             <button type="button" onClick={() => void retry()} className="rounded-md border border-red-300 bg-white px-2.5 py-1 font-medium hover:bg-red-100">
-              もう一度保存する
+              再保存
             </button>
           )}
         </div>
@@ -457,7 +457,7 @@ export function LedgerTab({
                   sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
                   orderKey={`${sortKey}:${sortDir}:${onlyIncomplete}`}
                   rowClass={(row) => (row.allThree ? undefined : 'bg-red-50/30')}
-                  emptyText={onlyIncomplete ? '足りない行はありません。' : undefined}
+                  emptyText={onlyIncomplete ? '補完が必要な行はありません。' : undefined}
                 />
               </div>
             </CardContent>
@@ -472,7 +472,7 @@ export function LedgerTab({
                   <HelpTooltip text="優先度スコア = |インパクト(件/月)| ÷ 難易度（低=1/中=3/高=5）。スコア降順で着手順。主観の優先度(高/中/低)との乖離を客観スコアで確認。TOBE3段階=3ヶ月/1年/3年のフェーズ割当。" />
                 </h3>
                 <p className="text-xs text-gray-500 mt-0.5">
-                  各課題にインパクト（件/月、削減は負数）と難易度を書くと、スコアと順位が出ます。フェーズ（3ヶ月/1年/3年）も割り当てられます。
+                  各課題にインパクト（件/月、削減は負数）と難易度を入力すると、スコアと順位が表示されます。フェーズ（3ヶ月/1年/3年）も割り当てられます。
                 </p>
               </div>
 
@@ -491,7 +491,7 @@ export function LedgerTab({
                     onClick={() => setReorders((n) => n + 1)}
                     className="ml-auto rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 hover:bg-gray-50"
                   >
-                    スコアの高い順に並べ直す
+                    スコアの高い順に並べ替え
                   </button>
                 }
               />

@@ -198,7 +198,7 @@ export function ShareLinkDialog({
           size={buttonSize}
           onClick={() => void openDialog()}
           className={buttonClassName ?? 'text-gray-600'}
-          title="閲覧用の共有リンクを発行/管理（画像出力と違い拡大しても劣化しません）"
+          title="閲覧用の共有リンクを発行・管理"
         >
           <Share2 className="w-4 h-4 mr-2" />
           共有
@@ -213,8 +213,8 @@ export function ShareLinkDialog({
               閲覧用リンクを共有
             </DialogTitle>
             <DialogDescription>
-              この図を閲覧専用のURLで共有します。ブラウザ描画（ベクタ）なので、
-              画像出力と違い拡大しても画質が劣化しません。
+              この図を閲覧専用のURLで共有します。
+              画像出力と違い、拡大しても画質は劣化しません。
             </DialogDescription>
           </DialogHeader>
 
@@ -314,7 +314,7 @@ export function ShareLinkDialog({
                         disabled={busy}
                         className="text-xs text-red-500 hover:underline disabled:opacity-50"
                       >
-                        共有リンクを無効化
+                        無効化
                       </button>
                     )}
                   </div>
@@ -332,7 +332,7 @@ export function ShareLinkDialog({
                       className="gap-1.5 bg-blue-600 hover:bg-blue-700"
                     >
                       {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                      共有リンクを発行
+                      発行
                     </Button>
                   )}
                 </div>

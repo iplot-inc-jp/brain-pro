@@ -134,7 +134,7 @@ describe('ProjectBundleService.import（replace: 同じプロジェクトへ戻�
     const bundle = viaJson(await svc.export(PJ));
     await db.role.update({ where: { id: uid(12) }, data: { name: '改名後' } });
     await db.task.delete({ where: { id: uid(60) } });
-    db.seed('task', { id: uid(65), projectId: PJ, title: 'あとから追加' });
+    db.seed('task', { id: uid(65), projectId: PJ, title: '後から追加' });
 
     const res = await importAll(svc, PJ, bundle, 'replace');
     expect(db.row('role', uid(12))!.name).toBe('営業');
@@ -206,7 +206,7 @@ describe('ProjectBundleService.import（replace: 同じプロジェクトへ戻�
     const res = await importAll(svc, PJ, bundle, 'replace');
     expect(res.counts.task).toBe(db.rows('task').length);
     expect(db.rows('task').map((t) => t.title).sort()).toEqual(['epic', 'ok', 'story']);
-    expect(res.warnings.join('\n')).toMatch(/1 件を取り込みできませんでした（task \/ 例: だめな行）/);
+    expect(res.warnings.join('\n')).toMatch(/1 件を取込できませんでした（task \/ 例: だめな行）/);
     expect(db.rows('knowledgeNode')).toEqual([]);
   });
 
@@ -223,7 +223,7 @@ describe('ProjectBundleService.import（replace: 同じプロジェクトへ戻�
       const target = mode === 'replace' ? PJ : OTHER;
       const res = await importAll(svc, target, bundle, mode);
       expect(db.rows('task').filter((t) => t.projectId === target)).toHaveLength(3);
-      expect(res.warnings.join('\n')).toMatch(/同じ値の行がファイル内に重なっていたため、1 件を先の行にまとめました（task \/ 例: 重複）/);
+      expect(res.warnings.join('\n')).toMatch(/同じ値の行がファイル内で重複していたため、1 件を先の行に統合しました（task \/ 例: 重複）/);
     },
   );
 
@@ -302,7 +302,7 @@ describe('ProjectBundleService.import（別のプロジェクトへ）', () => {
       OTHER, 'tasks', { rows: { task: [{ id: 't1', title: 'x', gapItemId: uid(50) }] } }, 'merge', 'u',
     );
     expect(db.rows('task').find((t) => t.projectId === OTHER)!.gapItemId).toBeNull();
-    expect(res.warnings.join()).toContain('紐づけを外しました（task.gapItemId）');
+    expect(res.warnings.join()).toContain('紐付けを解除しました（task.gapItemId）');
   });
 });
 
@@ -386,7 +386,7 @@ describe('DFD の出し入れ', () => {
     const bundle = viaJson(await svc.export(PJ));
     await db.dfdDiagram.update({ where: { id: uid(101) }, data: { title: '改名後' } });
     await db.dfdDiagram.delete({ where: { id: uid(102) } });
-    db.seed('dfdDiagram', { id: uid(109), projectId: PJ, title: 'あとから追加', isExtra: true });
+    db.seed('dfdDiagram', { id: uid(109), projectId: PJ, title: '後から追加', isExtra: true });
     await importAll(svc, PJ, bundle, 'replace');
     expect([...shape(db, PJ)].sort()).toEqual([...FULL].sort());
     expect(db.row('dfdDiagram', uid(102))).toMatchObject({ isExtra: true, order: 1 });
@@ -440,7 +440,7 @@ describe('会議の資料の出し入れ', () => {
     const occurrence = db.rows('meetingOccurrence').find((o) => o.projectId === OTHER)!;
     expect(docs(db, OTHER).map((d) => [d.title, d.occurrenceId])).toEqual([['メモ', occurrence.id], ['リンク', occurrence.id]]);
     expect(res.warnings).toContain(
-      '会議の記録・資料: ファイルの本体は取り込めないため、ファイルの資料 1 件を飛ばしました。取り込んだ先でアップロードし直してください',
+      '会議の記録・資料: ファイルの本体は取り込めないため、ファイルの資料 1 件をスキップしました。取込先で再度アップロードしてください',
     );
   });
 
@@ -464,7 +464,7 @@ describe('会議の資料の出し入れ', () => {
     delete bundle.entities.attachments;
     const res = await importAll(svc, OTHER, bundle, 'merge');
     expect(docs(db, OTHER).map((d) => d.title)).toEqual(['メモ']);
-    expect(res.warnings.join()).toMatch(/ファイルの資料 2 件を飛ばしました/);
+    expect(res.warnings.join()).toMatch(/ファイルの資料 2 件をスキップしました/);
   });
 
   it('資料の種類・ファイル・開催回を知らない古いファイルも読める', async () => {
@@ -480,7 +480,7 @@ describe('会議の資料の出し入れ', () => {
 });
 
 describe('ProjectBundleService.importSection', () => {
-  it('1 機能の置換で、ほかの機能からの紐づけを切らない', async () => {
+  it('1 機能の置換で、他の機能からの紐づけを切らない', async () => {
     const { db, svc } = setup();
     seedProject(db);
     const file = viaJson(await svc.exportSection(PJ, 'roles'));
@@ -494,7 +494,7 @@ describe('ProjectBundleService.importSection', () => {
     const { db, svc } = setup();
     seedProject(db);
     const res = await svc.importSection(PJ, 'roles', { rows: { role: [] } }, 'replace', 'u');
-    expect(res.warnings.join('\n')).toContain('業務フローの紐づけ: 削除したデータへの紐づけ 1 件が外れました（crudMapping.roleId）');
+    expect(res.warnings.join('\n')).toContain('業務フローの紐付け: 削除したデータへの紐付け 1 件が解除されました（crudMapping.roleId）');
     expect(db.rows('crudMapping')).toHaveLength(0);
   });
 
@@ -523,14 +523,14 @@ describe('入力エラー', () => {
     const ok = { formatVersion: 1, project: { name: '', slug: '', description: null }, entities: { tasks: [] } };
     const cases: Array<[() => Promise<unknown>, any, RegExp]> = [
       [() => svc.import(PJ, null as any, 'merge', 'u'), BadRequestException, /形式/],
-      [() => svc.import(PJ, { ...ok, formatVersion: 2 }, 'merge', 'u'), BadRequestException, /版/],
+      [() => svc.import(PJ, { ...ok, formatVersion: 2 }, 'merge', 'u'), BadRequestException, /バージョン/],
       [() => svc.import(PJ, { ...ok, entities: { tasks: 'x' } } as any, 'merge', 'u'), BadRequestException, /配列/],
       [() => svc.import(PJ, { ...ok, entities: {} }, 'replace', 'u'), BadRequestException, /ありません/],
       [() => svc.import(uid(99), ok, 'merge', 'u'), NotFoundException, /見つかりません/],
       [() => svc.export(uid(99)), NotFoundException, /見つかりません/],
       [() => svc.exportSection(PJ, 'nope'), NotFoundException, /nope/],
       [() => svc.importSection(PJ, 'tasks', {} as any, 'merge', 'u'), BadRequestException, /形式/],
-      [() => svc.importSection(PJ, 'tasks', { formatVersion: 9, rows: { task: [] } }, 'merge', 'u'), BadRequestException, /版/],
+      [() => svc.importSection(PJ, 'tasks', { formatVersion: 9, rows: { task: [] } }, 'merge', 'u'), BadRequestException, /バージョン/],
     ];
     for (const [run, type, message] of cases) {
       const e = await run().then(() => null, (x) => x);

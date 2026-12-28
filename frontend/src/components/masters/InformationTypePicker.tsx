@@ -115,7 +115,7 @@ export function InformationTypePicker({
         variant="outline"
         size="icon"
         className="h-8 w-8 shrink-0"
-        title="帳票一覧に新しく追加"
+        title="帳票一覧に新規追加"
         disabled={disabled}
         onClick={openCreate}
       >

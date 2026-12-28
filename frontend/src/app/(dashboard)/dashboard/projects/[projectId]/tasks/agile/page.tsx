@@ -207,14 +207,14 @@ export default function AgileBoardPage() {
     <div className="space-y-6">
       <PageHeader
         title="アジャイル（エピック別）"
-        description="エピックごとに、ストーリーとタスクの進み具合を見ます。"
-        help="issueType=EPIC のタスクをグループにし、配下（同じエピックに属する）のストーリー・タスク・サブタスク・バグをツリー表示します。スプリント・種別でフィルタでき、エピックごとに SP 合計と状態別の進捗を集計します。エピック未割当のタスクは「エピック未割当」にまとまります。"
+        description="エピックごとに、ストーリーとタスクの進捗を確認します。"
+        help="種別 EPIC のタスクごとに、配下のストーリー・タスク・サブタスク・バグをツリー表示し、SP 合計と状態別の進捗を集計します。スプリント・種別で絞り込めます。エピック未割当のタスクは「エピック未割当」に表示されます。"
         backHref={`/dashboard/projects/${projectId}`}
         tabs={<TaskViewNav projectId={projectId} current="agile" />}
         toolbar={
           <>
             <PickField
-              label="絞り込むスプリント"
+              label="絞込対象のスプリント"
               options={textOptions(sprintOptions)}
               value={filterSprint === ALL ? '' : filterSprint}
               onChange={(v) => setFilterSprint(v || ALL)}
@@ -243,11 +243,10 @@ export default function AgileBoardPage() {
           <>
             <HowToPanel
               steps={[
-                'タスク管理でタスクの「種別」を EPIC にすると、ここにエピックのグループが現れます。',
+                'タスク管理でタスクの「種別」を EPIC にすると、ここにエピックのグループが表示されます。',
                 'タスクの「エピック」に EPIC タスクを指定すると、そのエピック配下にツリー表示されます。',
-                '各タスクに「ストーリーポイント（SP）」を入れると、エピックごとに合計が集計されます（子に SP があるときは、親の SP は数えません）。',
+                '各タスクに「ストーリーポイント（SP）」を入力すると、エピックごとに合計されます（子に SP があるときは、親の SP は含みません）。',
                 'スプリント・種別で絞り込み、対象スプリントのスコープと進捗を確認できます。',
-                'エピック未割当のタスクは「エピック未割当」グループにまとまります。',
               ]}
             />
           </>
@@ -267,7 +266,7 @@ export default function AgileBoardPage() {
                 : '条件に一致するエピック／タスクがありません'}
             </p>
             <p className="text-sm text-gray-400 mb-4">
-              タスク管理で種別 EPIC のタスクを作り、各タスクにエピックを割り当てましょう
+              タスク管理で種別 EPIC のタスクを作成し、各タスクにエピックを割り当ててください
             </p>
             <Link href="../tasks">
               <Button variant="outline" className="gap-1.5">
@@ -362,7 +361,7 @@ function EpicGroup({
           type="button"
           onClick={() => setOpen((v) => !v)}
           className="flex items-center gap-2 text-gray-500 hover:text-gray-700"
-          aria-label={open ? '折りたたむ' : '展開する'}
+          aria-label={open ? '折りたたむ' : '展開'}
         >
           {open ? (
             <ChevronDown className="h-4 w-4" />

@@ -234,7 +234,7 @@ export default function ProjectSettingsPage() {
                 '「基本設定」タブでプロジェクト名・スラッグ・説明を編集し、「保存」を押します。',
                 '「ロール」タブでは登録済みロールの一覧を確認できます（追加・編集はロール管理ページへ）。',
                 '不要になったプロジェクトは「危険ゾーン」から削除できます（会社管理者のみ。テーブル・フロー・ロールも全削除）。',
-                '「プロジェクト全体をエクスポート/インポート」で、プロジェクト全体を1つのJSONとして保存・取り込みできます。',
+                '「プロジェクト全体をエクスポート/インポート」で、プロジェクト全体を1つのJSONとして保存・取込できます。',
                 '入力中でも ⌘/Ctrl+S で保存できます。',
               ]}
               shortcuts={[
@@ -266,9 +266,6 @@ export default function ProjectSettingsPage() {
           <Card className="bg-white border-gray-200">
             <CardHeader>
               <CardTitle className="text-gray-900">基本設定</CardTitle>
-              <CardDescription className="text-gray-500">
-                プロジェクトの基本情報を設定します
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-2">
@@ -282,7 +279,7 @@ export default function ProjectSettingsPage() {
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5">
                   <Label className="text-gray-700">スラッグ</Label>
-                  <HelpTooltip text="会社の中でプロジェクトを見分けるための短い名前です。半角の英小文字・数字・ハイフンで付けます（例：sales-system）。変更しても画面や共有リンクのURLは変わりません。" />
+                  <HelpTooltip text="社内でプロジェクトを識別するための短い名前です。半角の英小文字・数字・ハイフンで付けます（例：sales-system）。変更しても画面や共有リンクのURLは変わりません。" />
                 </div>
                 <Input
                   value={slug}
@@ -290,7 +287,7 @@ export default function ProjectSettingsPage() {
                   className="bg-white border-gray-300 text-gray-900"
                   placeholder="project-slug"
                 />
-                <p className="text-xs text-gray-500">半角の英小文字・数字・ハイフン。会社の中で重複できません</p>
+                <p className="text-xs text-gray-500">半角の英小文字・数字・ハイフン。社内で重複できません</p>
               </div>
               <div className="space-y-2">
                 <Label className="text-gray-700">説明</Label>
@@ -320,7 +317,7 @@ export default function ProjectSettingsPage() {
               <CardTitle className="text-red-700 flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5" />
                 危険ゾーン
-                <HelpTooltip text="ここでの操作は取り消せません。プロジェクトを削除すると、紐づくテーブル・業務フロー・ロール・要求定義などすべてのデータが完全に失われます。実行前に必ず確認してください。" />
+                <HelpTooltip text="ここでの操作は取り消せません。プロジェクトを削除すると、紐付くテーブル・業務フロー・ロール・要求定義などすべてのデータが失われます。" />
               </CardTitle>
               <CardDescription className="text-gray-500">
                 この操作は取り消せません
@@ -354,11 +351,8 @@ export default function ProjectSettingsPage() {
             <CardHeader>
               <CardTitle className="text-gray-900 flex items-center gap-1.5">
                 ロール管理
-                <HelpTooltip text="ロールは業務フロー図のスイムレーンに対応する担当主体（人・システム・その他）です。ここでは一覧確認のみで、追加・編集・色の変更は「ロール管理ページへ」から行います。" />
+                <HelpTooltip text="業務フロー図のスイムレーンに対応する担当主体（人・システム・その他）です。ここは一覧確認のみで、追加・編集・色の変更は「ロール管理ページへ」から行います。" />
               </CardTitle>
-              <CardDescription className="text-gray-500">
-                業務フローで使用するロールを管理します
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
@@ -446,7 +440,7 @@ export default function ProjectSettingsPage() {
                 className="bg-red-600 hover:bg-red-700"
               >
                 {saving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-                削除する
+                削除
               </Button>
             </div>
           </div>

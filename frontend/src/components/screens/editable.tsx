@@ -262,12 +262,12 @@ export function LinkedNames({
                   {option.label && option.label !== name && <span className="ml-1 text-xs text-gray-500">{option.label}</span>}
                 </Link>
               ) : (
-                <span className="min-w-0 break-words" title="この名前のものは、まだこの案件にありません">{name}</span>
+                <span className="min-w-0 break-words" title="この名前の項目は、この案件に未登録です">{name}</span>
               )}
               {canEdit && (
                 <button
                   type="button"
-                  aria-label={`${label}から「${name}」を外す`}
+                  aria-label={`${label}から「${name}」を除外`}
                   onClick={() => onSave(values.filter((v) => v !== name))}
                   className="flex-shrink-0 text-gray-400 hover:text-gray-700"
                 >
@@ -281,7 +281,7 @@ export function LinkedNames({
       </ul>
       {canEdit && (
         <PickField
-          label={`足す${label}`}
+          label={`追加する${label}`}
           options={options.map((o) => ({
             value: o.name,
             label: o.name,

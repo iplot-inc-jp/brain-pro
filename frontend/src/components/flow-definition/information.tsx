@@ -62,7 +62,7 @@ export function InformationFilesDialog({
         <DialogHeader>
           <DialogTitle>{item.name}</DialogTitle>
           <DialogDescription>
-            {INFORMATION_CATEGORY_LABELS[item.category]}の{item.category === 'DOCUMENT' ? '見本' : 'ファイル'}。ここで足すと、同じ{INFORMATION_CATEGORY_LABELS[item.category]}を使うほかの業務フローにも出ます。
+            {INFORMATION_CATEGORY_LABELS[item.category]}の{item.category === 'DOCUMENT' ? '見本' : 'ファイル'}。ここで追加すると、同じ{INFORMATION_CATEGORY_LABELS[item.category]}を使う他の業務フローにも表示されます。
           </DialogDescription>
         </DialogHeader>
         <EditGate dim={false}>

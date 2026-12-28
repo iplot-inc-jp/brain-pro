@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ token: 't1' }) }));
@@ -20,8 +20,9 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 it('共有された課題ツリーは、全体が入る大きさで開き、拡大バーで大きさを変えられる', async () => {
   render(<SharedIssueTreePage />);
   await screen.findByText('理由8');
+  await waitFor(() => expect(zoom()).toBeLessThan(100));
   const fitted = zoom();
-  expect(fitted).toBeLessThan(100); // 高さ400pxに8段は入らないので、縮めて開く
+  // 高さ400pxに8段は入らないので、縮めて開く
   fireEvent.click(screen.getByRole('button', { name: '拡大' }));
   expect(zoom()).toBeGreaterThan(fitted);
   fireEvent.click(screen.getByRole('button', { name: '全体表示' }));

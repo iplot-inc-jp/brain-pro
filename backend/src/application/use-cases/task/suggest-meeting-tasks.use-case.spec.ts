@@ -120,7 +120,7 @@ describe('SuggestMeetingTasksUseCase', () => {
     expect(late.warnings).toEqual(['マイルストーン「要件の確定」（1/29）に間に合いません。']);
   });
 
-  it('貼り付けた議事録も読める。文章のない会議と、ほかのプロジェクトの会議は理由を返す', async () => {
+  it('貼り付けた議事録も読める。文章のない会議と、他のプロジェクトの会議は理由を返す', async () => {
     const pasted = setup({ meeting: null });
     await pasted.run({ meetingOccurrenceId: null, meetingText: '試作を作る。' });
     expect(pasted.claude.suggestMeetingTasks.mock.calls[0][0]).toMatchObject({ meeting: '貼り付けた議事録', records: ['E1 [議事録] 試作を作る。'] });
@@ -141,7 +141,7 @@ describe('SuggestMeetingTasksUseCase', () => {
     denied.getTasks.execute.mockRejectedValue(new Error('forbidden'));
     await expect(denied.run()).rejects.toThrow('forbidden');
     const noKey = setup({ apiKey: null });
-    await expect(noKey.run()).rejects.toThrow('AI鍵');
+    await expect(noKey.run()).rejects.toThrow('APIキーが未設定');
     for (const { claude } of [denied, noKey]) expect(claude.suggestMeetingTasks).not.toHaveBeenCalled();
   });
 

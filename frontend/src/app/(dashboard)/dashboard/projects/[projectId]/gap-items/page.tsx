@@ -328,8 +328,7 @@ export default function GapItemsPage() {
     <div className="space-y-6">
       <PageHeader
         title="GAP（課題一覧）"
-        description="あるべき姿（TOBE）と現状（ASIS）の差が、解くべき課題です。"
-        help="GAP = TOBE（あるべき姿）− ASIS（現状）。理想と現実の差分こそが「本当に解くべき課題」です。"
+        help="GAP = TOBE（あるべき姿）− ASIS（現状）。この差分が「本当に解決すべき課題」です。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         tabs={
@@ -384,20 +383,20 @@ export default function GapItemsPage() {
             onOpenChange={setHowToOpen}
             steps={[
               '「GAP追加」で、領域と業務・項目ごとに ASIS（現状・数値込み）と TOBE（あるべき姿）を入力します。',
-              'その差分＝本当の課題を「GAP」欄に書きます（例: 14分/件のロス）。',
-              '表は Excel と同じように使えます。マスを選んで打つと書き換わり、Enter で下、Tab で右へ進みます。書いたものはすぐ保存されます。',
-              'いちばん下の空いている行に「業務・項目」を書くと、GAPが1行増えます。Excel の表をコピーして、まとめて貼り付けることもできます。',
-              '領域・フロー・優先度・担当などの選ぶ列は、ダブルクリックするか文字を打つと、探して選ぶ画面が開きます。名前を貼り付けても選べます。',
-              '優先度（HIGH/MEDIUM/LOW）と担当を設定し、上の帯で絞り込めます。',
-              '解決したら、行の右端のチェックで RESOLVED に。課題ツリーの列の「作成する」でこのGAPを起点にした打ち手の検討（なぜ型/どうやって型）へ展開できます。',
-              '今回の取り組み範囲から外すGAPは、「対象」の列を押してスコープ外にします（行がグレーになり、ロードマップのGAP表示から除外されます）。',
+              'その差分＝本当の課題を「GAP」欄に入力します（例: 14分/件のロス）。',
+              '表は Excel と同様に操作できます。セルを選択して入力すると上書きされ、Enter で下、Tab で右へ移動します。入力内容はすぐに保存されます。',
+              '最下部の空き行に「業務・項目」を入力すると、GAPが1行追加されます。Excel の表をコピーして、一括で貼り付けることもできます。',
+              '領域・フロー・優先度・担当などの選択式の列は、ダブルクリックするか文字を入力すると、検索して選択できます。名前の貼り付けでも選択できます。',
+              '優先度（HIGH/MEDIUM/LOW）と担当を設定し、上部のバーで絞り込めます。',
+              '解決したら、行の右端のチェックで RESOLVED に変更します。課題ツリーの列の「作成」で、このGAPを起点にした打ち手の検討（なぜ型/どうやって型）へ展開できます。',
+              '今回の取り組み範囲から除外するGAPは、「対象」の列を押してスコープ外にします（行がグレーになり、ロードマップのGAP表示から除外されます）。',
             ]}
             shortcuts={[
               { keys: '⌘/Ctrl+Enter', desc: 'GAP追加を開く' },
               { keys: 'n', desc: 'GAP追加を開く' },
-              { keys: '⌘/Ctrl+S', desc: '保存（表は書いたそばから保存されます）' },
-              { keys: 'F2', desc: '選んでいるマスを直す' },
-              { keys: 'Alt/⌘+Enter', desc: 'マスの中で改行する' },
+              { keys: '⌘/Ctrl+S', desc: '保存（表は入力と同時に保存されます）' },
+              { keys: 'F2', desc: '選択中のセルを編集' },
+              { keys: 'Alt/⌘+Enter', desc: 'セル内で改行' },
               { keys: '⌘/Ctrl+Z', desc: '元に戻す（貼り付けは1回で戻ります）' },
               { keys: '?', desc: 'この操作方法を開く' },
             ]}
@@ -442,7 +441,7 @@ export default function GapItemsPage() {
           {items.length === 0 && !filtered && (
             <p className="text-sm text-gray-600">
               GAP は <span className="font-semibold">TOBE（あるべき姿）</span> から{' '}
-              <span className="font-semibold">ASIS（現状）</span> を引いた差分です。この差分＝本当の課題を、1行ずつ書き出しましょう。
+              <span className="font-semibold">ASIS（現状）</span> を引いた差分です。この差分＝本当の課題を、1行ずつ登録してください。
             </p>
           )}
           <GapSheet
@@ -452,7 +451,7 @@ export default function GapItemsPage() {
             subProjects={subProjects}
             sort={{ current: sortKey, dir: sortDir, onToggle: toggleSort }}
             orderKey={`${sortKey}:${sortDir}:${scopeFilter}:${loads}`}
-            emptyText={filtered ? '絞り込みに当てはまるGAPはありません。' : canEdit ? undefined : 'GAP（課題）はまだありません。'}
+            emptyText={filtered ? '絞込条件に該当するGAPはありません。' : canEdit ? undefined : 'GAP（課題）はまだありません。'}
             onSaved={(item) => setItems((prev) => putItem(prev, item))}
             onRemoved={(id) => setItems((prev) => prev.filter((it) => it.id !== id))}
             onStatusSettled={() => {
@@ -483,7 +482,7 @@ export default function GapItemsPage() {
               GAPを追加
             </DialogTitle>
             <DialogDescription className="text-gray-500">
-              業務・項目ごとに ASIS（現状）と TOBE（あるべき姿）を書き、その差分＝本当の課題を整理します。
+              業務・項目ごとに ASIS（現状）と TOBE（あるべき姿）を入力し、その差分＝本当の課題を整理します。
             </DialogDescription>
           </DialogHeader>
 
@@ -498,7 +497,7 @@ export default function GapItemsPage() {
                 emptyLabel="選択しない（自由入力）"
               />
               <p className="text-xs text-gray-400">
-                フローを選ぶと、領域と業務・項目が入ります。
+                フローを選択すると、領域と業務・項目が入力されます。
               </p>
             </div>
 

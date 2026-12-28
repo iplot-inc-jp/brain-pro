@@ -42,7 +42,7 @@ export default function GlobalError({
               重大なエラーが発生しました
             </h1>
             <p className="text-gray-600 mb-8">
-              アプリケーションの読み込み中にエラーが発生しました。
+              アプリケーションの読込中にエラーが発生しました。
               <br />
               ページを再読み込みしてください。
             </p>
@@ -75,7 +75,7 @@ export default function GlobalError({
                     d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
                   />
                 </svg>
-                もう一度試す
+                再試行
               </button>
               <a
                 href="/dashboard"

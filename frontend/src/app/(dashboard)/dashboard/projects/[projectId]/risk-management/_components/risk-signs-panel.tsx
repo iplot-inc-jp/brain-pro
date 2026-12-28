@@ -36,7 +36,7 @@ export function RiskSignsPanel({
         setError(null);
       })
       .catch((e) => {
-        if (!cancelled) setError(e instanceof Error ? e.message : '自動の点検に失敗しました。');
+        if (!cancelled) setError(e instanceof Error ? e.message : '自動点検に失敗しました。');
       });
     return () => {
       cancelled = true;
@@ -56,21 +56,21 @@ export function RiskSignsPanel({
   };
 
   return (
-    <section aria-label="自動の点検" className="rounded-lg border border-gray-200 bg-white">
+    <section aria-label="自動点検" className="rounded-lg border border-gray-200 bg-white">
       <details className="group/panel" open={startOpen}>
         <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-0.5 px-3 py-2 text-sm hover:bg-gray-50 [&::-webkit-details-marker]:hidden">
           <ChevronDown className="h-4 w-4 shrink-0 -rotate-90 text-gray-400 transition-transform group-open/panel:rotate-0" />
-          <h2 className="font-semibold text-[#050f3e]">自動の点検</h2>
-          {!signs && !error && <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" aria-label="点検しています" />}
-          {!!signs?.length && <span className="text-xs font-medium text-amber-700">{signs.length}つ見つかりました</span>}
+          <h2 className="font-semibold text-[#050f3e]">自動点検</h2>
+          {!signs && !error && <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" aria-label="点検中" />}
+          {!!signs?.length && <span className="text-xs font-medium text-amber-700">{signs.length}件見つかりました</span>}
           {signs?.length === 0 && (
             <span className="inline-flex items-center gap-1 text-xs text-emerald-700">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              いまの記録に、気になる所はありません。
+              現在の記録に、確認が必要な点はありません。
             </span>
           )}
           <span className="hidden min-w-0 truncate text-xs text-gray-500 md:inline">
-            確認事項・タスク・決定・画面などの記録を自動で見て、気になる所を並べます。片づくと消えます。
+            確認事項・タスク・決定・画面などの記録を自動で点検し、確認が必要な点を表示します。解消すると消えます。
           </span>
         </summary>
         <div className="border-t border-gray-100 p-3">

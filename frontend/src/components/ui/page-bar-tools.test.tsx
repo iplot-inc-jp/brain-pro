@@ -13,11 +13,11 @@ describe('上の帯に置く道具', () => {
     const seen: string[] = [];
     function Page() {
       const [value, setValue] = useState('');
-      return <BarSearch label="用語を探す" value={value} onChange={(next) => { seen.push(next); setValue(next); }} />;
+      return <BarSearch label="用語を検索" value={value} onChange={(next) => { seen.push(next); setValue(next); }} />;
     }
     render(<Page />);
-    await userEvent.type(screen.getByRole('searchbox', { name: '用語を探す' }), 'AB');
-    await userEvent.click(screen.getByRole('button', { name: '検索の文字を消す' }));
+    await userEvent.type(screen.getByRole('searchbox', { name: '用語を検索' }), 'AB');
+    await userEvent.click(screen.getByRole('button', { name: '検索語をクリア' }));
     expect(seen).toEqual(['A', 'AB', '']);
   });
 
@@ -33,7 +33,7 @@ describe('上の帯に置く道具', () => {
   it('選ぶものが多い絞り込みは、1つの欄にする', async () => {
     const onChange = vi.fn();
     render(<BarFilter label="カテゴリ" value="ALL" onChange={onChange} items={ITEMS} />);
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'カテゴリで絞り込む' }), '制約（2）');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'カテゴリで絞込' }), '制約（2）');
     expect(onChange).toHaveBeenCalledWith('A');
   });
 
@@ -51,14 +51,14 @@ describe('上の帯に置く道具', () => {
   it('追加の欄は、ボタンを押したときだけ開き、足し終えたら閉じる。見るだけの人には出さない', async () => {
     const page = (canEdit: boolean) => (
       <ReadOnlyProvider value={{ canEdit, level: canEdit ? 'EDIT' : 'VIEW', loading: false }}>
-        <AddPopover label="領域を追加">{(close) => <><input aria-label="領域名" /><button onClick={close}>足す</button></>}</AddPopover>
+        <AddPopover label="領域を追加">{(close) => <><input aria-label="領域名" /><button onClick={close}>追加</button></>}</AddPopover>
       </ReadOnlyProvider>
     );
     const { rerender } = render(page(true));
     expect(screen.queryByLabelText('領域名')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: '領域を追加' }));
     expect(await screen.findByLabelText('領域名')).toHaveFocus();
-    await userEvent.click(screen.getByRole('button', { name: '足す' }));
+    await userEvent.click(screen.getByRole('button', { name: '追加' }));
     await waitFor(() => expect(screen.queryByLabelText('領域名')).toBeNull());
     rerender(page(false));
     expect(screen.queryByRole('button', { name: '領域を追加' })).toBeNull();

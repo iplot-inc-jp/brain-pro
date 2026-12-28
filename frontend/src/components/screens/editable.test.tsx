@@ -86,8 +86,8 @@ describe('EditableRows', () => {
     answer([{ name: '一', required: true }, rows[1]])
     expect(names()).toEqual(['一', '二'])
     answer([{ name: '一', required: true }, { name: '二', required: false }])
-    answer([{ name: 'ほかの人', required: false }])
-    expect(names()).toEqual(['ほかの人'])
+    answer([{ name: '他の人', required: false }])
+    expect(names()).toEqual(['他の人'])
   })
 
   it('閲覧だけの人には、入力欄もボタンも出さない', () => {
@@ -97,14 +97,14 @@ describe('EditableRows', () => {
     expect(screen.queryByRole('textbox')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
     // 残るのは、長い文字の見せ方を選ぶ2つだけ
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['1行', '折り返す'])
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['1行', '折り返し'])
   })
 })
 
 it('EditableLines は文字の配列で保存する', async () => {
   const onSave = vi.fn()
   const user = userEvent.setup()
-  render(permit(true, <EditableLines label="決まりごと" values={['灰色で出す']} emptyText="なし" onSave={onSave} />))
+  render(permit(true, <EditableLines label="ルール" values={['灰色で出す']} emptyText="なし" onSave={onSave} />))
   await user.click(cell(2, 1))
   await user.keyboard('50件ずつ出す{Enter}')
   expect(onSave).toHaveBeenCalledWith(['灰色で出す', '50件ずつ出す'])
@@ -125,16 +125,16 @@ describe('LinkedNames', () => {
   it('足す・外すで保存し、同じ名前は二重に足さない', () => {
     const onSave = vi.fn()
     render(<LinkedNames {...props} canEdit onSave={onSave} />)
-    const picker = openPicker('足す業務フロー')
+    const picker = openPicker('追加する業務フロー')
     expect(picker.getByRole('option', { name: '受注登録' })).toBeDisabled()
     const search = picker.getByRole('combobox')
     fireEvent.change(search, { target: { value: '未作成の流れ' } })
     fireEvent.keyDown(search, { key: 'Enter' })
     expect(onSave).not.toHaveBeenCalled()
-    fireEvent.change(openPicker('足す業務フロー').getByRole('combobox'), { target: { value: '出荷' } })
+    fireEvent.change(openPicker('追加する業務フロー').getByRole('combobox'), { target: { value: '出荷' } })
     fireEvent.click(screen.getByRole('option', { name: /出荷/ }))
     expect(onSave).toHaveBeenCalledWith(['受注登録', '未作成の流れ', '出荷'])
-    fireEvent.click(screen.getByLabelText('業務フローから「未作成の流れ」を外す'))
+    fireEvent.click(screen.getByLabelText('業務フローから「未作成の流れ」を除外'))
     expect(onSave).toHaveBeenLastCalledWith(['受注登録'])
   })
 })

@@ -52,7 +52,7 @@ export default function NotFound() {
           <Link href="/dashboard/settings" className="text-blue-600 hover:underline">
             サポート
           </Link>
-          にお問い合わせください。
+          にお問合せください。
         </p>
       </div>
     </div>

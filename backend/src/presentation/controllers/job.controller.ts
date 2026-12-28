@@ -385,7 +385,7 @@ export class ProjectJobController {
       where: { id: fileId, projectId },
       select: { id: true, projectId: true, status: true },
     });
-    if (!file) throw new NotFoundException('取り込みファイルが見つかりません');
+    if (!file) throw new NotFoundException('取込ファイルが見つかりません');
     if (file.status === 'SKIPPED') {
       // キャンセル/スキップで止めたファイルを明示的に再開する。SKIPPED のままだと処理が始まらない。
       await this.prisma.ingestionFile.update({

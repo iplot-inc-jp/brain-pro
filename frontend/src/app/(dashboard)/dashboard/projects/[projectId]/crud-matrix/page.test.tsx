@@ -59,7 +59,7 @@ describe('CRUD表', () => {
 
     await userEvent.click(bar.getByRole('button', { name: 'ロール×CRUD' }));
     await userEvent.click(bar.getByRole('button', { name: '権限チェック 2件' }));
-    expect(screen.getByText(/外部ロール「取引先」が書き換え/)).toBeInTheDocument();
+    expect(screen.getByText(/外部ロール「取引先」が変更/)).toBeInTheDocument();
   });
 
   it('数字キーで見方を切り替え、「?」で使い方を開く', async () => {
@@ -70,7 +70,7 @@ describe('CRUD表', () => {
     expect(await screen.findByRole('dialog', { name: 'CRUD表の使い方' })).toBeInTheDocument();
   });
 
-  it('ステータスの表は1枚にまとまり、マスを押して許可する操作を選べる', async () => {
+  it('ステータスの表は1枚にまとまり、セルを押して許可する操作を選べる', async () => {
     const bar = await open();
     await userEvent.click(bar.getByRole('button', { name: 'ステータス×ロール' }));
     await userEvent.click(await screen.findByRole('button', { name: '申請中：営業' }));
@@ -83,13 +83,13 @@ describe('CRUD表', () => {
     await waitFor(() => expect(writes).toContainEqual({ call: 'POST tables/t1/statuses', body: { value: '承認済' } }));
   });
 
-  it('マスを押すと、テーブル×ロールの操作を編集できる', async () => {
+  it('セルを押すと、テーブル×ロールの操作を編集できる', async () => {
     await open();
     await userEvent.click(screen.getByRole('button', { name: '受注：営業' }));
     expect(await screen.findByRole('dialog', { name: 'CRUD権限を編集' })).toBeInTheDocument();
   });
 
-  it('閲覧だけの人は、表は見えるが、マスを押すボタンも追加欄も出ない', async () => {
+  it('閲覧だけの人は、表は見えるが、セルを押すボタンも追加欄も出ない', async () => {
     const bar = await open(false);
     expect(screen.queryByRole('button', { name: '受注：営業' })).toBeNull();
     expect(within(screen.getByRole('table')).getByTitle('参照')).toBeInTheDocument();

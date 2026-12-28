@@ -757,7 +757,7 @@ export class AttachmentController {
     });
     if (doc) {
       throw new ConflictException(
-        `このファイルは会議の資料「${doc.title || row.filename}」で使われています。先に会議の資料のほうを削除してください。`,
+        `このファイルは会議の資料「${doc.title || row.filename}」で使われています。先に会議の資料を削除してください。`,
       );
     }
 

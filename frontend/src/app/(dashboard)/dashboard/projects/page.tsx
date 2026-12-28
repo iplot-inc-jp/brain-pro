@@ -193,9 +193,8 @@ export default function ProjectsPage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-2">
             ようこそ
-            <HelpTooltip text="まずは会社を作成しましょう。1つの会社の中に複数のプロジェクト（例: ECサイト、基幹システム刷新）を持てます。あとからメンバーを招待できます。" />
+            <HelpTooltip text="1つの会社に複数のプロジェクト（例: ECサイト、基幹システム刷新）を登録できます。" />
           </h1>
-          <p className="text-gray-500 mt-1">最初の会社を作成して始めましょう</p>
         </div>
         <Card className="bg-white border-gray-200">
           <CardContent className="flex flex-col items-center justify-center py-12 text-center">
@@ -204,7 +203,7 @@ export default function ProjectsPage() {
             </div>
             <p className="text-gray-700 mb-2 font-medium">会社がまだありません</p>
             <p className="text-sm text-gray-500 mb-4">
-              会社を作成すると、あなたがオーナーになります。あとからメンバーを招待できます。
+              会社を作成すると、あなたがオーナーになります。後からメンバーを招待できます。
             </p>
             <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setCreateOrgOpen(true)}>
               <Building2 className="h-4 w-4 mr-2" />
@@ -215,7 +214,7 @@ export default function ProjectsPage() {
                 href="/dashboard/companies"
                 className="mt-3 text-sm text-blue-600 hover:underline"
               >
-                すべての会社を管理する
+                すべての会社を管理
               </Link>
             )}
           </CardContent>
@@ -236,15 +235,14 @@ export default function ProjectsPage() {
     <div className="space-y-6" style={{ fontFamily: '"Yu Gothic", "游ゴシック", sans-serif' }}>
       <PageHeader
         title="プロジェクト選択"
-        description="作業するプロジェクトを選んでください。"
-        help="プロジェクトは作業の単位です。1つの会社の中に複数のプロジェクト（例: ECサイト、基幹システム刷新）を持てます。"
+        help="プロジェクトは作業の単位です。1つの会社に複数のプロジェクト（例: ECサイト、基幹システム刷新）を登録できます。"
         actions={
           <>
           <HowToPanel
             open={howToOpen}
             onOpenChange={setHowToOpen}
             steps={[
-              '組織が2つ以上ある場合は、上部のセレクタで対象の組織を選びます。',
+              '組織が2つ以上ある場合は、上部のセレクタで対象の組織を選択します。',
               'カードをクリックすると、そのプロジェクトの作業画面へ移動します。',
               '「新規プロジェクト」からプロジェクト名・スラッグ（URL用の短い識別子）・説明を入力して作成します。',
               'スラッグは英数字とハイフンの半角（例: ec-site）で入力してください。',
@@ -271,7 +269,7 @@ export default function ProjectsPage() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="text-gray-900">新規プロジェクト作成</DialogTitle>
-              <DialogDescription className="text-gray-500">
+              <DialogDescription className="sr-only">
                 新しいプロジェクトを作成します
               </DialogDescription>
             </DialogHeader>
@@ -394,7 +392,7 @@ export default function ProjectsPage() {
             </div>
             <p className="text-gray-500 mb-2">プロジェクトがありません</p>
             <p className="mb-4 max-w-md text-center text-sm text-gray-500">
-              新しく作成できます。すでにあるプロジェクトに入るときは、会社の管理者に「メンバー権限」で加えてもらってください。
+              新規作成できます。既存のプロジェクトに参加する場合は、会社の管理者に「メンバー権限」での追加を依頼してください。
             </p>
             <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setIsCreateDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />

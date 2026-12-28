@@ -211,7 +211,7 @@ export default function MeetingsPage() {
       setRisks(rs);
       setSubProjects(sp);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -373,7 +373,7 @@ export default function MeetingsPage() {
       <PageHeader
         title="会議マスタ"
         description="会議体のマスタ。ステークホルダーマップ・報告カレンダーと連動します。"
-        help="プロジェクトの会議体（定例・ステアリング等）をマスタとして管理します。主催・対象ステークホルダーはステークホルダーマスタから選択でき、ステークホルダーマネジメントの会議・報告タブや報告カレンダーと同じデータを参照します。"
+        help="会議体（定例・ステアリング等）のマスタです。主催・対象ステークホルダーはステークホルダーマスタから選択し、ステークホルダーマネジメントの会議・報告タブや報告カレンダーと同じデータを参照します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={<GoogleShareButton projectId={projectId} />}
@@ -383,11 +383,9 @@ export default function MeetingsPage() {
             <HeaderMenuAction label="ステークホルダーマネジメントを開く" icon={Users} href={`/dashboard/projects/${projectId}/stakeholder-management`} />
             <HowToPanel
               steps={[
-                '「会議体を追加」から新しい会議体を作成します。',
-                '行をクリックすると全項目（目的・頻度・形式・主催・対象ステークホルダー等）を編集できます。',
+                '行をクリックすると、目的・頻度・形式・主催・対象ステークホルダーなどを編集できます。',
                 'ステータス列のトグルで開催中／休止を切り替えられます。',
                 '主催・対象ステークホルダーはステークホルダーマスタから選択します（ステークホルダーマネジメントと連動）。',
-                'ゴミ箱アイコンで削除できます。',
               ]}
             />
             <FeatureSectionIo
@@ -581,8 +579,8 @@ export default function MeetingsPage() {
                             }`}
                             title={
                               active
-                                ? 'クリックで休止にする'
-                                : 'クリックで開催中にする'
+                                ? 'クリックで休止に変更'
+                                : 'クリックで開催中に変更'
                             }
                           >
                             {active ? (
@@ -683,8 +681,8 @@ export default function MeetingsPage() {
                             type="button"
                             onClick={() => handleDelete(m)}
                             className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                            title="この会議体を削除"
-                            aria-label="この会議体を削除"
+                            title="会議体を削除"
+                            aria-label="会議体を削除"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -698,7 +696,7 @@ export default function MeetingsPage() {
                         colSpan={13}
                         className="px-4 py-10 text-center text-sm text-gray-400"
                       >
-                        まだ会議体がありません。「会議体を追加」から始めましょう。
+                        まだ会議体がありません。
                       </td>
                     </tr>
                   )}
@@ -766,7 +764,7 @@ export default function MeetingsPage() {
                   value={draft.goal}
                   onChange={(e) => setDraftField('goal', e.target.value)}
                   rows={2}
-                  placeholder="会議の終わりに何が決まっている状態か"
+                  placeholder="会議終了時に決定していること"
                   className="w-full resize-y rounded-md border border-gray-300 px-2.5 py-1.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                 />
               </Field>

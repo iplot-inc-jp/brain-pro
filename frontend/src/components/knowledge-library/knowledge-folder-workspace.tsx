@@ -284,8 +284,8 @@ export function KnowledgeFolderWorkspace({ projectId }: KnowledgeFolderWorkspace
         {!loading && items.length === 0 ? (
           <div className="flex min-h-72 flex-col items-start justify-center px-8">
             <FileSearch className="mb-4 h-7 w-7 text-slate-300" />
-            <h2 className="font-semibold text-slate-900">この棚にはまだ資料がありません</h2>
-            <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">別のフォルダを選ぶか、検索結果を分類するとここに並びます。</p>
+            <h2 className="font-semibold text-slate-900">このフォルダにはまだ資料がありません</h2>
+            <p className="mt-2 max-w-sm text-sm leading-6 text-slate-500">別のフォルダを選択するか、検索結果を分類すると、ここに表示されます。</p>
           </div>
         ) : (
           <div className="divide-y divide-slate-200">
@@ -333,8 +333,8 @@ export function KnowledgeFolderWorkspace({ projectId }: KnowledgeFolderWorkspace
 
       <aside className="bg-slate-50/50 p-4 sm:p-5" aria-label="分類と詳細">
         <section aria-labelledby="bulk-classification-heading">
-          <h2 id="bulk-classification-heading" className="text-xs font-bold uppercase tracking-[0.14em] text-slate-700">分類する</h2>
-          <p className="mt-2 text-xs leading-5 text-slate-500">選択した資料は、既存の所属を残したまま複数の棚へ追加できます。</p>
+          <h2 id="bulk-classification-heading" className="text-xs font-bold uppercase tracking-[0.14em] text-slate-700">分類</h2>
+          <p className="mt-2 text-xs leading-5 text-slate-500">選択した資料は、既存の所属を残したまま複数のフォルダへ追加できます。</p>
           <div className="mt-3 max-h-36 space-y-1 overflow-y-auto">
             {allFolders.map((folder) => (
               <label key={folder.id} className="flex min-h-9 items-center gap-2 text-sm text-slate-700">

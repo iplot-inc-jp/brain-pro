@@ -57,7 +57,7 @@ export function ApprovalStatusView({
             disabled={busy || approved}
             className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-primary transition-colors hover:bg-primary/10 disabled:cursor-default disabled:text-gray-300 disabled:hover:bg-transparent"
           >
-            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : approved ? '承認済み' : '承認する'}
+            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : approved ? '承認済み' : '承認'}
           </button>
         )}
       </div>

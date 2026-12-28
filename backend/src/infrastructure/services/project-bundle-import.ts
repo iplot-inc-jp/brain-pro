@@ -423,14 +423,14 @@ export class BundleImporter {
       if (typeof oldId !== 'string' || !oldId) {
         this.warnings.add(
           `noid:${model}`,
-          (n) => `${label}: id の無い行を ${n} 件飛ばしました（${model}）`,
+          (n) => `${label}: id の無い行を ${n} 件スキップしました（${model}）`,
         );
         continue;
       }
       if (seen.has(oldId)) {
         this.warnings.add(
           `dupid:${model}`,
-          (n) => `${label}: ファイル内で id が重複している行を ${n} 件飛ばしました（${model}）`,
+          (n) => `${label}: ファイル内で id が重複している行を ${n} 件スキップしました（${model}）`,
         );
         continue;
       }
@@ -559,7 +559,7 @@ export class BundleImporter {
     this.warnings.add(
       `samekey:${spec.model}`,
       (n) =>
-        `${label}: 同じ値の行がファイル内に重なっていたため、${n} 件を先の行にまとめました（${spec.model} / 例: ${this.rowName(
+        `${label}: 同じ値の行がファイル内で重複していたため、${n} 件を先の行に統合しました（${spec.model} / 例: ${this.rowName(
           row,
         )}）`,
     );
@@ -745,7 +745,7 @@ export class BundleImporter {
         this.warnings.add(
           `severed:${dep.model}.${dep.field}`,
           (n) =>
-            `${dep.label}: 削除したデータへの紐づけ ${n} 件が外れました（${dep.model}.${dep.field}）`,
+            `${dep.label}: 削除したデータへの紐付け ${n} 件が解除されました（${dep.model}.${dep.field}）`,
           count,
         );
       }
@@ -799,7 +799,7 @@ export class BundleImporter {
           this.warnings.add(
             `detached:${spec.model}`,
             (n) =>
-              `添付ファイル ${n} 件は残しましたが、紐づけ先が削除されたため紐づけを外しました`,
+              `添付ファイル ${n} 件は残しましたが、紐付け先が削除されたため紐付けを解除しました`,
             hit.length,
           );
         }
@@ -869,7 +869,7 @@ export class BundleImporter {
       this.warnings.add(
         `failed:${model}:${reason}`,
         (n) =>
-          `${label}: ${n} 件を${updating ? '更新' : '取り込み'}できませんでした（${model} / 例: ${this.rowName(
+          `${label}: ${n} 件を${updating ? '更新' : '取込'}できませんでした（${model} / 例: ${this.rowName(
             item.plan.row,
           )}）: ${reason}`,
       );
@@ -915,7 +915,7 @@ export class BundleImporter {
         this.warnings.add(
           `filled:${model}`,
           () =>
-            `${label}: すでにあるため、記入済みの項目は変えず、空いている項目だけを取り込みました`,
+            `${label}: 登録済みのため、記入済みの項目は変更せず、未記入の項目だけを取り込みました`,
         );
       } else if (this.deps.mode === 'merge') {
         // merge の件数は「追加した行」なので、更新は別に数える。
@@ -984,7 +984,7 @@ export class BundleImporter {
               this.warnings.add(
                 `deferred:${spec.model}.${field}:${reason}`,
                 (n) =>
-                  `${label}: ${n} 件の紐づけを設定できませんでした（${spec.model}.${field} / 例: ${this.rowName(
+                  `${label}: ${n} 件の紐付けを設定できませんでした（${spec.model}.${field} / 例: ${this.rowName(
                     r.row,
                   )}）: ${reason}`,
               );
@@ -1093,7 +1093,7 @@ export class BundleImporter {
           this.warnings.add(
             `skip:${spec.model}.${key}`,
             (n) =>
-              `${label}: 参照先が見つからない ${n} 件を飛ばしました（${spec.model}.${key} / 例: ${this.rowName(
+              `${label}: 参照先が見つからない ${n} 件をスキップしました（${spec.model}.${key} / 例: ${this.rowName(
                 row,
               )}）`,
           );
@@ -1172,7 +1172,7 @@ export class BundleImporter {
     this.warnings.add(
       `null:${spec.model}.${field}`,
       (n) =>
-        `${label}: 参照先が見つからないため ${n} 件の紐づけを外しました（${spec.model}.${field}）`,
+        `${label}: 参照先が見つからないため ${n} 件の紐付けを解除しました（${spec.model}.${field}）`,
     );
   }
 

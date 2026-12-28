@@ -17,8 +17,8 @@ import { occurrenceLabel } from '@/lib/meeting-tree';
 const CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '';
 
 const POPUP_ERRORS: Record<string, string> = {
-  popup_closed: 'Googleの画面が閉じられたので、作りませんでした。',
-  popup_failed_to_open: 'Googleの画面を開けませんでした。ブラウザでポップアップを許可してから、もう一度押してください。',
+  popup_closed: 'Googleの画面が閉じられたため、作成しませんでした。',
+  popup_failed_to_open: 'Googleの画面を開けませんでした。ブラウザでポップアップを許可してから、再度押してください。',
 };
 
 type Props = {
@@ -43,7 +43,7 @@ export function GoogleDocForm(props: Props) {
       <Form {...props} ready={ready} />
       {blocked && (
         <p role="alert" className="text-sm text-red-700">
-          Googleに接続できませんでした。通信か、ブラウザの拡張機能を確かめてください。
+          Googleに接続できませんでした。通信状況か、ブラウザの拡張機能を確認してください。
         </p>
       )}
     </GoogleOAuthProvider>
@@ -80,16 +80,16 @@ function Form({ occurrence, meetingName, disabled, onCreated, ready }: Props & {
       const doc = await createGoogleDoc(token, name.current, occurrence && hasNotes && withNotes ? meetingDocHtml(occurrence) : '');
       if (withCompany) {
         const problem = await shareWithCompany(token, doc.id).then(
-          (domain) => (domain ? null : '個人のGoogleアカウントで作ったため、会社の人には共有していません。Googleの「共有」から相手を追加してください。'),
-          (e: Error) => `会社の人への共有はできませんでした。${e.message}`,
+          (domain) => (domain ? null : '個人のGoogleアカウントで作成したため、会社のメンバーには共有していません。Googleの「共有」から相手を追加してください。'),
+          (e: Error) => `会社のメンバーに共有できませんでした。${e.message}`,
         );
         // 登録できるとこの画面は閉じるので、残る場所に出す
-        if (problem) toast({ variant: 'destructive', title: 'ドキュメントは作りました', description: problem });
+        if (problem) toast({ variant: 'destructive', title: 'ドキュメントは作成しました', description: problem });
       }
       await onCreated({ title: name.current, url: doc.url });
       setWorking(false);
     } catch (e) {
-      stop(e instanceof Error ? e.message : '作れませんでした');
+      stop(e instanceof Error ? e.message : '作成できませんでした');
     }
   };
 
@@ -99,10 +99,10 @@ function Form({ occurrence, meetingName, disabled, onCreated, ready }: Props & {
     overrideScope: true,
     onSuccess: (token) => {
       if (hasGrantedAllScopesGoogle(token, GOOGLE_CREATE_SCOPE)) void create(token.access_token);
-      else stop('ファイルを作る許可にチェックが入っていなかったので、作りませんでした。もう一度押して、チェックを入れてください。');
+      else stop('ファイルの作成許可にチェックが入っていなかったため、作成しませんでした。再度押して、チェックを入れてください。');
     },
-    onError: () => stop('Googleで許可されなかったので、作りませんでした。'),
-    onNonOAuthError: (e) => stop(POPUP_ERRORS[e.type] ?? 'Googleの画面で問題が起きたので、作りませんでした。'),
+    onError: () => stop('Googleで許可されなかったため、作成しませんでした。'),
+    onNonOAuthError: (e) => stop(POPUP_ERRORS[e.type] ?? 'Googleの画面で問題が発生したため、作成しませんでした。'),
   });
 
   return (
@@ -117,23 +117,23 @@ function Form({ occurrence, meetingName, disabled, onCreated, ready }: Props & {
       }}
     >
       <div className="space-y-1">
-        <Label htmlFor="google-doc-title">ドキュメントの名前</Label>
+        <Label htmlFor="google-doc-title">ドキュメント名</Label>
         <Input id="google-doc-title" value={title} onChange={(e) => setTitle(e.target.value)} disabled={working} className="bg-white" />
       </div>
       <div className="space-y-1.5 text-sm text-gray-800">
         {hasNotes && (
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={withNotes} onChange={(e) => setWithNotes(e.target.checked)} disabled={working} className="h-4 w-4" />
-            この回の議事録を入れておく
+            この回の議事録を挿入
           </label>
         )}
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={withCompany} onChange={(e) => setWithCompany(e.target.checked)} disabled={working} className="h-4 w-4" />
-          同じ会社の人が、リンクから編集できるようにする
+          同じ会社のメンバーに、リンクからの編集を許可
         </label>
       </div>
       <p className="text-xs text-gray-600">
-        あなたのGoogleドライブに作ります。はじめて使うときは、Googleの許可の画面が開きます。触れるのはBrain Proから作ったファイルだけです。
+        自分のGoogleドライブに作成します。初回は、Googleの許可画面が開きます。アクセスするのはBrain Proから作成したファイルだけです。
       </p>
       {error && (
         <p role="alert" className="text-sm text-red-700">
@@ -143,7 +143,7 @@ function Form({ occurrence, meetingName, disabled, onCreated, ready }: Props & {
       <div className="flex justify-end">
         <Button type="submit" disabled={disabled || working || !ready}>
           {working && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-          Googleで作る
+          作成
         </Button>
       </div>
     </form>

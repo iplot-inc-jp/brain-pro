@@ -352,7 +352,7 @@ export function OverviewMatrixEditor({
     if (
       folded.dropped > 0 &&
       !confirm(
-        `第3軸を外すと、同じ行×列に重なる ${folded.dropped} 件のセルの内容が消えます。よろしいですか？`,
+        `第3軸を解除すると、同じ行×列に重なる ${folded.dropped} 件のセルの内容が削除されます。よろしいですか？`,
       )
     ) {
       return;
@@ -778,7 +778,7 @@ export function OverviewMatrixEditor({
 
   const axisSection = (axis: EditAxis, kind: string): EditSection => ({
     key: `axis-${axis.axisIndex}`,
-    title: axis.axisIndex === 2 ? kind : `${kind}（${axis.name || '名前なし'}）`,
+    title: axis.axisIndex === 2 ? kind : `${kind}（${axis.name || '名称未設定'}）`,
     count: axis.items.length,
     content: (
       <div className="space-y-2">
@@ -794,8 +794,8 @@ export function OverviewMatrixEditor({
           {axis.axisIndex === 2 && (
             <>
               <span className="flex items-center gap-2">
-                置く場所
-                <span role="group" aria-label="3つ目の軸を置く場所" className={SEGMENTED}>
+                配置場所
+                <span role="group" aria-label="3つ目の軸の配置場所" className={SEGMENTED}>
                   {(['COL', 'ROW'] as const).map((side) => (
                     <button
                       key={side}
@@ -804,14 +804,14 @@ export function OverviewMatrixEditor({
                       onClick={() => updateAxisSide(2, side)}
                       className={segmentClass(axis.side === side)}
                     >
-                      {side === 'COL' ? '列を分ける' : '行を分ける'}
+                      {side === 'COL' ? '列を分割' : '行を分割'}
                     </button>
                   ))}
                 </span>
               </span>
               <Button variant="ghost" size="sm" onClick={removeThirdAxis} className="h-8 px-2 text-xs text-red-700">
                 <Trash2 className="mr-1 h-3.5 w-3.5" />
-                この軸をやめる
+                この軸を解除
               </Button>
             </>
           )}
@@ -838,28 +838,28 @@ export function OverviewMatrixEditor({
       : {
           key: 'axis-2',
           title: '3つ目の軸',
-          hint: '使っていません',
+          hint: '未使用',
           content: (
             <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600">
-              行と列に加えて、もう1つの分け方（時期・拠点など）を足せます。
+              行と列に加えて、もう1つの分類（時期・拠点など）を追加できます。
               <Button variant="outline" size="sm" onClick={() => addThirdAxis('COL')} className="h-8 bg-white text-xs">
                 <Plus className="mr-1 h-3.5 w-3.5" />
-                列を分ける
+                列を分割
               </Button>
               <Button variant="outline" size="sm" onClick={() => addThirdAxis('ROW')} className="h-8 bg-white text-xs">
                 <Plus className="mr-1 h-3.5 w-3.5" />
-                行を分ける
+                行を分割
               </Button>
             </div>
           ),
         },
     {
       key: 'cells',
-      title: 'マスの入れ方',
+      title: 'セルの入力方法',
       count: usesTags ? tagOptions.length : undefined,
       content: (
         <div className="space-y-2">
-          <div role="group" aria-label="マスの入れ方" className={SEGMENTED}>
+          <div role="group" aria-label="セルの入力方法" className={SEGMENTED}>
             {CELL_MODES.map(({ mode, label }) => (
               <button
                 key={mode}
@@ -927,7 +927,7 @@ export function OverviewMatrixEditor({
         <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <div className="space-y-1">
             <Label htmlFor="matrix-name" className="text-xs text-gray-600">
-              表の名前
+              表名
             </Label>
             <Input
               id="matrix-name"
@@ -965,7 +965,7 @@ export function OverviewMatrixEditor({
     <CanvasPage
       title={
         <span className="truncate" title={purpose || name}>
-          {name || '名前のない表'}
+          {name || '無題の表'}
         </span>
       }
       help={purpose || undefined}
@@ -987,7 +987,7 @@ export function OverviewMatrixEditor({
       }
       actions={
         <>
-          <span className="hidden whitespace-nowrap px-1 text-xs text-gray-500 xl:inline" title={`全${audit.total}マス`}>
+          <span className="hidden whitespace-nowrap px-1 text-xs text-gray-500 xl:inline" title={`全${audit.total}セル`}>
             未記入 {audit.undefinedCount}・非該当 {audit.inapplicableCount}
           </span>
           {canEdit && (
@@ -1005,19 +1005,19 @@ export function OverviewMatrixEditor({
           {canEdit && status !== 'idle' && status !== 'error' && (
             <span role="status" className="flex items-center gap-1 whitespace-nowrap px-1 text-xs text-gray-500">
               {status === 'saving' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5 text-emerald-600" />}
-              {status === 'saving' ? '保存しています' : '保存しました'}
+              {status === 'saving' ? '保存中' : '保存しました'}
             </span>
           )}
-          <HeaderMenuAction label="CSVで保存" icon={Download} onSelect={handleCsvDownload} />
+          <HeaderMenuAction label="CSV出力" icon={Download} onSelect={handleCsvDownload} />
           <HeaderMenuAction label="印刷" icon={Printer} onSelect={() => window.print()} />
           <HowToPanel
             title="俯瞰マトリクスの使い方"
             steps={[
-              'マスを押して入れます。記号の表では、押すたびに次の記号へ変わります。',
-              '「編集」を押すと、行・列・3つ目の軸・選択肢・名前の設定がまとめて開きます。',
-              '行や列は、入力して Enter で続けて足せます。表計算の列をコピーして貼り付けると、まとめて入ります。',
-              '当てはまらないマスは、マスや見出しに触れると出る「⊘」で非該当にできます。',
-              '変えた内容は自動で保存されます。⌘Z（Windows は Ctrl+Z）で戻せます。',
+              'セルを押して入力します。記号の表では、押すたびに次の記号へ切り替わります。',
+              '「編集」で、行・列・3つ目の軸・選択肢・名前を設定できます。',
+              '行や列は、入力して Enter で続けて追加できます。表計算の列をコピーして貼り付けると、一括追加されます。',
+              '該当しないセルは、セルや見出しにカーソルを合わせると表示される「⊘」で非該当に設定できます。',
+              '変更内容は自動保存されます。⌘Z（Windows は Ctrl+Z）で元に戻せます。',
             ]}
           />
         </>
@@ -1025,9 +1025,9 @@ export function OverviewMatrixEditor({
       notice={
         status === 'error' ? (
           <p role="alert" className="flex shrink-0 items-center gap-3 border-b border-red-200 bg-red-50 px-3 py-1.5 text-sm text-red-700">
-            保存できませんでした。通信を確かめてください。
+            保存できませんでした。通信状況を確認してください。
             <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => void retry()}>
-              もう一度保存
+              再保存
             </Button>
           </p>
         ) : null
@@ -1040,7 +1040,7 @@ export function OverviewMatrixEditor({
         <div className="min-h-0 flex-1 overflow-auto print:overflow-visible">
           {!hasGrid ? (
             <p className="p-8 text-center text-sm text-gray-600">
-              {canEdit ? '行と列に名前を入れると、ここに表が出ます。' : 'この表には、まだ行と列がありません。'}
+              {canEdit ? '行と列の名前を入力すると、ここに表が表示されます。' : 'この表には、まだ行と列がありません。'}
             </p>
           ) : (
             <ResizableTable tableId="overview-matrix-editor" className="w-full border-separate border-spacing-0 text-sm">
@@ -1143,8 +1143,8 @@ export function OverviewMatrixEditor({
                               }
                               title={
                                 applicable
-                                  ? 'このセルを非該当（グレーアウト）にする'
-                                  : 'このセルを該当に戻す'
+                                  ? 'セルを非該当（グレーアウト）に設定'
+                                  : 'セルを該当に戻す'
                               }
                               className={`absolute right-0.5 top-0.5 z-[1] rounded p-0.5 text-gray-400 transition-opacity hover:text-gray-700 focus-visible:opacity-100 print:hidden ${
                                 applicable

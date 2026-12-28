@@ -131,7 +131,7 @@ export function SubProjectPicker({
         options={options}
         value={value}
         onChange={onChange}
-        emptyLabel={allowAll ? 'すべて' : '（選ばない）'}
+        emptyLabel={allowAll ? 'すべて' : '（選択なし）'}
         placeholder={placeholder}
         disabled={disabled}
         className="min-h-9 min-w-[140px]"

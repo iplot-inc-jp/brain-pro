@@ -120,7 +120,7 @@ describe('ミーティングドキュメント', () => {
     const dialog = await screen.findByRole('dialog', { name: '資料を追加' });
     expect(pickField('会議', dialog)).toHaveTextContent('定例会');
     fireEvent.click(openPicker('開催回', dialog).getByRole('option', { name: /第3回/ }));
-    await userEvent.upload(within(dialog).getByLabelText('ファイルを選ぶ'), [
+    await userEvent.upload(within(dialog).getByLabelText('ファイルを選択'), [
       new File(['a'], '定例資料_1210.pdf', { type: 'application/pdf' }),
       new File(['b'], '見積の例.xlsx'),
     ]);
@@ -138,7 +138,7 @@ describe('ミーティングドキュメント', () => {
     show();
     await userEvent.click(await screen.findByRole('button', { name: '資料を追加' }));
     const dialog = await screen.findByRole('dialog', { name: '資料を追加' });
-    await userEvent.upload(within(dialog).getByLabelText('ファイルを選ぶ'), [new File(['a'], 'だめ.pdf'), new File(['b'], 'よい.pdf')]);
+    await userEvent.upload(within(dialog).getByLabelText('ファイルを選択'), [new File(['a'], 'だめ.pdf'), new File(['b'], 'よい.pdf')]);
     expect(await within(dialog).findByText(/だめ\.pdf.*大きすぎます/)).toBeInTheDocument();
     expect(posts()).toHaveLength(1);
   });
@@ -152,7 +152,7 @@ describe('ミーティングドキュメント', () => {
     fireEvent.change(within(dialog).getByLabelText(/GoogleのURL/), {
       target: { value: 'https://docs.google.com/document/d/a/edit\n\nhttps://docs.google.com/presentation/d/b/edit' },
     });
-    await userEvent.click(within(dialog).getByRole('button', { name: '2件をつなぐ' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '2件を追加' }));
     await waitFor(() => expect(posts()).toHaveLength(2));
     expect(posts()[1]).toMatchObject({ kind: 'GOOGLE_DOC', googleDocUrl: 'https://docs.google.com/presentation/d/b/edit' });
   });
@@ -164,7 +164,7 @@ describe('ミーティングドキュメント', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'GoogleのURL' }));
     fireEvent.change(within(dialog).getByLabelText(/GoogleのURL/), { target: { value: 'https://example.com/a' } });
     expect(within(dialog).getByText(/GoogleのURLではない行があります/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: /つなぐ/ })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: '1件を追加' })).toBeDisabled();
   });
 
   it('会議のフォルダにファイルを落とすと、その会議の資料になる', async () => {
@@ -241,10 +241,10 @@ describe('会議ごとの記録', () => {
 
   it('会議の画面からGoogleドキュメントを作ると、議事録入りで作られ、その回の資料になる', async () => {
     show();
-    await userEvent.click(within(await screen.findByRole('region', { name: /第3回/ })).getByRole('button', { name: 'Googleドキュメントを作る' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: /第3回/ })).getByRole('button', { name: 'Googleドキュメントを作成' }));
     const dialog = await screen.findByRole('dialog', { name: '資料を追加' });
-    expect(within(dialog).getByLabelText('ドキュメントの名前')).toHaveValue('2026/12/10 第3回 定例会');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Googleで作る' }));
+    expect(within(dialog).getByLabelText('ドキュメント名')).toHaveValue('2026/12/10 第3回 定例会');
+    await userEvent.click(within(dialog).getByRole('button', { name: '作成' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(google.scope).toBe('https://www.googleapis.com/auth/drive.file');
     expect(googleCalls).toHaveLength(1);
@@ -254,11 +254,11 @@ describe('会議ごとの記録', () => {
 
   it('議事録を入れずに作ることも、会社の人が編集できるようにすることもできる', async () => {
     show();
-    await userEvent.click(within(await screen.findByRole('region', { name: /第3回/ })).getByRole('button', { name: 'Googleドキュメントを作る' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: /第3回/ })).getByRole('button', { name: 'Googleドキュメントを作成' }));
     const dialog = await screen.findByRole('dialog', { name: '資料を追加' });
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: /議事録を入れておく/ }));
-    await userEvent.click(within(dialog).getByRole('checkbox', { name: /同じ会社の人/ }));
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Googleで作る' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /議事録を挿入/ }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /同じ会社のメンバー/ }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '作成' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(googleCalls[0].body).not.toContain('在庫の見方を決めた');
     expect(googleCalls.map((c) => c.url).some((u) => u.includes('/files/g1/permissions'))).toBe(true);
@@ -267,9 +267,9 @@ describe('会議ごとの記録', () => {
   it('Googleの画面を閉じたら何も作らず、そのことを伝える', async () => {
     google.denied = true;
     show();
-    await userEvent.click(within(await screen.findByRole('region', { name: /第3回/ })).getByRole('button', { name: 'Googleドキュメントを作る' }));
+    await userEvent.click(within(await screen.findByRole('region', { name: /第3回/ })).getByRole('button', { name: 'Googleドキュメントを作成' }));
     const dialog = await screen.findByRole('dialog', { name: '資料を追加' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Googleで作る' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '作成' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(/閉じ/);
     expect(googleCalls).toHaveLength(0);
     expect(posts()).toHaveLength(0);
@@ -293,7 +293,7 @@ describe('会議ごとの記録', () => {
     nav.query = 'occ=o2';
     show();
     const record = await screen.findByRole('region', { name: /工場見学/ });
-    await userEvent.upload(within(record).getByLabelText('この回の資料を選ぶ'), new File(['a'], '見学の写真.pdf', { type: 'application/pdf' }));
+    await userEvent.upload(within(record).getByLabelText('この回の資料を選択'), new File(['a'], '見学の写真.pdf', { type: 'application/pdf' }));
     expect(await screen.findByTitle('見学の写真の表示')).toBeInTheDocument();
     expect(posts()[0]).toMatchObject({ meetingId: 'm2', occurrenceId: 'o2' });
   });

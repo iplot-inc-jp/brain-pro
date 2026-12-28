@@ -52,7 +52,7 @@ it('足りない欄が分かり、補完すべきことを打つとすぐ保存�
   await user.keyboard('何分かかるか{Enter}');
   await waitFor(() => expect(api.save).toHaveBeenCalledWith('p1', [{ gapId: 'g2', toComplete: '何分かかるか' }]));
   expect(api.save).toHaveBeenCalledTimes(1);
-  await user.selectOptions(screen.getByRole('combobox', { name: '対応表で絞り込む' }), 'incomplete');
+  await user.selectOptions(screen.getByRole('combobox', { name: '対応表で絞込' }), 'incomplete');
   expect(within(grid('課題一覧 / 対応表')).getAllByRole('row')).toHaveLength(2);
 });
 
@@ -69,7 +69,7 @@ it('インパクト・難易度・段階を貼ると、1回で保存してスコ
   ]);
   expect(order()).toEqual(['検収', '受注', '出荷']);
   expect([1, 2, 3].map((r) => score(r, '順').textContent)).toEqual(['2', '1', '3']);
-  await user.click(screen.getByRole('button', { name: 'スコアの高い順に並べ直す' }));
+  await user.click(screen.getByRole('button', { name: 'スコアの高い順に並べ替え' }));
   expect(order()).toEqual(['受注', '検収', '出荷']);
 });
 
@@ -88,7 +88,7 @@ it('保存できなかったら知らせ、もう一度保存できる', async (
   const user = await open();
   await user.click(score(2, 'インパクト(件/月)'));
   await user.keyboard('5{Enter}');
-  await user.click(await screen.findByRole('button', { name: 'もう一度保存する' }));
+  await user.click(await screen.findByRole('button', { name: '再保存' }));
   await waitFor(() => expect(api.save).toHaveBeenCalledTimes(2));
   expect(api.save).toHaveBeenLastCalledWith('p1', [{ gapId: 'g1', impact: '5' }]);
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());

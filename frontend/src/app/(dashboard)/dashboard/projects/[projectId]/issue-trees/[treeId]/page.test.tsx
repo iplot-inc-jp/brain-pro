@@ -107,7 +107,7 @@ describe('原因・打ち手・タスクを1本でたどる', () => {
   it('タスクの無い打ち手を、もうあるタスクにつなぐか、新しいタスクにする', async () => {
     const bar = await open();
     await userEvent.click(await bar.findByRole('button', { name: 'タスクのない打ち手 1' }));
-    const dialog = within(await screen.findByRole('dialog', { name: '打ち手をタスクにする' }));
+    const dialog = within(await screen.findByRole('dialog', { name: '打ち手をタスク化' }));
     // 名前の近いタスクが、はじめから選ばれている
     expect(dialog.getByText('2-4 献立・調理手順の類似検索')).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: '1件を反映' }));
@@ -119,8 +119,8 @@ describe('原因・打ち手・タスクを1本でたどる', () => {
     data['projects/p1/tasks'] = { tasks: [task('t1', '共通の入力画面を作る', 'a1')], dependencies: [] };
     const bar = await open();
     await userEvent.click(await bar.findByRole('button', { name: 'タスクのない打ち手 1' }));
-    const dialog = within(await screen.findByRole('dialog', { name: '打ち手をタスクにする' }));
-    expect(dialog.getByText('新しいタスクを作ります')).toBeInTheDocument();
+    const dialog = within(await screen.findByRole('dialog', { name: '打ち手をタスク化' }));
+    expect(dialog.getByText('新しいタスクを作成します')).toBeInTheDocument();
     await userEvent.click(dialog.getByRole('button', { name: '1件を反映' }));
     await waitFor(() => expect(calls.find((c) => c.call.endsWith('generate-from-issue-tree'))?.body).toEqual({ issueTreeId: 'tree1', nodeIds: ['a2'] }));
   });
@@ -129,8 +129,8 @@ describe('原因・打ち手・タスクを1本でたどる', () => {
     await open();
     fireEvent.click(screen.getByText('入力が二重'));
     const panel = within(await screen.findByRole('complementary', { name: 'ノードを編集' }));
-    await userEvent.click(panel.getByRole('button', { name: /^つなぎ先：なぜ遅れるのか/ }));
-    const picker = within(await screen.findByRole('dialog', { name: 'つなぎ先を選ぶ' }));
+    await userEvent.click(panel.getByRole('button', { name: /^接続先：なぜ遅れるのか/ }));
+    const picker = within(await screen.findByRole('dialog', { name: '接続先を選択' }));
     expect(picker.queryByText('入力を1回にする')).toBeNull();
     await userEvent.click(picker.getByText('人が足りない'));
     await waitFor(() => expect(calls.find((c) => c.call === 'PUT issue-trees/tree1/nodes/n2')?.body).toEqual({ parentId: 'n4' }));
@@ -141,13 +141,13 @@ describe('原因・打ち手・タスクを1本でたどる', () => {
     data['issue-trees/tree1/merge'] = { treeId: 'tree1', moved: 21, underCause: 17 };
     const bar = await open();
     await userEvent.click(bar.getByRole('button', { name: 'その他の操作' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'ほかのツリーをまとめる' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'ツリーを1本にまとめる' }));
-    await userEvent.click(dialog.getByRole('button', { name: /^入れるツリー/ }));
-    await userEvent.click(within(await screen.findByRole('dialog', { name: '入れるツリーを選ぶ' })).getByText('解決の方向'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: '他のツリーを統合' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'ツリーを1本に統合' }));
+    await userEvent.click(dialog.getByRole('button', { name: /^統合するツリー/ }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '統合するツリーを選択' })).getByText('解決の方向'));
     expect(await dialog.findByText(/21枚.*17枚/)).toBeInTheDocument();
     expect(calls.filter((c) => c.call.endsWith('/merge')).map((c) => c.body)).toEqual([{ sourceTreeId: 'tree2', dryRun: true }]);
-    await userEvent.click(dialog.getByRole('button', { name: 'まとめる' }));
+    await userEvent.click(dialog.getByRole('button', { name: '統合' }));
     await waitFor(() => expect(calls.filter((c) => c.call.endsWith('/merge')).at(-1)?.body).toEqual({ sourceTreeId: 'tree2' }));
   });
 });
@@ -155,16 +155,16 @@ describe('原因・打ち手・タスクを1本でたどる', () => {
 describe('課題ツリー', () => {
   it('帯にはよく使う操作だけを出し、取り込み・再読み込みは「…」に入れる', async () => {
     const bar = await open();
-    for (const name of ['整形', '狭める', '広げる', '角ばった線', '曲線']) {
+    for (const name of ['整形', '狭める', '広げる', '折れ線', '曲線']) {
       expect(bar.getByRole('button', { name })).toBeInTheDocument();
     }
-    expect(bar.queryByRole('button', { name: /取り込み|再読/ })).toBeNull();
+    expect(bar.queryByRole('button', { name: /取込|再読/ })).toBeNull();
     await userEvent.click(bar.getByRole('button', { name: 'その他の操作' }));
     expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual([
-      '再読み込み', '共有', 'テキストから取り込み', 'ほかのツリーをまとめる', 'エクスポート', 'インポート',
+      '再読み込み', '共有', 'テキストから取込', '他のツリーを統合', 'エクスポート', 'インポート',
     ]);
-    await userEvent.click(screen.getByRole('menuitem', { name: 'テキストから取り込み' }));
-    expect(await screen.findByRole('dialog', { name: 'テキストから取り込み' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'テキストから取込' }));
+    expect(await screen.findByRole('dialog', { name: 'テキストから取込' })).toBeInTheDocument();
   });
 
   it('いちばん上の問いへの追加は、帯のボタンでも N でもできる', async () => {
@@ -180,11 +180,11 @@ describe('課題ツリー', () => {
   it('カードのボタンは、選んだカードにだけ出す', async () => {
     await open();
     expect(screen.queryByText('AIで原因')).toBeNull();
-    expect(screen.queryByTitle('このノードを削除')).toBeNull();
+    expect(screen.queryByTitle('ノードを削除')).toBeNull();
     fireEvent.click(screen.getByText('入力が二重'));
     const tools = await screen.findByRole('toolbar', { name: '「入力が二重」の操作' });
     expect(within(tools).getByText('AIで原因')).toBeInTheDocument();
-    expect(within(tools).getByTitle('このノードを削除')).toBeInTheDocument();
+    expect(within(tools).getByTitle('ノードを削除')).toBeInTheDocument();
     // ほかのカードを選ぶと、そちらに移る
     fireEvent.click(screen.getByText('根拠: 現場の声'));
     expect(await screen.findByRole('toolbar', { name: '「なぜ遅れるのか」の操作' })).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe('課題ツリー', () => {
     fireEvent.click(screen.getByText('ルートの問い'));
     const root = await screen.findByRole('toolbar', { name: '「なぜ遅れるのか」の操作' });
     expect(within(root).getByText('例を挿入')).toBeInTheDocument();
-    expect(screen.queryByTitle('このノードを削除')).toBeNull();
+    expect(screen.queryByTitle('ノードを削除')).toBeNull();
   });
 
   it('起点の課題は、帯のボタンを押すと読める', async () => {
@@ -209,7 +209,7 @@ describe('課題ツリー', () => {
 
   it('全画面でも、道具と右の編集パネルが使える', async () => {
     const bar = await open();
-    await userEvent.click(within(screen.getByRole('group', { name: '図の大きさ' })).getByRole('button', { name: '全画面' }));
+    await userEvent.click(within(screen.getByRole('group', { name: '図の表示倍率' })).getByRole('button', { name: '全画面' }));
     expect(bar.queryByRole('button', { name: '整形' })).toBeNull();
     expect(screen.getByRole('button', { name: '整形' })).toBeInTheDocument();
     fireEvent.click(screen.getByText('入力が二重'));
@@ -229,9 +229,9 @@ describe('課題ツリー', () => {
     const bar = await open(false);
     expect(bar.queryByRole('button', { name: 'なぜ?' })).toBeNull();
     expect(bar.queryByRole('button', { name: '整形' })).toBeNull();
-    expect(within(screen.getByRole('group', { name: '図の大きさ' })).getByRole('button', { name: '全画面' })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: '図の表示倍率' })).getByRole('button', { name: '全画面' })).toBeInTheDocument();
     expect(screen.queryByText(/^AIで/)).toBeNull();
-    expect(screen.queryByTitle('このノードを削除')).toBeNull();
+    expect(screen.queryByTitle('ノードを削除')).toBeNull();
     fireEvent.click(screen.getByText('入力が二重'));
     const panel = within(await screen.findByRole('complementary', { name: 'ノードの内容' }));
     expect(panel.getByDisplayValue('入力が二重')).toBeDisabled();

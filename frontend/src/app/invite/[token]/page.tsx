@@ -143,7 +143,7 @@ export default function InvitePage() {
             style={{ backgroundColor: NAVY }}
           >
             {busy ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
-            ログイン中のアカウントで参加する
+            ログイン中のアカウントで参加
           </Button>
           <button
             type="button"
@@ -153,7 +153,7 @@ export default function InvitePage() {
             }}
             className="w-full text-center text-xs text-gray-500 hover:text-gray-700"
           >
-            別のアカウントでログインする
+            別のアカウントでログイン
           </button>
         </div>
       ) : (

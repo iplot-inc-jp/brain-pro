@@ -49,9 +49,9 @@ describe('ImageViewer（全画面の画像）', () => {
   it('全体と原寸を切り替えられる', () => {
     render(<Host />);
     expect(screen.getByRole('img').className).toContain('max-h-full');
-    fireEvent.click(screen.getByRole('button', { name: '原寸で見る' }));
+    fireEvent.click(screen.getByRole('button', { name: '原寸で表示' }));
     expect(screen.getByRole('img').className).toContain('max-w-none');
-    fireEvent.click(screen.getByRole('button', { name: '全体を見る' }));
+    fireEvent.click(screen.getByRole('button', { name: '全体を表示' }));
     expect(screen.getByRole('img').className).toContain('max-h-full');
   });
 

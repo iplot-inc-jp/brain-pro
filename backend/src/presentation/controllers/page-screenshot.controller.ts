@@ -183,7 +183,7 @@ export class PageScreenshotController {
       const summary = await this.importer.importForProject(projectId);
       return summary;
     } catch (err) {
-      throw new BadRequestException((err as Error)?.message ?? '取り込みに失敗しました');
+      throw new BadRequestException((err as Error)?.message ?? '取込に失敗しました');
     }
   }
 

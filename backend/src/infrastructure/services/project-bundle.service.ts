@@ -394,7 +394,7 @@ export const SECTIONS: SectionSpec[] = [
   },
   {
     key: 'flowLinks',
-    label: '業務フローの紐づけ',
+    label: '業務フローの紐付け',
     models: [
       {
         model: 'nodeInformationLink',
@@ -922,7 +922,7 @@ export const SECTIONS: SectionSpec[] = [
             field: 'attachmentId',
             required: true,
             needsBody:
-              'ファイルの本体は取り込めないため、ファイルの資料 {n} 件を飛ばしました。取り込んだ先でアップロードし直してください',
+              'ファイルの本体は取り込めないため、ファイルの資料 {n} 件をスキップしました。取込先で再度アップロードしてください',
           },
         ],
       },
@@ -1318,7 +1318,7 @@ export class ProjectBundleService {
     const count = await this.prisma.screenImage.count({ where: { projectId } });
     if (count === 0) return;
     warnings.push(
-      `画面一覧: 画面の画像 ${count} 枚は含められませんでした。取り込んだ先で「画像をまとめて登録」から入れてください`,
+      `画面一覧: 画面の画像 ${count} 枚は含められませんでした。取込先で「画像をまとめて登録」から登録してください`,
     );
   }
 
@@ -1507,10 +1507,10 @@ export class ProjectBundleService {
     const entities = bundle.entities;
     if (!isPlainObject(entities)) {
       throw new BadRequestException(
-        '取り込むファイルに entities がありません。プロジェクト全体のエクスポートを選んでください',
+        '取り込むファイルに entities がありません。プロジェクト全体のエクスポートを選択してください',
       );
     }
-    await this.assertProjectExists(targetProjectId, '取り込み先のプロジェクトが見つかりません');
+    await this.assertProjectExists(targetProjectId, '取込先のプロジェクトが見つかりません');
 
     const warnings = new ImportWarnings();
     const inputs: ModelInput[] = [];
@@ -1569,7 +1569,7 @@ export class ProjectBundleService {
       warnings.add(
         `badrow:${section.key}`,
         (n) =>
-          `${section.label}: id または __model が正しくない行を ${n} 件飛ばしました`,
+          `${section.label}: id または __model が正しくない行を ${n} 件スキップしました`,
       );
     }
     return section.models.map((spec) => ({
@@ -1648,7 +1648,7 @@ export class ProjectBundleService {
   private assertFormatVersion(version: unknown): void {
     if (version === BUNDLE_FORMAT_VERSION) return;
     throw new BadRequestException(
-      `対応していないファイルの版です（formatVersion: ${String(
+      `対応していないファイルのバージョンです（formatVersion: ${String(
         version,
       )}。対応しているのは ${BUNDLE_FORMAT_VERSION}）`,
     );
@@ -1851,7 +1851,7 @@ export class ProjectBundleService {
     if (payload.formatVersion != null) {
       this.assertFormatVersion(payload.formatVersion);
     }
-    await this.assertProjectExists(projectId, '取り込み先のプロジェクトが見つかりません');
+    await this.assertProjectExists(projectId, '取込先のプロジェクトが見つかりません');
 
     const rowsByModel = payload.rows as Record<string, unknown>;
     const warnings = new ImportWarnings();
@@ -1864,7 +1864,7 @@ export class ProjectBundleService {
       }));
     if (inputs.length === 0) {
       throw new BadRequestException(
-        `${section.label}のデータが含まれていません。別の機能のファイルを選んでいないか確認してください`,
+        `${section.label}のデータが含まれていません。別の機能のファイルを選択していないか確認してください`,
       );
     }
     for (const model of Object.keys(rowsByModel)) {

@@ -43,7 +43,7 @@ describe('Googleの連携', () => {
     await userEvent.click(screen.getByRole('button', { name: '招待用アカウントを登録' }));
     expect(screen.getByText(/Google Drive API/)).toBeInTheDocument();
     const key = '{"type":"service_account","client_email":"x"}';
-    await userEvent.upload(screen.getByLabelText('鍵ファイル（JSON）'), new File([key], 'key.json', { type: 'application/json' }));
+    await userEvent.upload(screen.getByLabelText('キーファイル（JSON）'), new File([key], 'key.json', { type: 'application/json' }));
     expect(await screen.findByText(EMAIL)).toBeInTheDocument();
     expect(calls.find((c) => c.call.startsWith('PUT'))).toEqual({
       call: 'PUT organizations/org1/google-service-account',
@@ -62,21 +62,21 @@ describe('Googleの連携', () => {
   it('URLを入れて確かめると、読めるかどうかと、読めないときの直し方が分かる', async () => {
     account = { email: EMAIL, source: 'ORGANIZATION', updatedAt: null };
     render(<GoogleConnection projectId="p1" />);
-    fireEvent.change(await screen.findByLabelText('GoogleのファイルかフォルダのURL'), { target: { value: 'https://docs.google.com/presentation/d/a/edit' } });
-    await userEvent.click(screen.getByRole('button', { name: '読めるか確かめる' }));
-    expect(await screen.findByText(/「定例資料」を読めます/)).toBeInTheDocument();
+    fireEvent.change(await screen.findByLabelText('GoogleのファイルまたはフォルダのURL'), { target: { value: 'https://docs.google.com/presentation/d/a/edit' } });
+    await userEvent.click(screen.getByRole('button', { name: '確認' }));
+    expect(await screen.findByText(/「定例資料」を読み込めます/)).toBeInTheDocument();
 
     check = { ok: false, reason: 'NOT_SHARED', message: `${EMAIL} を閲覧者として招待してください` };
-    await userEvent.click(screen.getByRole('button', { name: '読めるか確かめる' }));
+    await userEvent.click(screen.getByRole('button', { name: '確認' }));
     expect(await screen.findByText(new RegExp('閲覧者として招待してください'))).toBeInTheDocument();
   });
 
   it('外すときは確かめる。共通のアカウントを使っているときは外せない', async () => {
     account = { email: EMAIL, source: 'ORGANIZATION', updatedAt: null };
     render(<GoogleConnection projectId="p1" />);
-    await userEvent.click(await screen.findByRole('button', { name: '登録を外す' }));
+    await userEvent.click(await screen.findByRole('button', { name: '登録解除' }));
     expect(calls.some((c) => c.call.startsWith('DELETE'))).toBe(false);
-    await userEvent.click(await screen.findByRole('button', { name: '外す' }));
+    await userEvent.click(await screen.findByRole('button', { name: '解除' }));
     await waitFor(() => expect(calls.some((c) => c.call === 'DELETE organizations/org1/google-service-account')).toBe(true));
   });
 });

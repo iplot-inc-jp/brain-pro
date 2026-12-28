@@ -208,9 +208,9 @@ export class ProjectScreenImageController {
   ) {
     if (!file) throw new BadRequestException('画像ファイルがありません');
     if (!IMAGE_TYPES.includes(file.mimetype)) {
-      throw new BadRequestException('PNG・JPEG・WebP・GIF の画像を選んでください');
+      throw new BadRequestException('PNG・JPEG・WebP・GIF の画像を選択してください');
     }
-    if (!body.screenId) throw new BadRequestException('どの画面の画像かを選んでください');
+    if (!body.screenId) throw new BadRequestException('画像の対象画面を選択してください');
     return this.screens.addImage(
       projectId,
       body.screenId,

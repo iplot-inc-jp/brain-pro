@@ -63,14 +63,14 @@ export function OccurrenceDocuments({
         </ul>
       )}
       {!meetingId ? (
-        <p className="text-xs text-gray-500">会議帯を選んで保存すると、資料を置けます。</p>
+        <p className="text-xs text-gray-500">会議帯を選択して保存すると、資料を登録できます。</p>
       ) : canEdit ? (
-        <FileDropZone inputLabel="この回の資料を選ぶ" onFiles={(files) => void add(files)} busy={busy} className="py-3" />
+        <FileDropZone inputLabel="この回の資料を選択" onFiles={(files) => void add(files)} busy={busy} className="py-3" />
       ) : (
         documents.length === 0 && <p className="text-xs text-gray-500">まだありません。</p>
       )}
       {failed.map((f) => (
-        <p key={f.filename} role="alert" className="break-all text-xs text-red-700">{`${f.filename} を入れられませんでした（${f.reason}）`}</p>
+        <p key={f.filename} role="alert" className="break-all text-xs text-red-700">{`${f.filename} を登録できませんでした（${f.reason}）`}</p>
       ))}
     </div>
   );

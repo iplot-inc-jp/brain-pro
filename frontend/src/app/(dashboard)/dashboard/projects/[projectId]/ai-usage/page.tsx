@@ -251,7 +251,7 @@ export default function AiUsagePage() {
             <CardContent className="space-y-3 p-4">
               <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#050f3e]">
                 <SettingsIcon className="h-4 w-4 text-primary" />
-                AI抽出の設定（ナレッジ取り込みの既定）
+                AI抽出の設定（ナレッジ取込の既定）
                 {savingSettings && (
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-gray-400" />
                 )}
@@ -270,7 +270,7 @@ export default function AiUsagePage() {
                 <span>
                   AI 抽出（要約・タグ・実体・関係）
                   <span className="block text-xs text-gray-500">
-                    Claude を呼びます（料金が発生）。OFF なら原本テキストのみ保持。
+                    Claude を呼び出します（料金が発生）。OFF の場合は原本テキストのみ保持します。
                   </span>
                 </span>
               </label>
@@ -288,7 +288,7 @@ export default function AiUsagePage() {
                 <span>
                   OCR / 画像解析
                   <span className="block text-xs text-gray-500">
-                    画像・スキャン PDF を vision/document で読みます（画像トークン分の料金）。
+                    画像・スキャン PDF を vision/document で読み取ります（画像トークン分の料金が発生）。
                   </span>
                 </span>
               </label>

@@ -132,7 +132,7 @@ function PickModal({
       ),
     })),
     ...(fresh.length > 0
-      ? [{ key: '+', values: fresh, node: <span className="flex items-center gap-1 text-blue-700"><Plus className="h-4 w-4" />{fresh.map((t) => `「${t}」`).join('')}{many ? 'を足す' : 'にする'}</span> }]
+      ? [{ key: '+', values: fresh, node: <span className="flex items-center gap-1 text-blue-700"><Plus className="h-4 w-4" />{fresh.map((t) => `「${t}」`).join('')}{many ? 'を追加' : 'に設定'}</span> }]
       : []),
   ];
   const at = Math.min(active, rows.length - 1);
@@ -159,11 +159,11 @@ function PickModal({
     <PickerShell
       open={open}
       onOpenChange={onOpenChange}
-      title={`${label}を選ぶ`}
+      title={`${label}を選択`}
       query={query}
       onQuery={(q) => { setQuery(q); setActive(0); }}
       onKeyDown={onKeyDown}
-      placeholder={allowNew ? '検索（一覧にないものは、書いて足せます）' : '検索'}
+      placeholder={allowNew ? '検索（一覧にない項目は、入力して追加できます）' : '検索'}
       activeId={rows.length > 0 ? `pick-${at}` : undefined}
       footer={footer}
     >
@@ -191,9 +191,9 @@ function PickModal({
         </button>
       ))}
       {options && found.length === 0 && (
-        <p className="px-2 py-6 text-center text-sm text-gray-500">{query.trim() ? '当てはまるものがありません' : 'まだ登録がありません'}</p>
+        <p className="px-2 py-6 text-center text-sm text-gray-500">{query.trim() ? '該当する項目がありません' : 'まだ登録がありません'}</p>
       )}
-      {found.length > SHOWN && <p className="px-2 py-3 text-center text-xs text-gray-500">ほか{found.length - SHOWN}件。言葉を入れて絞ってください。</p>}
+      {found.length > SHOWN && <p className="px-2 py-3 text-center text-xs text-gray-500">ほか{found.length - SHOWN}件。キーワードを入力して絞り込んでください。</p>}
     </PickerShell>
   );
 }
@@ -214,10 +214,10 @@ function LoadState({ failed, load }: { failed: boolean; load: () => void }) {
   return failed ? (
     <p className="mr-auto text-sm text-red-700">
       読み込めませんでした。
-      <button type="button" onClick={load} className="ml-1 font-medium underline">もう一度読む</button>
+      <button type="button" onClick={load} className="ml-1 font-medium underline">再読み込み</button>
     </p>
   ) : (
-    <p className="mr-auto flex items-center gap-1.5 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" />読み込み中…</p>
+    <p className="mr-auto flex items-center gap-1.5 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" />読込中…</p>
   );
 }
 
@@ -245,7 +245,7 @@ export function PickField({
   const [open, setOpen] = useState(false);
   const { options, failed, load } = useOptions(source);
   const hit = options?.find((o) => o.value === value);
-  const text = value ? hit?.full ?? hit?.label ?? (allowNew || !options ? value : '（見つかりません）') : placeholder ?? emptyLabel ?? '選ぶ';
+  const text = value ? hit?.full ?? hit?.label ?? (allowNew || !options ? value : '（見つかりません）') : placeholder ?? emptyLabel ?? '選択';
   return (
     <>
       <button
@@ -338,18 +338,18 @@ export function PickManyField({
         type="button"
         disabled={disabled}
         aria-haspopup="dialog"
-        aria-label={`${label}を選ぶ`}
+        aria-label={`${label}を選択`}
         onClick={() => { load(); setOpened(true); }}
         className={cn('flex items-center rounded px-1 py-0.5 text-left text-gray-500 hover:text-gray-900 disabled:cursor-not-allowed', dense ? 'absolute inset-y-0 right-0 items-start pt-2 disabled:hidden' : 'order-last min-w-[4rem] flex-1 justify-between gap-1')}
       >
-        {values.length === 0 && !dense ? '選ぶ' : <span className="sr-only">選ぶ</span>}
+        {values.length === 0 && !dense ? '選択' : <span className="sr-only">選択</span>}
         <ChevronsUpDown className="ml-auto h-3.5 w-3.5 shrink-0 text-gray-400" />
       </button>
       {values.map((v) => (
         <span key={v} className="inline-flex max-w-full items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-gray-900">
           {renderChip?.(v) ?? <span className="truncate" title={hitOf(v)?.label}>{nameOf(v)}</span>}
           {!disabled && (
-            <button type="button" aria-label={`${nameOf(v)}を外す`} onClick={() => onChange(values.filter((x) => x !== v))} className="rounded text-gray-500 hover:text-gray-900">
+            <button type="button" aria-label={`${nameOf(v)}を解除`} onClick={() => onChange(values.filter((x) => x !== v))} className="rounded text-gray-500 hover:text-gray-900">
               <X className="h-3.5 w-3.5" />
             </button>
           )}

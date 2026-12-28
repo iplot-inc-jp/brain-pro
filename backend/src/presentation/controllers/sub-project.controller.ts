@@ -96,7 +96,7 @@ export class SubProjectController {
     const seen = new Set<string>();
     for (let id: string | null | undefined = parentId; id && !seen.has(id); id = parentOf.get(id)) {
       if (id === selfId) {
-        throw new BadRequestException('領域を、自分自身やその下のサブ領域の中へは移せません');
+        throw new BadRequestException('領域は、自分自身や配下のサブ領域へ移動できません');
       }
       seen.add(id);
     }

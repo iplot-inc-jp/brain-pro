@@ -283,7 +283,7 @@ export function ErCanvas({
     <div className={`flex flex-col ${fullScreen.on ? FULL_SCREEN_CLASS : 'h-full w-full'}`}>
       <CanvasToolbar inline={fullScreen.on}>
         {/* カードの高さが変わっても、線と囲みは追従する */}
-        <div role="group" aria-label="カードの見せ方" className={SEGMENTED}>
+        <div role="group" aria-label="カードの表示形式" className={SEGMENTED}>
           {ER_DISPLAY_MODE_OPTIONS.map((opt) => (
             <button
               key={opt.value}
@@ -299,7 +299,7 @@ export function ErCanvas({
         {onAutoArrange && (
           <HeaderMenuAction
             label="自動整列"
-            hint="オブジェクトごとにテーブルを並べ直します。いまの位置は上書きされます"
+            hint="オブジェクトごとにテーブルを再配置します。現在の位置は上書きされます"
             icon={LayoutGrid}
             disabled={arranging}
             onSelect={onAutoArrange}

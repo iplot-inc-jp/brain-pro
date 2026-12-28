@@ -203,7 +203,7 @@ export default function ProjectRolesPage() {
       <PageHeader
         title="ロール管理"
         description="業務フローのレーンに並ぶ、人とシステムです。"
-        help="ロールとは業務フローの「スイムレーン」に並ぶ担当主体です。人（顧客・営業など）／システム（基幹システム・外部APIなど）／その他に分類し、誰が・何が処理を担うのかを表します。"
+        help="業務フローの「スイムレーン」に並ぶ担当主体です。人（顧客・営業など）／システム（基幹システム・外部APIなど）／その他に分類します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -213,10 +213,10 @@ export default function ProjectRolesPage() {
             onOpenChange={setHowToOpen}
               steps={[
                 '「ロール追加」を押し、ロール名（例：顧客、受注システム）を入力します。',
-                '種別を 人／システム／その他 から選びます。種別ごとにアイコン（人＝User／システム＝Server）と色で区別されます。',
+                '種別を 人／システム／その他 から選択します。種別ごとにアイコンと色で区別されます。',
                 '種別が「システム」のときは、共通マスタのシステム（周辺／対象）を紐付けられます。',
-                'スイムレーンカラーを選びます。この色は業務フロー図のレーンの色として使われます。',
-                '作成したロールは各カードの編集ボタンから種別・紐付けシステム・色などを変更でき、削除や使用中フロー数の確認もできます。',
+                'スイムレーンカラーを選択します。業務フロー図のレーンの色に使用されます。',
+                '作成したロールは、各カードの編集ボタンで種別・紐付けシステム・色などを変更できます。削除や使用中フロー数の確認もできます。',
               ]}
               shortcuts={[
                 { keys: 'N', desc: 'ロール追加ダイアログを開く' },
@@ -242,7 +242,7 @@ export default function ProjectRolesPage() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="text-gray-900">新規ロール作成</DialogTitle>
-              <DialogDescription className="text-gray-500">
+              <DialogDescription className="sr-only">
                 業務フローで使用するロールを追加します
               </DialogDescription>
             </DialogHeader>
@@ -421,9 +421,6 @@ export default function ProjectRolesPage() {
               <Users className="h-8 w-8 text-gray-400" />
             </div>
             <p className="text-gray-500 mb-2">ロールがまだありません</p>
-            <p className="text-sm text-gray-400 mb-4">
-              業務フローで使用するロールを追加しましょう
-            </p>
             {canEdit && (
             <Button
               className="bg-blue-600 hover:bg-blue-700"
@@ -442,7 +439,7 @@ export default function ProjectRolesPage() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="text-gray-900">ロール編集</DialogTitle>
-            <DialogDescription className="text-gray-500">
+            <DialogDescription className="sr-only">
               ロールの種別やシステム紐付けを変更します
             </DialogDescription>
           </DialogHeader>

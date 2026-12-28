@@ -441,7 +441,7 @@ export class JobService {
     job: BackgroundJob,
     now: Date,
   ): Promise<'requeued' | 'failed' | null> {
-    const reason = '処理が途中で止まったため中断しました（サーバーの実行時間の上限など）';
+    const reason = '処理が途中で停止したため中断しました（サーバーの実行時間の上限など）';
     const giveUp = this.isTooOldToRun(job, now) || job.attempts + 1 >= job.maxAttempts;
 
     const claimed = await this.prisma.$transaction(async (tx) => {
@@ -493,7 +493,7 @@ export class JobService {
     job: BackgroundJob,
     now: Date,
   ): Promise<'republished' | 'failed' | null> {
-    const reason = '開始されないまま長時間たったため中断しました';
+    const reason = '開始されないまま長時間経過したため中断しました';
     const giveUp = this.isTooOldToRun(job, now);
     const claim = await this.prisma.backgroundJob.updateMany({
       where: { id: job.id, status: 'QUEUED', updatedAt: job.updatedAt },

@@ -189,14 +189,14 @@ export const iproActivityApi = {
   ): Promise<ActivityHistoryFacets> {
     return requestJson(
       historyUrl(projectId, '/facets', buildActivityHistorySearchParams(kind, filters)),
-      '絞り込み候補を取得できませんでした。',
+      '絞込候補を取得できませんでした。',
     )
   },
 
   context(projectId: string, messageId: string): Promise<ActivityChatContext> {
     return requestJson(
       historyUrl(projectId, `/messages/${encodeURIComponent(messageId)}/context`),
-      '前後の会話を取得できませんでした。もう一度お試しください。',
+      '前後の会話を取得できませんでした。再度お試しください。',
     )
   },
 }

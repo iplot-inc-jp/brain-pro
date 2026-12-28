@@ -58,14 +58,14 @@ export function RiskAddRow({
     <tr className="border-b border-gray-200 bg-blue-50/40 align-top">
       <td className="px-3 py-3.5 text-xs text-gray-500">追加</td>
       <td className="px-2 py-2">
-        {field('event', '追加するリスク', '起きるかもしれないことを書いて Enter')}
+        {field('event', '追加するリスク', '発生しうる事象を入力して Enter')}
         {error && (
           <p role="alert" className="mt-1 text-xs text-red-700">
             {error}
           </p>
         )}
       </td>
-      <td className="px-2 py-2">{field('responsePlan', '追加するリスクの対応策', '対応策（あとでもよい）')}</td>
+      <td className="px-2 py-2">{field('responsePlan', '追加するリスクの対応策', '対応策（後から入力可）')}</td>
       <td className="px-2 py-2">
         <PickField
           label="追加するリスクの担当"

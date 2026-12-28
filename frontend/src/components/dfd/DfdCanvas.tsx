@@ -1470,13 +1470,13 @@ function DfdCanvasInner(props: DfdCanvasProps) {
           icon={interactMode === 'select' ? MousePointer2 : Hand}
           label={interactMode === 'select' ? '選択' : '移動'}
           onClick={() => setInteractMode((m) => (m === 'select' ? 'move' : 'select'))}
-          title="選択: ドラッグで範囲選択・要素の移動／移動: ドラッグで画面を動かす。選択中も Space を押しながらで画面を動かせます"
+          title="選択: ドラッグで範囲選択・要素の移動／移動: ドラッグで画面移動。選択中も Space＋ドラッグで画面を移動できます"
         />
         {props.onAddNode && (
           <>
             <ToolSeparator />
             <ToolButton icon={Circle} label="処理" showLabel="always" onClick={handleAddFunction} title="処理（作業や機能）を追加" />
-            <ToolButton icon={Square} label="外部実体" showLabel="always" onClick={handleAddExternal} title="外部実体（社外・他部署・ほかのシステム）を追加" />
+            <ToolButton icon={Square} label="外部実体" showLabel="always" onClick={handleAddExternal} title="外部実体（社外・他部署・他システム）を追加" />
             {/* オブジェクト追加: 既存オブジェクトから選択 or 新規名入力。
                 新規名は backend が同名オブジェクト（共通マスタ）を get-or-create して自動リンクする。 */}
             <div className="relative">
@@ -1486,7 +1486,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
                 showLabel="always"
                 onClick={() => setDataStorePickerOpen((v) => !v)}
                 disabled={!props.onAddNode}
-                title="オブジェクトを追加。登録済みから選ぶか、新しい名前で作ります"
+                title="オブジェクトを追加。登録済みから選択するか、新しい名前で作成します"
               />
               {dataStorePickerOpen && (
                 <>
@@ -1501,7 +1501,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
                           options={objectOptions(dataObjects)}
                           value=""
                           onChange={handleAddDataStoreFromObject}
-                          placeholder="オブジェクトを選ぶ…"
+                          placeholder="オブジェクトを選択…"
                         />
                       </div>
                     )}
@@ -1523,7 +1523,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
                         </Button>
                       </div>
                       <p className="mt-1 text-[10px] text-gray-400">
-                        同名のオブジェクト（共通マスタ）を自動作成・紐づけします。
+                        同名のオブジェクト（共通マスタ）を自動作成し、紐付けます。
                       </p>
                     </div>
                   </div>
@@ -1637,7 +1637,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
           <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
             <div className="max-w-sm space-y-1 text-center text-sm text-gray-600">
               <p>この図には、まだ何もありません。</p>
-              {props.onAddNode && <p>上の「処理」や「外部実体」を押して置き、箱の端から端へ線を引くと、データの流れになります。</p>}
+              {props.onAddNode && <p>上の「処理」や「外部実体」を押して配置し、箱の端から端へ線を引くと、データフローになります。</p>}
             </div>
           </div>
         )}
@@ -1693,7 +1693,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
                     className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline"
                   >
                     <Boxes className="w-3 h-3" />
-                    オブジェクト関係性マップで見る
+                    オブジェクト関係性マップで表示
                   </Link>
                 )}
               </div>
@@ -1742,7 +1742,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
               <label className="block text-[10px] text-gray-400 mb-0.5">線の形</label>
               <div className="inline-flex rounded border border-gray-300 overflow-hidden">
                 {([
-                  { value: 'smoothstep', label: '角ばり' },
+                  { value: 'smoothstep', label: '直角' },
                   { value: 'bezier', label: '曲線' },
                   { value: 'straight', label: '直線' },
                 ] as const).map((opt, i) => {

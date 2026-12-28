@@ -363,7 +363,7 @@ export default function RequirementsPage() {
       setIsAddDialogOpen(false);
     } catch (err) {
       console.error('Failed to update requirement:', err);
-      setAddError('保存できませんでした。もう一度「保存」を押してください。');
+      setAddError('保存できませんでした。再度「保存」を押してください。');
     } finally {
       setAdding(false);
     }
@@ -371,7 +371,7 @@ export default function RequirementsPage() {
 
   // 削除
   const handleDelete = async (id: string) => {
-    if (!confirm('この要求を削除してもよろしいですか？子要求も削除されます。')) return;
+    if (!confirm('この要求を削除しますか？子要求も削除されます。')) return;
 
     try {
       const headers = getHeaders();
@@ -543,8 +543,8 @@ export default function RequirementsPage() {
     <div className="space-y-6">
       <PageHeader
         title="要求定義"
-        description="システムが満たすべきことを、親子にして整理します。"
-        help="要求定義は「システムが満たすべきこと」を構造化したものです。機能要求・非機能要求・制約などを親子ツリーで整理し、優先度と状態を付けて、何をどの順に実現するかを明確にします。"
+        description="システムが満たすべきことを、親子関係で整理します。"
+        help="機能要求・非機能要求・制約などを親子ツリーで整理し、優先度と状態で、何をどの順に実現するかを明確にします。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -553,10 +553,9 @@ export default function RequirementsPage() {
             open={howToOpen}
             onOpenChange={setHowToOpen}
               steps={[
-                '「AIで生成」を押し、システムの要望を自然言語で入力すると、AIが要求ツリーに変換します。',
-                '手動で追加する場合は「要求を追加」からタイトル・説明・タイプ・優先度を入力します。',
-                '各行にカーソルを合わせると出る鉛筆で内容・優先度・状態を直せます。「＋」で子要求を足し、ゴミ箱で削除します（子要求も一緒に削除）。',
-                '番号・優先度・状態・タイプは、各行の上に出ます。',
+                '「AIで生成」に要望を自然言語で入力すると、AIが要求ツリーに変換します。',
+                '手動の場合は「要求を追加」からタイトル・説明・タイプ・優先度を入力します。',
+                '各行にカーソルを合わせると表示される鉛筆で内容・優先度・状態を編集、「＋」で子要求を追加、ゴミ箱で削除できます（子要求も一緒に削除）。',
               ]}
               shortcuts={[
                 { keys: 'N', desc: '要求を手動追加するダイアログを開く' },
@@ -656,14 +655,14 @@ export default function RequirementsPage() {
           {/* ナレッジと共通の資料プールである旨の明示＋取り込みページ導線 */}
           <p className="flex flex-wrap items-center gap-1 text-xs text-gray-500">
             <Brain className="h-3.5 w-3.5 shrink-0 text-primary" />
-            ここの資料は<span className="font-medium text-[#050f3e]">ナレッジの取り込み元</span>と共通です。各資料の
+            ここの資料は<span className="font-medium text-[#050f3e]">ナレッジの取込元</span>と共通です。各資料の
             <Brain className="inline h-3 w-3" />
             ボタン、または
             <Link
               href={`/dashboard/projects/${projectId}/knowledge/ingestion`}
               className="text-primary underline-offset-2 hover:underline"
             >
-              ナレッジ取り込み
+              ナレッジ取込
             </Link>
             からナレッジ化できます。
           </p>
@@ -692,11 +691,11 @@ export default function RequirementsPage() {
           {attachmentsLoading ? (
             <div className="flex items-center gap-2 py-2 text-xs text-gray-500">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              読み込み中…
+              読込中…
             </div>
           ) : attachments.length === 0 ? (
             <p className="py-1 text-xs text-gray-400">
-              関連資料はまだありません。アップロードした資料はナレッジ取り込みの対象（共有プール）になります。
+              関連資料はまだありません。アップロードした資料はナレッジ取込の対象（共有プール）になります。
             </p>
           ) : (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -742,8 +741,8 @@ export default function RequirementsPage() {
                       <Link
                         href={`/dashboard/projects/${projectId}/knowledge/ingestion?attach=${a.id}`}
                         className="shrink-0 rounded p-1 text-gray-400 hover:bg-blue-50 hover:text-primary"
-                        title="この資料をナレッジに取り込む"
-                        aria-label={`${a.filename} をナレッジに取り込む`}
+                        title="ナレッジに取込"
+                        aria-label={`${a.filename} をナレッジに取込`}
                       >
                         <Brain className="h-3.5 w-3.5" />
                       </Link>
@@ -774,9 +773,9 @@ export default function RequirementsPage() {
             <DialogTitle className="text-gray-900 flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-purple-600" />
               AIで要求を生成
-              <HelpTooltip text="文章で書いた要望を、親子の要求に分けて一覧に足します。足したあとは、各行の鉛筆で内容や優先度を直せます。" />
+              <HelpTooltip text="文章で入力した要望を、親子の要求に分割して一覧に追加します。追加後は、各行の鉛筆で内容や優先度を編集できます。" />
             </DialogTitle>
-            <DialogDescription className="text-gray-500">
+            <DialogDescription className="sr-only">
               自然言語でシステムの要望を入力すると、要求定義に変換されます
             </DialogDescription>
           </DialogHeader>
@@ -835,7 +834,7 @@ export default function RequirementsPage() {
             <DialogTitle className="text-gray-900">{editing ? '要求を編集' : '要求を追加'}</DialogTitle>
             <DialogDescription className="text-gray-500">
               {editing
-                ? `${editing.code} の内容と状態を直します`
+                ? `${editing.code} の内容と状態を編集します`
                 : newRequirement.parentId
                   ? '子要求として追加されます'
                   : '新しい要求を追加します'}
@@ -872,7 +871,7 @@ export default function RequirementsPage() {
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5">
                   <Label className="text-gray-700">タイプ</Label>
-                  <HelpTooltip text="要求の種類です。機能要求（ユーザーができること）／非機能要求（性能・セキュリティなど）／ビジネスルール／制約／インターフェース／データ要求を選びます。" />
+                  <HelpTooltip text="要求の種類です。機能要求（ユーザーができること）／非機能要求（性能・セキュリティなど）／ビジネスルール／制約／インターフェース／データ要求から選択します。" />
                 </div>
                 <Select
                   value={newRequirement.type}
@@ -894,7 +893,7 @@ export default function RequirementsPage() {
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5">
                   <Label className="text-gray-700">優先度</Label>
-                  <HelpTooltip text="この要求の実装優先度です。高＝必須、中＝重要、低＝余裕があれば。限られた工数の中で「どの打ち手から着手するか」の判断材料になります。" />
+                  <HelpTooltip text="この要求の実装優先度です。高＝必須、中＝重要、低＝余裕があれば。着手順の判断材料になります。" />
                 </div>
                 <Select
                   value={newRequirement.priority}

@@ -129,7 +129,7 @@ describe('参画しているプロジェクトに、CRM のお客様・案件を
 
     await expect(project.link(onlyA, A, { kind: 'customer', externalId: '5', name: '架空商事' })).rejects.toBeInstanceOf(ForbiddenError);
     // 案件にはまだプロジェクトがなくても、いまは B に入っているので、横から取れない
-    await expect(project.link(onlyA, A, { kind: 'deal', externalId: '51', name: '案件X' })).rejects.toThrow('別のプロジェクトに入っています');
+    await expect(project.link(onlyA, A, { kind: 'deal', externalId: '51', name: '案件X' })).rejects.toThrow('別のプロジェクトに追加されています');
     expect(meetings(B)).toHaveLength(1);
 
     await project.link(both, A, { kind: 'deal', externalId: '51', name: '案件X' });
@@ -172,7 +172,7 @@ describe('CRM の候補', () => {
     ]);
     const all = await project.candidates(both, A, '');
     expect(all.items[0]).toMatchObject({ place: 'elsewhere', project: '在庫の見直し', locked: false });
-    // 管理者には、受信箱に届いたことのあるものも足す（言葉でも絞る）
+    // 管理者には、受信箱に受信済みのものも足す（言葉でも絞る）
     const shown = async (q: string) => (await project.candidates(admin, A, q)).items.some((item) => item.externalId === '52');
     expect([await shown(''), await shown('受信箱'), await shown('違う言葉')]).toEqual([true, true, false]);
     expect(api.companies).toHaveBeenLastCalledWith(ORG, '違う言葉', undefined);
@@ -186,8 +186,8 @@ describe('CRM の候補', () => {
     expect(await project.candidates(admin, A, '')).toMatchObject({ notice: 'CRM につながりませんでした', items: [{ kind: 'customer', externalId: '5' }] });
 
     const without = setup({ key: false });
-    await expect(without.project.candidates(onlyA, A, '')).rejects.toThrow('CRM の鍵');
-    expect(await without.project.candidates(admin, A, '')).toMatchObject({ items: [], notice: expect.stringContaining('届いたことのあるもの') });
+    await expect(without.project.candidates(onlyA, A, '')).rejects.toThrow('CRM の APIキー');
+    expect(await without.project.candidates(admin, A, '')).toMatchObject({ items: [], notice: expect.stringContaining('受信済みのもの') });
   });
 });
 

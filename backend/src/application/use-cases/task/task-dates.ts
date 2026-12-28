@@ -87,7 +87,7 @@ export function checkTaskDates(
     const { start, due } = item;
     const warnings: string[] = [];
     if (start && due && start > due) warnings.push('期限が開始日より前になっています。');
-    if (due && due < today) warnings.push(`期限（${short(due)}）が、もう過ぎています。`);
+    if (due && due < today) warnings.push(`期限（${short(due)}）を過ぎています。`);
     for (const [label, day] of [['開始日', start], ['期限', due]] as const) {
       const off = day && day >= today && dayOffName(day);
       if (off) warnings.push(`${label}の${short(day)}は休みです（${off}）。`);
@@ -107,7 +107,7 @@ export function checkTaskDates(
     ];
     for (const { title, due: end } of before) {
       if (start && end && start <= end) {
-        warnings.push(`先に終わらせる「${title ?? ''}」（${short(end)}まで）が終わる前に始まります。`);
+        warnings.push(`先行タスク「${title ?? ''}」（${short(end)}まで）の完了前に始まります。`);
       }
     }
 
@@ -117,7 +117,7 @@ export function checkTaskDates(
       const others = work.filter(
         (w) => w.item !== item && w.who === item.assigneeName && w.start && w.due && w.start <= to && w.due >= from,
       ).length;
-      if (others >= TOO_MANY) warnings.push(`同じ期間に、${item.assigneeName}さんのほかのタスクが${others}件あります。`);
+      if (others >= TOO_MANY) warnings.push(`同じ期間に、${item.assigneeName}さんの他のタスクが${others}件あります。`);
     }
     return warnings;
   });

@@ -178,7 +178,7 @@ describe('同じ ref の再取り込み（merge）', () => {
     const { db, svc } = setup();
     const res = await run(svc, { screens: [SCREEN, { ...SCREEN, code: 'S-09' }] });
     expect(db.rows('screen')).toHaveLength(1);
-    expect(res.warnings.join()).toMatch(/重なっていたため、1 件/);
+    expect(res.warnings.join()).toMatch(/重複していたため、1 件/);
   });
 
   it('externalRef と書いたファイルや、数字の ref も受け取る', async () => {
@@ -231,11 +231,11 @@ describe('画面 ID（code）', () => {
 });
 
 describe('値の受け取り方', () => {
-  it('id も ref も無い行は飛ばして知らせ、ほかの行は取り込む', async () => {
+  it('id も ref も無い行は飛ばして知らせ、他の行は取り込む', async () => {
     const { db, svc } = setup();
     const res = await run(svc, { screens: [{ code: 'S-01', name: 'x' }, SCREEN] });
     expect(db.rows('screen')).toHaveLength(1);
-    expect(res.warnings.join()).toMatch(/1 件飛ばしました/);
+    expect(res.warnings.join()).toMatch(/1 件スキップしました/);
   });
 
   it('文字だけの source・items、知らない status・confidence を整える', async () => {

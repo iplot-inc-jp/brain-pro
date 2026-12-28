@@ -89,7 +89,7 @@ export function ImageViewer({
             className={`${BUTTON} flex items-center gap-1 text-xs`}
           >
             {actualSize ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            {actualSize ? '全体を見る' : '原寸で見る'}
+            {actualSize ? '全体を表示' : '原寸で表示'}
           </button>
           <button type="button" onClick={onClose} className={BUTTON} title="閉じる (Esc)" aria-label="閉じる">
             <X className="h-5 w-5" />

@@ -32,7 +32,7 @@ export function SheetMenu({ at, groups, onClose, onReturn }: {
       <DropdownMenuContent
         align="start"
         sideOffset={2}
-        aria-label="選んだところの操作"
+        aria-label="選択範囲の操作"
         className="min-w-[14rem]"
         onContextMenu={(e) => e.preventDefault()}
         onInteractOutside={() => {

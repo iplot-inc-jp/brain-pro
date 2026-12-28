@@ -424,7 +424,7 @@ export function BatchJobsAdminPanel({ projectId, limit = 50 }: BatchJobsAdminPan
           <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
             <ServerCog className="h-5 w-5 text-gray-500" />
             バックグラウンド処理 / バッチ管理
-            <HelpTooltip text="AIによるMermaid解析やKPI生成などの重い処理は、バックグラウンドジョブとして非同期で実行されます。管理者はここで各ジョブの状態・試行履歴・失敗理由を確認し、失敗したジョブを再実行できます。" />
+            <HelpTooltip text="AIによるMermaid解析やKPI生成などの重い処理は、バックグラウンドで非同期に実行されます。各ジョブの状態・試行履歴・失敗理由の確認と、失敗したジョブの再実行ができます。" />
             <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-700">
               <ShieldAlert className="h-3 w-3" />
               管理者限定
@@ -482,7 +482,7 @@ export function BatchJobsAdminPanel({ projectId, limit = 50 }: BatchJobsAdminPan
         {loading ? (
           <div className="flex items-center justify-center py-8 text-gray-400">
             <Loader2 className="h-5 w-5 animate-spin mr-2" />
-            読み込み中...
+            読込中...
           </div>
         ) : forbidden ? (
           <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">

@@ -62,11 +62,11 @@ export function checkFlowGraph(nodes: FlowCheckNode[], edges: FlowCheckEdge[]): 
     const source = byId.get(e.sourceNodeId);
     const target = byId.get(e.targetNodeId);
     if (!source || !target) {
-      add('DANGLING_EDGE', 'error', '存在しないノードにつながっている矢印があります', [], [e.id]);
+      add('DANGLING_EDGE', 'error', '存在しないノードに接続された矢印があります', [], [e.id]);
       continue;
     }
     if (source.id === target.id) {
-      add('SELF_LOOP', 'error', `${name(source.id)} が自分自身につながっています`, [source.id], [e.id]);
+      add('SELF_LOOP', 'error', `${name(source.id)} が自分自身に接続されています`, [source.id], [e.id]);
       continue;
     }
     if (target.type === 'START') {
@@ -113,7 +113,7 @@ export function checkFlowGraph(nodes: FlowCheckNode[], edges: FlowCheckEdge[]): 
     const isStep = node.type !== 'DATA_STORE';
     if (outs.length === 0 && ins.length === 0) {
       if (nodes.length > 1) {
-        add('ISOLATED_NODE', 'warning', `${name(node.id)} がどこにもつながっていません`, [node.id]);
+        add('ISOLATED_NODE', 'warning', `${name(node.id)} がどこにも接続されていません`, [node.id]);
       }
     } else if (isStep && outs.length === 0 && node.type !== 'END') {
       add('DEAD_END', 'warning', `${name(node.id)} の次の工程がありません（行き止まり）`, [node.id]);
@@ -134,7 +134,7 @@ export function checkFlowGraph(nodes: FlowCheckNode[], edges: FlowCheckEdge[]): 
         add(
           'DECISION_UNLABELED_BRANCH',
           'warning',
-          `分岐 ${name(node.id)} に条件の書かれていない矢印が ${unlabeled.length} 本あります`,
+          `分岐 ${name(node.id)} に条件が未記入の矢印が ${unlabeled.length} 本あります`,
           [node.id],
           unlabeled.map((e) => e.id),
         );
@@ -160,7 +160,7 @@ export function checkFlowGraph(nodes: FlowCheckNode[], edges: FlowCheckEdge[]): 
       add(
         'UNREACHABLE',
         'warning',
-        `開始からたどり着けない工程があります: ${unreachable.map((n) => name(n.id)).join('、')}`,
+        `開始から到達できない工程があります: ${unreachable.map((n) => name(n.id)).join('、')}`,
         unreachable.map((n) => n.id),
       );
     }

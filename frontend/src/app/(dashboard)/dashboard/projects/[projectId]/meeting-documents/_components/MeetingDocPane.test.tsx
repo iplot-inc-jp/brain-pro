@@ -46,7 +46,7 @@ describe('Google の資料', () => {
     show('7');
     expect(screen.getByTitle('課題の表').tagName).toBe('IFRAME');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'この画面で読む' }));
+    await user.click(await screen.findByRole('button', { name: 'この画面で閲覧' }));
     expect(await screen.findByText('前提の中身')).toBeTruthy(); // 選んでいたシートを開く
     expect(screen.queryByTitle('課題の表')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Google の画面' }));
@@ -56,7 +56,7 @@ describe('Google の資料', () => {
   it('読めなかったときは、サーバーが返した理由をそのまま出す', async () => {
     file = () => Response.json({ message: 'この資料は共有されていません' }, { status: 400 });
     show();
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'この画面で読む' }));
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'この画面で閲覧' }));
     expect((await screen.findByRole('alert')).textContent).toContain('この資料は共有されていません');
   });
 
@@ -64,6 +64,6 @@ describe('Google の資料', () => {
     connected = false;
     show();
     await waitFor(() => expect(screen.getByRole('button', { name: /Google Driveと連携/ })).toBeTruthy());
-    expect(screen.queryByRole('button', { name: 'この画面で読む' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'この画面で閲覧' })).toBeNull();
   });
 });

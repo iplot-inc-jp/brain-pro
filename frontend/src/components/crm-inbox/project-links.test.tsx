@@ -22,7 +22,7 @@ const candidate = (over: Partial<CrmCandidate>): CrmCandidate => ({
 })
 const done = { projectId: 'p1', id: 'd1', changed: 4, unfinished: 0, kept: [] }
 const openPicker = async () => {
-  fireEvent.click(await screen.findByRole('button', { name: 'お客様・案件を入れる' }))
+  fireEvent.click(await screen.findByRole('button', { name: '顧客・案件を追加' }))
   return within(await screen.findByRole('dialog'))
 }
 
@@ -47,9 +47,9 @@ describe('プロジェクトに CRM のお客様・案件を入れる', () => {
     fireEvent.click(picker.getByRole('option', { name: /新SFA/ }))
     await waitFor(() => expect(mocks.link).toHaveBeenCalledWith('p1', expect.objectContaining({ kind: 'deal', externalId: '345', name: '新SFA' })))
     await waitFor(() => expect(mocks.past).toHaveBeenCalledWith('p1', 'deal', 'd1'))
-    expect(await screen.findByText(/「新SFA」を入れました/)).toHaveTextContent('この1年の分を取り寄せています')
+    expect(await screen.findByText(/「新SFA」を追加しました/)).toHaveTextContent('過去1年分を取得しています')
     const row = within(await screen.findByRole('listitem'))
-    expect(row.getByText('会議 3件・部屋 1つ')).toBeInTheDocument()
+    expect(row.getByText('会議 3件・部屋 1件')).toBeInTheDocument()
     expect(row.getByRole('link', { name: 'CRMで開く' })).toHaveAttribute('href', deal.url)
   })
 
@@ -61,13 +61,13 @@ describe('プロジェクトに CRM のお客様・案件を入れる', () => {
     render(<CrmProjectLinks projectId="p1" />)
     const picker = await openPicker()
     expect(await picker.findByRole('option', { name: /他人の案件/ })).toBeDisabled()
-    expect(picker.getByRole('option', { name: /他人の案件/ })).toHaveTextContent('別のプロジェクトに入っています')
-    expect(picker.getByRole('option', { name: /入れた案件/ })).toBeDisabled()
+    expect(picker.getByRole('option', { name: /他人の案件/ })).toHaveTextContent('別のプロジェクトに追加済み')
+    expect(picker.getByRole('option', { name: /^(?!.*別の|.*」に).*追加済み/ })).toBeDisabled()
     fireEvent.click(picker.getByRole('option', { name: /新SFA/ }))
     expect(mocks.link).not.toHaveBeenCalled()
-    const confirm = within(await screen.findByRole('dialog', { name: /このプロジェクトに移しますか/ }))
+    const confirm = within(await screen.findByRole('dialog', { name: /このプロジェクトに移動しますか/ }))
     expect(confirm.getByText(/在庫の見直し/)).toBeInTheDocument()
-    fireEvent.click(confirm.getByRole('button', { name: '移す' }))
+    fireEvent.click(confirm.getByRole('button', { name: '移動' }))
     await waitFor(() => expect(mocks.link).toHaveBeenCalledTimes(1))
   })
 
@@ -82,7 +82,7 @@ describe('プロジェクトに CRM のお客様・案件を入れる', () => {
     render(<CrmProjectLinks projectId="p1" />)
     expect(await screen.findByText('メンバーとして登録されている人だけです')).toBeInTheDocument()
     expect(screen.getByText('新SFA')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'お客様・案件を入れる' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '顧客・案件を追加' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /外す/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'CRM受信箱を開く' })).not.toBeInTheDocument()
   })
@@ -91,10 +91,10 @@ describe('プロジェクトに CRM のお客様・案件を入れる', () => {
     mocks.status.mockResolvedValue(status({ links: [deal], byHand: 2 }))
     render(<CrmProjectLinks projectId="p1" />)
     expect(await screen.findByRole('link', { name: 'CRM受信箱を開く' })).toHaveAttribute('href', '/dashboard/companies/o1/crm-inbox')
-    expect(screen.getByText(/1つずつ選んで入れたものが 2件/)).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: '新SFAを外す' }))
+    expect(screen.getByText(/個別に追加したデータが 2件/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: '新SFAの紐付けを解除' }))
     const confirm = within(await screen.findByRole('dialog'))
-    fireEvent.click(confirm.getByRole('button', { name: '外す' }))
+    fireEvent.click(confirm.getByRole('button', { name: '解除' }))
     await waitFor(() => expect(mocks.unlink).toHaveBeenCalledWith('p1', expect.objectContaining({ kind: 'deal', id: 'd1' })))
   })
 
@@ -102,8 +102,8 @@ describe('プロジェクトに CRM のお客様・案件を入れる', () => {
     mocks.past.mockRejectedValue(new Error('送る顧客に、このお客様が入っていません'))
     render(<CrmProjectLinks projectId="p1" />)
     fireEvent.click(await (await openPicker()).findByRole('option', { name: /新SFA/ }))
-    expect(await screen.findByText(/「新SFA」を入れました/)).toBeInTheDocument()
-    expect(await screen.findByRole('alert')).toHaveTextContent('過去の分は取り寄せられませんでした：送る顧客に、このお客様が入っていません')
+    expect(await screen.findByText(/「新SFA」を追加しました/)).toBeInTheDocument()
+    expect(await screen.findByRole('alert')).toHaveTextContent('過去分を取得できませんでした：送る顧客に、このお客様が入っていません')
   })
 
   it('写し終わらなかった分は、続きを頼む', async () => {

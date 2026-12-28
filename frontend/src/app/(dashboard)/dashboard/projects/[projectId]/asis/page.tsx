@@ -200,7 +200,7 @@ export default function AsisManagementPage() {
         const data = await flowRes.json();
         setFlows(Array.isArray(data) ? data : []);
       } else {
-        setError('業務フローの読み込みに失敗しました');
+        setError('業務フローの読込に失敗しました');
       }
       setSubProjects(Array.isArray(subProjectsData) ? subProjectsData : []);
       if (gapRes.ok) {
@@ -209,7 +209,7 @@ export default function AsisManagementPage() {
       }
     } catch (err) {
       console.error('Failed to fetch ASIS data:', err);
-      setError('読み込み中にエラーが発生しました');
+      setError('読込中にエラーが発生しました');
     } finally {
       setLoading(false);
     }
@@ -326,7 +326,7 @@ export default function AsisManagementPage() {
           </span>
         }
         description="現状（ASIS）の業務フロー・データ・課題・状態を一元管理"
-        help="このページで現状（ASIS）の業務フローを選んで開き、現状のデータ・課題・状態メモを一箇所で管理します。"
+        help="現状（ASIS）の業務フローを選択して開き、現状のデータ・課題・状態メモを一元管理します。"
         actions={
           <>
             <BarAdd label="ASISフロー作成" onClick={() => setIsCreateOpen(true)} />
@@ -335,10 +335,10 @@ export default function AsisManagementPage() {
             <HowToPanel
               title="ASIS管理の使い方"
               steps={[
-                'ASIS業務フローのカードをクリックすると、そのフローを開いて編集できます。',
-                '「ASISフロー作成」で新しい現状フローを作成し、そのまま編集画面に移動します。',
+                'カードをクリックすると、ASIS業務フローを開いて編集できます。',
+                '「ASISフロー作成」で現状フローを作成し、そのまま編集画面に移動します。',
                 '現状のデータはデータカタログ、課題はGAP一覧へのリンクから確認・編集できます。',
-                '現状メモ（状態）の表に、項目ごとの現状・課題・制約を自由に書き留めます。',
+                '現状メモ（状態）の表に、項目ごとの現状・課題・制約を自由に記録します。',
               ]}
             />
           </>
@@ -371,7 +371,7 @@ export default function AsisManagementPage() {
               <Card className="border-dashed border-amber-200 bg-amber-50/40">
                 <CardContent className="py-10 text-center">
                   <p className="text-sm text-muted-foreground">
-                    ASIS業務フローはまだありません。「ASISフロー作成」から現状フローを追加しましょう。
+                    ASIS業務フローはまだありません。「ASISフロー作成」から追加してください。
                   </p>
                 </CardContent>
               </Card>
@@ -445,7 +445,7 @@ export default function AsisManagementPage() {
                 現状のデータ・課題
               </h2>
               <p className="text-sm text-muted-foreground">
-                現状のデータカタログと、未解決の課題（GAP）を確認する
+                現状のデータカタログと、未解決の課題（GAP）を確認します
               </p>
             </div>
 
@@ -532,7 +532,7 @@ export default function AsisManagementPage() {
                 現状メモ（状態）
               </h2>
               <p className="text-sm text-muted-foreground">
-                項目ごとに現状・課題・痛み・制約を自由に書き留めます
+                項目ごとに現状・課題・痛み・制約を自由に記録します
               </p>
             </div>
             <EditableMemoBoard<AsisMemo, AsisMemoInput>

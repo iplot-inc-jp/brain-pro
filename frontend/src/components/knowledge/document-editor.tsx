@@ -55,7 +55,7 @@ export function DocumentEditor({
         <h2 className="min-w-0 text-sm font-semibold">{title}</h2>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" size="sm" onClick={() => setPreview((p) => !p)}>
-            {preview ? '書く画面に戻る' : '見え方を確かめる'}
+            {preview ? '編集画面に戻る' : 'プレビュー'}
           </Button>
           <Button
             type="button"
@@ -63,10 +63,10 @@ export function DocumentEditor({
             size="sm"
             disabled={saving}
             onClick={() => {
-              if (!dirty || confirm('直した内容を捨てますか？')) onCancel()
+              if (!dirty || confirm('編集内容を破棄しますか？')) onCancel()
             }}
           >
-            やめる
+            キャンセル
           </Button>
           <Button type="button" size="sm" onClick={() => void save()} disabled={saving || !dirty}>
             {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}

@@ -43,12 +43,12 @@ export function meetingDocHtml(
 async function failure(res: Response): Promise<Error> {
   const error = (await res.json().catch(() => null))?.error;
   const reason: string = error?.errors?.[0]?.reason ?? error?.status ?? '';
-  if (res.status === 401) return new Error('Googleの許可の期限が切れました。もう一度「Googleで作る」を押してください');
+  if (res.status === 401) return new Error('Googleの許可の期限が切れました。再度「作成」を押してください');
   if (/accessNotConfigured|SERVICE_DISABLED/.test(reason)) {
-    return new Error('Google側で「Google Drive API」が有効になっていません。Googleログインの設定をした人が、Google Cloudで有効にすると使えます');
+    return new Error('Google側で「Google Drive API」が有効になっていません。Googleログインの設定担当者が、Google Cloudで有効化すると使えます');
   }
-  if (/storageQuota/i.test(reason)) return new Error('Googleドライブの空きが足りないため、作れませんでした');
-  return new Error(`Googleで作れませんでした（${res.status}${reason ? ` ${reason}` : ''}）`);
+  if (/storageQuota/i.test(reason)) return new Error('Googleドライブの空き容量が不足しているため、作成できませんでした');
+  return new Error(`Googleで作成できませんでした（${res.status}${reason ? ` ${reason}` : ''}）`);
 }
 
 export async function createGoogleDoc(token: string, title: string, html: string): Promise<{ id: string; url: string }> {

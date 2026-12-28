@@ -34,7 +34,7 @@ describe('SuggestRisksUseCase', () => {
       {
         evidence: [
           { ref: 'E1', source: 'CONSTRAINT', label: '制約条件', text: '制約: 1月まで' },
-          { ref: 'E2', source: 'SIGN', label: '自動の点検', text: '成功基準がまだない' },
+          { ref: 'E2', source: 'SIGN', label: '自動の点検', text: '成功基準が未設定' },
         ],
         existing: ['登録済み'],
         categories: ['技術'],
@@ -79,10 +79,10 @@ describe('SuggestRisksUseCase', () => {
 
   it('材料がないときと AI の鍵がないときは、AI を呼ばずに理由を返す', async () => {
     const empty = setup({ constraints: [] });
-    await expect(empty.run()).rejects.toThrow('洗い出しに使う記録がまだありません');
+    await expect(empty.run()).rejects.toThrow('抽出に使用する記録がまだありません');
     expect(empty.claude.suggestRisks).not.toHaveBeenCalled();
     const noKey = setup({ apiKey: null });
-    await expect(noKey.run()).rejects.toThrow('AI鍵');
+    await expect(noKey.run()).rejects.toThrow('APIキーが未設定');
     expect(noKey.claude.suggestRisks).not.toHaveBeenCalled();
   });
 
@@ -90,7 +90,7 @@ describe('SuggestRisksUseCase', () => {
     const retry = setup({ replies: [new Error('bad json'), [RAW]] });
     expect((await retry.run()).suggestions).toHaveLength(1);
     const twice = setup({ replies: [new Error('bad'), new Error('bad')] });
-    await expect(twice.run()).rejects.toThrow('もう一度');
+    await expect(twice.run()).rejects.toThrow('再度');
     const limit = setup({ replies: [new LlmRequestError('上限です')] });
     await expect(limit.run()).rejects.toThrow('上限です');
     expect(limit.claude.suggestRisks).toHaveBeenCalledTimes(1);

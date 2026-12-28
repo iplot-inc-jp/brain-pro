@@ -18,7 +18,7 @@ interface Mine {
   status: CrmProjectStatus
 }
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'うまくいきませんでした')
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : '処理に失敗しました')
 const NOTE = 'rounded-lg border border-gray-200 bg-white p-5 text-sm text-gray-800'
 
 /** 会社のプロジェクトのうち、この人が開けるもの。開けないもの（403）は、あることも出さない。 */
@@ -31,7 +31,7 @@ async function readMine(orgId: string): Promise<{ mine: Mine[]; failed: string[]
     const project = projects[i]
     if (answer.status === 'fulfilled') mine.push({ project, status: answer.value })
     else if (!(answer.reason instanceof ApiError && answer.reason.status === 403)) {
-      failed.push(`「${project.name}」を読み込めませんでした：${messageOf(answer.reason)}`)
+      failed.push(`「${project.name}」を取得できませんでした：${messageOf(answer.reason)}`)
     }
   })
   return { mine, failed }
@@ -56,12 +56,12 @@ export function MemberView({ orgId }: { orgId: string }) {
       {failed.map((text) => <li key={text}>{text}</li>)}
     </ul>
   )
-  if (!mine) return errors || <Loader2 className="mx-auto my-16 h-7 w-7 animate-spin text-blue-600" aria-label="読み込み中" />
+  if (!mine) return errors || <Loader2 className="mx-auto my-16 h-7 w-7 animate-spin text-blue-600" aria-label="読込中" />
   if (mine.length === 0) {
-    return errors || <p className={NOTE}>参画しているプロジェクトが、まだありません。会社の管理者に、プロジェクトのメンバーに加えてもらってください。</p>
+    return errors || <p className={NOTE}>参画しているプロジェクトがまだありません。会社の管理者に、プロジェクトのメンバーへの追加を依頼してください。</p>
   }
   if (mine.every(({ status }) => !status.connected)) {
-    return <>{errors}<p className={NOTE}>CRM とまだつながっていません。会社の管理者が、この画面でつなぎます（会社に1つだけです）。</p></>
+    return <>{errors}<p className={NOTE}>CRM と未連携です。会社の管理者が、この画面で設定します（会社に1つだけです）。</p></>
   }
 
   const open = mine.filter(({ status }) => !status.blocked)
@@ -74,7 +74,7 @@ export function MemberView({ orgId }: { orgId: string }) {
       {errors}
       {open.length > 0 && (
         <p className="text-sm text-gray-700">
-          参画しているプロジェクトに、CRM のお客様・案件を割り振ります。選べるのは、あなたが CRM で見られるものです。
+          参画しているプロジェクトに、CRM の顧客・案件を割り当てます。選択できるのは、自分が CRM で閲覧できるものだけです。
         </p>
       )}
       {open.map(({ project, status }) => (
@@ -85,8 +85,8 @@ export function MemberView({ orgId }: { orgId: string }) {
         />
       ))}
       {reasons.size > 0 && (
-        <section aria-label="まだ入れられないプロジェクト" className="rounded-lg border border-gray-200 bg-white px-5 py-4 text-sm">
-          <h2 className="font-semibold text-gray-900">まだ入れられないプロジェクト</h2>
+        <section aria-label="まだ追加できないプロジェクト" className="rounded-lg border border-gray-200 bg-white px-5 py-4 text-sm">
+          <h2 className="font-semibold text-gray-900">まだ追加できないプロジェクト</h2>
           {Array.from(reasons).map(([reason, projects]) => (
             <div key={reason} className="mt-3">
               <p className="text-gray-700">{reason}</p>

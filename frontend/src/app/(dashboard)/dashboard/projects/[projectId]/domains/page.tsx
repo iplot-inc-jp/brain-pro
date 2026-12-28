@@ -286,8 +286,8 @@ export default function DomainsPage() {
     <div className="space-y-6">
       <PageHeader
         title="領域"
-        description="領域は ASIS/TOBE/課題で共有する分類軸。領域の下にサブ領域を作れます。"
-        help="領域は ASIS/TOBE/課題で共有する分類軸です。領域の下にサブ領域を作って入れ子に整理できます。"
+        description="領域は ASIS/TOBE/課題で共有する分類軸です。領域の下にサブ領域を作成できます。"
+        help="領域の下にサブ領域を作成して、入れ子で整理できます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -348,10 +348,10 @@ export default function DomainsPage() {
             </AddPopover>
             <HowToPanel
               steps={[
-                '右上の「追加」を押し、名前を入れて「領域を追加」を押します（最上位の分類軸）。',
-                'サブ領域は、同じ欄で親領域を選び、名前を入れて足します（領域の下に入れ子表示）。',
+                '右上の「追加」を押し、名前を入力して「領域を追加」を押します（最上位の分類軸）。',
+                'サブ領域は、同じ欄で親領域を選択し、名前を入力して追加します（領域の下に入れ子表示）。',
                 '各行の名前をクリックして編集し、フォーカスを外すと保存されます。',
-                'ゴミ箱アイコンで削除できます。領域を削除すると、その下のサブ領域もまとめて削除されます。',
+                'ゴミ箱アイコンで削除できます。領域を削除すると、その下のサブ領域もすべて削除されます。',
               ]}
             />
             <FeatureSectionIo
@@ -375,7 +375,7 @@ export default function DomainsPage() {
           </div>
         ) : items.length === 0 ? (
           <p className="py-10 text-center text-sm text-gray-400">
-            領域がありません。右上の「追加」から領域を足してください。
+            領域がありません。右上の「追加」から追加してください。
           </p>
         ) : (
           <EditGate dim={false}>
@@ -507,7 +507,7 @@ function DomainRow({
       await onChanged();
     } catch {
       setName(item.name); // 失敗時は元に戻す
-      toast({ variant: 'destructive', title: '名前を保存できませんでした', description: '元の名前に戻しました。もう一度お試しください。' });
+      toast({ variant: 'destructive', title: '名前を保存できませんでした', description: '元の名前に戻しました。再度お試しください。' });
     } finally {
       setBusy(false);
     }
@@ -523,7 +523,7 @@ function DomainRow({
       await subProjectApi.delete(item.id);
       await onChanged();
     } catch {
-      toast({ variant: 'destructive', title: `${label}を削除できませんでした`, description: 'もう一度お試しください。' });
+      toast({ variant: 'destructive', title: `${label}を削除できませんでした`, description: '再度お試しください。' });
     } finally {
       setBusy(false);
     }

@@ -56,7 +56,7 @@ export function IproBotPanel({ orgId }: { orgId: string }) {
       setEnabled(v.enabled ?? true);
       setStrict(v.strict ?? false);
     } catch (e) {
-      setMsg({ kind: 'err', text: e instanceof Error ? e.message : '読み込みに失敗しました' });
+      setMsg({ kind: 'err', text: e instanceof Error ? e.message : '読込に失敗しました' });
     } finally {
       setLoading(false);
     }
@@ -160,14 +160,14 @@ export function IproBotPanel({ orgId }: { orgId: string }) {
           className="bg-white border-gray-300 font-mono"
         />
         <p className="text-xs text-gray-400">
-          保存後は値を表示できません（伏字運用）。{view?.hasApiToken && '空のままなら変更されません。'}
+          保存後は値を表示できません。{view?.hasApiToken && '空欄の場合は変更されません。'}
         </p>
       </div>
 
       <div className="flex items-center justify-between">
         <div>
-          <Label className="text-gray-700">連携を有効にする</Label>
-          <p className="text-xs text-gray-400">OFFにすると従来どおり直接Anthropicを呼びます</p>
+          <Label className="text-gray-700">連携を有効化</Label>
+          <p className="text-xs text-gray-400">OFFの場合は従来どおり直接Anthropicを呼び出します</p>
         </div>
         <Toggle checked={enabled} onChange={setEnabled} />
       </div>

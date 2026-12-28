@@ -472,7 +472,7 @@ export class ProjectCharterController {
       });
       if (found !== judgeIds.length) {
         throw new ValidationError(
-          '判定する人に、このプロジェクトに登録されていない人が含まれています',
+          '判定者に、このプロジェクトに登録されていない人が含まれています',
         );
       }
     }

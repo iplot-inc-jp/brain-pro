@@ -85,7 +85,7 @@ export const gapLedgerApi = {
       `${API_URL}/api/projects/${projectId}/gap-ledgers`,
       { headers: getHeaders() },
     );
-    if (!res.ok) throw new Error('GAP台帳の読み込みに失敗しました');
+    if (!res.ok) throw new Error('GAP台帳の読込に失敗しました');
     return res.json();
   },
 

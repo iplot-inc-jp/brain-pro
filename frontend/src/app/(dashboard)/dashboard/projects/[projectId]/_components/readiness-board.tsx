@@ -120,7 +120,7 @@ export function ReadinessBoard({ projectId }: { projectId: string }) {
             <h2 className="text-base font-semibold text-gray-800">
               設定の充実度
             </h2>
-            <HelpTooltip text="各方法論エリア（背景→現状把握→課題→設計→推進）に何件データが登録されているかから、プロジェクトの充実度を自動集計しています。未着手のエリアが「今 設定すべきこと」の目安になります。右の『LLMで分析させる』で、優先順位や抜け漏れをAIが講評します。" />
+            <HelpTooltip text="方法論の各エリア（背景→現状把握→課題→設計→推進）の登録件数から、プロジェクトの充実度を自動集計しています。未着手のエリアが「今 設定すべきこと」の目安です。右の『LLMで分析』で、優先順位や抜け漏れをAIが講評します。" />
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="text-3xl font-bold text-gray-900">
@@ -145,7 +145,7 @@ export function ReadinessBoard({ projectId }: { projectId: string }) {
           ) : (
             <Sparkles className="h-4 w-4" />
           )}
-          LLMで分析させる
+          LLMで分析
         </Button>
         </div>
       </div>
@@ -258,7 +258,7 @@ export function ReadinessBoard({ projectId }: { projectId: string }) {
 
       <p className="mt-4 flex items-center gap-1 text-[11px] text-gray-400">
         <ArrowRight className="h-3 w-3" />
-        各エリアはサイドメニューから開いて設定できます。未着手（灰）から着手していきましょう。
+        各エリアはサイドメニューから設定できます。未着手（灰）から着手してください。
       </p>
     </Card>
   );

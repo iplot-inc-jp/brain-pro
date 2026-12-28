@@ -51,6 +51,6 @@ describe('サイドメニューの会議別ドキュメント', () => {
     show();
     const node = await screen.findByRole('button', { name: /見学/ });
     fireEvent.click(node);
-    expect(within(node.parentElement!).getByText('まだ開いていません')).toBeInTheDocument();
+    expect(within(node.parentElement!).getByText('未開催')).toBeInTheDocument();
   });
 });

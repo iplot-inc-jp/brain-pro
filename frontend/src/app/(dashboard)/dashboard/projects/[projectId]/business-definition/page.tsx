@@ -149,8 +149,8 @@ export default function BusinessDefinitionPage() {
             業務定義シート
           </span>
         }
-        description="すべての業務フローの定義を、1行ずつ見比べる"
-        help="1行が1つの業務フローです。担当・INPUT・DO・OUTPUT・システムは、フロー図とマスタから出しています。目的と頻度はこの表で直せます。ほかは、業務フロー名を押して個別定義で直します。"
+        description="すべての業務フローの定義を、1行ずつ比較"
+        help="1行が1つの業務フローです。担当・INPUT・DO・OUTPUT・システムは、フロー図とマスタから表示します。目的と頻度はこの表で、その他は業務フロー名を押して個別定義で編集します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -158,9 +158,9 @@ export default function BusinessDefinitionPage() {
             <HowToPanel
               title="業務定義シートの使い方"
               steps={[
-                '1行が1つの業務フローです。担当・INPUT・DO・OUTPUT・システムは、フロー図とマスタから出しています。図を直すと、ここも変わります。',
-                '目的と頻度は、この表に書けます。欄を離れると保存します。',
-                '工程ごとの担当・入出力・画面・説明や、例外処理・暗黙知は、業務フロー名を押すと開く「個別定義」で直します。写真・資料もそこに付けられます。',
+                '1行が1つの業務フローです。担当・INPUT・DO・OUTPUT・システムは、フロー図とマスタから表示します。図を編集すると、この表にも反映されます。',
+                '目的と頻度は、この表で入力できます。欄を離れると保存されます。',
+                '工程ごとの担当・入出力・画面・説明や、例外処理・暗黙知は、業務フロー名を押すと開く「個別定義」で編集します。写真・資料もそこに添付できます。',
               ]}
             />
             <ManualButton feature="business-definition" />
@@ -177,7 +177,7 @@ export default function BusinessDefinitionPage() {
         )}
 
         {loading ? (
-          <Loader2 className="mx-auto my-16 h-6 w-6 animate-spin text-blue-600" aria-label="読み込み中" />
+          <Loader2 className="mx-auto my-16 h-6 w-6 animate-spin text-blue-600" aria-label="読込中" />
         ) : error ? (
           <p role="alert" className="py-10 text-center text-sm text-red-700">{error}</p>
         ) : rows.length === 0 ? (
@@ -185,7 +185,7 @@ export default function BusinessDefinitionPage() {
             <GitBranch className="mx-auto h-8 w-8 text-gray-400" />
             <p className="text-gray-600">業務フローがまだありません。</p>
             <Link href={`/dashboard/projects/${projectId}/flows`}>
-              <Button variant="outline" className="text-gray-700">業務フローを作る</Button>
+              <Button variant="outline" className="text-gray-700">業務フローを作成</Button>
             </Link>
           </div>
         ) : (

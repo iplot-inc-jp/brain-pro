@@ -183,7 +183,7 @@ export function ObjectDetailPanel({
           </label>
           {object.tables.length === 0 ? (
             <p className="rounded-md bg-gray-50 px-2 py-2 text-xs text-gray-400">
-              紐づくテーブルはまだありません。
+              紐付くテーブルはまだありません。
             </p>
           ) : (
             <ul className="space-y-1">
@@ -198,7 +198,7 @@ export function ObjectDetailPanel({
                   <button
                     type="button"
                     className="shrink-0 text-gray-400 hover:text-red-500"
-                    title="このテーブルを外す"
+                    title="テーブルの紐付けを解除"
                     onClick={() => void onLinkTable(t.id, null)}
                   >
                     <X className="h-3.5 w-3.5" />
@@ -210,7 +210,7 @@ export function ObjectDetailPanel({
           {/* テーブルを足す */}
           {candidates.length > 0 && (
             <PickField
-              label="足すテーブル"
+              label="追加するテーブル"
               options={candidates.map((t) => {
                 const other = tableLinkMap.get(t.id);
                 return {
@@ -235,7 +235,7 @@ export function ObjectDetailPanel({
           </label>
           {object.dfdNodes.length === 0 ? (
             <p className="rounded-md bg-gray-50 px-2 py-2 text-xs text-gray-400">
-              紐づくDFDデータストアはありません。「…」の「DFDのデータストアから取り込む」で紐づけできます。
+              紐付くDFDデータストアはありません。「…」の「DFDのデータストアから取込」で紐付けできます。
             </p>
           ) : (
             <div className="flex flex-wrap gap-1">
@@ -258,7 +258,7 @@ export function ObjectDetailPanel({
         >
           <span className="inline-flex items-center gap-1.5">
             <Table2 className="h-4 w-4" />
-            ER図でテーブル構造を見る
+            ER図で表示
           </span>
           <ExternalLink className="h-3.5 w-3.5" />
         </Link>
@@ -274,7 +274,7 @@ export function ObjectDetailPanel({
           variant="outline"
           className="h-8 w-full gap-1.5 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
           onClick={() => {
-            if (!window.confirm(`オブジェクト「${object.name}」を削除しますか？\n関係線とテーブル・DFDの紐づけも解除されます。`)) return;
+            if (!window.confirm(`オブジェクト「${object.name}」を削除しますか？\n関係線とテーブル・DFDの紐付けも解除されます。`)) return;
             void onDelete(object.id);
           }}
         >

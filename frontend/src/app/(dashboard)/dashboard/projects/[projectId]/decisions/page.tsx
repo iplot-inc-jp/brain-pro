@@ -53,7 +53,7 @@ export default function DecisionsPage() {
       setRows(await decisionApi.list(projectId));
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込めませんでした');
+      setError(e instanceof Error ? e.message : '取得できませんでした');
     } finally {
       setLoading(false);
     }
@@ -94,8 +94,8 @@ export default function DecisionsPage() {
     <div className="space-y-4">
       <PageHeader
         title="決定の記録"
-        description="決めたことを、理由・やめた案・決めた人と一緒に残します。"
-        help="あとから「なぜこうなったか」をたどるための記録です。決め直したときは、前の決定を消さずに新しい決定で置き換えます。"
+        description="決定事項を、理由・不採用案・決定者と一緒に記録します。"
+        help="後から決定の経緯を確認するための記録です。決定を変更したときは、前の決定を削除せずに新しい決定で置き換えます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={
@@ -110,7 +110,7 @@ export default function DecisionsPage() {
                 count: s ? found.filter((r) => r.status === s).length : found.length,
               }))}
             />
-            <BarSearch label="検索" value={q} onChange={setQ} placeholder="決めたこと・理由・やめた案で検索" />
+            <BarSearch label="検索" value={q} onChange={setQ} placeholder="決定事項・理由・不採用案で検索" />
           </>
         }
         actions={
@@ -123,10 +123,10 @@ export default function DecisionsPage() {
             )}
             <HowToPanel
               steps={[
-                '「追加」で、決めたこと・理由・やめた案を残します。',
-                '行を押すと、くわしい内容と、前の決定・次の決定が見られます。',
-                '決め直したときは「新しい決定で置き換える」を押します。前の決定は「置き換え済み」になります。',
-                '確認事項の回答や、実会議（議事録）の決定事項からも作れます。',
+                '「追加」で、決定事項・理由・不採用案を記録します。',
+                '行を押すと、詳細と、前の決定・次の決定を確認できます。',
+                '決定を変更したときは「新しい決定で置き換え」を押します。前の決定は「置き換え済み」になります。',
+                '確認事項の回答や、実会議（議事録）の決定事項からも作成できます。',
               ]}
             />
             <FeatureSectionIo projectId={projectId} sectionKey="decisions" label="決定の記録" canEdit={canEdit} onDone={() => void load()} />
@@ -134,7 +134,7 @@ export default function DecisionsPage() {
         }
       />
 
-      <ErrorNote>{error ?? (missing ? 'お探しの決定は見つかりませんでした。消された可能性があります' : null)}</ErrorNote>
+      <ErrorNote>{error ?? (missing ? 'お探しの決定は見つかりませんでした。削除された可能性があります' : null)}</ErrorNote>
 
       {loading ? (
         <div className="flex h-[200px] items-center justify-center">
@@ -145,10 +145,10 @@ export default function DecisionsPage() {
           <ResizableTable tableId="decisions" className="block w-full border-collapse text-sm md:table md:min-w-[860px]">
             <thead className="hidden md:table-header-group">
               <tr className="border-b border-gray-200 bg-gray-50">
-                {th('決めた日', 'decidedAt', 'w-28')}
-                {th('決めたこと', 'title', 'min-w-[280px]')}
+                {th('決定日', 'decidedAt', 'w-28')}
+                {th('決定事項', 'title', 'min-w-[280px]')}
                 <th className="min-w-[200px] px-3 py-2 text-left text-xs font-semibold text-gray-600">理由</th>
-                {th('決めた人', 'decidedBy', 'w-32')}
+                {th('決定者', 'decidedBy', 'w-32')}
                 {th('会議', 'meeting', 'w-40')}
                 {th('状態', 'status', 'w-32')}
               </tr>
@@ -178,7 +178,7 @@ export default function DecisionsPage() {
               {visible.length === 0 && (
                 <tr className="block md:table-row">
                   <td colSpan={6} className="block px-4 py-10 text-center text-sm text-gray-400 md:table-cell">
-                    {rows.length > 0 ? '条件に合う決定がありません。' : error ? '' : canEdit ? 'まだ決定の記録がありません。「追加」から残しましょう。' : 'まだ決定の記録がありません。'}
+                    {rows.length > 0 ? '条件に合う決定がありません。' : error ? '' : canEdit ? 'まだ決定の記録がありません。「追加」から記録してください。' : 'まだ決定の記録がありません。'}
                   </td>
                 </tr>
               )}

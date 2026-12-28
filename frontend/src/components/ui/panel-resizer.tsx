@@ -51,7 +51,7 @@ export function PanelResizer() {
       aria-label="パネルの幅"
       aria-valuenow={width}
       tabIndex={0}
-      title="ドラッグで幅を変える（ダブルクリックで元の幅）"
+      title="ドラッグで幅を変更（ダブルクリックで元の幅）"
       onPointerDown={(e) => {
         if (e.button !== 0) return;
         e.preventDefault(); // 文字の選択を始めない

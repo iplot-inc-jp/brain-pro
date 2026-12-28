@@ -93,7 +93,7 @@ export function AiModelSelect({
           disabled={disabled || saving || !canEdit || !current}
         >
           <SelectTrigger id={id} className="h-8 w-auto min-w-[15rem] bg-white text-xs">
-            <SelectValue placeholder={error ? '取得できませんでした' : '読み込み中…'} />
+            <SelectValue placeholder={error ? '取得できませんでした' : '読込中…'} />
           </SelectTrigger>
           <SelectContent>
             {selectableModels(allowed, current).map((model) => (

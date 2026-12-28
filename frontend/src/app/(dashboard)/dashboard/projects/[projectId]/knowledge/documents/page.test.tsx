@@ -14,14 +14,14 @@ beforeEach(() => {
   vi.spyOn(knowledgeDocumentApi, 'list').mockResolvedValue([doc('new', '手順書 第3版', true), doc('old', '手順書 第2版', false), doc('none', '見取り図', null)])
 })
 
-describe('文書を読む（一覧）', () => {
+describe('文書閲覧（一覧）', () => {
   it('文字で絞り込み、旧版を隠せる。版が未設定の文書は残す', async () => {
     render(<KnowledgeDocumentsPage />)
     expect(await screen.findByRole('link', { name: '手順書 第2版' })).toBeInTheDocument()
-    fireEvent.click(screen.getByLabelText('旧版を隠す'))
+    fireEvent.click(screen.getByLabelText('旧版を非表示'))
     expect(screen.queryByRole('link', { name: '手順書 第2版' })).toBeNull()
     expect(screen.getByRole('link', { name: '見取り図' })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('文書を探す'), { target: { value: '手順書' } })
+    fireEvent.change(screen.getByLabelText('文書を検索'), { target: { value: '手順書' } })
     expect(screen.queryByRole('link', { name: '見取り図' })).toBeNull()
   })
 
@@ -32,12 +32,12 @@ describe('文書を読む（一覧）', () => {
     vi.spyOn(knowledgeLibraryApi, 'search').mockResolvedValue({ items: [hit('new', '手順書 第3版'), hit('old', '手順書 第2版')] } as never)
     render(<KnowledgeDocumentsPage />)
     await screen.findByRole('link', { name: '見取り図' })
-    fireEvent.change(screen.getByLabelText('文書を探す'), { target: { value: '出荷票' } })
-    fireEvent.click(screen.getByRole('button', { name: '全文から探す' }))
-    expect(await screen.findByText('「出荷票」がある文書 2 件')).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText('文書を検索'), { target: { value: '出荷票' } })
+    fireEvent.click(screen.getByRole('button', { name: '全文検索' }))
+    expect(await screen.findByText('「出荷票」を含む文書 2 件')).toBeInTheDocument()
     expect(screen.getAllByRole('link', { name: /2\. 出荷/ })[0]).toHaveAttribute('href', '/documents/new#L7')
     expect(screen.queryByText('条件に合う文書がありません。')).toBeNull()
-    fireEvent.click(screen.getByLabelText('旧版を隠す'))
-    expect(screen.getByText('「出荷票」がある文書 1 件')).toBeInTheDocument()
+    fireEvent.click(screen.getByLabelText('旧版を非表示'))
+    expect(screen.getByText('「出荷票」を含む文書 1 件')).toBeInTheDocument()
   })
 })

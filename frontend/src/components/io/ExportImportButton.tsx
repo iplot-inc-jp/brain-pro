@@ -109,7 +109,7 @@ export function ExportImportButton({
     } catch (err) {
       toast({
         variant: 'destructive',
-        title: '読み込みに失敗しました',
+        title: '読込に失敗しました',
         description: err instanceof Error ? err.message : undefined,
       });
     }
@@ -244,18 +244,18 @@ export function ExportImportButton({
           {withModeChoice ? (
             <div className="space-y-3 text-sm">
               <p className="text-muted-foreground">
-                取り込み方法を選んでください。
+                取込方法を選択してください。
               </p>
               <ul className="space-y-1.5 text-muted-foreground">
                 <li>
                   <span className="font-medium text-foreground">追加（merge）</span>
-                  ：既存データを残したまま追加します。取り込み元の番号（ref）が同じ画面・文書は、
+                  ：既存データを残したまま追加します。取込元の番号（ref）が同じ画面・文書は、
                   増やさずにファイルの内容で上書きします。
                 </li>
                 <li>
                   <span className="font-medium text-destructive">置換（replace）</span>
                   ：ファイルの内容に合わせます。ファイルに無い既存データは削除され、
-                  それに紐づくほかの機能のデータも外れるか消えます（件数は取り込み後に表示します）。
+                  それに紐付く他の機能のデータも解除または削除されます（件数は取込後に表示します）。
                   添付ファイルは削除しません。
                 </li>
               </ul>
@@ -283,7 +283,7 @@ export function ExportImportButton({
                 disabled={importing}
               >
                 {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                <span className={importing ? 'ml-1.5' : ''}>置換で取り込む</span>
+                <span className={importing ? 'ml-1.5' : ''}>置換で取込</span>
               </Button>
             )}
             <Button
@@ -293,7 +293,7 @@ export function ExportImportButton({
             >
               {importing ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
               <span className={importing ? 'ml-1.5' : ''}>
-                {withModeChoice ? '追加で取り込む' : '取り込む'}
+                {withModeChoice ? '追加で取込' : '取込'}
               </span>
             </Button>
           </DialogFooter>
@@ -311,7 +311,7 @@ export function ExportImportButton({
           <DialogHeader>
             <DialogTitle>{label}をインポートしました</DialogTitle>
             <DialogDescription>
-              取り込みは完了しました。次の点を確認してください。
+              取込が完了しました。次の点を確認してください。
             </DialogDescription>
           </DialogHeader>
           <ul className="max-h-80 list-disc space-y-1.5 overflow-y-auto pl-5 text-sm">

@@ -112,7 +112,7 @@ export class IproBotConnectionController {
       try {
         await assertSafeOutboundUrl(dto.baseUrl);
       } catch (e) {
-        throw new ValidationError(`ゲートウェイURLを使えません: ${(e as Error).message}`);
+        throw new ValidationError(`ゲートウェイURLを使用できません: ${(e as Error).message}`);
       }
     }
 

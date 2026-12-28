@@ -38,7 +38,7 @@ export interface DfdSummary {
 export function dfdName(diagram: { kind?: DfdKind; flowId: string | null; title: string | null; flowName?: string | null }): string {
   const kind = diagram.kind ?? (diagram.flowId ? 'FLOW' : 'MAIN');
   if (kind === 'MAIN') return 'プロジェクト全体';
-  return (kind === 'FLOW' ? diagram.flowName : null) || diagram.title || '名前のない図';
+  return (kind === 'FLOW' ? diagram.flowName : null) || diagram.title || '無題の図';
 }
 
 export interface DfdDiagram {
@@ -143,12 +143,12 @@ export const dfdApi = {
   },
   async create(projectId: string, body: { title: string; copyFromId?: string }): Promise<DfdDiagram> {
     const res = await fetch(`${API_URL}/api/projects/${projectId}/dfd-diagrams`, { method: 'POST', headers: headers(), body: JSON.stringify(body) });
-    if (!res.ok) throw new Error(await responseMessage(res, 'DFDを作れませんでした'));
+    if (!res.ok) throw new Error(await responseMessage(res, 'DFDを作成できませんでした'));
     return res.json();
   },
   async rename(id: string, title: string): Promise<void> {
     const res = await fetch(`${API_URL}/api/dfd-diagrams/${id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ title }) });
-    if (!res.ok) throw new Error(await responseMessage(res, '名前を変えられませんでした'));
+    if (!res.ok) throw new Error(await responseMessage(res, '名前を変更できませんでした'));
   },
   async remove(id: string): Promise<void> {
     const res = await fetch(`${API_URL}/api/dfd-diagrams/${id}`, { method: 'DELETE', headers: headers() });

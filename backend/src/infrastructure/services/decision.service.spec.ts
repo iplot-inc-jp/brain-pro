@@ -100,7 +100,7 @@ describe('DecisionService: 置き換え', () => {
     expect((await svc.get(c.id)).status).toBe('ACTIVE');
   });
 
-  it('次の決定がある間は「有効」に戻せない。ほかの項目は直せる', async () => {
+  it('次の決定がある間は「有効」に戻せない。他の項目は直せる', async () => {
     const { svc } = setup();
     const { a } = await chain(svc);
     await expect(svc.update(a.id, { status: 'ACTIVE' })).rejects.toThrow('次の決定');
@@ -112,7 +112,7 @@ describe('DecisionService: 置き換え', () => {
     const { svc } = setup();
     const { a, b } = await chain(svc);
     await expect(svc.update(a.id, { supersedesId: a.id })).rejects.toThrow('自分');
-    await expect(svc.update(a.id, { supersedesId: b.id })).rejects.toThrow('輪');
+    await expect(svc.update(a.id, { supersedesId: b.id })).rejects.toThrow('循環');
   });
 
   it('別のプロジェクトの決定は置き換えられない', async () => {
@@ -139,9 +139,9 @@ describe('DecisionService.list', () => {
     const { svc } = setup();
     await svc.create(PJ, { title: '日付なし' });
     await svc.create(PJ, { title: '古い', decidedAt: '2026-06-01' });
-    await svc.create(PJ, { title: '新しい', decidedAt: '2026-07-01', status: 'TENTATIVE' });
+    await svc.create(PJ, { title: '最新の', decidedAt: '2026-07-01', status: 'TENTATIVE' });
     await svc.create(OTHER, { title: 'よそ', decidedAt: '2026-07-02' });
-    expect((await svc.list(PJ, {})).map((r) => r.title)).toEqual(['新しい', '古い', '日付なし']);
-    expect((await svc.list(PJ, { status: ['TENTATIVE'] })).map((r) => r.title)).toEqual(['新しい']);
+    expect((await svc.list(PJ, {})).map((r) => r.title)).toEqual(['最新の', '古い', '日付なし']);
+    expect((await svc.list(PJ, { status: ['TENTATIVE'] })).map((r) => r.title)).toEqual(['最新の']);
   });
 });

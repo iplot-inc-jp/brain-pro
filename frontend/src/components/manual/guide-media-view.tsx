@@ -33,7 +33,7 @@ export function GuideVideo({ media, autoPlay = false }: { media: GuideMedia; aut
       />
       {failed && (
         <p role="alert" className="mt-1.5 text-xs text-red-600">
-          動画を読み込めませんでした。通信の状態を確かめて、開き直してください。
+          動画を読み込めませんでした。通信状況を確認して、再度開いてください。
         </p>
       )}
     </div>
@@ -49,7 +49,7 @@ function SlideLink({ media }: { media: GuideMedia }) {
       className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
     >
       <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-      スライドを見る
+      スライドを表示
     </a>
   )
 }
@@ -114,7 +114,7 @@ export function GuideMediaCard({ media }: { media: GuideMedia }) {
           <DialogTitle style={{ color: '#050f3e' }}>{media.title}</DialogTitle>
           <DialogDescription>{media.purpose}</DialogDescription>
         </DialogHeader>
-        <div className="flex gap-1.5" role="group" aria-label="表示の切り替え">
+        <div className="flex gap-1.5" role="group" aria-label="表示切替">
           {(['video', 'slide'] as const).map((key) => (
             <button
               key={key}
@@ -140,7 +140,7 @@ export function GuideMediaCard({ media }: { media: GuideMedia }) {
         {view === 'video' ? (
           <GuideVideo media={media} autoPlay />
         ) : (
-          <a href={media.slide} target="_blank" rel="noreferrer" title="新しいタブで大きく見る">
+          <a href={media.slide} target="_blank" rel="noreferrer" title="新しいタブで拡大表示">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={media.slide}
@@ -175,7 +175,7 @@ export function GuideIntroMedia() {
     <section className="space-y-3" aria-labelledby="guide-intro-media">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 id="guide-intro-media" className="text-base font-bold text-foreground">
-          まず動画で見る
+          まず動画で確認
         </h2>
         <div className="flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-medium">
           <a href="#guide-media" className="inline-flex items-center gap-1 text-primary hover:underline">
@@ -231,15 +231,15 @@ export function GuideMediaLibrary() {
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="機能名で探す"
-            aria-label="操作動画を機能名で探す"
+            placeholder="機能名で検索"
+            aria-label="操作動画を機能名で検索"
             className="pl-8"
           />
         </div>
       </div>
       {groups.length === 0 && (
         <p className="blueprint-card p-4 text-sm text-muted-foreground">
-          「{query.trim()}」に合う動画はありません。
+          「{query.trim()}」に該当する動画はありません。
         </p>
       )}
       {groups.map((group) => (

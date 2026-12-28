@@ -43,7 +43,7 @@ describe('操作動画の一覧データ', () => {
 describe('マニュアルのダイアログ', () => {
   it('その機能の動画をすべて並べ、押すまで読み込まない', () => {
     render(<ManualButton feature="flows" />)
-    fireEvent.click(screen.getByRole('button', { name: 'マニュアルを見る' }))
+    fireEvent.click(screen.getByRole('button', { name: 'マニュアルを表示' }))
     const videos = Array.from(screen.getByRole('dialog').querySelectorAll('video'))
     expect(videos.map((video) => video.getAttribute('src'))).toEqual(
       guideMediaOf('flows').map((media) => media.video),
@@ -53,7 +53,7 @@ describe('マニュアルのダイアログ', () => {
 
   it('動画を読み込めないときは、そのことを知らせる', () => {
     render(<ManualButton feature="dfd" />)
-    fireEvent.click(screen.getByRole('button', { name: 'マニュアルを見る' }))
+    fireEvent.click(screen.getByRole('button', { name: 'マニュアルを表示' }))
     expect(screen.queryByRole('alert')).toBeNull()
     fireEvent.error(screen.getByLabelText('DFDの操作動画'))
     expect(screen.getByRole('alert').textContent).toContain('動画を読み込めませんでした')
@@ -82,11 +82,11 @@ describe('ガイドの動画とスライド', () => {
 
   it('機能名で絞り込み、合うものが無ければ知らせる', () => {
     render(<GuideMediaLibrary />)
-    const box = screen.getByLabelText('操作動画を機能名で探す')
+    const box = screen.getByLabelText('操作動画を機能名で検索')
     fireEvent.change(box, { target: { value: 'ガント' } })
     expect(screen.getAllByRole('button')).toHaveLength(3)
     fireEvent.change(box, { target: { value: 'そんな機能' } })
     expect(screen.queryAllByRole('button')).toHaveLength(0)
-    expect(screen.getByText('「そんな機能」に合う動画はありません。')).toBeTruthy()
+    expect(screen.getByText('「そんな機能」に該当する動画はありません。')).toBeTruthy()
   })
 })

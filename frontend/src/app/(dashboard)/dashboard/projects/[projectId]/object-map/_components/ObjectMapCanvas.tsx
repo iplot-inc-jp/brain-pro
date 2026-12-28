@@ -1340,7 +1340,7 @@ export function ObjectMapCanvas({
                 setConnectSourceId(null);
                 setConnectSourceHandle(null);
               }}
-              title="つなぐ2つのオブジェクトを順に押して、関係線を引く"
+              title="2つのオブジェクトを順に選択して関係線を追加"
             />
             <ToolButton icon={StickyNote} label="付箋" onClick={() => addAnnotationAtCenter('STICKY')} title="付箋（黄色のメモ）を追加" />
             <ToolButton icon={MessageSquare} label="メモ" onClick={() => addAnnotationAtCenter('COMMENT')} title="メモ（白い吹き出し）を追加" />
@@ -1350,7 +1350,7 @@ export function ObjectMapCanvas({
         )}
         <ToolButton
           icon={scopesShown ? Eye : EyeOff}
-          label={scopesShown ? '囲みを隠す' : '囲みを表示'}
+          label={scopesShown ? '囲みを非表示' : '囲みを表示'}
           showLabel={readOnly ? 'always' : 'auto'}
           onClick={() => setScopesShown((v) => !v)}
         />
@@ -1358,7 +1358,7 @@ export function ObjectMapCanvas({
           <>
             <HeaderMenuAction
               label="AIで生成"
-              hint="文章やMermaidから、オブジェクトと関係線をまとめて作ります"
+              hint="文章やMermaidから、オブジェクトと関係線を一括作成"
               icon={Wand2}
               order={-3}
               onSelect={() => {
@@ -1367,7 +1367,7 @@ export function ObjectMapCanvas({
               }}
             />
             <HeaderMenuAction
-              label="DFDのデータストアから取り込む"
+              label="DFDのデータストアから取込"
               icon={Import}
               order={-2}
               disabled={importing}
@@ -1376,7 +1376,7 @@ export function ObjectMapCanvas({
             {/* 個別に隠した囲みはクリックで選べないため、ここから戻す */}
             {hiddenScopes.length > 0 && (
               <HeaderMenuAction
-                label={`隠した囲みを戻す（${hiddenScopes.length}）`}
+                label={`非表示の囲みを再表示（${hiddenScopes.length}）`}
                 icon={Eye}
                 order={-1}
                 onSelect={() => hiddenScopes.forEach((a) => void onUpdateScope(a.id, { visible: true }))}
@@ -2065,7 +2065,7 @@ export function ObjectMapCanvas({
                 </p>
               ) : (
                 <p className="mt-1 text-[11px] text-amber-600">
-                  領域を選ぶと、囲みの内側のオブジェクトを自動でその領域に紐付けます。
+                  領域を選択すると、囲みの内側のオブジェクトを自動で紐付けます。
                 </p>
               )}
             </div>
@@ -2175,8 +2175,8 @@ export function ObjectMapCanvas({
             <DialogTitle className="text-gray-900">AIで生成</DialogTitle>
             <DialogDescription className="text-gray-500">
               {mermaidImportMode === 'mermaid'
-                ? 'Mermaid記法（erDiagram / classDiagram / flowchart）を貼り付けると、オブジェクトと関係線を解析してこのマップへ一括追加します。'
-                : 'データや帳票のつながりを文章で説明すると、AIがオブジェクトと関係線を設計してこのマップへ一括追加します。'}
+                ? 'Mermaid記法（erDiagram / classDiagram / flowchart）を貼り付けると、オブジェクトと関係線をこのマップへ一括追加します。'
+                : 'データや帳票の関係を文章で入力すると、AIがオブジェクトと関係線をこのマップへ一括追加します。'}
             </DialogDescription>
           </DialogHeader>
           <div className="flex w-fit items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1">

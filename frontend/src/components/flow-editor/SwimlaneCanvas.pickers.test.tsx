@@ -53,7 +53,7 @@ describe('業務フローの右の欄で、モーダルから選ぶ', () => {
     const onSaveNodeInformationLinks = vi.fn();
     draw({ onUpdateNode: vi.fn(), onSaveNodeInformationLinks });
     openNode();
-    fireEvent.click(screen.getByRole('button', { name: 'INPUT（受け取る情報）を選ぶ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'INPUT（受け取る情報）を選択' }));
     fireEvent.click(screen.getByRole('option', { name: /在庫数/ }));
     fireEvent.click(screen.getByRole('option', { name: /注文書/ }));
     fireEvent.click(screen.getByRole('button', { name: '決定（2件）' }));
@@ -72,7 +72,7 @@ describe('業務フローの右の欄で、モーダルから選ぶ', () => {
     expect(openPicker('接続先').getByRole('option', { name: /工程a/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('option', { name: /工程c/ }));
     expect(onReconnectEdge).toHaveBeenCalledWith('e1', expect.objectContaining({ sourceNodeId: 'a', targetNodeId: 'c' }));
-    await pick('運ぶ情報', /注文書/);
+    await pick('受け渡す情報', /注文書/);
     expect(onUpdateEdge.mock.calls).toEqual([['e1', { informationTypeId: 'i1' }]]);
   });
 });

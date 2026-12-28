@@ -66,14 +66,14 @@ describe('サイドメニューのDFD', () => {
     act(() => tellDfdList('p1', [main, extra, { ...extra, id: 'd9', title: '新しい図' }]));
     expect(screen.getByRole('link', { name: '新しい図' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /業務フローごとの図/ })).toBeNull();
-    act(() => tellDfdList('ほかのプロジェクト', []));
+    act(() => tellDfdList('他のプロジェクト', []));
     expect(screen.getByRole('link', { name: '新しい図' })).toBeInTheDocument();
   });
 
   it('読めなかったら、もう一度読める', async () => {
     fetched.mockResolvedValueOnce(new Response('{}', { status: 500 }));
     show({ active: true });
-    fireEvent.click(await screen.findByRole('button', { name: /もう一度読む/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /再読み込み/ }));
     expect(await screen.findByRole('link', { name: '基幹まわり' })).toBeInTheDocument();
   });
 });

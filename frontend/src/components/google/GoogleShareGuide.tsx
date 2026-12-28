@@ -69,7 +69,7 @@ export function GoogleShareGuide({ projectId, className }: { projectId: string; 
         <>
           <span>Googleのファイルを読み込むには、招待用のアカウントが必要です。</span>
           <Link href={settings} className="font-medium text-blue-700 hover:underline">
-            Google連携を設定する
+            Google連携を設定
           </Link>
         </>
       )}

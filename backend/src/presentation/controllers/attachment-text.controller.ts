@@ -56,7 +56,7 @@ export class AttachmentTextController {
     const kind = this.extraction.classify(file.mimeType, file.filename);
     if (['pdf', 'image', 'archive', 'unsupported'].includes(kind)) {
       throw new BadRequestException(
-        `「${file.filename}」は文字で返せない種類です。ファイルを保存して、中身を直接見てください`,
+        `「${file.filename}」はテキストを取得できない形式です。ファイルを保存して、内容を確認してください`,
       );
     }
     const text = await this.extract(kind, id, file);
@@ -82,7 +82,7 @@ export class AttachmentTextController {
     const result = await this.extraction.extractText(kind, bytes).catch(() => null);
     if (!result?.text?.trim()) {
       throw new BadRequestException(
-        `「${file.filename}」から文字を読み取れませんでした。画像だけの資料か、古い形式（.doc / .ppt）か、壊れている可能性があります`,
+        `「${file.filename}」からテキストを取得できませんでした。画像のみの資料、旧形式（.doc / .ppt）、または破損の可能性があります`,
       );
     }
     return result.text;
@@ -95,7 +95,7 @@ export class AttachmentTextController {
     if (file.blobUrl) return this.blob.read(file.blobUrl);
     const path = attachmentDiskPath({ id, filename: file.filename });
     if (!fs.existsSync(path)) {
-      throw new NotFoundException('ファイルの本体がありません（外部のリンクとして登録した資料は、リンク先で開いてください）');
+      throw new NotFoundException('ファイルの本体がありません（外部リンクの資料は、リンク先で開いてください）');
     }
     return fs.promises.readFile(path);
   }

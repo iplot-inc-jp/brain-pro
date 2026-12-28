@@ -223,7 +223,7 @@ export default function IssueTreesPage() {
   };
 
   const handleDelete = async (tree: IssueTree) => {
-    if (!confirm(`「${tree.name}」を削除してもよろしいですか？ノードもすべて削除されます。`)) return;
+    if (!confirm(`「${tree.name}」を削除しますか？ノードもすべて削除されます。`)) return;
     try {
       const headers = getHeaders();
       const res = await fetch(`${API_URL}/api/issue-trees/${tree.id}`, {
@@ -268,8 +268,8 @@ export default function IssueTreesPage() {
     <div className="space-y-6">
       <PageHeader
         title="課題ツリー"
-        description="論点・原因・打ち手・KPIを、木の形に分けて考えます。"
-        help="問題をツリー状に分解して構造化する道具です。「原因と打ち手」は、問題 → 原因 → 打ち手 → タスクを1本でつなぎます。ほかに、論点・対象の分割・行動の洗い出し・KPI の型があります。GAP（課題）を起点に紐づけられます。"
+        description="論点・原因・打ち手・KPIを、ツリー状に分解します。"
+        help="問題を分解して構造化するツールです。「原因と打ち手」は、問題 → 原因 → 打ち手 → タスクを1本のツリーで紐付けます。他に、論点・対象の分割・行動の網羅・KPI の型があります。GAP（課題）を起点に紐付けできます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={trees.length > 0 && <BarFilter label="型" value={filter} onChange={setFilter} items={filterTabs} />}
@@ -280,12 +280,11 @@ export default function IssueTreesPage() {
             onOpenChange={setHowToOpen}
               title="課題ツリー一覧の使い方"
               steps={[
-                '「ツリー作成」で型を選び、ツリー名といちばん上の問いを入れます。問題を直すところまで進めるなら「原因と打ち手」を選びます。',
-                '「原因と打ち手」では、原因の下に打ち手、打ち手の下にタスクをつなぎます。原因と打ち手を別のツリーに分けているときは、残すほうを開き、「…」の「ほかのツリーをまとめる」で1本にできます。',
-                'パターンは「開始テンプレ」です。作成後はノード種別を混在させたり、後から変更できます。',
-                '必要なら GAP（課題）を起点に選ぶと、その課題にツリーが紐づきます。',
-                'カードをクリックするとマインドマップ編集画面が開きます。',
-                '上の帯の「型」で、一覧を型ごとに絞り込めます。',
+                '「ツリー作成」で型を選択し、ツリー名とルートの問いを入力します。問題の解決まで進める場合は「原因と打ち手」を選択します。',
+                '「原因と打ち手」では、原因・打ち手・タスクの順に紐付けます。別のツリーに分けている場合は、残すほうを開き、「…」の「他のツリーを統合」で1本にできます。',
+                'パターンは「開始テンプレ」です。作成後も、ノード種別の混在や変更ができます。',
+                'GAP（課題）を起点に選択すると、その課題にツリーが紐付きます（任意）。',
+                '上部の「型」で、一覧を絞り込めます。',
               ]}
               shortcuts={[
                 { keys: 'N', desc: 'ツリー作成ダイアログを開く' },
@@ -412,9 +411,6 @@ export default function IssueTreesPage() {
                 ? '課題ツリーがありません'
                 : `${PATTERN_META[filter].label}のツリーがありません`}
             </p>
-            <p className="text-sm text-gray-400 mb-4">
-              論点を分解し、原因を掘り下げ、打ち手を検討しましょう
-            </p>
             {canEdit && (
               <Button
                 onClick={() => openCreate(filter === 'ALL' ? 'WHY' : filter)}
@@ -436,8 +432,8 @@ export default function IssueTreesPage() {
               <GitBranch className="h-5 w-5 text-blue-600" />
               課題ツリーを作成
             </DialogTitle>
-            <DialogDescription className="text-gray-500">
-              パターンを選び、ツリー名とルートの問いを入力してください
+            <DialogDescription className="sr-only">
+              パターンを選択し、ツリー名とルートの問いを入力してください
             </DialogDescription>
           </DialogHeader>
 
@@ -446,7 +442,7 @@ export default function IssueTreesPage() {
             <div className="space-y-2">
               <div className="flex items-center gap-1.5">
                 <Label className="text-gray-700">パターン（開始テンプレ）</Label>
-                <HelpTooltip text="目的に合うテンプレを選びます。種別は混在可・配置は強制されません（後から変更可）。イシューツリー＝論点を疑問形で分解し仮説検証、原因と打ち手＝原因を掘り下げて打ち手とタスクまでつなぐ、What＝対象を構成要素に分割、MECEアクション＝行動の網羅、KPI＝指標の分解。" />
+                <HelpTooltip text="目的に合うテンプレを選択します。種別は混在可・配置は強制されません（後から変更可）。イシューツリー＝論点を疑問形で分解し仮説検証、原因と打ち手＝原因を掘り下げて打ち手とタスクまで紐付け、What＝対象を構成要素に分割、MECEアクション＝行動の網羅、KPI＝指標の分解。" />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 {PICKABLE_PATTERNS.map((p) => {
@@ -513,19 +509,19 @@ export default function IssueTreesPage() {
             {/* GAP（課題）を起点にする */}
             <div className="space-y-2">
               <div className="flex items-center gap-1.5">
-                <Label className="text-gray-700">GAP（課題）を起点にする（任意）</Label>
-                <HelpTooltip text="GAP は ASIS（現状）と TOBE（あるべき姿）の差から生まれた課題です。GAP を起点にすると、その課題を解くためのツリーとして紐づけて管理できます。" />
+                <Label className="text-gray-700">起点のGAP（課題・任意）</Label>
+                <HelpTooltip text="GAP は ASIS（現状）と TOBE（あるべき姿）の差から生まれた課題です。起点にすると、その課題を解決するツリーとして紐付けられます。" />
               </div>
               <PickField
-                label="起点にするGAP"
+                label="起点のGAP"
                 options={gapOptions(gapItems)}
                 value={newTree.gapItemId}
                 onChange={(v) => setNewTree({ ...newTree, gapItemId: v })}
-                emptyLabel="起点にしない"
+                emptyLabel="起点なし"
                 disabled={gapItems.length === 0}
               />
               <p className="text-xs text-gray-400">
-                選択したGAPにこのツリーが紐づきます（課題ツリー）。
+                選択したGAPにこのツリーが紐付きます（課題ツリー）。
               </p>
             </div>
 
@@ -557,7 +553,7 @@ export default function IssueTreesPage() {
                     className="h-7 gap-1 border-blue-200 px-2 text-xs text-blue-700 hover:bg-blue-50"
                   >
                     <Download className="h-3.5 w-3.5" />
-                    GAPから取り込む
+                    GAPから取込
                   </Button>
                 )}
               </div>

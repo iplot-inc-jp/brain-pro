@@ -92,11 +92,11 @@ export function readText(row: SheetRow, column: SheetColumn, text: string): { ce
       (found) => found.length > 0,
     ) ?? [];
   if (hits.length === 1 && !hits[0].disabled) return { cells: { [column.key]: hits[0].value } };
-  if (hits.length > 1) return { problem: `「${text}」が${hits.length}つあり、どれか決められません。マスを開いて選んでください` };
+  if (hits.length > 1) return { problem: `「${text}」が${hits.length}つあり、特定できません。セルを開いて選択してください` };
   if (column.choice.allowNew) return { cells: { [column.key]: text } };
   return {
     problem: column.required
-      ? `「${text}」は選べません（${options.map((o) => o.label).join('・')}から選びます）`
+      ? `「${text}」は選択できません（${options.map((o) => o.label).join('・')}から選択します）`
       : `「${text}」は一覧にありません`,
   };
 }

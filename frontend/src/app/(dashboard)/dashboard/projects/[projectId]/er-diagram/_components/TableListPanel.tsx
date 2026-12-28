@@ -129,7 +129,7 @@ export function TableListPanel({
               <div className="divide-y divide-gray-100">{group.members.map(renderRow)}</div>
             ) : (
               <p className="px-3 py-3 text-xs text-gray-400">
-                まだありません。ほかのテーブルの右の欄で、このオブジェクトを選ぶと移せます。
+                まだありません。他のテーブルの右の欄で、このオブジェクトを選択すると移動できます。
               </p>
             )}
           </div>

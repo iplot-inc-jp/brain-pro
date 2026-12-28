@@ -66,7 +66,7 @@ export default function ScreensPage() {
     try {
       setScreens(await screenApi.list(projectId))
     } catch (e) {
-      setError(e instanceof Error ? e.message : '画面の一覧を読み込めませんでした')
+      setError(e instanceof Error ? e.message : '画面一覧を取得できませんでした')
     }
   }, [projectId])
 
@@ -118,12 +118,12 @@ export default function ScreensPage() {
     <div className="space-y-6">
       <PageHeader
         title="画面一覧"
-        description="システムの画面を並べ、1画面ごとに仕様を書きます。"
+        description="システムの画面の一覧です。1画面ごとに仕様を記載します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={
           <>
-            <BarSearch label="画面を探す" value={query} onChange={setQuery} placeholder="画面名・目的・項目など" />
+            <BarSearch label="画面を検索" value={query} onChange={setQuery} placeholder="画面名・目的・項目など" />
             <BarFilter
               label="状態"
               value={status}
@@ -134,11 +134,11 @@ export default function ScreensPage() {
               ]}
             />
         <PickField
-          label="絞り込む使う人"
+          label="絞込対象の利用者"
           options={textOptions(roles)}
           value={role}
           onChange={setRole}
-          emptyLabel="使う人: すべて"
+          emptyLabel="利用者: すべて"
           className="h-8 w-auto max-w-[12rem] text-xs"
         />
             <span className="text-xs text-gray-500">{sorted.length} 画面</span>
@@ -165,16 +165,16 @@ export default function ScreensPage() {
             {canEdit && (
               <Button size="sm" variant="outline" className="h-8" onClick={() => setAssigning(true)} disabled={screens.length === 0}>
                 <ImagePlus className="mr-1.5 h-4 w-4" />
-                画像をまとめて登録
+                画像を一括登録
               </Button>
             )}
             <HowToPanel
               steps={[
-                '「追加」を押し、画面 ID と画面名を入れて足します。画面 ID を空にすると、次の番号が付きます。',
-                '画面名を押すと仕様が開きます。目的・項目・操作・決まりごとを、その場で書けます。',
-                '上の帯で文字・状態・使う人を選ぶと絞り込めます。見出しを押すと並べ替わります。',
-                '「画像をまとめて登録」では、ファイル名の頭の画面 ID（例: S-01_一覧.png）で自動で振り分けます。',
-                '画像を押すと全画面で開きます。← → で前後の画像へ送れます。URL を書いた画面の画像は、同じ URL をつないだ業務フローの工程にも出ます。',
+                '「追加」で、画面 ID と画面名を入力して追加します。画面 ID を空欄にすると、次の番号が付きます。',
+                '画面名を押すと仕様が開き、目的・項目・操作・ルールを直接入力できます。',
+                '上部で、文字・状態・利用者による絞込ができます。見出しを押すと並べ替わります。',
+                '「画像を一括登録」では、ファイル名の先頭の画面 ID（例: S-01_一覧.png）で自動的に振り分けます。',
+                '画像を押すと全画面で開きます。← → で前後の画像へ移動できます。URL を入力した画面の画像は、同じ URL を紐付けた業務フローの工程にも表示されます。',
               ]}
             />
             <ManualButton feature="screens" />
@@ -202,9 +202,9 @@ export default function ScreensPage() {
                     {plainTh('画像', 'w-28')}
                     {th('画面名', 'name', 'min-w-[180px]')}
                     {plainTh('目的', 'min-w-[220px]')}
-                    {th('使う人', 'roles', 'min-w-[130px]')}
+                    {th('利用者', 'roles', 'min-w-[130px]')}
                     {th('状態', 'status', 'min-w-[100px]')}
-                    {th('確かさ', 'confidence', 'min-w-[90px]')}
+                    {th('確度', 'confidence', 'min-w-[90px]')}
                     {th('未決', 'open', 'min-w-[70px]')}
                   </tr>
                 </thead>
@@ -218,8 +218,8 @@ export default function ScreensPage() {
                             type="button"
                             onClick={() => setViewing(viewerImages.findIndex((i) => i.id === s.images[0].id))}
                             className="relative block w-20 cursor-zoom-in"
-                            title="全画面で見る"
-                            aria-label={`${s.name} の画像を全画面で見る`}
+                            title="全画面で表示"
+                            aria-label={`${s.name} の画像を全画面で表示`}
                           >
                             <ScreenImageView image={s.images[0]} className="h-12 w-20 rounded border border-gray-200 bg-white object-cover object-top" />
                             {s.images.length > 1 && (
@@ -247,7 +247,7 @@ export default function ScreensPage() {
                         {screens.length > 0
                           ? '条件に合う画面がありません。'
                           : canEdit
-                            ? 'まだ画面がありません。右上の「追加」から足してください。'
+                            ? 'まだ画面がありません。右上の「追加」から登録してください。'
                             : 'まだ画面がありません。'}
                       </td>
                     </tr>

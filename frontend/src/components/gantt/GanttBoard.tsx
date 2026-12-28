@@ -970,7 +970,7 @@ export function GanttBoard(props: GanttBoardProps) {
       return (
         <div
           onPointerDown={(e) => startCreateBar(e, task.id)}
-          title="クリックした日に日程を入れます（ドラッグで期間）"
+          title="クリックした日に日程を設定（ドラッグで期間）"
           className="absolute inset-0 cursor-cell touch-none hover:bg-blue-50/50"
         />
       );

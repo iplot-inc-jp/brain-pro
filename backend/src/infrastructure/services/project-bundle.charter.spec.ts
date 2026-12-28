@@ -8,7 +8,7 @@ const DST = uid(2);
 const details = {
   background: { trigger: '取引先の要請' },
   purpose: {
-    goals: [{ id: 'g1', goal: '減らす', metric: '件数', current: '10', target: '2', due: '3月' }],
+    goals: [{ id: 'g1', goal: '減少', metric: '件数', current: '10', target: '2', due: '3月' }],
   },
   resources: { money: { rows: [{ id: 'money', topic: '', asis: '', tobe: '', gap: '100万円' }] } },
 };
@@ -61,7 +61,7 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
   );
 
   it.each(['replace', 'merge'] as const)(
-    '別の案件へ入れても（%s）、判定する人は、取り込み先の同じ人を指す',
+    '別の案件へ入れても（%s）、判定者は、取込先の同じ人を指す',
     async (mode) => {
       const { db, svc } = setup();
       const bundle = viaJson(await svc.export(SRC));
@@ -74,12 +74,12 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
         { id: 'c1', criterion: '2件以下', method: '', judge: '監査役', timing: '', judgeIds: [person.id] },
       ]);
       // ファイルにも取り込み先にもいない人は外し、そのことを知らせる
-      expect(res.warnings.join()).toContain('紐づけを外しました');
+      expect(res.warnings.join()).toContain('紐付けを解除しました');
     },
   );
 
   it.each(['replace', 'merge'] as const)(
-    '別の案件へ入れても（%s）、人・もの・金の行は、取り込み先の同じ GAP につながる',
+    '別の案件へ入れても（%s）、人・もの・金の行は、取込先の同じ GAP につながる',
     async (mode) => {
       const { db, svc } = setup();
       db.seed('gapItem', { id: uid(30), projectId: SRC, businessArea: '在庫の画面' });
@@ -89,7 +89,7 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
       const res = await svc.import(DST, bundle, mode, 'u');
       const gap = db.rows('gapItem').find((r: any) => r.projectId === DST) as any;
       expect(inTarget(db)[0].details.resources.assets.rows).toEqual([{ ...row, gapItemIds: [gap.id] }]);
-      expect(res.warnings.join()).toContain('紐づけを外しました');
+      expect(res.warnings.join()).toContain('紐付けを解除しました');
     },
   );
 
@@ -147,7 +147,7 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
     });
     expect(inTarget(db)[0].sponsorStakeholderId).toBeTruthy();
     expect(res.counts.projectCharter).toBe(0);
-    expect(res.warnings.join()).toContain('空いている項目だけ');
+    expect(res.warnings.join()).toContain('未記入の項目だけ');
   });
 
   it('スポンサーが決まっている案件へ「追加」しても、紐づけが外れたとは知らせない', async () => {
@@ -166,7 +166,7 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
     const before = viaJson(inTarget(db));
     const res = await svc.import(DST, viaJson(await svc.export(DST)), 'merge', 'u');
     expect(viaJson(inTarget(db))).toEqual(before);
-    expect(res.warnings.join()).not.toContain('空いている項目だけ');
+    expect(res.warnings.join()).not.toContain('未記入の項目だけ');
   });
 });
 

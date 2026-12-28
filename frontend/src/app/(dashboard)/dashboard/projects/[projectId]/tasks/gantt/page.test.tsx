@@ -16,7 +16,7 @@ vi.mock('@/components/gantt/GanttBoard', () => ({
 }));
 
 const task = {
-  id: 't1', projectId: 'p1', parentId: null, title: '要件をまとめる', description: null, status: 'TODO', priority: 'MEDIUM',
+  id: 't1', projectId: 'p1', parentId: null, title: '要件を統合', description: null, status: 'TODO', priority: 'MEDIUM',
   assigneeName: null, assigneeRoleId: null, startDate: '2020-01-01', dueDate: '2020-01-10', progress: 40,
   estimatedHours: null, actualHours: null, milestone: null, category: null, order: 0, issueNodeId: null,
 };
@@ -67,7 +67,7 @@ describe('ガント', () => {
     await userEvent.click(bar.getByRole('button', { name: '月' }));
     expect(view().zoom).toBe('month');
     expect(bar.getByRole('textbox', { name: 'タスクを検索' })).toBeInTheDocument();
-    expect(bar.getByRole('button', { name: /絞り込み/ })).toBeInTheDocument();
+    expect(bar.getByRole('button', { name: /絞込/ })).toBeInTheDocument();
     expect(bar.getByRole('button', { name: '新規' })).toBeInTheDocument();
   });
 
@@ -87,7 +87,7 @@ describe('ガント', () => {
     expect(await screen.findByText('2020/1/10')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: /期限切れ/ }));
     expect(view().filters.overdueOnly).toBe(true);
-    expect(bar.getByRole('button', { name: '絞り込み 1件' })).toBeInTheDocument();
+    expect(bar.getByRole('button', { name: '絞込 1件' })).toBeInTheDocument();
   });
 
   it('課題ツリーからの生成とベースラインは「…」にある', async () => {
@@ -113,7 +113,7 @@ describe('ガント', () => {
     expect(screen.getByRole('button', { name: '新規' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'スプリント別' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '表とタイムライン' }));
-    expect(screen.getByRole('dialog', { name: '要件をまとめるの詳細' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '要件を統合の詳細' })).toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.keyDown(document.body, { key: 'Escape' });

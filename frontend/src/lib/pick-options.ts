@@ -37,7 +37,7 @@ const joined = (...parts: (string | null | undefined)[]) => parts.filter(Boolean
 export const namedOptions = <T extends { id: string; name: string }>(
   items: readonly T[],
   sub?: (item: T) => string | null | undefined,
-): PickOption[] => items.map((i) => ({ value: i.id, label: i.name || '（名前なし）', sub: sub?.(i) || null }));
+): PickOption[] => items.map((i) => ({ value: i.id, label: i.name || '（名称未設定）', sub: sub?.(i) || null }));
 
 export const stakeholderOptions = (people: readonly { id: string; name: string; affiliation?: string | null; role?: string | null }[]): PickOption[] =>
   people.map((s) => ({
@@ -67,7 +67,7 @@ export const informationTypeOptions = (types: readonly { id: string; name: strin
 
 /** 業務フローの工程。`except` は選べない工程（矢印の反対側など）。 */
 export const nodeOptions = (nodes: readonly { id: string; label: string; roleName?: string | null }[], except?: string): PickOption[] =>
-  nodes.map((n) => ({ value: n.id, label: n.label || '（名前なし）', sub: n.roleName || null, disabled: n.id === except }));
+  nodes.map((n) => ({ value: n.id, label: n.label || '（名称未設定）', sub: n.roleName || null, disabled: n.id === except }));
 
 /** 課題ツリーの打ち手・なぜ/調査。 */
 export const issueNodeOptions = (nodes: readonly IssueNodeRef[]): PickOption[] =>
@@ -99,7 +99,7 @@ export function treeOptions<T extends { id: string; name: string; parentId?: str
   });
   const out: PickOption[] = [];
   const walk = (list: T[], parents: string[]) => list.forEach((i) => {
-    out.push({ value: i.id, label: i.name || '（名前なし）', depth: parents.length, sub: joined(...parents, sub?.(i)) });
+    out.push({ value: i.id, label: i.name || '（名称未設定）', depth: parents.length, sub: joined(...parents, sub?.(i)) });
     walk(children.get(i.id) ?? [], [...parents, i.name]);
   });
   walk(children.get('') ?? [], []);

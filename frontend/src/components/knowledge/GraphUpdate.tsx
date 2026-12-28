@@ -69,10 +69,10 @@ export function GraphUpdate({
       try {
         const { skipped } = await knowledgeGraphApi.extract(id)
         if (skipped === 'AI_DISABLED') {
-          setStopped('このプロジェクトでは、AIの読み取りが止めてあります。「ナレッジ設定」の「AI 抽出を有効にする」にチェックを入れてから、もう一度押してください。')
+          setStopped('このプロジェクトでは、AIの読み取りが停止されています。「ナレッジ設定」の「AI 抽出」にチェックを入れてから、再度押してください。')
           break
         }
-        if (skipped) throw new Error('読める文がありません')
+        if (skipped) throw new Error('読み取れる文がありません')
         setDone(++connected)
         lastReason = null
       } catch (e) {
@@ -80,7 +80,7 @@ export function GraphUpdate({
         // 鍵が無いときなど、同じ理由が続くなら残りも読めない
         if (reason === lastReason) {
           setFailures([])
-          setStopped(`同じ理由で続けて読めなかったため、止めました。理由: ${reason}`)
+          setStopped(`同じ理由で連続して読み取れなかったため、停止しました。理由: ${reason}`)
           break
         }
         lastReason = reason
@@ -110,7 +110,7 @@ export function GraphUpdate({
         icon={Sparkles}
         showLabel="always"
         label={`グラフを更新（${pending.length}件）`}
-        title={`まだグラフにつながっていない文書が ${pending.length}件あります`}
+        title={`グラフに未反映の文書が ${pending.length}件あります`}
         onClick={() => setOpen(true)}
         className="bg-blue-50 text-blue-700 hover:bg-blue-100"
       />
@@ -119,7 +119,7 @@ export function GraphUpdate({
           <DialogHeader>
             <DialogTitle>グラフを更新</DialogTitle>
             <DialogDescription>
-              まだグラフにつながっていない文書を AI が1件ずつ読み、出てくる言葉とその関係を図に足します。
+              グラフに未反映の文書を AI が1件ずつ読み取り、用語とその関係をグラフに追加します。
             </DialogDescription>
           </DialogHeader>
 
@@ -127,11 +127,11 @@ export function GraphUpdate({
             <div className="space-y-2" aria-live="polite">
               <p className="flex items-center gap-2 text-sm text-gray-800">
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden="true" />
-                <span className="min-w-0 break-words">{`${current.index} / ${current.total}件目を読んでいます: ${current.title}`}</span>
+                <span className="min-w-0 break-words">{`${current.index} / ${current.total}件目を読み取り中: ${current.title}`}</span>
               </p>
               <div
                 role="progressbar"
-                aria-label="進み具合"
+                aria-label="進捗"
                 aria-valuemin={0}
                 aria-valuemax={current.total}
                 aria-valuenow={current.index - 1}
@@ -140,7 +140,7 @@ export function GraphUpdate({
                 <div className="h-full bg-blue-600 transition-all" style={{ width: `${((current.index - 1) / current.total) * 100}%` }} />
               </div>
               <p className="text-xs text-gray-600">
-                終わるまで、この画面を開いたままにしてください。途中で止めても、つないだ分は残ります。
+                完了するまで、この画面を開いたままにしてください。途中で停止しても、反映済みの分は残ります。
               </p>
             </div>
           ) : (
@@ -148,7 +148,7 @@ export function GraphUpdate({
               {stopped && (
                 <p role="alert" className="rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{stopped}</p>
               )}
-              {done > 0 && <p className="text-sm font-medium text-green-800">{`${done}件をつなぎました。`}</p>}
+              {done > 0 && <p className="text-sm font-medium text-green-800">{`${done}件を反映しました。`}</p>}
               {pending.length > 0 && (
                 <div className="space-y-2 text-sm text-gray-800">
                   <ul className="max-h-56 list-disc space-y-1 overflow-y-auto pl-5">
@@ -156,14 +156,14 @@ export function GraphUpdate({
                       const failure = failures.find((f) => f.id === d.id)
                       return (
                         <li key={d.id} className={failure ? 'text-red-700' : undefined}>
-                          {failure ? `${d.title}（読めませんでした: ${failure.reason}）` : d.title}
+                          {failure ? `${d.title}（読み取れませんでした: ${failure.reason}）` : d.title}
                         </li>
                       )
                     })}
                   </ul>
                   {pending.length > shown.length && <p className="text-xs text-gray-600">ほか {pending.length - shown.length}件</p>}
                   <p className="text-xs text-gray-600">
-                    1件ごとに、会社に登録した鍵でAIの利用料がかかります。1件に数十秒ほどかかり、途中で止められます。
+                    1件ごとに、会社に登録したキーでAIの利用料が発生します。1件に数十秒ほどかかり、途中で停止できます。
                   </p>
                 </div>
               )}
@@ -180,12 +180,12 @@ export function GraphUpdate({
                   setStopping(true)
                 }}
               >
-                {stopping ? 'この1件が終わったら止まります' : '止める'}
+                {stopping ? 'この1件の完了後に停止します' : '停止'}
               </Button>
             ) : (
               <>
                 <Button variant="outline" onClick={() => close(false)}>閉じる</Button>
-                {pending.length > 0 && <Button onClick={run}>{`${pending.length}件を読んでつなぐ`}</Button>}
+                {pending.length > 0 && <Button onClick={run}>{`${pending.length}件を更新`}</Button>}
               </>
             )}
           </DialogFooter>

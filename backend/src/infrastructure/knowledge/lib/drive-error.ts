@@ -22,7 +22,7 @@ export interface DriveFetchErrorInfo {
 
 /** Google のファイルを読むアカウントが1つも無いとき。 */
 export const NO_GOOGLE_ACCOUNT_MESSAGE =
-  'Google のファイルを読むアカウントがまだありません。会社の管理者に、Google のサービスアカウントの登録を依頼してください。';
+  'Google のファイルを読み込むアカウントが未登録です。会社の管理者に、Google のサービスアカウントの登録を依頼してください。';
 
 /** @param shareWith Google 側の「共有」で招待するアカウント（分かっているとき） */
 export function classifyDriveFetchError(
@@ -35,7 +35,7 @@ export function classifyDriveFetchError(
     return {
       kind: 'bad_service_account',
       userMessage:
-        '登録されているサービスアカウントの鍵が使えません（鍵が削除・無効化されたか、Google に接続できませんでした）。続くときは、会社の管理者に鍵の登録し直しを依頼してください。',
+        '登録済みのサービスアカウントのキーを使用できません（キーが削除・無効化されたか、Google に接続できませんでした）。続く場合は、会社の管理者にキーの再登録を依頼してください。',
     };
   }
 
@@ -44,7 +44,7 @@ export function classifyDriveFetchError(
     return {
       kind: 'unlinked',
       userMessage:
-        'Google のファイルを読むアカウントがまだ無いか、連携の有効期限が切れています。「Google Driveと連携」からつなぎ直すか、会社の管理者にサービスアカウントの登録を依頼してください。',
+        'Google のファイルを読み込むアカウントが未登録か、連携の有効期限が切れています。「Google Driveと連携」から再接続するか、会社の管理者にサービスアカウントの登録を依頼してください。',
     };
   }
 
@@ -58,14 +58,14 @@ export function classifyDriveFetchError(
     return {
       kind: 'api_disabled',
       userMessage:
-        '読み取りに使うアカウントの Google Cloud プロジェクトで、必要な API が有効になっていません。管理者に、Google Cloud の「API とサービス」で Google Drive API・Google Docs API・Google Sheets API を有効にするよう依頼してください。',
+        '読み取り用アカウントの Google Cloud プロジェクトで、必要な API が無効です。管理者に、「API とサービス」で Google Drive API・Google Docs API・Google Sheets API の有効化を依頼してください。',
     };
   }
 
   if (/rateLimitExceeded/i.test(m)) {
     return {
       kind: 'unknown',
-      userMessage: 'Google の利用回数の上限に達しました。少し待ってから、もう一度試してください。',
+      userMessage: 'Google の利用回数の上限に達しました。しばらく待ってから、再度お試しください。',
     };
   }
 
@@ -75,7 +75,7 @@ export function classifyDriveFetchError(
       kind: 'forbidden',
       userMessage: shareWith.length
         ? `対象のファイル（フォルダ）にアクセスできませんでした。Google で「共有」を開き、次のアカウントを「閲覧者」として追加してください: ${shareWith.join(' / ')}`
-        : '対象ファイルにアクセスできませんでした。連携した Google アカウントにそのファイルが共有されているか（少なくとも閲覧権限があるか）をご確認ください。',
+        : '対象ファイルにアクセスできませんでした。連携した Google アカウントに、ファイルが共有されているか（閲覧権限以上）を確認してください。',
     };
   }
 
@@ -83,6 +83,6 @@ export function classifyDriveFetchError(
   const summary = m.replace(/(（\d{3}）): [\s\S]*$/, '$1');
   return {
     kind: 'unknown',
-    userMessage: `Google からの取得に失敗しました（${summary || '不明なエラー'}）。少し待ってから、もう一度試してください。`,
+    userMessage: `Google からの取得に失敗しました（${summary || '不明なエラー'}）。しばらく待ってから、再度お試しください。`,
   };
 }

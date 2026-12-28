@@ -62,7 +62,7 @@ export function SheetHead({ columns, sort, canEdit, from, to, frozen, actions, o
                   <button
                     type="button"
                     aria-label={label}
-                    title={dir === null ? `${label}で昇順に並べ替え` : dir === 'asc' ? '降順に並べ替え' : '並べ替えをやめる'}
+                    title={dir === null ? `${label}で昇順に並べ替え` : dir === 'asc' ? '降順に並べ替え' : '並べ替えを解除'}
                     onClick={() => sort.onToggle(key)}
                     className="-my-0.5 inline-flex shrink-0 items-center gap-1 rounded p-0.5 hover:bg-blue-200 hover:text-gray-900"
                   >

@@ -33,7 +33,7 @@ describe('アップロードした資料', () => {
 
   it('古い形式は、新しい形式で保存し直すよう伝える', () => {
     render(<MeetingFilePane doc={doc('昔.ppt', 'application/vnd.ms-powerpoint')} />);
-    expect(screen.getByText(/古い形式/).textContent).toContain('.pptx');
+    expect(screen.getByText(/旧形式/).textContent).toContain('.pptx');
     expect(fetched).toEqual([]);
   });
 });

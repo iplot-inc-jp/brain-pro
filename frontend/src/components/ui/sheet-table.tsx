@@ -214,7 +214,7 @@ export function SheetTable({
       if ('problem' in read) problems.push(`${r + 1}行目の${column.label}：${read.problem}`);
       else changes.set(row.id, { ...changes.get(row.id), ...read.cells, id: row.id });
     }
-    if (locked.size > 0) problems.push(`「${Array.from(locked).join('」「')}」の列には貼り付けできません。ほかの列だけ入れました`);
+    if (locked.size > 0) problems.push(`「${Array.from(locked).join('」「')}」の列には貼り付けできません。他の列だけ反映しました`);
     setNotices(problems);
     apply(Array.from(changes.values()));
   };
@@ -229,7 +229,7 @@ export function SheetTable({
   const remove = (targets: readonly SheetRow[], label: string) => {
     const written = targets.filter((row) => !isBlank(row));
     const question =
-      targets.length > 1 ? `選んだ${targets.length}行を削除しますか？` : (confirmDelete?.(targets[0]) ?? `${title}の${label}を削除しますか？`);
+      targets.length > 1 ? `選択した${targets.length}行を削除しますか？` : (confirmDelete?.(targets[0]) ?? `${title}の${label}を削除しますか？`);
     if (written.length > 0 && !window.confirm(question)) return;
     const ids = targets.map((row) => row.id);
     setSelection(null);
@@ -419,7 +419,7 @@ export function SheetTable({
         const row = shown[range.top + i] ?? { id: crypto.randomUUID() };
         return cells.slice(0, targets.length).map((text, j) => ({ row, r: range.top + i, column: targets[j], text: text.trim() }));
       }),
-      over > 0 ? [`行が足りないため、下の${over}行は入れていません`] : [],
+      over > 0 ? [`行が不足しているため、下の${over}行は反映していません`] : [],
     );
     setSelection({
       row: range.top,
@@ -442,7 +442,7 @@ export function SheetTable({
     const typed = columns.findIndex((column) => !column.choice && !column.custom && !column.readOnly);
     if (canAdd) goTo(shown.length - trailing, Math.max(0, typed), false);
   };
-  const byKeys = (what: string, letter: string) => () => setNotices([`${what}は、マスを選んで ${commandKey(letter)} を押してください`]);
+  const byKeys = (what: string, letter: string) => () => setNotices([`${what}は、セルを選択して ${commandKey(letter)} を押してください`]);
   const menuItems = (): SheetMenuItem[][] => [
     [
       { label: 'コピー', keys: commandKey('C'), onSelect: () => void navigator.clipboard.writeText(copied()).catch(byKeys('コピー', 'C')) },
@@ -451,13 +451,13 @@ export function SheetTable({
         keys: commandKey('V'),
         onSelect: () => void navigator.clipboard.readText().then((text) => events.current?.pasteText(text), byKeys('貼り付け', 'V')),
       },
-      { label: '中身を消す', keys: 'Delete', onSelect: () => fill('') },
+      { label: '内容をクリア', keys: 'Delete', onSelect: () => fill('') },
     ],
     canAdd
       ? [
-          { label: '新しい行を書く（いちばん下）', onSelect: startNew },
+          { label: '行を追加（最下行）', onSelect: startNew },
           {
-            label: selectedRows.length > 1 ? `選んだ${selectedRows.length}行を消す` : 'この行を消す',
+            label: selectedRows.length > 1 ? `選択した${selectedRows.length}行を削除` : 'この行を削除',
             danger: true,
             onSelect: () => remove(selectedRows, `${(range?.top ?? 0) + 1}行目`),
           },
@@ -568,7 +568,7 @@ export function SheetTable({
           {!hideTitle && <h3 className="text-xs font-semibold text-gray-700">{title}</h3>}
           {hint && (
             <p className="hidden text-xs text-gray-500 md:block">
-              セルを選んで打つと書き換わります。Excel からまとめて貼り付けできます。
+              セルを選択して入力すると上書きされます。Excel からの一括貼り付けもできます。
             </p>
           )}
           {note}
@@ -577,7 +577,7 @@ export function SheetTable({
       {notices.length > 0 && (
         <div role="alert" className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           <div className="min-w-0 flex-1 break-words">
-            <p className="font-medium">入れられなかったところがあります。前の値のままにしています。</p>
+            <p className="font-medium">入力できなかったセルがあります。元の値のままです。</p>
             <ul className="mt-1 list-disc space-y-0.5 pl-5">
               {notices.slice(0, MAX_NOTICES).map((text, i) => (
                 <li key={i}>{text}</li>

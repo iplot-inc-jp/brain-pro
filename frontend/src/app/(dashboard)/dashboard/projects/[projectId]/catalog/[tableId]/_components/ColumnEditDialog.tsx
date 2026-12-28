@@ -206,7 +206,7 @@ export function ColumnEditDialog({
             </div>
           </div>
           {fkIncomplete && (
-            <p className="text-xs text-amber-700">外部キーにするには、参照先のカラムも選んでください。</p>
+            <p className="text-xs text-amber-700">外部キーにするには、参照先のカラムも選択してください。</p>
           )}
         </div>
         <DialogFooter>

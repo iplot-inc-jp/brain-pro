@@ -43,7 +43,7 @@ export function LinkedTobeList({
     if (
       current &&
       !window.confirm(
-        `「${tobe.name}」は今「${current}」に対応しています。\nこのASISに付け替えますか？（「${current}」との対応は外れます）`,
+        `「${tobe.name}」は現在「${current}」に対応しています。\nこのASISに変更しますか？（「${current}」との対応は解除されます）`,
       )
     ) {
       return;
@@ -73,8 +73,8 @@ export function LinkedTobeList({
           <button
             type="button"
             onClick={() => onLink(t.id, null)}
-            title="この対応を外す"
-            aria-label={`「${t.name}」との対応を外す`}
+            title="この対応を解除"
+            aria-label={`「${t.name}」との対応を解除`}
             className="shrink-0 rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
           >
             <X className="h-3.5 w-3.5" />

@@ -875,8 +875,8 @@ export function ContentNode({ id, data, selected }: { id: string; data: ContentN
           data.onOpenShots?.(id);
         }}
         onDoubleClick={(e) => e.stopPropagation()}
-        title={`${shots[0].title}を全画面で見る`}
-        aria-label={`${data.label}の画面を全画面で見る`}
+        title={`${shots[0].title}を全画面で表示`}
+        aria-label={`${data.label}の画面を全画面で表示`}
         className="nodrag flex shrink-0 cursor-zoom-in flex-col overflow-hidden rounded border border-gray-300 bg-white text-left hover:border-blue-500"
         style={{ width: SHOT_WIDTH }}
       >
@@ -1334,7 +1334,7 @@ function EditableEdge({
             }}
             className="nodrag nopan cursor-pointer"
             onClick={handleSelectClick}
-            title="このやり取りに紐づくAPI（クリックで選択して編集）"
+            title="このやり取りに紐付くAPI（クリックで選択して編集）"
           >
             <span
               className={`inline-flex items-center gap-0.5 rounded-full border bg-violet-50 px-1.5 py-0.5 text-[9px] font-semibold text-violet-700 shadow-sm ${
@@ -2129,7 +2129,7 @@ function InformationTypeSidePanel({
       }
     >
       <p className="px-3 pt-2 text-[10px] leading-snug text-gray-400">
-        DFD と共通の一覧です。各工程の INPUT・OUTPUT は、工程を選ぶと出るパネルでここから選びます。
+        DFD と共通の一覧です。各工程の INPUT・OUTPUT は、工程を選択すると開くパネルで、ここから選択します。
       </p>
       <div className="min-h-0 flex-1 overflow-auto px-2 py-2">
         {informationTypes.length === 0 ? (
@@ -2595,7 +2595,7 @@ function AddRoleControl({
           onClick={onOpenRoleVisibility}
           className="text-left text-[11px] text-blue-600 hover:underline"
         >
-          ほかに {roles.length - visibleRoles.length} 件を隠しています
+          他に {roles.length - visibleRoles.length} 件が非表示です
         </button>
       )}
       {/* レーン（ロール）の並び順を変更（保存すると自動で整形され、ノードが新順へ追従）。 */}
@@ -2659,7 +2659,7 @@ function readStoredInteractMode(flowId: string): 'select' | 'move' {
 
 /** PNG 出力で、読めなかった画像の代わりに置く絵。 */
 const UNREADABLE_IMAGE = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" width="336" height="200"><rect width="336" height="200" fill="#f3f4f6"/><text x="168" y="106" font-size="18" font-family="sans-serif" fill="#6b7280" text-anchor="middle">画像を読めません</text></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" width="336" height="200"><rect width="336" height="200" fill="#f3f4f6"/><text x="168" y="106" font-size="18" font-family="sans-serif" fill="#6b7280" text-anchor="middle">画像を表示できません</text></svg>',
 )}`;
 
 /** 「画面を表示」は見る人の設定なので、どのフローでも同じ値を使う。 */
@@ -3709,7 +3709,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
       .catch(() => {
         toast({
           title: '画像を出力できませんでした',
-          description: '図が大きすぎるか、読めない画像が含まれています。',
+          description: '図が大きすぎるか、読み込めない画像が含まれています。',
           variant: 'destructive',
         });
       });
@@ -4192,13 +4192,13 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
             icon={interactMode === 'select' ? MousePointer2 : Hand}
             label={interactMode === 'select' ? '選択' : '移動'}
             onClick={() => setInteractMode((m) => (m === 'select' ? 'move' : 'select'))}
-            title="選択: ドラッグで範囲選択・ノード移動／移動: ドラッグで画面移動。選択中も Space 押しながらで画面移動"
+            title="選択: ドラッグで範囲選択・ノード移動／移動: ドラッグで画面移動。選択中も Space＋ドラッグで画面を移動できます"
           />
           <ToolSeparator />
           {props.onAddAnnotation && (
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
-                <ToolButton icon={Plus} label="追加" showLabel="always" title="メモ・コメント・囲み・アイコンを図に置く" />
+                <ToolButton icon={Plus} label="追加" showLabel="always" title="メモ・コメント・囲み・アイコンを図に配置" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56 bg-white">
                 <DropdownMenuItem onSelect={() => handleAddAnnotation('STICKY')} className="gap-2">
@@ -4241,21 +4241,21 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
             showLabel="always"
             onClick={handleTidy}
             disabled={!props.onTidyNodes || flowData.nodes.length === 0 || layoutSaving}
-            title="ぐちゃぐちゃな配置を、ロール×順序の綺麗なレイアウトに自動整列して保存します"
+            title="乱れた配置を、ロール×順序の整ったレイアウトに自動整列して保存します"
           />
           <ToolButton
             icon={RotateCw}
             label={isVertical ? '縦' : '横'}
             onClick={toggleOrientation}
             disabled={layoutSaving}
-            title="スイムレーンの向きを切り替え"
+            title="スイムレーンの向きを切替"
           />
           <ToolButton
             icon={Monitor}
             label="画面を表示"
             onClick={toggleScreens}
             active={showScreens}
-            title="工程の横に、使う画面の画像を並べます（設定はこのブラウザに残ります）"
+            title="工程の横に、使用する画面の画像を表示します（設定はこのブラウザに保存されます）"
           />
           <HeaderMenuAction label="画像で保存（PNG）" icon={Download} onSelect={handleExportPng} order={15} />
         </CanvasToolbar>
@@ -4263,7 +4263,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
       {showScreens && (
         <p className="shrink-0 border-b border-blue-100 bg-blue-50 px-3 py-1.5 text-xs text-gray-700">
           {spread ? (
-            '画面を表示している間は、場所と大きさは変えられません。変えるときは「画面を表示」をもう一度押してください。'
+            '画面の表示中は、位置とサイズを変更できません。変更する場合は「画面を表示」を再度押してください。'
           ) : (
             <>
               画面の画像がまだありません。
@@ -4276,7 +4276,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
                   <Link href={`/dashboard/projects/${props.projectId}/screens`} className="text-blue-700 underline">
                     画面一覧
                   </Link>
-                  に画像を入れ、工程を押して「画面」でつないでください。
+                  に画像を登録し、工程を押して「画面」で紐付けてください。
                 </>
               )}
             </>
@@ -5086,7 +5086,7 @@ function InlineInformationTypeCreate({
   };
   return (
     <div className="rounded border border-dashed border-gray-300 bg-gray-50/60 p-2 space-y-1.5">
-      <div className="text-[11px] font-medium text-gray-500">帳票一覧に新しく追加</div>
+      <div className="text-[11px] font-medium text-gray-500">帳票一覧に新規追加</div>
       <div className="flex items-center gap-1.5">
         <input
           value={name}
@@ -5183,7 +5183,7 @@ function EdgeApiLinkSection({
       </div>
       {emphasized && (
         <p className="text-[10px] leading-snug text-violet-700">
-          人⇄システムを跨ぐ矢印です。対応するAPIエンドポイントを紐づけましょう（任意）。
+          人⇄システムを跨ぐ矢印です。対応するAPIエンドポイントを紐付けてください（任意）。
         </p>
       )}
       {apiEndpoints.length === 0 && selectedIds.length === 0 ? (
@@ -5378,7 +5378,7 @@ function EdgePropertyPanel({
               />
             </div>
             <p className="text-[10px] text-gray-400">
-              運ぶ情報は、起点ノードの OUTPUT・終点ノードの INPUT になります。
+              受け渡す情報は、起点ノードの OUTPUT・終点ノードの INPUT になります。
             </p>
           </div>
         ) : (
@@ -5393,17 +5393,17 @@ function EdgePropertyPanel({
               </span>
             </div>
             <p className="mt-1 text-[10px] text-gray-400">
-              運ぶ情報は、起点ノードの OUTPUT・終点ノードの INPUT になります。
+              受け渡す情報は、起点ノードの OUTPUT・終点ノードの INPUT になります。
             </p>
           </div>
         )}
 
         <div>
           <label className="block text-[11px] font-medium text-gray-500 mb-1">
-            運ぶ帳票（input/output）
+            受け渡す帳票（input/output）
           </label>
           <PickField
-            label="運ぶ情報"
+            label="受け渡す情報"
             options={informationTypeOptions(informationTypes)}
             value={informationTypeId}
             onChange={(id) => {
@@ -5433,7 +5433,7 @@ function EdgePropertyPanel({
             <label className="block text-[11px] font-medium text-gray-500 mb-1">線の形</label>
             <div className="grid grid-cols-3 gap-1">
               {([
-                { v: 'smoothstep', label: '角ばり' },
+                { v: 'smoothstep', label: '直角' },
                 { v: 'bezier', label: '曲線' },
                 { v: 'straight', label: '直線' },
               ] as const).map((opt) => {
@@ -5506,7 +5506,7 @@ function EdgePropertyPanel({
               </div>
             ))}
             <p className="text-[10px] text-gray-400 leading-snug">
-              「自動」はノードの位置に合わせて出入りする辺を選びます。上・右・下・左を選ぶとその辺に固定し、「整形」やレーン並び替えをすると自動に戻ります。
+              「自動」はノードの位置に合わせて出入りする辺を選択します。上・右・下・左を選択するとその辺に固定し、「整形」やレーンの並べ替えをすると自動に戻ります。
             </p>
           </div>
         )}
@@ -5540,7 +5540,7 @@ function EdgePropertyPanel({
             title="この矢印を削除します（Delete / Backspace キーでも削除できます）"
           >
             <Trash2 className="h-3.5 w-3.5" />
-            矢印を削除
+            削除
           </button>
         )}
       </div>

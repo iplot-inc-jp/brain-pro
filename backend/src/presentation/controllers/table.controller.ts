@@ -196,7 +196,7 @@ function requireDataType(value: string): ColumnDataType {
   const dataType = parseColumnDataType(value);
   if (!dataType) {
     throw new ValidationError(
-      `データ型「${value}」には対応していません（使える値: ${COLUMN_DATA_TYPES.join(' / ')}）`,
+      `データ型「${value}」には対応していません（使用できる値: ${COLUMN_DATA_TYPES.join(' / ')}）`,
     );
   }
   return dataType;

@@ -60,11 +60,11 @@ export function InquiryPasteDialog({
         return;
       }
       const read = readXlsx(new Uint8Array(await file.arrayBuffer())).filter((s) => s.rows.length > 0);
-      if (read.length === 0) throw new Error('ファイルに文字が入っていません');
+      if (read.length === 0) throw new Error('ファイルに文字が含まれていません');
       setSheets(read);
       show(read[0].rows);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'ファイルを読めませんでした');
+      setError(e instanceof Error ? e.message : 'ファイルを読み込めませんでした');
     }
   };
 
@@ -94,9 +94,9 @@ export function InquiryPasteDialog({
 
   if (result) {
     return (
-      <RecordModal title="まとめて追加" onClose={onClose} footer={<button type="button" onClick={onClose} className={primaryButton}>閉じる</button>}>
+      <RecordModal title="一括追加" onClose={onClose} footer={<button type="button" onClick={onClose} className={primaryButton}>閉じる</button>}>
         <p className="text-sm text-gray-800">
-          {result.added} 件を追加しました。{result.updated > 0 && `${result.updated} 件は、同じ番号のものを更新しました。`}
+          {result.added} 件を追加しました。{result.updated > 0 && `${result.updated} 件は、番号が同じため更新しました。`}
         </p>
         {result.warnings.length > 0 && (
           <ul className="list-disc space-y-1 rounded-lg border border-amber-200 bg-amber-50 p-3 pl-7 text-sm text-amber-900">
@@ -110,7 +110,7 @@ export function InquiryPasteDialog({
   return (
     <RecordModal
       wide
-      title="まとめて追加"
+      title="一括追加"
       icon={<ClipboardPaste className="h-4 w-4 flex-shrink-0 text-blue-600" />}
       onClose={onClose}
       footer={
@@ -123,7 +123,7 @@ export function InquiryPasteDialog({
         </>
       }
     >
-      <p className="text-sm text-gray-600">Excel の表をコピーして貼り付けるか、ファイルを選んでください。1 行に 1 件の箇条書きでも足せます。</p>
+      <p className="text-sm text-gray-600">Excel の表をコピーして貼り付けるか、ファイルを選択してください。1 行に 1 件の箇条書きでも追加できます。</p>
       <textarea
         value={text}
         onChange={(e) => {
@@ -134,13 +134,13 @@ export function InquiryPasteDialog({
         }}
         rows={table.length > 0 ? 3 : 7}
         placeholder={'題名\t部署\t相手\t期限\n注文の締め時間は何時ですか\t営業部\t山田\t2026/4/20'}
-        aria-label="貼り付ける欄"
+        aria-label="貼り付け欄"
         className={`${inputClass} resize-y font-mono text-xs`}
       />
       <div className="flex flex-wrap items-end gap-3">
         <button type="button" onClick={() => fileInput.current?.click()} className={subtleButton}>
           <FileUp className="h-4 w-4" />
-          Excel・CSV を選ぶ
+          Excel・CSV を選択
         </button>
         <input
           ref={fileInput}
@@ -164,7 +164,7 @@ export function InquiryPasteDialog({
           </div>
         )}
         <div className="w-48">
-          <Field label="種類" hint="表に種類が無いとき">
+          <Field label="種類" hint="表に種類がない場合">
             <select value={kind} onChange={(e) => setKind(e.target.value as InquiryKind)} className={inputClass}>
               {INQUIRY_KINDS.map((k) => <option key={k} value={k}>{KIND_META[k].label}</option>)}
             </select>
@@ -175,7 +175,7 @@ export function InquiryPasteDialog({
 
       {table.length > 0 && (
         <>
-          <p className="text-xs text-gray-500">列の見出しが合っているか確かめてください。違うときは選び直せます。</p>
+          <p className="text-xs text-gray-500">列の見出しが合っているか確認してください。違う場合は再選択できます。</p>
           <div className="overflow-x-auto rounded-lg border border-gray-200">
             <ResizableTable tableId="inquiry-paste-dialog" className="w-full border-collapse text-xs">
               <thead>
@@ -192,7 +192,7 @@ export function InquiryPasteDialog({
                         aria-label={`${i + 1} 列目の項目`}
                         className={`w-full rounded border px-1 py-1 text-xs ${field ? 'border-blue-300 bg-blue-50 font-medium text-[#050f3e]' : 'border-gray-300 text-gray-400'}`}
                       >
-                        <option value="">使わない</option>
+                        <option value="">使用しない</option>
                         {(Object.keys(PASTE_FIELDS) as PasteField[]).map((f) => <option key={f} value={f}>{PASTE_FIELDS[f].label}</option>)}
                       </select>
                       {headerRow >= 0 && <span className="mt-0.5 block truncate text-[11px] text-gray-400">{table[headerRow][i]}</span>}
@@ -215,8 +215,8 @@ export function InquiryPasteDialog({
           </div>
           <ul className="space-y-0.5 text-xs text-gray-600">
             {data.length > PREVIEW_ROWS && <li>ほか {data.length - PREVIEW_ROWS} 行</li>}
-            {!columns.includes('title') && <li className="text-red-600">どの列が「題名」かを選んでください</li>}
-            {converted.duplicates > 0 && <li>同じ内容がもうあるため、{converted.duplicates} 件は足しません</li>}
+            {!columns.includes('title') && <li className="text-red-600">「題名」の列を選択してください</li>}
+            {converted.duplicates > 0 && <li>同じ内容が既にあるため、{converted.duplicates} 件は追加しません</li>}
             {columns.includes('title') && converted.notes.map((n) => <li key={n} className="text-amber-800">{n}</li>)}
           </ul>
         </>

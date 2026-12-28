@@ -26,7 +26,7 @@ describe('フロー階層マップ', () => {
     expect(nav.push).toHaveBeenCalledWith('/dashboard/projects/p1/flows/f2');
     const bar = within(screen.getByRole('banner'));
     expect(bar.getByRole('link', { name: '業務フロー一覧に戻る' })).toBeInTheDocument();
-    await userEvent.click(within(screen.getByRole('group', { name: '図の大きさ' })).getByRole('button', { name: '全画面' }));
+    await userEvent.click(within(screen.getByRole('group', { name: '図の表示倍率' })).getByRole('button', { name: '全画面' }));
     expect(screen.getByRole('button', { name: '全画面を終了' }).closest('.fixed')).not.toBeNull();
   });
 

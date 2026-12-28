@@ -16,13 +16,13 @@ const CODES = [
 
 function One({ onChange }: { onChange?: (v: string) => void }) {
   const [value, setValue] = useState('m1');
-  return <PickField label="会議" emptyLabel="（結ばない）" options={MEETINGS} value={value} onChange={(v) => { setValue(v); onChange?.(v); }} />;
+  return <PickField label="会議" emptyLabel="（紐付けなし）" options={MEETINGS} value={value} onChange={(v) => { setValue(v); onChange?.(v); }} />;
 }
 function Many({ options = CODES, initial = ['REQ-001'] }: { options?: typeof CODES | (() => Promise<typeof CODES>); initial?: string[] }) {
   const [values, setValues] = useState(initial);
-  return <><PickManyField label="要求の番号" options={options} values={values} onChange={setValues} allowNew /><output>{values.join('|')}</output></>;
+  return <><PickManyField label="要求番号" options={options} values={values} onChange={setValues} allowNew /><output>{values.join('|')}</output></>;
 }
-const dialog = () => within(screen.getByRole('dialog', { name: /を選ぶ$/ }));
+const dialog = () => within(screen.getByRole('dialog', { name: /を選択$/ }));
 afterEach(cleanup);
 
 describe('選ぶ欄（検索できるモーダル）', () => {
@@ -49,7 +49,7 @@ describe('選ぶ欄（検索できるモーダル）', () => {
     fireEvent.keyDown(box, { key: 'Enter' });
     expect(onChange).toHaveBeenLastCalledWith('m2');
     fireEvent.click(screen.getByRole('button', { name: /第2回/ }));
-    fireEvent.click(dialog().getByRole('option', { name: '（結ばない）' }));
+    fireEvent.click(dialog().getByRole('option', { name: '（紐付けなし）' }));
     expect(onChange).toHaveBeenLastCalledWith('');
   });
 
@@ -60,20 +60,20 @@ describe('選ぶ欄（検索できるモーダル）', () => {
 
   it('いくつも選べる。「決定」を押すまでは変わらない', () => {
     render(<Many />);
-    fireEvent.click(screen.getByRole('button', { name: '要求の番号を選ぶ' }));
+    fireEvent.click(screen.getByRole('button', { name: '要求番号を選択' }));
     fireEvent.click(dialog().getByRole('option', { name: /在庫/ }));
     expect(screen.getByRole('status', { hidden: true }).textContent).toBe('REQ-001');
     fireEvent.click(dialog().getByRole('button', { name: '決定（2件）' }));
     expect(screen.getByRole('status', { hidden: true }).textContent).toBe('REQ-001|REQ-002');
-    fireEvent.click(screen.getByRole('button', { name: 'REQ-001を外す' }));
+    fireEvent.click(screen.getByRole('button', { name: 'REQ-001を解除' }));
     expect(screen.getByRole('status', { hidden: true }).textContent).toBe('REQ-002');
   });
 
   it('一覧にない番号も、書いて足せる', () => {
     render(<Many initial={[]} />);
-    fireEvent.click(screen.getByRole('button', { name: '要求の番号を選ぶ' }));
+    fireEvent.click(screen.getByRole('button', { name: '要求番号を選択' }));
     fireEvent.change(dialog().getByRole('combobox'), { target: { value: 'FR-9-1、FR-9-2' } });
-    fireEvent.click(dialog().getByRole('option', { name: /「FR-9-1」「FR-9-2」を足す/ }));
+    fireEvent.click(dialog().getByRole('option', { name: /「FR-9-1」「FR-9-2」を追加/ }));
     expect((dialog().getByRole('combobox') as HTMLInputElement).value).toBe('');
     fireEvent.click(dialog().getByRole('button', { name: '決定（2件）' }));
     expect(screen.getByRole('status', { hidden: true }).textContent).toBe('FR-9-1|FR-9-2');
@@ -83,8 +83,8 @@ describe('選ぶ欄（検索できるモーダル）', () => {
     const load = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue(CODES);
     render(<Many options={load} />);
     expect(load).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: '要求の番号を選ぶ' }));
-    fireEvent.click(await dialog().findByRole('button', { name: 'もう一度読む' }));
+    fireEvent.click(screen.getByRole('button', { name: '要求番号を選択' }));
+    fireEvent.click(await dialog().findByRole('button', { name: '再読み込み' }));
     expect(await dialog().findByRole('option', { name: /在庫/ })).toBeTruthy();
   });
 
@@ -95,7 +95,7 @@ describe('選ぶ欄（検索できるモーダル）', () => {
     const box = dialog().getByRole('combobox');
     await waitFor(() => expect(document.activeElement).toBe(box));
     fireEvent.keyDown(box, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: /を選ぶ$/ })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: /を選択$/ })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
 });

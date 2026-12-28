@@ -56,7 +56,7 @@ describe('⌘Z', () => {
     await waitFor(() => expect(toast).toHaveBeenCalled());
     expect(calls).toEqual([['/undo', { on: 'TASK' }]]);
     expect(opened).toBe(2);
-    expect(toast.mock.calls[0][0].title).toBe('「見積」を追加 を戻しました');
+    expect(toast.mock.calls[0][0].title).toBe('「見積」を追加 を元に戻しました');
   });
 
   it('⌘⇧Z と ⌘Y はやり直す。Windows の Ctrl でも効く', async () => {
@@ -73,7 +73,7 @@ describe('⌘Z', () => {
     show();
     key(document.body);
     await waitFor(() => expect(toast).toHaveBeenCalled());
-    expect(toast.mock.calls[0][0].title).toBe('戻せる操作はありません');
+    expect(toast.mock.calls[0][0].title).toBe('元に戻せる操作はありません');
     expect(opened).toBe(1);
   });
 
@@ -109,14 +109,14 @@ describe('⌘Z', () => {
     expect(opened).toBe(1);
   });
 
-  it('表のマス目では、選んでいるだけなら画面の操作を戻し、同じマスに戻る', async () => {
+  it('表のマス目では、選んでいるだけなら画面の操作を戻し、同じセルに戻る', async () => {
     const refresh = vi.fn(async () => {});
     function Sheet() {
       usePageHistory({ refresh });
-      return <textarea aria-label="マス" data-page-undo />;
+      return <textarea aria-label="セル" data-page-undo />;
     }
     show(<Sheet />);
-    const cell = screen.getByRole('textbox', { name: 'マス' });
+    const cell = screen.getByRole('textbox', { name: 'セル' });
     cell.focus();
     fireEvent.input(cell, { target: { value: 'あ' } });
     key(cell, { shiftKey: true });
@@ -153,7 +153,7 @@ describe('⌘Z', () => {
     off();
   });
 
-  it('開き直しても、絞り込みなどは残る。ほかのページには持ち越さない', async () => {
+  it('開き直しても、絞り込みなどは残る。他のページには持ち越さない', async () => {
     function Filtered() {
       const [filter, setFilter] = useKeptState('filter', 'すべて');
       return <button type="button" onClick={() => setFilter('未着手')}>{filter}</button>;
@@ -208,14 +208,14 @@ describe('操作履歴の一覧', () => {
     await waitFor(() => expect(calls.at(-1)).toEqual(['/go-to', { on: 'TASK', operationId: '3' }]));
   });
 
-  it('ほかの人の操作も戻るときは、件数を出して確かめる', async () => {
+  it('他の人の操作も戻るときは、件数を出して確かめる', async () => {
     show();
     const panel = await open();
     const items = await within(panel).findAllByRole('listitem');
     fireEvent.click(within(items[2]).getByRole('button'));
     expect(calls.filter(([url]) => url === '/go-to')).toHaveLength(0);
-    expect(panel).toHaveTextContent('ほかの人の操作1件も戻ります');
-    fireEvent.click(within(panel).getByRole('button', { name: '戻す' }));
+    expect(panel).toHaveTextContent('他の人の操作1件も元に戻ります');
+    fireEvent.click(within(panel).getByRole('button', { name: '元に戻す' }));
     await waitFor(() => expect(calls.at(-1)).toEqual(['/go-to', { on: 'TASK', operationId: '1' }]));
   });
 

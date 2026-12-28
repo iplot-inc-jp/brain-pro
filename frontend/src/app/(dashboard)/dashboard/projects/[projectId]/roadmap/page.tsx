@@ -1041,7 +1041,7 @@ export default function RoadmapPage() {
                     <button
                       type="button"
                       onClick={() => toggleGapList(tobe.id)}
-                      title="この打ち手に紐づくGAPを表示"
+                      title="この打ち手に紐付くGAPを表示"
                       className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 hover:bg-blue-100"
                     >
                       <GitCompareArrows className="h-3 w-3" />
@@ -1263,8 +1263,8 @@ export default function RoadmapPage() {
             ロードマップ
           </span>
         }
-        description="TOBEの打ち手（とGAP）をフェーズ別に並べて推進計画を作る（カンバン）"
-        help="TOBE設計の打ち手（段階設計）をフェーズに割り当てて段階的なロードマップ化します。表示切替で GAP（課題）起点のカンバンや、打ち手とGAPの混在表示にも切り替えられます。各カードを別のフェーズ列へドラッグすると、その打ち手/課題を各フェーズ（初期値: Quick Win / Phase2 / Phase3）に振り分けて推進計画にできます。フェーズ列は名前の変更・追加・並べ替え・削除ができます。"
+        description="TOBEの打ち手（とGAP）をフェーズ別に並べ、推進計画を作成します（カンバン）"
+        help="TOBE設計の打ち手（段階設計）を、フェーズ（初期値: Quick Win / Phase2 / Phase3）に割り当てます。表示切替で、GAP（課題）起点や、打ち手とGAPの混在表示にもできます。カードはドラッグで別のフェーズ列へ移動でき、フェーズ列は名前の変更・追加・並べ替え・削除ができます。"
         backHref={`/dashboard/projects/${projectId}`}
         tabs={<BarTabs label="表示" value={view} onChange={changeView} items={VIEW_OPTIONS} />}
         toolbar={
@@ -1280,7 +1280,7 @@ export default function RoadmapPage() {
               />
               <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-gray-600">
                 <input type="checkbox" checked={groupByArea} onChange={(e) => setGroupByArea(e.target.checked)} className="h-3.5 w-3.5 rounded border-gray-300 accent-emerald-600" />
-                領域ごとにまとめる
+                領域ごとに集約
               </label>
             </>
           )
@@ -1293,13 +1293,13 @@ export default function RoadmapPage() {
               open={howToOpen}
               onOpenChange={setHowToOpen}
               steps={[
-                'このページは TOBE起点でロードマップを作ります。「表示」で TOBE打ち手 / GAP / 両方 を切り替えられます（選択は保存されます）。',
-                'TOBE打ち手カードは TOBE設計（段階設計）の1行。あるべき姿 ⊃ 打ち手の階層、ROI・コスト・回収期間、領域パス、紐づくGAP件数を表示します。',
-                '各カードを別の列へドラッグ＆ドロップすると、そのフェーズ（初期値: 3ヶ月以内(Quick Win)／1年以内(Phase2)／3年以内(Phase3)）に振り分けられます。',
-                'フェーズ列は自由に編集できます。列名クリック（または鉛筆）で改名、「＋フェーズ追加」で列を増やし、←/→ で並べ替え、ゴミ箱で削除（カードは未分類へ）。',
-                '領域フィルタで領域（親子）を絞り込み、「領域ごとにまとめる」で列内を領域見出しで束ねられます。',
-                'GAPカードでは期日/目標（target）とメモを入力できます。GAPカードは各列で 優先度（高→中→低）→ 並び順 でソートされます。',
-                '変更は自動保存されます。手動で保存したいときは「保存」を押してください。',
+                'TOBE起点でロードマップを作成します。「表示」で TOBE打ち手 / GAP / 両方 を切り替えられます（選択は保存されます）。',
+                'TOBE打ち手カードは TOBE設計（段階設計）の1行。あるべき姿 ⊃ 打ち手の階層、ROI・コスト・回収期間、領域パス、紐付くGAP件数を表示します。',
+                'カードを別の列へドラッグ＆ドロップすると、そのフェーズ（初期値: 3ヶ月以内(Quick Win)／1年以内(Phase2)／3年以内(Phase3)）に振り分けられます。',
+                'フェーズ列は、列名クリック（または鉛筆）で改名、「＋フェーズ追加」で追加、←/→ で並べ替え、ゴミ箱で削除できます（カードは未分類へ）。',
+                '領域フィルタで領域（親子）を絞り込み、「領域ごとに集約」で列内を領域見出しごとに集約できます。',
+                'GAPカードでは期日/目標（target）とメモを入力できます。各列で 優先度（高→中→低）→ 並び順 でソートされます。',
+                '変更は自動保存されます。「保存」で手動保存もできます。',
               ]}
             />
             <ManualButton feature="roadmap" />
@@ -1353,12 +1353,12 @@ export default function RoadmapPage() {
               </div>
               <p className="text-gray-700 font-medium mb-2">GAP（課題）がありません</p>
               <p className="text-sm text-gray-500 mb-4">
-                ロードマップは GAP（課題）をフェーズ別に並べて作ります。まずは GAP を洗い出しましょう。
+                ロードマップは GAP（課題）をフェーズ別に並べて作成します。先に GAP を登録してください。
               </p>
               <Link href={`/dashboard/projects/${projectId}/gap-items`}>
                 <Button className="bg-blue-600 hover:bg-blue-700">
                   <GitCompareArrows className="h-4 w-4 mr-2" />
-                  GAP（課題）を作成する
+                  GAP（課題）を作成
                 </Button>
               </Link>
             </CardContent>
@@ -1371,8 +1371,8 @@ export default function RoadmapPage() {
               </div>
               <p className="text-gray-700 font-medium mb-2">打ち手がまだありません</p>
               <p className="text-sm text-gray-500 mb-4">
-                ロードマップは TOBE設計の打ち手（段階設計）をフェーズ別に並べて作ります。
-                まずは打ち手を追加するか、TOBE管理で段階設計を作りましょう。
+                ロードマップは TOBE設計の打ち手（段階設計）をフェーズ別に並べて作成します。
+                先に打ち手を追加するか、TOBE管理で段階設計を作成してください。
               </p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <Button
@@ -1393,7 +1393,7 @@ export default function RoadmapPage() {
                   <Link href={`/dashboard/projects/${projectId}/gap-items`}>
                     <Button variant="outline">
                       <GitCompareArrows className="h-4 w-4 mr-2" />
-                      GAP（課題）を作成する
+                      GAP（課題）を作成
                     </Button>
                   </Link>
                 )}
@@ -1434,7 +1434,7 @@ export default function RoadmapPage() {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="add-vision">あるべき姿・打ち手（TOBE管理）から選ぶ（任意）</Label>
+              <Label htmlFor="add-vision">あるべき姿・打ち手（TOBE管理）から選択（任意）</Label>
               <PickField
                 id="add-vision"
                 label="あるべき姿・打ち手"
@@ -1468,7 +1468,7 @@ export default function RoadmapPage() {
               />
             </div>
             <p className="text-xs text-gray-500">
-              追加した打ち手は「{UNASSIGNED_LABEL}」列に入ります。ドラッグでフェーズへ振り分けてください。
+              追加した打ち手は「{UNASSIGNED_LABEL}」列に追加されます。ドラッグでフェーズへ振り分けてください。
             </p>
           </div>
           <DialogFooter>

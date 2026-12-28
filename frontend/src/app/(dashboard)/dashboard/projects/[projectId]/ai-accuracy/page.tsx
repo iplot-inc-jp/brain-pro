@@ -77,7 +77,7 @@ const AI_QUALITY_PRESETS: ReadonlyArray<{
     unit: '%',
     direction: 'INCREASE',
     definition: '再現率 = 正しく検出した件数(TP) ÷ 検出すべき全件数(TP+FN) × 100',
-    description: '本当に該当するもののうち、AIが拾えた割合（見逃しの少なさ）',
+    description: '本当に該当するもののうち、AIが検出できた割合（見逃しの少なさ）',
   },
   {
     name: 'F1スコア',
@@ -263,7 +263,7 @@ export default function AiAccuracyPage() {
       <PageHeader
         title="AI精度指標"
         description="システムのAI精度指標（認識精度・自動化率など）を作成・採用します。"
-        help="「AIで生成」で対象システムから精度指標の下書きをAI生成できます。「プリセットから追加」でよく使う精度指標をワンクリック追加、「＋手動で追加」で自由に作成でき、各カードをクリックすると全項目を編集できます。"
+        help="「AIで生成」「プリセットから追加」「＋手動で追加」で精度指標を作成します。各カードをクリックすると全項目を編集できます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -271,7 +271,7 @@ export default function AiAccuracyPage() {
             <AddPopover label="プリセットから追加" wide>
               {() => (
         <div className="space-y-3">
-          <p className="text-xs text-gray-500">対象システムを選び、よく使う精度指標を1回押すだけで足せます。AIは使いません。</p>
+          <p className="text-xs text-gray-500">対象システムを選択し、よく使う精度指標をワンクリックで追加できます。AIは使いません。</p>
           {/* 対象システム選択 + 任意フロー */}
           <div className="flex flex-wrap items-end gap-4">
             <div className="space-y-1.5">
@@ -365,7 +365,7 @@ export default function AiAccuracyPage() {
               </div>
               {selectedIds.size > 0 && (
                 <p className="text-xs text-gray-400">
-                  {selectedIds.size}件の帳票（input/output）を選択中（追加するプリセットに紐づきます）
+                  {selectedIds.size}件の帳票（input/output）を選択中（追加するプリセットに紐付けます）
                 </p>
               )}
             </>
@@ -392,10 +392,10 @@ export default function AiAccuracyPage() {
             </EditGate>
             <HowToPanel
               steps={[
-                '「AIで生成」で対象システムを選び、追加指示を添えて精度指標（認識精度・自動化率など）の下書きをAIで生成できます。',
-                '「プリセットから追加」で対象システムを選び、精度指標をワンクリックで下書き追加できます。',
-                '「＋手動で追加」で自由にAI精度指標を新規作成します（区分はAI精度指標に固定）。',
-                '各カードをクリックすると、SMART採点・対象システム/IO紐づけを含め全項目を編集できます。',
+                '「AIで生成」で対象システムを選択し、追加指示を添えて精度指標（認識精度・自動化率など）の下書きを生成します。',
+                '「プリセットから追加」で対象システムを選択し、精度指標の下書きをワンクリックで追加します。',
+                '「＋手動で追加」でAI精度指標を新規作成します（区分はAI精度指標に固定）。',
+                '各カードをクリックすると、SMART採点・対象システム/IO紐付けを含む全項目を編集できます。',
               ]}
             />
             <FeatureSectionIo
@@ -435,8 +435,8 @@ export default function AiAccuracyPage() {
               AIでAI精度指標を生成
             </DialogTitle>
             <DialogDescription>
-              対象システムを選び、精度指標（認識精度・自動化率など）の下書きをAIで生成します。
-              生成した下書きはこのページのKPI一覧に追加されます。
+              対象システムを選択し、精度指標（認識精度・自動化率など）の下書きをAIで生成します。
+              下書きはこのページのKPI一覧に追加されます。
             </DialogDescription>
           </DialogHeader>
           <EditGate dim={false}>

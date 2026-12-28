@@ -142,7 +142,7 @@ export default function IngestionBatchDetailPage() {
     <div className="space-y-5">
       <PageHeader
         backHref={`/dashboard/projects/${projectId}/knowledge/ingestion`}
-        backLabel="取り込み一覧へ"
+        backLabel="取込一覧へ"
         title={
           <span className="inline-flex items-center gap-2">
             <Brain className="h-5 w-5 text-primary" />
@@ -222,7 +222,7 @@ export default function IngestionBatchDetailPage() {
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground py-12 justify-center">
           <Loader2 className="h-5 w-5 animate-spin" />
-          読み込み中…
+          読込中…
         </div>
       ) : !batch ? (
         <Card>

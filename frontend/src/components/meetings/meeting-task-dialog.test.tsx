@@ -6,13 +6,13 @@ import type { MeetingTaskPlan } from '@/lib/meeting-tasks';
 import { MeetingTaskDialog } from './meeting-task-dialog';
 
 const plan = (p: Partial<MeetingTaskPlan>): MeetingTaskPlan => ({
-  taskId: null, current: null, title: '調べる', description: '取り込みの方式を調べる', assigneeName: '佐藤', startDate: '2027-01-05', dueDate: '2027-01-08',
+  taskId: null, current: null, title: '調べる', description: '取込の方式を調べる', assigneeName: '佐藤', startDate: '2027-01-05', dueDate: '2027-01-08',
   milestone: '要件の確定', priority: 'HIGH', predecessors: [], reason: 'マイルストーンの3週間前に終える', evidence: [{ label: '議事録', text: '佐藤が調べる' }], warnings: [], ...p,
 });
 const PLANS = [
   plan({}),
   plan({ title: '試作を作る', assigneeName: null, startDate: '2027-01-12', dueDate: '2027-01-22', predecessors: [{ taskId: null, index: 0, title: '調べる' }, { taskId: 'old', index: null, title: '一覧を受け取る' }] }),
-  plan({ taskId: 'c', title: '方式を決める', current: { startDate: null, dueDate: null }, startDate: '2027-01-25', dueDate: '2027-01-25', warnings: ['同じ期間に、佐藤さんのほかのタスクが5件あります。'] }),
+  plan({ taskId: 'c', title: '方式を決める', current: { startDate: null, dueDate: null }, startDate: '2027-01-25', dueDate: '2027-01-25', warnings: ['同じ期間に、佐藤さんの他のタスクが5件あります。'] }),
 ];
 
 let sent: { method: string; path: string; body: any }[];
@@ -38,8 +38,8 @@ afterEach(() => vi.unstubAllGlobals());
 const open = async (focus?: string) => {
   const user = userEvent.setup();
   render(<MeetingTaskDialog projectId="p1" meeting={{ id: 'm1', title: '連携の打合せ', heldAt: '2026-12-14T06:00:00Z' }} onClose={() => undefined} />);
-  if (focus) await user.type(screen.getByLabelText(/日程で考えてほしいこと/), focus);
-  await user.click(screen.getByRole('button', { name: '案を作る' }));
+  if (focus) await user.type(screen.getByLabelText(/日程の要望/), focus);
+  await user.click(screen.getByRole('button', { name: '案を作成' }));
   await screen.findByRole('table');
   return user;
 };
@@ -58,7 +58,7 @@ describe('MeetingTaskDialog', () => {
     expect(first.getByText('マイルストーンの3週間前に終える')).toBeTruthy();
     expect(first.getByText(/佐藤が調べる/)).toBeTruthy();
     expect(within(row('方式を決める')).getByText(/登録済み/)).toBeTruthy();
-    expect(within(row('方式を決める')).getByText(/ほかのタスクが5件/)).toBeTruthy();
+    expect(within(row('方式を決める')).getByText(/他のタスクが5件/)).toBeTruthy();
     expect(screen.getByText(/要件の確定.*1\/29/)).toBeTruthy();
   });
 
@@ -78,19 +78,19 @@ describe('MeetingTaskDialog', () => {
 
   it('選んだものだけを登録する。登録済みのタスクには日付だけを入れ、前後の関係もつなぐ', async () => {
     const user = await open();
-    await user.click(screen.getByRole('button', { name: '選んだ3件を登録' }));
+    await user.click(screen.getByRole('button', { name: '3件を登録' }));
     expect(await screen.findByText(/3件を登録しました/)).toBeTruthy();
     const [first, second, dep1, dep2, third] = sent.slice(1);
     expect(first).toMatchObject({
       method: 'POST', path: '/api/projects/p1/tasks',
       body: { title: '調べる', assigneeName: '佐藤', startDate: '2027-01-05', dueDate: '2027-01-08', milestone: '要件の確定', priority: 'HIGH' },
     });
-    expect(first.body.description).toBe('取り込みの方式を調べる\n\n日程の理由: マイルストーンの3週間前に終える\n間に合わせるマイルストーン: 要件の確定\n「連携の打合せ」（2026-12-14）の議事録から');
+    expect(first.body.description).toBe('取込の方式を調べる\n\n日程の理由: マイルストーンの3週間前に終える\n間に合わせるマイルストーン: 要件の確定\n「連携の打合せ」（2026-12-14）の議事録から');
     expect(second.body.title).toBe('試作を作る');
     expect([dep1, dep2].map((d) => [d.path, d.body.predecessorId])).toEqual([['/api/tasks/new2/dependencies', 'new1'], ['/api/tasks/new2/dependencies', 'old']]);
     // 1日だけのタスクにマイルストーンの名前を入れると、ガントでマイルストーン（◆）になってしまう
     expect(third).toEqual({ method: 'PUT', path: '/api/tasks/c', body: { startDate: '2027-01-25', dueDate: '2027-01-25', assigneeName: '佐藤' } });
-    expect(screen.getByRole('link', { name: /ガントで見る/ })).toHaveAttribute('href', '/dashboard/projects/p1/tasks/gantt');
+    expect(screen.getByRole('link', { name: /ガントで表示/ })).toHaveAttribute('href', '/dashboard/projects/p1/tasks/gantt');
     expect(screen.queryByRole('button', { name: /件を登録/ })).toBeNull();
   });
 
@@ -98,11 +98,11 @@ describe('MeetingTaskDialog', () => {
     const user = await open();
     const ok = reply;
     reply = (path, body) => (body?.title === '試作を作る' ? Response.json({ message: '接続が切れました' }, { status: 500 }) : ok(path, body));
-    await user.click(screen.getByRole('button', { name: '選んだ3件を登録' }));
+    await user.click(screen.getByRole('button', { name: '3件を登録' }));
     expect((await screen.findByRole('alert')).textContent).toContain('接続が切れました');
     reply = ok;
     sent = [];
-    await user.click(screen.getByRole('button', { name: '選んだ1件を登録' }));
+    await user.click(screen.getByRole('button', { name: '1件を登録' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: /件を登録$/ })).toBeNull());
     expect(sent.filter((s) => s.path === '/api/projects/p1/tasks').map((s) => s.body.title)).toEqual(['試作を作る']);
     expect(sent.some((s) => s.body.predecessorId === 'new1')).toBe(true); // 前に登録した分ともつながる
@@ -112,10 +112,10 @@ describe('MeetingTaskDialog', () => {
     reply = () => Response.json({ message: 'AI鍵が未設定です。' }, { status: 400 });
     const user = userEvent.setup();
     render(<MeetingTaskDialog projectId="p1" meeting={{ id: 'm1', title: 'x', heldAt: null }} onClose={() => undefined} />);
-    await user.click(screen.getByRole('button', { name: '案を作る' }));
+    await user.click(screen.getByRole('button', { name: '案を作成' }));
     expect((await screen.findByRole('alert')).textContent).toContain('AI鍵が未設定です。');
     reply = () => ({ tasks: [], milestones: [], cut: true });
-    await user.click(screen.getByRole('button', { name: '案を作る' }));
+    await user.click(screen.getByRole('button', { name: '案を作成' }));
     expect(await screen.findByText(/新しいタスクは見つかりませんでした/)).toBeTruthy();
     expect(screen.getByText(/途中まで/)).toBeTruthy();
     await act(async () => undefined);

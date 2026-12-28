@@ -36,7 +36,7 @@ export default function OverviewMatrixEditorPage() {
       setSnapshot(data);
     } catch (err) {
       console.error('Failed to fetch overview matrix:', err);
-      setError('俯瞰マトリクスの読み込みに失敗しました');
+      setError('俯瞰マトリクスの読込に失敗しました');
     } finally {
       setLoading(false);
     }

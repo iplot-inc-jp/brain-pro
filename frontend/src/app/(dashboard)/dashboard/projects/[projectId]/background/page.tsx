@@ -133,14 +133,14 @@ function BackgroundContent({ projectId }: { projectId: string }) {
             背景・目的
           </span>
         }
-        description="なぜやるのか・何を達成するのか・何をもって成功とするかを書きます。"
-        help="プロジェクトの土台になる項目を1ページにまとめた画面です。すべて埋める必要はありません。分かるところから書き、分かったら足してください。入力欄から離れると自動で保存されます。"
+        description="実施する理由・達成目標・成功の判断基準を記入します。"
+        help="プロジェクトの土台になる項目を1ページにまとめた画面です。すべて入力する必要はなく、分かる項目から記入してください。入力欄から離れると自動保存されます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={
           !data.loading &&
           !data.loadError && (
-            <nav aria-label="記入のようす" className="flex flex-wrap items-center gap-1">
+            <nav aria-label="記入状況" className="flex flex-wrap items-center gap-1">
               {sections.map((s) => (
                 <ProgressLink key={s.id} {...s} />
               ))}
@@ -152,13 +152,13 @@ function BackgroundContent({ projectId }: { projectId: string }) {
           <>
             <HowToPanel
               steps={[
-                '「背景」「目的」「成功基準」は、上の「まとめ」に全体の文章を、下の小さな欄に中身を分けて書きます。入力欄から離れると自動保存されます。',
-                '「測れる目標」と「成功基準の表」は、Excel のように使えます。セルを選んで打つと書き換わり、Enter で下、Tab で右へ動きます。Excel からまとめて貼り付けでき、Ctrl（Mac は ⌘）＋ Z で元に戻せます。',
-                '「判定する人」は、セルの右の「▼」を押して、ステークホルダー管理に登録した人から選びます。',
-                '「人・もの・金」は、会社のいま（ASIS）・めざす状態（TOBE）・その差（GAP）を表に書きます。1つの項目を1行にすると、いまと目標と差が横につながります。箇条書きで書いた行は、右端のボタンで行に分けられます。',
-                '人・もの・金の行は、GAP一覧の項目につなげられます。まだ無ければ、行の右端のボタンで足せます。',
-                '「スポンサー・承認者」も、登録した人から選びます。人の追加と編集は、ステークホルダー管理の画面でします。',
-                '「範囲・予算」に、やること・やらないこと・予算を書きます。1件ずつの管理は、下の「ほかの画面で管理している項目」から開きます。',
+                '「背景」「目的」「成功基準」は、上の「まとめ」に全体の文章を、下の小さな欄に内容を分けて記入します。入力欄から離れると自動保存されます。',
+                '「数値目標」と「成功基準の表」は、Excel と同様に操作できます。セルを選択して入力すると上書きされ、Enter で下、Tab で右へ移動します。Excel から一括で貼り付けでき、Ctrl（Mac は ⌘）＋ Z で元に戻せます。',
+                '「判定者」は、セルの右の「▼」を押して、ステークホルダー管理に登録した人から選択します。',
+                '「人・もの・金」は、会社の現状（ASIS）・目指す状態（TOBE）・差分（GAP）を、1項目につき1行で記入します。箇条書きで書いた行は、右端のボタンで行に分割できます。',
+                '人・もの・金の行は、GAP一覧の項目に紐付けできます。該当する項目がない場合は、行の右端のボタンで追加できます。',
+                '「スポンサー・承認者」も、登録した人から選択します。人の追加と編集は、ステークホルダー管理の画面で行います。',
+                '「範囲・予算」に、やること・やらないこと・予算を記入します。1件ずつの管理は、下の「他の画面で管理している項目」から開きます。',
                 '「関連資料」に企画書・現状資料などのファイルをドラッグ＆ドロップで添付します（全形式・複数可）。',
               ]}
             />
@@ -175,7 +175,7 @@ function BackgroundContent({ projectId }: { projectId: string }) {
       />
 
       {data.loadError ? (
-        <Alert message={data.loadError} action="読み込み直す" onAction={() => window.location.reload()} />
+        <Alert message={data.loadError} action="再読み込み" onAction={() => window.location.reload()} />
       ) : data.loading ? (
         <div className="flex h-[200px] items-center justify-center">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -186,16 +186,16 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               <Alert
                 message={
                   data.unsavedCount > 0
-                    ? `${data.error}。書いた内容はこの画面に残っています（${data.unsavedCount}か所）。`
+                    ? `${data.error}。入力した内容はこの画面に残っています（${data.unsavedCount}か所）。`
                     : `${data.error}。元の表示に戻しました。`
                 }
-                action={data.unsavedCount > 0 ? 'もう一度保存' : undefined}
+                action={data.unsavedCount > 0 ? '再保存' : undefined}
                 onAction={data.retry}
               />
             )}
 
           <EditGate dim={false} className="space-y-6">
-            <Section id="background" title="背景" help="なぜこのプロジェクトを始めるのかを書きます。">
+            <Section id="background" title="背景" help="このプロジェクトを始める理由を記入します。">
               {summary('background')}
               <div className="grid gap-4 md:grid-cols-2">
                 {BACKGROUND_FIELDS.map((f) => (
@@ -212,7 +212,7 @@ function BackgroundContent({ projectId }: { projectId: string }) {
             <Section
               id="purpose"
               title="目的"
-              help="このプロジェクトで何を達成したいかを書きます。数字で測れるものは「測れる目標」の表に入れます。"
+              help="このプロジェクトで達成したいことを記入します。数値で測れるものは「数値目標」の表に入力します。"
             >
               {summary('purpose')}
               <div className="grid gap-4 md:grid-cols-2">
@@ -237,7 +237,7 @@ function BackgroundContent({ projectId }: { projectId: string }) {
             <Section
               id="success"
               title="成功基準"
-              help="何をもって成功とするかを書きます。だれが・いつ・どう確かめるかまで決めておくと、あとで意見が割れません。"
+              help="何をもって成功とするかを記入します。誰が・いつ・どう確認するかまで決めておくと、後で意見が分かれません。"
             >
               {summary('successCriteria')}
               <SheetTable
@@ -252,8 +252,8 @@ function BackgroundContent({ projectId }: { projectId: string }) {
             <Section
               id="resources"
               title="人・もの・金"
-              hint="会社として、いまどうで、どうしたいか"
-              help="会社の人・もの・金について、いまの状態（ASIS）、めざす状態（TOBE）、その差（GAP）を、1つの項目につき1行で書きます。GAP一覧の項目にもつなげられます。業務の流れの ASIS / TOBE は業務フローの画面で描きます。"
+              hint="会社の現状と目指す状態"
+              help="会社の人・もの・金について、現状（ASIS）、目指す状態（TOBE）、差分（GAP）を、1項目につき1行で記入します。GAP一覧の項目にも紐付けできます。業務の流れの ASIS / TOBE は業務フローの画面で作成します。"
             >
               <ResourceTables projectId={projectId} value={details.resources} onChange={data.saveRows} onDelete={data.deleteRows} />
             </Section>
@@ -261,8 +261,8 @@ function BackgroundContent({ projectId }: { projectId: string }) {
             <Section
               id="deciders"
               title="スポンサー・承認者"
-              hint="ステークホルダー管理に登録した人から選びます"
-              help="関わる人の登録・編集は、ステークホルダー管理の画面でします。ここでは、その中からスポンサーと承認者を選びます。"
+              hint="ステークホルダー管理に登録した人から選択します"
+              help="関係者の登録・編集は、ステークホルダー管理の画面で行います。ここでは、その中からスポンサーと承認者を選択します。"
             >
               <DeciderSection
                 stakeholders={data.stakeholders}
@@ -276,7 +276,7 @@ function BackgroundContent({ projectId }: { projectId: string }) {
             <Section
               id="scope"
               title="範囲・予算"
-              help="どこまでをこのプロジェクトでやるか、いくらまで使えるかを文章で書きます。"
+              help="このプロジェクトの対象範囲と、使える予算の上限を文章で記入します。"
             >
               <div className="grid gap-4 md:grid-cols-3">
                 {SCOPE_FIELDS.map((f) => (
@@ -290,7 +290,7 @@ function BackgroundContent({ projectId }: { projectId: string }) {
                 ))}
               </div>
               <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-gray-700">ほかの画面で管理している項目</h3>
+                <h3 className="text-xs font-semibold text-gray-700">他の画面で管理している項目</h3>
                 <RelatedLinks projectId={projectId} />
               </div>
             </Section>

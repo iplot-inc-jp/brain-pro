@@ -85,7 +85,7 @@ export function BacklogImportDialog({
     } catch (err) {
       console.error('Failed to read CSV file:', err);
       setError(
-        'ファイルの読み込みに失敗しました。文字コードを変えて再度お試しください。',
+        'ファイルの読込に失敗しました。文字コードを変更して再度お試しください。',
       );
     }
   };
@@ -119,7 +119,7 @@ export function BacklogImportDialog({
       if (res.created > 0 || res.updated > 0) onImported();
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : '取り込みに失敗しました',
+        err instanceof Error ? err.message : '取込に失敗しました',
       );
     } finally {
       setImporting(false);
@@ -171,7 +171,7 @@ export function BacklogImportDialog({
           <div className="space-y-1.5">
             <div className="flex items-center gap-1.5">
               <Label className="text-gray-700">文字コード</Label>
-              <HelpTooltip text="CSV ファイルの文字コード。Backlog の出力は環境により UTF-8 / Shift_JIS のどちらもあります。文字化けする場合は切り替えてください（「自動判定」は UTF-8 として読めなければ Shift_JIS とみなします）。貼り付けたテキストには影響しません。" />
+              <HelpTooltip text="CSV ファイルの文字コード。Backlog の出力は環境により UTF-8 / Shift_JIS のどちらもあります。文字化けする場合は切り替えてください（「自動判定」は UTF-8 として読み込めなければ Shift_JIS とみなします）。貼り付けたテキストには影響しません。" />
             </div>
             <div className="inline-flex rounded-md border border-gray-200 bg-gray-50 p-0.5">
               {ENCODING_OPTIONS.map((opt) => (
@@ -326,7 +326,7 @@ export function BacklogImportDialog({
             ) : (
               <>
                 <Upload className="h-4 w-4" />
-                取り込む
+                取込
               </>
             )}
           </Button>

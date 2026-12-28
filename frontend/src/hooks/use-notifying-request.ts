@@ -19,7 +19,7 @@ export function useNotifyingRequest() {
       method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
       body?: unknown,
     ): Promise<Response | null> => {
-      let reason = 'もう一度お試しください。';
+      let reason = '再度お試しください。';
       try {
         const token = localStorage.getItem('accessToken');
         const res = await fetch(`${API_URL}/api/${path}`, {

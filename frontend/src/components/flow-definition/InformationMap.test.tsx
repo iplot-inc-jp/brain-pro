@@ -48,17 +48,17 @@ describe('情報の地図', () => {
     api.save.mockResolvedValue({});
   });
 
-  it('フロー図から分かる情報・担当・印と、ほかの業務フロー、確かめることを、何も入れなくても出す', async () => {
+  it('フロー図から分かる情報・担当・印と、他の業務フロー、確かめることを、何も入れなくても出す', async () => {
     show();
     const report = within((await screen.findByRole('button', { name: '日報（帳票・見本1件）' })).closest('tr')!);
     expect(report.getByRole('button', { name: '日報 × 営業：作成' })).toBeTruthy();
     expect(report.getByRole('link', { name: '月次報告' })).toBeTruthy();
     const table = within(screen.getByText('商談の記録').closest('tr')!);
-    expect(table.getByText(/使う工程が/)).toBeTruthy();
+    expect(table.getByText(/使用する工程が/)).toBeTruthy();
     expect(api.save).not.toHaveBeenCalled();
   });
 
-  it('マスを押すと、どの工程から出た印かが分かり、承認などを手で足せる', async () => {
+  it('セルを押すと、どの工程から出た印かが分かり、承認などを手で足せる', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: '日報 × 営業：作成' }));
     expect(await screen.findByText('3. 日報にする')).toBeTruthy();
@@ -73,17 +73,17 @@ describe('情報の地図', () => {
   it('情報と担当は、マスタから選んで足す。もう出ているものは候補に出さない', async () => {
     show();
     await screen.findByText('日報');
-    fireEvent.click(screen.getByRole('button', { name: '情報を足す' }));
-    const dialog = within(screen.getByRole('dialog', { name: '情報を選ぶ' }));
+    fireEvent.click(screen.getByRole('button', { name: '情報を追加' }));
+    const dialog = within(screen.getByRole('dialog', { name: '情報を選択' }));
     expect(dialog.queryByRole('option', { name: /日報/ })).toBeNull();
     fireEvent.click(dialog.getByRole('option', { name: /計画/ }));
-    fireEvent.click(screen.getByRole('button', { name: '担当を足す' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: '担当を選ぶ' })).getByRole('option', { name: /課長/ }));
+    fireEvent.click(screen.getByRole('button', { name: '担当を追加' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: '担当を選択' })).getByRole('option', { name: /課長/ }));
     expect(await saved()).toMatchObject({ rows: [{ informationTypeId: 'plan' }], cols: [{ roleId: 'boss' }] });
-    fireEvent.click(screen.getByRole('button', { name: '計画を表から外す' }));
-    fireEvent.click(screen.getByRole('button', { name: '課長を表から外す' }));
+    fireEvent.click(screen.getByRole('button', { name: '計画を表から除外' }));
+    fireEvent.click(screen.getByRole('button', { name: '課長を表から除外' }));
     await waitFor(() => expect(api.save.mock.lastCall![1]).toEqual(none), { timeout: 2000 });
-    expect(screen.queryByRole('button', { name: '日報を表から外す' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '日報を表から除外' })).toBeNull();
   });
 
   it('マスタに無い名前だけの行は、マスタの項目とつなげる', async () => {
@@ -94,8 +94,8 @@ describe('情報の地図', () => {
 
   it('読み込めなかったら、足すことも保存することもさせず、もう一度読める', async () => {
     show(none, true, new Error('500'));
-    fireEvent.click(await screen.findByRole('button', { name: 'もう一度読み込む' }));
-    expect(screen.queryByRole('button', { name: '情報を足す' })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: '再読み込み' }));
+    expect(screen.queryByRole('button', { name: '情報を追加' })).toBeNull();
   });
 
   it('閲覧だけの人には、足す・外すを出さない。印の元は見られる', async () => {
@@ -103,6 +103,6 @@ describe('情報の地図', () => {
     fireEvent.click(await screen.findByRole('button', { name: '日報 × 営業：作成' }));
     expect(await screen.findByText('3. 日報にする')).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: '情報を足す' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '情報を追加' })).toBeNull();
   });
 });

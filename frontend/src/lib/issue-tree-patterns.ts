@@ -62,7 +62,7 @@ export const PATTERN_META: Record<IssueTreePattern, PatternMeta> = {
     description:
       '課題を論点（疑問形）にMECE分解し、各論点に仮説→検証→検証結果(○×△)。発散→収束で結論を組み立てます。',
     guide:
-      '何に使う：「結局どこに問題があるのか」を切り分けるとき。末端の形：論点（疑問形）→仮説→検証→検証結果(○×△)。ルール：子はすべて疑問形でMECE（モレなくダブりなく）に。',
+      '用途：「結局どこに問題があるのか」を切り分けるとき。末端の形：論点（疑問形）→仮説→検証→検証結果(○×△)。ルール：子はすべて疑問形でMECE（モレなくダブりなく）に。',
     example: {
       rootLabel: '営業利益率が低下している',
       children: [
@@ -82,9 +82,9 @@ export const PATTERN_META: Record<IssueTreePattern, PatternMeta> = {
   WHY: {
     label: '原因と打ち手',
     sublabel: '原因 → 打ち手 → タスク',
-    description: '「なぜ？」で原因を掘り下げ、その下に打ち手を並べ、タスクまでつなぎます。1本で最後までたどれます。',
+    description: '「なぜ？」で原因を掘り下げ、その下に打ち手を並べ、タスクまで紐付けます。1つのツリーで最後まで追跡できます。',
     guide:
-      '何に使う：問題の原因を突き止めて、手を打つところまで進めるとき。形：問題 → 原因 → 打ち手 → タスク。ルール：「なぜ？」で枝分かれさせて原因に○×△を付け、いちばん下の原因に打ち手を足し、採用した打ち手をタスクにする。',
+      '用途：問題の原因を特定し、打ち手の実行まで進めるとき。形：問題 → 原因 → 打ち手 → タスク。ルール：「なぜ？」で枝分かれさせて原因に○×△を付け、最下層の原因に打ち手を追加し、採用した打ち手をタスク化する。',
     example: {
       rootLabel: '売上が前年比 -10%',
       children: ['なぜ：顧客数が減少（-15%）', 'なぜ：客単価が低下（-3%）'],
@@ -102,7 +102,7 @@ export const PATTERN_META: Record<IssueTreePattern, PatternMeta> = {
     sublabel: '対象分割',
     description: '対象を構成要素にMECE分解します（売上＝客数×単価 など）。仕掛けなしのシンプル分割。',
     guide:
-      '何に使う：業務や対象の全体像を構成要素に分けて把握するとき。末端の形：それ以上分けない構成要素。ルール：足し合わせると元に戻るMECEな分割にする（疑問形にはしない）。',
+      '用途：業務や対象の全体像を構成要素に分けて把握するとき。末端の形：それ以上分けない構成要素。ルール：足し合わせると元に戻るMECEな分割にする（疑問形にはしない）。',
     example: {
       rootLabel: '購買業務',
       children: ['月次計画発注', '緊急発注', '入荷・検収'],
@@ -120,7 +120,7 @@ export const PATTERN_META: Record<IssueTreePattern, PatternMeta> = {
     sublabel: '打ち手・発散',
     description: '課題に対する解決候補を発散的に洗い出します。採用／保留／不採用で取捨選択。',
     guide:
-      '何に使う：「どうすれば？」の打ち手を幅広く出すとき。末端の形：具体的な打ち手候補。ルール：まず発散で量を出し、各候補を採用／保留／不採用で取捨選択する。',
+      '用途：「どうすれば？」の打ち手を幅広く出すとき。末端の形：具体的な打ち手候補。ルール：まず発散で量を出し、各候補を採用／保留／不採用で取捨選択する。',
     example: {
       rootLabel: '在庫予測精度の向上',
       children: ['過去データ活用', 'リアルタイムデータ活用', '人的判断の組み込み'],
@@ -138,7 +138,7 @@ export const PATTERN_META: Record<IssueTreePattern, PatternMeta> = {
     sublabel: '打ち手・網羅',
     description: 'ゴールを「〜のために」で行動にMECE分解します。各行動はタスク化できます。',
     guide:
-      '何に使う：ゴール達成のためにやることを網羅するとき。末端の形：実行できる行動（タスク化できる粒度）。ルール：ゴールを「〜のために」で行動にMECE分解し、抜け漏れを防ぐ。',
+      '用途：ゴール達成に必要な行動を網羅するとき。末端の形：実行できる行動（タスク化できる粒度）。ルール：ゴールを「〜のために」で行動にMECE分解し、抜け漏れを防ぐ。',
     example: {
       rootLabel: '営業利益率 6.0% を達成する',
       children: ['（ために）売上を220億に伸ばす', '（ために）コスト率を94%に抑える'],
@@ -156,7 +156,7 @@ export const PATTERN_META: Record<IssueTreePattern, PatternMeta> = {
     sublabel: '指標分解',
     description: 'KPI を構成KPI に分解します（KGI→KPI→構成KPI）。各ノードに数値を持たせます。',
     guide:
-      '何に使う：目標指標(KGI)を測れる構成KPIに分けて管理するとき。末端の形：日々追える構成KPI（数値を持つ）。ルール：上位KPI＝下位KPIの掛け算・足し算で説明できる形に分解する。',
+      '用途：目標指標(KGI)を測れる構成KPIに分けて管理するとき。末端の形：日々追える構成KPI（数値を持つ）。ルール：上位KPI＝下位KPIの掛け算・足し算で説明できる形に分解する。',
     example: {
       rootLabel: '営業利益率 6.0%',
       children: ['売上高', 'コスト率'],
@@ -267,7 +267,7 @@ export const KIND_CONFIG: Record<IssueNodeKind, KindConfig> = {
   HYPOTHESIS: {
     label: '仮説',
     flowLabel: '仮説',
-    description: '論点に対する仮の答え。検証で確かめる対象',
+    description: '論点に対する仮の答え。検証で確認する対象',
     border: 'border-purple-300',
     bar: 'bg-purple-600',
     chip: 'bg-purple-50 text-purple-700',
@@ -279,7 +279,7 @@ export const KIND_CONFIG: Record<IssueNodeKind, KindConfig> = {
   VERIFICATION: {
     label: '検証',
     flowLabel: '検証アクション',
-    description: '仮説を確かめるための調査・確認アクション',
+    description: '仮説を検証するための調査・確認アクション',
     border: 'border-cyan-300',
     bar: 'bg-cyan-600',
     chip: 'bg-cyan-50 text-cyan-700',
@@ -314,7 +314,7 @@ export const KIND_CONFIG: Record<IssueNodeKind, KindConfig> = {
   COUNTERMEASURE: {
     label: '打ち手',
     flowLabel: '打ち手（対策・OPTION相当）',
-    description: '課題・原因への対策。採用/保留/不採用を選ぶ',
+    description: '課題・原因への対策。採用/保留/不採用を選択',
     border: 'border-emerald-300',
     bar: 'bg-emerald-600',
     chip: 'bg-emerald-50 text-emerald-700',
@@ -339,7 +339,7 @@ export const KIND_CONFIG: Record<IssueNodeKind, KindConfig> = {
   OPTION: {
     label: '打ち手候補',
     flowLabel: '解決候補（発散・再帰）',
-    description: '発散して比較・選ぶ解決策候補（Howツリー）',
+    description: '発散して比較・選択する解決策候補（Howツリー）',
     border: 'border-emerald-300',
     bar: 'bg-emerald-500',
     chip: 'bg-emerald-50 text-emerald-700',

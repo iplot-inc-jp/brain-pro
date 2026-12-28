@@ -71,16 +71,16 @@ describe('classifyDriveFetchError', () => {
     expect(r.userMessage).toContain('有効');
   });
 
-  it('登録した鍵を Google が受け付けないときは、鍵の登録し直しを案内する', () => {
+  it('登録した鍵を Google が受け付けないときは、鍵の再登録しを案内する', () => {
     const r = classifyDriveFetchError('サービスアカウントの認証に失敗しました（400）: invalid_grant');
     expect(r.kind).toBe('bad_service_account');
-    expect(r.userMessage).toContain('登録し直');
+    expect(r.userMessage).toContain('再登録');
   });
 
   it('アクセス回数の上限は、共有漏れと区別する', () => {
     const r = classifyDriveFetchError('Drive files.get(meta) に失敗しました（403）: userRateLimitExceeded', ['reader@example.com']);
     expect(r.kind).toBe('unknown');
-    expect(r.userMessage).toContain('少し待って');
+    expect(r.userMessage).toContain('しばらく待って');
   });
 
   it('読むアカウントが無いときは、サービスアカウントの登録も案内する（環境変数の名前は出さない）', () => {

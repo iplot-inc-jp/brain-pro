@@ -62,7 +62,7 @@ export function ExcelAiImportDialog({
       setResult(res);
       onImported();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '取り込みに失敗しました');
+      setError(e instanceof Error ? e.message : '取込に失敗しました');
     } finally {
       setLoading(false);
     }

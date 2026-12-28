@@ -74,7 +74,7 @@ const names = (values: Array<string | null | undefined>) =>
     .sort((a, b) => a.localeCompare(b, 'ja', { numeric: true }))
     .map((v) => ({ value: v, label: v }));
 
-const errorText = (err: unknown) => (err instanceof Error ? err.message : '時間をおいて試してください');
+const errorText = (err: unknown) => (err instanceof Error ? err.message : '時間をおいて再度お試しください');
 
 function localToday(): Date {
   const d = new Date();
@@ -263,10 +263,10 @@ export default function GanttPage() {
     const pushed = changes.filter((c) => !own.has(c.id)).length;
     if (pushed > 0) {
       closeUndoToast.current = toast({
-        title: `後続の ${pushed} 件も後ろへずらしました`,
+        title: `後続の ${pushed} 件も後ろ倒しにしました`,
         action: (
-          <ToastAction altText="戻す" onClick={undo}>
-            戻す
+          <ToastAction altText="元に戻す" onClick={undo}>
+            元に戻す
           </ToastAction>
         ),
       }).dismiss;
@@ -293,10 +293,10 @@ export default function GanttPage() {
           title: `後続の日程が ${shortage} 日早すぎます`,
           action: (
             <ToastAction
-              altText="後続をずらす"
+              altText="後続を後ろ倒し"
               onClick={() => reschedule(predecessorId, span, data.dependencies, true)}
             >
-              後続をずらす
+              後続を後ろ倒し
             </ToastAction>
           ),
         });
@@ -382,7 +382,7 @@ export default function GanttPage() {
   const setBaseline = (clear: boolean) => {
     const message = clear
       ? 'ベースライン（計画時の日程）を消去しますか？'
-      : '今の日程を、計画（ベースライン）として記録しますか？\n以後、ここからのずれがガントに表示されます。';
+      : '現在の日程を、計画（ベースライン）として記録しますか？\n以後、この計画との差がガントに表示されます。';
     if (!window.confirm(message)) return;
     enqueue(async () => {
       await tasksApi.setBaseline(projectId, clear ? { clear: true } : {});
@@ -398,7 +398,7 @@ export default function GanttPage() {
       await fetchAll();
       toast({
         title: `タスクを ${res.created} 件生成しました`,
-        description: res.skipped ? `タスク化済みの ${res.skipped} 件は飛ばしました` : undefined,
+        description: res.skipped ? `タスク化済みの ${res.skipped} 件はスキップしました` : undefined,
       });
     } catch (err) {
       toast({ title: '生成できませんでした', description: errorText(err), variant: 'destructive' });
@@ -462,7 +462,7 @@ export default function GanttPage() {
   return (
     <CanvasPage
       title="WBS / ガント"
-      help="左の表と右のタイムラインで計画を編集します。変更はその場で保存されます。絞り込みや列などの設定は、ビューごとに自分だけに保存されます。"
+      help="左の表と右のタイムラインで計画を編集します。変更はすぐに保存されます。絞込や列などの設定は、ビューごとに自分だけに保存されます。"
       backHref={`/dashboard/projects/${projectId}/tasks`}
       backLabel="タスク一覧へ戻る"
       tabs={ready && !fullscreen && viewTabs}
@@ -481,7 +481,7 @@ export default function GanttPage() {
                 />
               )}
               <HeaderMenuAction
-                label={hasBaseline ? '今の日程でベースラインを更新' : '今の日程をベースラインに記録'}
+                label={hasBaseline ? '現在の日程でベースラインを更新' : '現在の日程をベースラインに記録'}
                 icon={Flag}
                 order={2}
                 onSelect={() => setBaseline(false)}
@@ -495,14 +495,14 @@ export default function GanttPage() {
             title="WBS / ガントの使い方"
             steps={[
               '左上のタブがビューです。「＋」で追加し、名前の横の「⌄」で名前の変更・複製・削除ができます。',
-              '表のセル（ステータス・担当者など）を押すと、その場で変えられます。出す列・グループ・並べ替えは「表示」で選びます。',
-              'バーをドラッグすると日程が動き、両端をつかむと期間が伸び縮みします。バーの下の丸で進捗を変えられます。',
-              '日程の無いタスクは、行のタイムラインを押す（ドラッグする）と日程が入ります。',
-              'バー右の丸を別のタスクへドラッグすると、前後のつながり（矢印）ができます。矢印を押すと、種類の変更や削除ができます。',
+              '表のセル（ステータス・担当者など）を押すと、直接変更できます。表示する列・グループ・並べ替えは「表示」で選択します。',
+              'バーをドラッグすると日程を、両端をドラッグすると期間を変更できます。進捗はバーの下の丸で変更します。',
+              '日程の無いタスクは、行のタイムラインを押す（ドラッグする）と日程を設定できます。',
+              'バー右の丸を別のタスクへドラッグすると、依存関係（矢印）を設定できます。矢印を押すと、種類の変更や削除ができます。',
               '行の左のつまみをドラッグすると、並べ替えや、サブタスク・別グループへの移動ができます。',
-              '行にチェックを付けると、ステータスやスプリントをまとめて変えられます。',
-              '「進捗」を押すと、終了予定や期限切れなど、計画全体の状況が見られます。',
-              '間違えたら Ctrl / ⌘ + Z で元に戻せます（追加・削除・矢印の変更は対象外です）。',
+              '行にチェックを付けると、ステータスやスプリントを一括変更できます。',
+              '「進捗」を押すと、終了予定や期限切れなど、計画全体の状況を確認できます。',
+              '操作は Ctrl / ⌘ + Z で元に戻せます（追加・削除・矢印の変更は対象外です）。',
             ]}
           />
           <ManualButton feature="tasks-gantt" />
@@ -515,7 +515,7 @@ export default function GanttPage() {
         </div>
       ) : loadError ? (
         <div className="flex h-full flex-col items-center justify-center gap-3">
-          <p className="text-sm text-gray-600">タスクを読み込めませんでした</p>
+          <p className="text-sm text-gray-600">タスクを取得できませんでした</p>
           <Button variant="outline" onClick={load}>
             再読み込み
           </Button>
@@ -629,7 +629,7 @@ export default function GanttPage() {
           <DialogHeader>
             <DialogTitle>イシューツリーから生成</DialogTitle>
             <DialogDescription>
-              選んだツリーの「打ち手・行動ノード」を、親子関係ごとタスクにします。日程は空のままなので、あとから入れてください。すでにタスクにしたノードは飛ばすので、何度行っても重複しません。
+              選択したツリーの「打ち手・行動ノード」を、親子関係ごとタスク化します。日程は空欄のままなので、後から入力してください。タスク化済みのノードはスキップするため、何度実行しても重複しません。
             </DialogDescription>
           </DialogHeader>
           <ul className="max-h-[50vh] overflow-y-auto">
@@ -702,7 +702,7 @@ function PlanStatus({
       <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-1rem)] bg-white">
         {overdue > 0 && (
           <DropdownMenuItem onSelect={onShowOverdue} className="block p-0">
-            <Stat label="期限切れ" value={`${overdue} 件`} warn note="押すと、期限切れだけを表示します" />
+            <Stat label="期限切れ" value={`${overdue} 件`} warn note="クリックで期限切れだけを表示" />
           </DropdownMenuItem>
         )}
         {projectEnd && (
@@ -714,11 +714,11 @@ function PlanStatus({
           />
         )}
         {violations > 0 && (
-          <Stat label="日程の矛盾" value={`${violations} 件`} warn note="前後の順番と日程が合っていません（赤い点線の矢印）" />
+          <Stat label="日程の矛盾" value={`${violations} 件`} warn note="前後の順番と日程が矛盾しています（赤い点線の矢印）" />
         )}
         {evm?.spi != null && (
           <Stat
-            label="計画に対する進み（SPI）"
+            label="計画に対する進捗（SPI）"
             value={evm.spi.toFixed(2)}
             warn={evm.spi < 0.95}
             note={`1 未満は計画より遅れ。出来高 ${evm.ev.toFixed(1)}h / 計画 ${evm.pv.toFixed(1)}h`}
@@ -726,14 +726,14 @@ function PlanStatus({
         )}
         {evm?.cpi != null && (
           <Stat
-            label="工数の効率（CPI）"
+            label="工数効率（CPI）"
             value={evm.cpi.toFixed(2)}
             warn={evm.cpi < 0.95}
-            note={`1 未満は予定より工数がかかっている。出来高 ${evm.ev.toFixed(1)}h / 実績 ${evm.ac.toFixed(1)}h`}
+            note={`1 未満は予定より工数超過。出来高 ${evm.ev.toFixed(1)}h / 実績 ${evm.ac.toFixed(1)}h`}
           />
         )}
         {evm?.eac != null && (
-          <Stat label="完成時の工数見込み" value={`${Math.round(evm.eac)}h`} note={`今の効率のまま進んだ場合。予定は ${Math.round(evm.bac)}h`} />
+          <Stat label="完成時の工数見込み" value={`${Math.round(evm.eac)}h`} note={`現在の効率のまま進んだ場合。予定は ${Math.round(evm.bac)}h`} />
         )}
       </DropdownMenuContent>
     </DropdownMenu>

@@ -63,7 +63,7 @@ export default function KnowledgeDocumentPage() {
     (index: number) => {
       const range = sectionLines(sections, index)
       setEditing({
-        title: `「${sections[index].heading}」の章を直す`,
+        title: `「${sections[index].heading}」の章を編集`,
         text: linesOf(text, range).replace(/\n+$/, ''),
         range,
       })
@@ -92,7 +92,7 @@ export default function KnowledgeDocumentPage() {
   if (error || !doc) {
     return (
       <div className="space-y-6">
-        <PageHeader title="文書を読む" backHref={listHref} backLabel="文書の一覧へ" />
+        <PageHeader title="文書閲覧" backHref={listHref} backLabel="文書一覧へ" />
         {error ? (
           <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
             {error}
@@ -109,7 +109,7 @@ export default function KnowledgeDocumentPage() {
   const facts = [
     doc.docDate && ['日付', doc.docDate],
     doc.version && ['版', doc.version],
-    sourceText(doc.source) && ['出どころ', sourceText(doc.source)],
+    sourceText(doc.source) && ['出典', sourceText(doc.source)],
     doc.externalRef && ['番号', doc.externalRef],
   ].filter(Boolean) as Array<[string, string]>
   const original = doc.blobUrl && /^https?:\/\//i.test(doc.blobUrl) ? doc.blobUrl : null
@@ -120,7 +120,7 @@ export default function KnowledgeDocumentPage() {
         title={<span className="break-words">{doc.title}</span>}
         description={doc.summary}
         backHref={listHref}
-        backLabel="文書の一覧へ"
+        backLabel="文書一覧へ"
         actions={
           <>
             {original && (
@@ -135,15 +135,15 @@ export default function KnowledgeDocumentPage() {
               <>
                 <Button variant="outline" size="sm" onClick={() => setInfoOpen(true)}>
                   <Info className="mr-1.5 h-4 w-4" />
-                  資料の情報を直す
+                  資料情報を編集
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => setEditing({ title: '全文を直す', text, range: null })}
+                  onClick={() => setEditing({ title: '全文を編集', text, range: null })}
                 >
                   <Pencil className="mr-1.5 h-4 w-4" />
-                  全文を直す
+                  全文を編集
                 </Button>
               </>
             )}
@@ -166,7 +166,7 @@ export default function KnowledgeDocumentPage() {
       )}
       {doc.isLatest === false && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          これは旧版です。新しい版がないか、一覧で確かめてください。
+          これは旧版です。最新版の有無を一覧で確認してください。
         </p>
       )}
 
@@ -175,7 +175,7 @@ export default function KnowledgeDocumentPage() {
           key={editing.title}
           title={editing.title}
           initialText={editing.text}
-          note={doc.ingestionFileId ? 'この文書のファイルを取り込み直すと、ここで直した内容は消えます。' : undefined}
+          note={doc.ingestionFileId ? 'この文書のファイルを再度取り込むと、ここで編集した内容は失われます。' : undefined}
           onSave={saveContent}
           onCancel={() => finishEditing(text)}
         />

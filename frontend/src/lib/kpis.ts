@@ -34,14 +34,14 @@ export const KPI_CATEGORY_OPTIONS: ReadonlyArray<{ value: KpiCategory; label: st
 ];
 
 export const KPI_DIRECTION_LABELS: Record<KpiDirection, string> = {
-  INCREASE: '増やす',
-  DECREASE: '減らす',
+  INCREASE: '増加',
+  DECREASE: '減少',
   MAINTAIN: '維持',
 };
 
 export const KPI_DIRECTION_OPTIONS: ReadonlyArray<{ value: KpiDirection; label: string }> = [
-  { value: 'INCREASE', label: '増やす' },
-  { value: 'DECREASE', label: '減らす' },
+  { value: 'INCREASE', label: '増加' },
+  { value: 'DECREASE', label: '減少' },
   { value: 'MAINTAIN', label: '維持' },
 ];
 
@@ -238,7 +238,7 @@ export const kpiApi = {
     const res = await fetch(`${API_URL}/api/kpis/${id}/information-types`, {
       method: 'PUT', headers: headers(), body: JSON.stringify({ informationTypeIds }),
     });
-    if (!res.ok) throw new Error('帳票の紐づけに失敗しました');
+    if (!res.ok) throw new Error('帳票の紐付けに失敗しました');
     return res.json();
   },
 

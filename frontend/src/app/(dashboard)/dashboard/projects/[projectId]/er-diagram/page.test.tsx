@@ -90,7 +90,7 @@ describe('ER図', () => {
   it('オブジェクトが1つも無いときだけ、取り込みを1行で案内する', async () => {
     graph = { ...graph, objects: [], tables: [{ ...table, dataObjectId: null }] };
     await show();
-    expect(screen.getByRole('button', { name: 'DFDから取り込む' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'DFDから取込' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '関係性マップを開く' })).toHaveAttribute('href', '/dashboard/projects/p1/object-map');
   });
 

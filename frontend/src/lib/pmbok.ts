@@ -53,7 +53,7 @@ export const charterApi = {
   /** GET /api/projects/:projectId/charter（未作成なら null） */
   async get(projectId: string): Promise<ProjectCharter | null> {
     const res = await fetch(`${API_URL}/api/projects/${projectId}/charter`, { headers: headers() });
-    if (!res.ok) throw new Error('背景・目的の読み込みに失敗しました');
+    if (!res.ok) throw new Error('背景・目的の読込に失敗しました');
     const text = await res.text();
     return text ? (JSON.parse(text) as ProjectCharter | null) : null;
   },
@@ -66,7 +66,7 @@ export const charterApi = {
   /** GET /api/projects/:projectId/charter/related */
   async related(projectId: string): Promise<CharterRelatedCounts> {
     const res = await fetch(`${API_URL}/api/projects/${projectId}/charter/related`, { headers: headers() });
-    if (!res.ok) throw new Error('件数の読み込みに失敗しました');
+    if (!res.ok) throw new Error('件数の読込に失敗しました');
     return res.json();
   },
 };

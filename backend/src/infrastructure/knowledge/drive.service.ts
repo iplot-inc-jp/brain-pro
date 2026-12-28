@@ -475,7 +475,7 @@ export class DriveService {
         ok: false,
         reason: 'BAD_URL',
         message:
-          'Google のファイルかフォルダの URL ではありません。Google の画面で「リンクをコピー」した URL を貼ってください（「ウェブに公開」の URL は使えません）。',
+          'Google のファイルかフォルダの URL ではありません。Google の画面で「リンクをコピー」した URL を貼り付けてください（「ウェブに公開」の URL は使用できません）。',
       };
     }
     const scope = target.type === 'folder' ? 'ORGANIZATION' : 'ANY';

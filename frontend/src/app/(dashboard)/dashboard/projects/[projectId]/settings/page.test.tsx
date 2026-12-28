@@ -55,7 +55,7 @@ describe('プロジェクト設定', () => {
     answer = { status: 204 }
     render(<ProjectSettingsPage />)
     fireEvent.click(await screen.findByRole('button', { name: '削除' }))
-    const confirm = screen.getByRole('button', { name: '削除する' })
+    const confirm = screen.getAllByRole('button', { name: '削除' }).at(-1)!
     expect(confirm).toBeDisabled()
     fireEvent.change(screen.getByLabelText(/確認のため/), { target: { value: '基幹' } })
     expect(confirm).toBeDisabled()
@@ -70,7 +70,7 @@ describe('プロジェクト設定', () => {
     render(<ProjectSettingsPage />)
     fireEvent.click(await screen.findByRole('button', { name: '削除' }))
     fireEvent.change(screen.getByLabelText(/確認のため/), { target: { value: '基幹刷新' } })
-    fireEvent.click(screen.getByRole('button', { name: '削除する' }))
+    fireEvent.click(screen.getAllByRole('button', { name: '削除' }).at(-1)!)
     await screen.findByText('プロジェクトを削除できるのは会社管理者だけです')
     expect(push).not.toHaveBeenCalled()
   })

@@ -69,7 +69,7 @@ export async function listMeetingOccurrences(
     `${API_URL}/api/projects/${projectId}/meeting-occurrences${qs ? `?${qs}` : ''}`,
     { headers: getHeaders() },
   );
-  if (!res.ok) throw new Error('実会議の読み込みに失敗しました');
+  if (!res.ok) throw new Error('実会議の読込に失敗しました');
   return res.json();
 }
 

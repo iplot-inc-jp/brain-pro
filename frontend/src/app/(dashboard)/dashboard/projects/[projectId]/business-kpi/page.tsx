@@ -57,16 +57,16 @@ export default function BusinessKpiPage() {
     <div className="space-y-6">
       <PageHeader
         title="業務KPI"
-        description="業務フローのゴール指標（欠品率・リードタイムなど）をチームで決めて作成・採用します。"
-        help="「＋手動で追加」で業務KPIを作成し、各カードをクリックすると全項目を編集できます。各KPIにはSMARTの5軸採点・baseline/target/current・達成率が付きます。下書きは「採用」で運用中になります。"
+        description="業務フローのゴール指標（欠品率・リードタイムなど）をチームで決定し、作成・採用します。"
+        help="「＋手動で追加」で作成し、各カードをクリックすると全項目を編集できます。各KPIにはSMARTの5軸採点・baseline/target/current・達成率が付きます。下書きは「採用」で運用中になります。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
           <>
             <HowToPanel
               steps={[
-                '「＋手動で追加」で業務KPIを新規作成します（区分は業務KPIに固定）。業務KPIは業務フローのゴール指標として、チームで議論して決めます。',
-                '各カードをクリックすると、SMART採点・baseline/target/current・対象フロー/IO紐づけを含め全項目を編集できます。',
+                '「＋手動で追加」で業務KPIを新規作成します（区分は業務KPIに固定）。業務フローのゴール指標として、チームで議論して決定します。',
+                '各カードをクリックすると、SMART採点・baseline/target/current・対象フロー/IO紐付けを含む全項目を編集できます。',
                 '下書きは「採用」で運用中（ACTIVE）にできます。',
               ]}
             />

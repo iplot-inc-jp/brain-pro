@@ -303,7 +303,7 @@ export default function ProjectFlowsPage() {
     }
     if (
       !window.confirm(
-        `業務フロー「${name}」を削除します。\nノード・矢印・図の内容もまとめて削除され、元に戻せません。${
+        `業務フロー「${name}」を削除します。\nノード・矢印・図の内容もすべて削除され、元に戻せません。${
           cascade && `\n${cascade}`
         }\nよろしいですか？`,
       )
@@ -486,8 +486,8 @@ export default function ProjectFlowsPage() {
     <div className="space-y-6">
       <PageHeader
         title="業務フロー"
-        description="だれが・何を・どの順で行うかを図にします。"
-        help="業務プロセスを誰が・何を・どの順で行うかをスイムレーン図で可視化します。現状（ASIS）とあるべき姿（TOBE）を作り分け、その差分が改善対象になります。"
+        description="誰が・何を・どの順で行うかを図にします。"
+        help="業務プロセスをスイムレーン図で可視化します。現状（ASIS）とあるべき姿（TOBE）を作り分け、その差分が改善対象になります。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         tabs={
@@ -507,11 +507,10 @@ export default function ProjectFlowsPage() {
             onOpenChange={setHowToOpen}
               title="業務フロー一覧の使い方"
               steps={[
-                'カードをクリックすると、そのフローのスイムレーン図を開けます。',
                 '「フロー作成」で ASIS（現状）または TOBE（あるべき姿）のフローを新規作成します。',
-                '左の領域ツリーで選択して絞り込めます。各カード下のセレクトでフローを領域へ振り分けます。',
+                '左の領域ツリーで絞り込めます。各カード下のセレクトでフローを領域へ振り分けます。',
                 '領域（サブ領域含む）の追加・管理は「領域」メニューで行います。',
-                '上の帯の検索と ASIS / TOBE の切り替えで、見たいフローに絞り込めます。',
+                '上部のバーの検索と ASIS / TOBE の切替で絞り込めます。',
               ]}
               shortcuts={[
                 { keys: 'N', desc: 'フロー作成ダイアログを開く' },
@@ -521,7 +520,7 @@ export default function ProjectFlowsPage() {
               ]}
             />
           <ManualButton feature="flows" />
-          <HeaderMenuAction label="フォルダで見る" icon={FolderTree} href={`/dashboard/projects/${projectId}/flows/folders`} />
+          <HeaderMenuAction label="フォルダで表示" icon={FolderTree} href={`/dashboard/projects/${projectId}/flows/folders`} />
           <HeaderMenuAction label="親子マップ" icon={GitFork} href={`/dashboard/projects/${projectId}/flows/hierarchy`} />
           <HeaderMenuAction label="領域を管理" icon={Settings2} href={`/dashboard/projects/${projectId}/domains`} />
 
@@ -537,7 +536,7 @@ export default function ProjectFlowsPage() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle className="text-gray-900">新規フロー作成</DialogTitle>
-                <DialogDescription className="text-gray-500">
+                <DialogDescription className="sr-only">
                   新しい業務フローを作成します
                 </DialogDescription>
               </DialogHeader>
@@ -565,7 +564,7 @@ export default function ProjectFlowsPage() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-1.5">
                     <Label className="text-gray-700">領域</Label>
-                    <HelpTooltip text="フローをまとめる業務単位の領域です。受注管理・出荷管理など、関連するフローを束ねて整理できます。領域→サブ領域の入れ子も使えます（領域なしのままでもOK）。" />
+                    <HelpTooltip text="関連するフローをまとめる業務単位の領域です（受注管理・出荷管理など）。領域→サブ領域の入れ子も使えます（領域なしのままでもOK）。" />
                   </div>
                   {/* 共通の領域ピッカー（ツリー＋検索）。クリアで領域なし（UNASSIGNED）に戻す。 */}
                   <div>
@@ -582,7 +581,7 @@ export default function ProjectFlowsPage() {
                 <div className="space-y-2">
                   <div className="flex items-center gap-1.5">
                     <Label className="text-gray-700">種別</Label>
-                    <HelpTooltip text="ASIS（現状）は今の業務の流れ、TOBE（あるべき姿）は改善後の理想の流れです。両者の差（GAP）が改善・システム化の対象になります。" />
+                    <HelpTooltip text="ASIS（現状）は今の業務の流れ、TOBE（あるべき姿）は改善後の理想の流れです。差分（GAP）が改善・システム化の対象になります。" />
                   </div>
                   <div className="flex gap-2">
                     {(['ASIS', 'TOBE'] as const).map((k) => (

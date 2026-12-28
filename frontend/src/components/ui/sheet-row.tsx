@@ -130,7 +130,7 @@ export const SheetTableRow = memo(function SheetTableRow({
             if (column.custom) return column.custom.render(row);
             if (column.render) return column.render(row);
             const text = textOf(row, column);
-            return !text && saved && column.required && !column.choice ? <span className="text-amber-700">入れると保存します</span> : text;
+            return !text && saved && column.required && !column.choice ? <span className="text-amber-700">入力すると保存されます</span> : text;
           };
           return (
             <td
@@ -193,7 +193,7 @@ export const SheetTableRow = memo(function SheetTableRow({
                 <button
                   type="button"
                   tabIndex={-1}
-                  aria-label={`${label}を選ぶ`}
+                  aria-label={`${label}を選択`}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
@@ -207,7 +207,7 @@ export const SheetTableRow = memo(function SheetTableRow({
               {handle && c === to && (
                 <span
                   data-fill
-                  title="下へ引くと、同じ値を続けて入れます"
+                  title="下へドラッグすると、同じ値を連続入力します"
                   // 列の幅を変える操作（表の線をつかむ）に、横取りされないようにする
                   onPointerDown={(e) => e.stopPropagation()}
                   onDoubleClick={(e) => e.stopPropagation()}

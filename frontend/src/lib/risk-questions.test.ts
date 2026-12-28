@@ -8,9 +8,9 @@ describe('質問に答えてリスクを見つける', () => {
     const [a, b, c] = RISK_QUESTIONS;
     const found = answersToCandidates({ [a.key]: 'yes', [b.key]: 'no', [c.key]: 'unknown' }, categories, []);
     expect(found.map((x) => [x.key, x.input.probabilityScore])).toEqual([[b.key, 4], [c.key, 3]]);
-    expect(found[1].input.responsePlan).toMatch(/^まず、.*確かめる。/);
+    expect(found[1].input.responsePlan).toMatch(/^まず、.*確認する。/);
     expect(found[0].input.responsePlan).not.toMatch(/^まず、/);
-    expect(found[0].input.note).toBe(`質問「${b.question}」に「いいえ」と答えたため。`);
+    expect(found[0].input.note).toBe(`質問「${b.question}」に「いいえ」と回答したため。`);
   });
 
   it('登録済みと同じものは出さず、種別は名前で合わせる', () => {

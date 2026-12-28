@@ -67,7 +67,7 @@ export default function BusinessListPage() {
       setRows(buildBusinessList(flows, gaps));
       setStakeholders(sh);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -160,7 +160,7 @@ export default function BusinessListPage() {
             業務一覧
           </span>
         }
-        description="ステークホルダーの担当者を業務に紐づけ、ASIS起点で対応するTOBE・GAPを一覧します。"
+        description="ステークホルダーの担当者を業務に紐付け、ASIS起点で対応するTOBE・GAPを一覧表示します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
       />

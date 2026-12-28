@@ -44,7 +44,7 @@ export function parseServiceAccountKey(keyJson: string): GoogleServiceAccount {
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new ValidationError(
-      '鍵ファイルの中身を読み取れません。Google Cloud でダウンロードした JSON ファイルの中身を、最初の { から最後の } まで貼り付けてください',
+      'キーファイルの内容を読み取れません。Google Cloud でダウンロードした JSON ファイルの内容を、最初の { から最後の } まで貼り付けてください',
     );
   }
   const { type, client_email: email, private_key: privateKey } = parsed;
@@ -55,12 +55,12 @@ export function parseServiceAccountKey(keyJson: string): GoogleServiceAccount {
     typeof privateKey !== 'string'
   ) {
     throw new ValidationError(
-      'サービスアカウントの鍵ではありません。Google Cloud の「サービスアカウント」の「キー」で作った JSON ファイルを使ってください',
+      'サービスアカウントのキーではありません。Google Cloud の「サービスアカウント」の「キー」で作成した JSON ファイルを使用してください',
     );
   }
   if (!isRsaPrivateKey(privateKey)) {
     throw new ValidationError(
-      '鍵ファイルの中の秘密鍵を読み取れません。Google Cloud で新しいキー（JSON）を作り、その中身を貼り付けてください',
+      'キーファイルの秘密鍵を読み取れません。Google Cloud で新しいキー（JSON）を作成し、その内容を貼り付けてください',
     );
   }
   return { email, privateKey };

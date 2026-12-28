@@ -15,30 +15,30 @@ import {
 export const SIZE_LABELS: Record<ScoreBand, string> = { high: '大', mid: '中', low: '小' };
 
 export const PROBABILITY_OPTIONS = [
-  { value: '1', label: '1 ほとんど起きない' },
-  { value: '2', label: '2 あまり起きない' },
+  { value: '1', label: '1 ほとんど発生しない' },
+  { value: '2', label: '2 あまり発生しない' },
   { value: '3', label: '3 半々' },
-  { value: '4', label: '4 起きやすい' },
-  { value: '5', label: '5 ほぼ起きる' },
+  { value: '4', label: '4 発生しやすい' },
+  { value: '5', label: '5 ほぼ発生する' },
 ];
 
 export const IMPACT_OPTIONS = [
   { value: '1', label: '1 ほぼ影響なし' },
-  { value: '2', label: '2 少しの手直し' },
-  { value: '3', label: '3 一部が遅れる' },
+  { value: '2', label: '2 軽微な修正' },
+  { value: '3', label: '3 一部が遅延' },
   { value: '4', label: '4 計画の見直しが必要' },
-  { value: '5', label: '5 プロジェクトが止まる' },
+  { value: '5', label: '5 プロジェクトが停止' },
 ];
 
 /** 対応のしかた（PMBOK の対応戦略）を、ふだんの言葉で説明する。 */
 export const STRATEGY_HINTS: Record<string, string> = {
-  回避: '原因をなくす・やり方を変える',
-  転嫁: '契約や保険で、ほかに引き受けてもらう',
-  軽減: '起きにくくする・影響を小さくする',
-  受容: '備えだけして、受け入れる',
-  活用: '確実に起こす',
-  共有: '協力先と分け合う',
-  強化: '起きやすくする・効果を大きくする',
+  回避: '原因の排除・方法の変更',
+  転嫁: '契約や保険で第三者に移転',
+  軽減: '発生確率の低減・影響の縮小',
+  受容: '備えたうえで受け入れる',
+  活用: '確実に発生させる',
+  共有: '協力先と分担',
+  強化: '発生確率の向上・効果の拡大',
 };
 
 /**
@@ -132,18 +132,18 @@ export function riskAttention(risks: readonly Risk[], now: Date = new Date()): R
   const open = risks.filter((r) => riskLifecycle(r) !== 'CLOSED');
   const score = (r: Risk) => riskScore(r.probabilityScore, r.impactScore);
   const rules: Array<[RiskAttention['key'], string, (r: Risk) => boolean]> = [
-    ['occurred', 'もう起きている', (r) => riskLifecycle(r) === 'OCCURRED'],
-    ['overdue', '期限を過ぎている', (r) => deadlineUrgency(r.deadline, now) === 'overdue'],
+    ['occurred', '発生済み', (r) => riskLifecycle(r) === 'OCCURRED'],
+    ['overdue', '期限切れ', (r) => deadlineUrgency(r.deadline, now) === 'overdue'],
     [
       'noPlan',
-      '大きいのに、対応策がない',
+      '大きいが対応策なし',
       (r) => {
         const s = score(r);
         return s !== null && scoreBand(s) === 'high' && !riskPlan(r);
       },
     ],
-    ['noOwner', '担当が決まっていない', (r) => !r.ownerStakeholderId && !r.owner?.trim()],
-    ['unscored', '大きさをまだ見積もっていない', (r) => score(r) === null],
+    ['noOwner', '担当未定', (r) => !r.ownerStakeholderId && !r.owner?.trim()],
+    ['unscored', '大きさ未評価', (r) => score(r) === null],
   ];
   return rules
     .map(([key, label, match]) => ({ key, label, ids: open.filter(match).map((r) => r.id) }))
@@ -178,7 +178,7 @@ export function signToInput({ key, title, count, items, risk }: RiskSign, order:
     order,
     signKey: key,
     note: [
-      `自動の点検：${title}${count ? `（${count}件）` : ''}`,
+      `自動点検：${title}${count ? `（${count}件）` : ''}`,
       ...items.map((item) => `・${item.text}`),
       ...(count > items.length ? [`ほか${count - items.length}件`] : []),
     ].join('\n'),

@@ -63,11 +63,11 @@ type Role = { id: string; name: string; type: string; color?: string; order: num
 type Flow = { id: string; name: string; kind?: string };
 
 const MODES = [
-  { key: 'features', label: '機能の洗い出し', hint: 'テーブル×ロール。埋めたマスから、機能の一覧を作ります' },
-  { key: 'permissions', label: 'ロール×CRUD', hint: 'ロール×テーブル。権限の見直しどころを自動で点検します' },
-  { key: 'debug', label: '業務×CRUD', hint: 'テーブル×業務フロー。どの業務がどのデータを触るかを追えます' },
-  { key: 'api-roles', label: 'API×ロール', hint: 'どのロールがどの API を呼び出してよいかを決めます' },
-  { key: 'status-roles', label: 'ステータス×ロール', hint: '申請中・承認済などの状態ごとに、許可する操作を決めます' },
+  { key: 'features', label: '機能の洗い出し', hint: 'テーブル×ロール。入力したセルから、機能の一覧を作成します' },
+  { key: 'permissions', label: 'ロール×CRUD', hint: 'ロール×テーブル。見直しが必要な権限を自動で点検します' },
+  { key: 'debug', label: '業務×CRUD', hint: 'テーブル×業務フロー。どの業務がどのデータを扱うかを確認できます' },
+  { key: 'api-roles', label: 'API×ロール', hint: 'どのロールがどの API を呼び出せるかを設定します' },
+  { key: 'status-roles', label: 'ステータス×ロール', hint: '申請中・承認済などの状態ごとに、許可する操作を設定します' },
 ] as const;
 type Mode = (typeof MODES)[number]['key'];
 
@@ -308,7 +308,7 @@ export default function CrudMatrixPage() {
       setFlows(flowsData);
       setAggs(aggregateCrud(tablesData));
     } catch (err) {
-      showError(err, 'CRUD表を読み込めませんでした');
+      showError(err, 'CRUD表を取得できませんでした');
     } finally {
       setLoading(false);
     }
@@ -325,10 +325,10 @@ export default function CrudMatrixPage() {
       const res = await fetch(`${API_URL}/api/projects/${projectId}/api-endpoints`, {
         headers: getHeaders(),
       });
-      if (!res.ok) throw new Error(await responseMessage(res, '時間をおいて、もう一度お試しください'));
+      if (!res.ok) throw new Error(await responseMessage(res, '時間をおいて、再度お試しください'));
       setApiEndpoints(await res.json());
     } catch (err) {
-      showError(err, 'API の一覧を読み込めませんでした');
+      showError(err, 'API 一覧を取得できませんでした');
     } finally {
       setApiLoading(false);
     }
@@ -341,10 +341,10 @@ export default function CrudMatrixPage() {
       const res = await fetch(`${API_URL}/api/projects/${projectId}/table-statuses`, {
         headers: getHeaders(),
       });
-      if (!res.ok) throw new Error(await responseMessage(res, '時間をおいて、もう一度お試しください'));
+      if (!res.ok) throw new Error(await responseMessage(res, '時間をおいて、再度お試しください'));
       setStatusTables(await res.json());
     } catch (err) {
-      showError(err, 'ステータスを読み込めませんでした');
+      showError(err, 'ステータスを取得できませんでした');
     } finally {
       setStatusLoading(false);
     }
@@ -357,7 +357,7 @@ export default function CrudMatrixPage() {
       headers: getHeaders(),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    if (!res.ok) throw new Error(await responseMessage(res, '時間をおいて、もう一度お試しください'));
+    if (!res.ok) throw new Error(await responseMessage(res, '時間をおいて、再度お試しください'));
   };
 
   useEffect(() => {
@@ -478,15 +478,15 @@ export default function CrudMatrixPage() {
         if (set.has('DELETE')) deleteRoles.push(r);
         // 外部ロール(OTHER)の書込/削除
         if (r.type === 'OTHER' && (set.has('CREATE') || set.has('UPDATE') || set.has('DELETE'))) {
-          w.push({ level: 'warn', text: `「${tableName(t)}」を、外部ロール「${r.name}」が書き換えられます。自社の分だけなど、触れる範囲を決めていますか？` });
+          w.push({ level: 'warn', text: `「${tableName(t)}」を、外部ロール「${r.name}」が変更できます。自社の分だけなど、操作できる範囲を設定していますか？` });
         }
       }
       const hasAnyMapping = roles.some((r) => opsByTableRole.has(`${t.id}:${r.id}`));
       if (hasAnyMapping && !anyWrite) {
-        w.push({ level: 'error', text: `「${tableName(t)}」は、誰も作成・更新できません（参照のみ）。データがどこで作られるかを確かめてください。` });
+        w.push({ level: 'error', text: `「${tableName(t)}」は、誰も作成・更新できません（参照のみ）。データの作成元を確認してください。` });
       }
       if (deleteRoles.length > 1) {
-        w.push({ level: 'warn', text: `「${tableName(t)}」を ${deleteRoles.length} つのロール（${deleteRoles.map((r) => r.name).join('・')}）が削除できます。管理者だけに絞れませんか？` });
+        w.push({ level: 'warn', text: `「${tableName(t)}」を ${deleteRoles.length} つのロール（${deleteRoles.map((r) => r.name).join('・')}）が削除できます。管理者だけに限定できませんか？` });
       }
     }
     return w;
@@ -582,7 +582,7 @@ export default function CrudMatrixPage() {
           ))}
         </ul>
       ) : (
-        <Empty text="表のマスを埋めると、ここに機能の一覧ができます。" />
+        <Empty text="表のセルに入力すると、ここに機能の一覧が表示されます。" />
       );
     }
     if (mode === 'permissions' && showList) {
@@ -772,11 +772,11 @@ export default function CrudMatrixPage() {
   return (
     <CanvasPage
       title="CRUD表"
-      help="データ（テーブル）を、どのロール・どの業務が作成(C)・参照(R)・更新(U)・削除(D)できるかをまとめる表です。機能の抜けや、権限の決め忘れを見つけるのに使います。"
+      help="データ（テーブル）を、どのロール・どの業務が作成(C)・参照(R)・更新(U)・削除(D)できるかをまとめる表です。機能や権限の設定漏れの確認に使います。"
       backHref={`/dashboard/projects/${projectId}`}
       backLabel="プロジェクトへ戻る"
       tabs={
-        <div role="group" aria-label="見方の切り替え" className={cn(SEGMENTED, 'order-last max-w-full overflow-x-auto lg:order-none')}>
+        <div role="group" aria-label="見方の切替" className={cn(SEGMENTED, 'order-last max-w-full overflow-x-auto lg:order-none')}>
           {MODES.map((m) => (
             <button
               key={m.key}
@@ -798,17 +798,17 @@ export default function CrudMatrixPage() {
             open={howToOpen}
             onOpenChange={setHowToOpen}
             steps={[
-              '上の帯で5つの見方を切り替えます。',
-              '「機能の洗い出し」と「ロール×CRUD」では、マスを押して、できる操作を選んで保存します。',
-              '「機能の洗い出し」の「機能一覧」には、埋めたマスから作った機能の一覧が出ます。要件の抜けを確かめるのに使います。',
-              '「ロール×CRUD」の「権限チェック」には、誰も作れないデータ、外部の人が書き換えられるデータ、削除できる人が多いデータが出ます。',
-              '「業務×CRUD」では、テーブルを変えたときに影響する業務が分かります。',
-              '「API×ロール」では、マスを押すたびに、呼び出しの許可（●）が切り替わります。API は GitHub 連携や AI 抽出で入ります。',
-              '「ステータス×ロール」では、テーブルごとに申請中・承認済などの状態を足し、マスを押して許可する操作を選びます。',
+              '上部のバーで5つの見方を切り替えます。',
+              '「機能の洗い出し」と「ロール×CRUD」では、セルを押し、許可する操作を選択して保存します。',
+              '「機能の洗い出し」の「機能一覧」には、入力したセルから作成した機能の一覧が表示されます。要件の漏れの確認に使います。',
+              '「ロール×CRUD」の「権限チェック」には、誰も作成できないデータ、外部の人が変更できるデータ、削除できる人が多いデータが表示されます。',
+              '「業務×CRUD」では、テーブルの変更が影響する業務を確認できます。',
+              '「API×ロール」では、セルを押すたびに、呼び出しの許可（●）が切り替わります。API は GitHub 連携や AI 抽出で追加されます。',
+              '「ステータス×ロール」では、テーブルごとに申請中・承認済などの状態を追加し、セルを押して許可する操作を選択します。',
             ]}
             shortcuts={[
-              { keys: '1〜5', desc: '見方を左から順に切り替え' },
-              { keys: '⌘/Ctrl+S', desc: 'マスの編集中なら保存' },
+              { keys: '1〜5', desc: '見方を左から順に切替' },
+              { keys: '⌘/Ctrl+S', desc: 'セルの編集中は保存' },
               { keys: 'Esc', desc: '編集を閉じる' },
               { keys: 'Shift+/（?）', desc: 'この操作方法を開く' },
             ]}
@@ -831,7 +831,7 @@ export default function CrudMatrixPage() {
       {canShow && (
         <CanvasToolbar>
           {listTab && (
-            <div role="group" aria-label="表と一覧の切り替え" className={SEGMENTED}>
+            <div role="group" aria-label="表と一覧の切替" className={SEGMENTED}>
               <button type="button" aria-pressed={!showList} onClick={() => setShowList(false)} className={segmentClass(!showList)}>
                 表
               </button>
@@ -863,7 +863,7 @@ export default function CrudMatrixPage() {
       ) : canShow ? (
         renderView()
       ) : (
-        <Empty text="CRUD表を出すには、先にテーブルとロールを作ってください。">
+        <Empty text="CRUD表を表示するには、先にテーブルとロールを作成してください。">
           <div className="flex gap-2">
             <Button asChild variant="outline" size="sm">
               <Link href={`/dashboard/projects/${projectId}/catalog`}>データカタログへ</Link>

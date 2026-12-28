@@ -374,7 +374,7 @@ function SensitivityTool({ projectId }: { projectId: string }) {
             <h3 className="font-semibold text-gray-900 flex items-center gap-2">
               <Gauge className="h-5 w-5 text-blue-600" />
               感度分析（インパクト ÷ 難易度スコア）
-              <HelpTooltip text="スコア = 営業利益への影響★(1〜5) ÷ 難易度係数（高=4/中=2/低=1）。スコア降順で着手順を決める。『全部やる』を禁止し低難易度高効果から着手。" />
+              <HelpTooltip text="スコア = 営業利益への影響★(1〜5) ÷ 難易度係数（高=4/中=2/低=1）。スコア降順で着手順を決定。『全部やる』を禁止し低難易度高効果から着手。" />
             </h3>
             <p className="text-xs text-gray-500 mt-0.5">
               打ち手ごとに影響★と難易度を入力 → スコア=★÷係数を計算し降順に並べ替え。
@@ -1034,7 +1034,7 @@ export function AnalysisTab({ projectId }: { projectId: string }) {
       </div>
 
       <p className="text-xs text-gray-500">
-        計算はすべてブラウザ側で即時実行され、入力行は保存ボタンで保存されます。各結果行の「打ち手として追加」でGAP一覧に課題を起票できます。
+        計算はブラウザ側で即時に行い、入力行は保存ボタンで保存します。各結果行の「打ち手として追加」でGAP一覧に課題を起票できます。
       </p>
 
       {/* ツールの切替は閲覧専用でも使える。入力・保存だけを無効にする */}

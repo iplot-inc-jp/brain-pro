@@ -705,8 +705,8 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
                               type="button"
                               onClick={() => setDetailId(s.id)}
                               className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-blue-50 hover:text-blue-600"
-                              title="この人の詳細（担当領域・リスク・会議）を見る"
-                              aria-label="この人の詳細を見る"
+                              title="詳細（担当領域・リスク・会議）を表示"
+                              aria-label="詳細を表示"
                             >
                               <Eye className="h-4 w-4" />
                             </button>
@@ -714,8 +714,8 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
                               type="button"
                               onClick={() => handleDelete(s.id)}
                               className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                              title="このステークホルダーを削除"
-                              aria-label="このステークホルダーを削除"
+                              title="ステークホルダーを削除"
+                              aria-label="ステークホルダーを削除"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -741,7 +741,7 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
                       colSpan={TABLE_COLS.length + 4}
                       className="px-4 py-10 text-center text-sm text-gray-400"
                     >
-                      まだステークホルダーがいません。「ステークホルダーを追加」から始めましょう。
+                      まだステークホルダーがいません。「ステークホルダーを追加」から登録してください。
                     </td>
                   </tr>
                 )}
@@ -969,7 +969,7 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
         ) : (
           <Card className="bg-white border-gray-200">
             <CardContent className="py-8 text-center text-sm text-gray-400">
-              領域・担当割当の読み込みに失敗したため、RACI マトリクスは編集できません。再読み込みしてください。
+              領域・担当割当の読込に失敗したため、RACI マトリクスは編集できません。再読み込みしてください。
             </CardContent>
           </Card>
         )}
@@ -982,7 +982,7 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
           役割と責任
         </h3>
         <p className="text-xs text-gray-500">
-          ロールごとに領域（サブプロジェクト）・責任・意思決定範囲・関心KPIを定義します。領域は変更するとすぐ保存されます。各ロールには、ステークホルダーの「役割」がそのロール名と一致する関係者がまとまります。
+          ロールごとに領域（サブプロジェクト）・責任・意思決定範囲・関心KPIを定義します。領域は変更するとすぐ保存されます。各ロールには、ステークホルダーの「役割」がロール名と一致する関係者が表示されます。
         </p>
 
         {roles.length === 0 ? (
@@ -1222,7 +1222,7 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
                     />
                     {roleNames.length > 0 && (
                       <p className="text-[10px] text-gray-400">
-                        ロール名を選ぶと「役割と責任」のそのロールにまとめられます。
+                        ロール名を選択すると、「役割と責任」のそのロールに表示されます。
                       </p>
                     )}
                   </div>
@@ -1269,7 +1269,7 @@ export function StakeholderTableBoard({ projectId }: { projectId: string }) {
                 </label>
                 <p className="text-[10px] text-gray-400">
                   領域ごとに R(実行) / A(説明責任) / C(相談) / I(報告)
-                  を選びます（PMBOK: A は各領域に1人）。保存ボタンでまとめて反映されます。
+                  を選択します（PMBOK: A は各領域に1人）。保存時に一括で反映されます。
                 </p>
                 <div className="space-y-1">
                   {domainTreeRows.map(({ row: d, depth }) => {
@@ -1391,7 +1391,7 @@ function useStakeholderData(projectId: string) {
       setAssignmentsReady(dm != null && asg != null);
       setRisks(rk);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 

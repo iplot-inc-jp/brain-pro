@@ -17,7 +17,7 @@ export function FavoriteStar({ item }: { item: SidebarFavorite }) {
         e.stopPropagation()
         toggleFavorite(item)
       }}
-      title={active ? 'お気に入りから外す' : 'お気に入りに追加'}
+      title={active ? 'お気に入りを解除' : 'お気に入りに追加'}
       aria-pressed={active}
       className={cn(
         'p-0.5 rounded flex-shrink-0 transition-colors',

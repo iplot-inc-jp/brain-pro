@@ -125,7 +125,7 @@ export function DependencyMenu({
           className="mt-3 flex items-center gap-1 text-xs text-red-600 hover:underline"
         >
           <Trash2 className="h-3.5 w-3.5" />
-          この依存を削除
+          削除
         </button>
       )}
     </div>,

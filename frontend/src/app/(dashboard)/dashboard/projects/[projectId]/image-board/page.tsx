@@ -108,7 +108,7 @@ export default function ImageBoardPage() {
           return list[0]?.id ?? null;
         });
       } catch (e) {
-        setListError(e instanceof Error ? e.message : '読み込みに失敗しました');
+        setListError(e instanceof Error ? e.message : '読込に失敗しました');
       } finally {
         setLoadingList(false);
       }
@@ -302,7 +302,7 @@ export default function ImageBoardPage() {
   return (
     <CanvasPage
       title="業務イメージボード"
-      help="図形・文字・矢印・画像を自由に置いて、業務の流れを1枚に下書きします。業務フローやDFDにする前の整理に使います。ボードは領域ごとに分けられます。描いた内容は自動で保存されます。"
+      help="図形・文字・矢印・画像を自由に配置して、業務の流れを1枚に下書きします。業務フローやDFDにする前の整理に使います。ボードは領域ごとに分けられます。内容は自動保存されます。"
       backHref={`/dashboard/projects/${projectId}`}
       backLabel="プロジェクトへ戻る"
     >
@@ -461,8 +461,8 @@ export default function ImageBoardPage() {
               <Presentation className="h-10 w-10 text-gray-300" />
               <p className="mt-3 text-sm text-gray-600">
                 {canEdit
-                  ? '左からボードを選ぶか、領域の「＋」で新しいボードを作成してください。'
-                  : '左からボードを選んでください。'}
+                  ? '左からボードを選択するか、領域の「＋」で新しいボードを作成してください。'
+                  : '左からボードを選択してください。'}
               </p>
             </div>
           ) : (

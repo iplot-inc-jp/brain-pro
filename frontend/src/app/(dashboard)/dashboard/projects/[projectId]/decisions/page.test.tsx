@@ -55,8 +55,8 @@ describe('決定の記録のページ', () => {
     await show('a');
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText(/この決定は置き換えられています/)).toBeTruthy();
-    expect(dialog.queryByRole('button', { name: '新しい決定で置き換える' })).toBeNull();
-    const chain = within(dialog.getByRole('region', { name: '決定の移り変わり' })).getAllByRole('button');
+    expect(dialog.queryByRole('button', { name: '新しい決定で置き換え' })).toBeNull();
+    const chain = within(dialog.getByRole('region', { name: '決定の変遷' })).getAllByRole('button');
     expect(chain.map((b) => b.textContent)).toEqual(['置き換え済み2026/3/1締め時間は17時', '有効2026/4/10締め時間は16時']);
     fireEvent.click(chain[1]);
     expect(nav.push).toHaveBeenCalledWith('/decisions?id=b', { scroll: false });
@@ -67,7 +67,7 @@ describe('決定の記録のページ', () => {
     api.list.mockResolvedValue([only]);
     api.create.mockResolvedValue(B);
     await show('a');
-    fireEvent.click(screen.getByRole('button', { name: '新しい決定で置き換える' }));
+    fireEvent.click(screen.getByRole('button', { name: '新しい決定で置き換え' }));
     fireEvent.change(screen.getByPlaceholderText(/注文の締め時間は16時にする/), { target: { value: '締め時間は16時' } });
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     await waitFor(() => expect(api.create).toHaveBeenCalled());
@@ -78,7 +78,7 @@ describe('決定の記録のページ', () => {
   it('閲覧だけの人は、見られるが直せない', async () => {
     await show('b', false);
     expect(screen.getAllByText('出荷に間に合わない').length).toBeGreaterThan(0);
-    for (const name of ['追加', '直す', '削除', '新しい決定で置き換える']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['追加', '編集', '削除', '新しい決定で置き換え']) expect(screen.queryByRole('button', { name })).toBeNull();
   });
 
   it('消された決定のリンクで来たら、そのことを知らせる', async () => {

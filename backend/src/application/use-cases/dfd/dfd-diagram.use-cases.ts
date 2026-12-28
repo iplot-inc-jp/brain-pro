@@ -115,7 +115,7 @@ export class DeleteDfdDiagramUseCase {
     const diagram = await authorizeDiagram(this.repo, this.projectRepo, this.orgRepo, input.id, input.principal, this.projectAccess, 'edit');
     if (diagram.kind !== 'EXTRA') {
       throw new ValidationError(
-        '削除できるのは、追加した図だけです。プロジェクト全体の図と業務フローの図は削除できません。',
+        'プロジェクト全体の図と業務フローの図は削除できません。',
       );
     }
     await this.repo.deleteDiagram(input.id);

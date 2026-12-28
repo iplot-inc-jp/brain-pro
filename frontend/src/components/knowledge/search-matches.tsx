@@ -6,7 +6,7 @@ import type { KnowledgeLibraryResultItem } from '@/lib/knowledge-library'
 export function SearchMatches({ item }: { item: Pick<KnowledgeLibraryResultItem, 'sourcePageUrl' | 'matches'> }) {
   if (!item.matches?.length) return null
   return (
-    <ul className="mt-2 space-y-1" aria-label="見つかった章">
+    <ul className="mt-2 space-y-1" aria-label="該当する章">
       {item.matches.map((match) => (
         <li key={match.line}>
           <Link
@@ -16,7 +16,7 @@ export function SearchMatches({ item }: { item: Pick<KnowledgeLibraryResultItem,
           >
             <CornerDownRight className="mt-1 h-3 w-3 flex-shrink-0 text-gray-400" />
             <span className="min-w-0">
-              <span className="font-semibold text-blue-700">{match.heading ?? '文書のはじめ'}</span>
+              <span className="font-semibold text-blue-700">{match.heading ?? '文書の冒頭'}</span>
               {match.snippet !== match.heading && <span className="ml-2 text-gray-600">{match.snippet}</span>}
             </span>
           </Link>

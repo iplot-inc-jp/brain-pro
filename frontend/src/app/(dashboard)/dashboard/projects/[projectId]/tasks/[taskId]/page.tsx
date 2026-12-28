@@ -519,17 +519,17 @@ export default function TaskDetailPage() {
           </span>
         }
         description="タスクの詳細・コメント・添付ファイルを管理します"
-        help="このタスクの内容をインラインで編集できます。下部の「コメント」でやり取りを残し、「添付ファイル」で資料や画像を共有できます。"
+        help="このタスクの内容を直接編集できます。下部の「コメント」でやり取りを残し、「添付ファイル」で資料や画像を共有できます。"
         backHref="../tasks"
         backLabel="タスク一覧へ戻る"
         actions={
           <>
             <HowToPanel
               steps={[
-                '上部のステータスバッジから状態をワンクリックで変更できます。',
+                '上部のステータスバッジで状態を変更できます。',
                 '「編集」を押すとタイトル・説明・担当・期間・進捗などをまとめて編集できます。',
-                '「コメント」にメッセージを書いて「投稿」するとスレッドに追加されます（自分のコメントは編集・削除可）。',
-                '「添付ファイル」でファイルを選ぶとアップロードされ、ダウンロード・削除ができます。画像はサムネイル表示されます。',
+                '「コメント」に入力して「投稿」を押すと、スレッドに追加されます（自分のコメントは編集・削除可）。',
+                '「添付ファイル」で、アップロード・ダウンロード・削除ができます。画像はサムネイル表示されます。',
               ]}
             />
             {!editing && (
@@ -693,7 +693,7 @@ export default function TaskDetailPage() {
 
               <DetailField
                 label="GAP（課題）"
-                help="この作業がどのGAP（課題）を解消するかを紐付けます。GAP一覧で作成したGAPから選べます。"
+                help="この作業で解消するGAP（課題）を紐付けます。GAP一覧で作成したGAPから選択します。"
               >
                 {gapItems.length === 0 ? (
                   <p className="text-xs text-gray-400">
@@ -1027,7 +1027,7 @@ export default function TaskDetailPage() {
           {/* スレッド */}
           {comments.length === 0 ? (
             <p className="text-sm text-gray-400">
-              まだコメントはありません。最初のコメントを投稿しましょう。
+              まだコメントはありません。
             </p>
           ) : (
             <ul className="space-y-3">
@@ -1042,7 +1042,7 @@ export default function TaskDetailPage() {
                         {initials(c.authorName)}
                       </span>
                       <span className="font-medium text-gray-800">
-                        {c.authorName || '名無し'}
+                        {c.authorName || '名前未設定'}
                       </span>
                       <span
                         className="text-xs text-gray-400"
@@ -1178,7 +1178,7 @@ export default function TaskDetailPage() {
 
           {attachments.length === 0 ? (
             <p className="text-sm text-gray-400">
-              添付ファイルはありません。資料や画像をアップロードできます。
+              添付ファイルはありません。
             </p>
           ) : (
             <ul className="space-y-2">

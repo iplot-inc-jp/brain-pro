@@ -91,8 +91,8 @@ describe('プロジェクトへ入れる・元に戻す', () => {
   it('何を動かしたかを短く言う', () => {
     expect(describeItems([thread('1')])).toBe('「部屋1」')
     expect(describeItems([sfa])).toBe('案件「新SFA」#345')
-    expect(describeItems([customer])).toBe('お客様「架空商事」')
-    expect(describeItems([sfa, thread('1'), thread('2')])).toBe('案件1つ・部屋や会議2件')
+    expect(describeItems([customer])).toBe('顧客「架空商事」')
+    expect(describeItems([sfa, thread('1'), thread('2')])).toBe('案件1件・部屋や会議2件')
   })
 })
 

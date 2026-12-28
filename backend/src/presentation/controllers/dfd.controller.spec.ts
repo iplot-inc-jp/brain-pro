@@ -106,7 +106,7 @@ describe('追加の図', () => {
     expect(after).toMatchObject({ id: extra.id, kind: 'EXTRA', title: '手描き', nodes: [{ id: node.id }] });
   });
 
-  it('ほかの図を写して作ると、ノード・矢印・付箋・画像が別のものとして入る', async () => {
+  it('他の図を写して作ると、ノード・矢印・付箋・画像が別のものとして入る', async () => {
     const main = (await api.call(EDITOR, 'POST', `projects/${PJ}/dfd`)).body;
     const [a, b] = main.nodes;
     const at = `dfd-diagrams/${main.id}`;
@@ -167,7 +167,7 @@ describe('図1枚の取得・変更・削除', () => {
 
   it('追加の図を消すと、共有リンク・画像・ノードの添付も残らない', async () => {
     const keep = (await add({ title: '残す' })).body;
-    const gone = (await add({ title: '消す' })).body;
+    const gone = (await add({ title: '削除' })).body;
     db.seed('attachment', { id: uid(70), projectId: PJ, filename: 'a.png', mimeType: 'image/png', url: 'x' });
     db.seed('knowledgeNode', { id: 'k', projectId: PJ, type: 'ENTITY', label: 'k', normalizedLabel: 'k' });
     for (const d of [keep, gone]) {
@@ -192,7 +192,7 @@ describe('図1枚の取得・変更・削除', () => {
     expect([main.kind, flow.kind]).toEqual(['MAIN', 'FLOW']);
     for (const { id } of [main, flow]) {
       const res = await api.call(EDITOR, 'DELETE', `dfd-diagrams/${id}`);
-      expect([res.status, res.body.message]).toEqual([400, expect.stringContaining('削除できるのは、追加した図だけです')]);
+      expect([res.status, res.body.message]).toEqual([400, expect.stringContaining('業務フローの図は削除できません')]);
     }
     expect(db.rows('dfdDiagram')).toHaveLength(2);
   });

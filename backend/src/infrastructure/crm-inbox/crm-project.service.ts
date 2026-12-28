@@ -130,7 +130,7 @@ export class CrmProjectService {
   /** 入れられるお客様と案件。管理者には、受信箱に届いたことのあるものも足す。 */
   async candidates(user: AccessPrincipal, projectId: string, q: string): Promise<{ items: CrmCandidate[]; notice: string | null }> {
     const { organizationId, connection } = await this.open(projectId);
-    if (!connection) return { items: [], notice: 'CRM の受け口がまだありません。会社の管理者が「CRM受信箱」で作ります' };
+    if (!connection) return { items: [], notice: 'CRM の受信設定がまだありません。会社の管理者が「CRM受信箱」で作成してください' };
     const { as } = await this.assertStanding(user, projectId, organizationId, !!connection.apiKeyEnc);
     const [companies, deals] = await Promise.all([
       this.prisma.crmCompany.findMany({ where: { connectionId: connection.id }, orderBy: { lastAt: 'desc' } }),
@@ -144,10 +144,10 @@ export class CrmProjectService {
         const [hits, dealHits] = await Promise.all([this.api.companies(organizationId, q, as), this.api.deals(organizationId, q, as)]);
         found = { companies: hits, deals: dealHits };
       } catch (error) {
-        notice = error instanceof Error ? error.message : 'CRM を読めませんでした';
+        notice = error instanceof Error ? error.message : 'CRM の情報を取得できませんでした';
       }
     } else {
-      notice = 'CRM から届いたことのあるものだけを出しています。会社の管理者が「CRM受信箱」で CRM の鍵を入れると、すべてのお客様と案件から探せます';
+      notice = 'CRM から受信済みのものだけを表示しています。会社の管理者が「CRM受信箱」で CRM の APIキーを登録すると、すべての顧客と案件を検索できます';
     }
 
     const words = plain(q).split(/\s+/).filter(Boolean);
@@ -200,13 +200,13 @@ export class CrmProjectService {
     input: { kind: CrmLinkKind; externalId: string; name: string },
   ): Promise<CrmLinkResult> {
     const { organizationId, connection } = await this.open(projectId);
-    if (!connection) throw new NotFoundException('CRM の受け口がまだありません');
+    if (!connection) throw new NotFoundException('CRM の受信設定がまだありません');
     const { as } = await this.assertStanding(user, projectId, organizationId, !!connection.apiKeyEnc);
     const known = await this.known(connection.id, input);
     // メンバーの分は、届いたことのあるものでも、本人が CRM で見られるかを毎回確かめる
     const target = known && !as ? known : await this.adopt(organizationId, connection, input, as);
     if (target.now && target.now !== projectId && (await this.standing(user, target.now, organizationId)).role === null) {
-      throw new ForbiddenError(`「${target.name}」は、別のプロジェクトに入っています。動かせるのは、そのプロジェクトのメンバーでもある人か、会社の管理者です`);
+      throw new ForbiddenError(`「${target.name}」は、別のプロジェクトに追加されています。移動できるのは、そのプロジェクトのメンバーでもある人か、会社の管理者です`);
     }
     return this.put(organizationId, projectId, input.kind, target.id, projectId, [projectId, target.now]);
   }
@@ -261,12 +261,12 @@ export class CrmProjectService {
       this.prisma.user.findUnique({ where: { id: user.id }, select: { email: true, googleId: true } }),
     ]);
     if (level !== 'EDIT' || member?.accessLevel !== 'EDIT') {
-      return { role: null, reason: 'CRM のお客様・案件を入れられるのは、このプロジェクトのメンバーとして登録されている（編集できる）人と、会社の管理者です' };
+      return { role: null, reason: 'CRM の顧客・案件を追加できるのは、このプロジェクトのメンバーとして登録されている（編集できる）人と、会社の管理者です' };
     }
-    if (!searchable) return { role: null, reason: '会社の管理者が「CRM受信箱」で CRM の鍵を入れると、あなたが CRM で見られるお客様と案件から選べるようになります' };
+    if (!searchable) return { role: null, reason: '会社の管理者が「CRM受信箱」で CRM の APIキーを登録すると、あなたが CRM で閲覧できる顧客と案件を選択できます' };
     // 登録のときに書いたメールアドレスは、本人のものか確かめていない
     if (!person?.googleId) {
-      return { role: null, reason: 'あなたが CRM のどなたかを確かめるため、いちど Google でログインしてください（CRM と同じメールアドレスで）' };
+      return { role: null, reason: 'CRM のユーザーを確認するため、一度 Google でログインしてください（CRM と同じメールアドレスで）' };
     }
     return { role: 'member', as: person.email };
   }
@@ -304,7 +304,7 @@ export class CrmProjectService {
     as?: string,
   ) {
     const missing = new NotFoundException(
-      as ? 'あなたが CRM で見られる中に、見つかりませんでした。もう一度探して選んでください' : 'CRM に見つかりませんでした。もう一度探して選んでください',
+      as ? 'あなたが CRM で閲覧できる範囲に見つかりませんでした。再度検索して選択してください' : 'CRM に見つかりませんでした。再度検索して選択してください',
     );
     if (!connection.apiKeyEnc) throw missing;
     const remember = (customer: { externalId: string; name: string }) =>
@@ -339,7 +339,7 @@ export class CrmProjectService {
     const customerId = kind === 'customer'
       ? (await this.prisma.crmCompany.findFirst({ where }))?.externalId
       : (await this.prisma.crmDeal.findFirst({ where, include: { company: true } }))?.company.externalId;
-    if (!customerId) throw new ConflictException('このプロジェクトには入っていません。画面を読み直してください');
+    if (!customerId) throw new ConflictException('このプロジェクトには追加されていません。画面を再読み込みしてください');
     return { organizationId, customerId };
   }
 }

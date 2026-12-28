@@ -161,8 +161,8 @@ export default function KnowledgeListPage() {
             ナレッジ 一覧編集
           </span>
         }
-        description="抽出したノード・文書・関係を表で一覧し、ラベルや種別の修正・統合・削除を行います。"
-        help="行クリックで編集。ノードは別ノードへ統合（merge）できます。各操作後に表は自動更新されます。"
+        description="抽出したノード・文書・関係の一覧です。ラベルや種別の修正・統合・削除ができます。"
+        help="行クリックで編集。ノードは別ノードへ統合（merge）できます。"
         tabs={
           !loading &&
           !isEmpty && (
@@ -195,21 +195,21 @@ export default function KnowledgeListPage() {
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-20 text-sm text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" />
-          読み込み中…
+          読込中…
         </div>
       ) : isEmpty ? (
         <Card>
           <CardContent className="space-y-3 py-14 text-center">
             <Brain className="mx-auto h-10 w-10 text-muted-foreground/50" />
             <div className="text-sm text-muted-foreground">
-              まだナレッジがありません。まずは取り込みで文書を読み込んでください。
+              まだナレッジがありません。先に文書を取り込んでください。
             </div>
             <Link
               href={`/dashboard/projects/${projectId}/knowledge/ingestion`}
               className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
             >
               <FileStack className="h-4 w-4" />
-              取り込みダッシュボードへ
+              取込ダッシュボードへ
             </Link>
           </CardContent>
         </Card>
@@ -501,7 +501,7 @@ function NodeEditDialog({
   }
 
   const handleDelete = async () => {
-    if (!window.confirm(`ノード「${node.label}」を削除します。よろしいですか？`)) return
+    if (!window.confirm(`ノード「${node.label}」を削除しますか？`)) return
     setDeleting(true)
     try {
       await knowledgeEditApi.deleteNode(node.id)
@@ -526,7 +526,7 @@ function NodeEditDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>ノードを編集</DialogTitle>
-          <DialogDescription>ラベル・説明・色・種別を編集します。</DialogDescription>
+          <DialogDescription className="sr-only">ラベル・説明・色・種別を編集します。</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-1">
@@ -692,7 +692,7 @@ function NodeMergeDialog({
         <DialogHeader>
           <DialogTitle>ノードを統合</DialogTitle>
           <DialogDescription>
-            「{node.label}」を統合先ノードへまとめます。言及・関係は統合先に付け替えられ、
+            「{node.label}」を統合先ノードに統合します。言及・関係は統合先に付け替えられ、
             このノードは削除されます。
           </DialogDescription>
         </DialogHeader>
@@ -744,7 +744,7 @@ function NodeMergeDialog({
           </Button>
           <Button onClick={handleMerge} disabled={merging || !targetId}>
             {merging ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Merge className="h-4 w-4 mr-1.5" />}
-            統合する
+            統合
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -848,7 +848,7 @@ function DocumentsTab({
                     )}
                   >
                     <td className="px-3 py-2 font-medium" onClick={(e) => e.stopPropagation()}>
-                      <Link href={documentHref(d.projectId, d.id)} className="hover:underline" title="全文を読む">
+                      <Link href={documentHref(d.projectId, d.id)} className="hover:underline" title="全文を表示">
                         {d.title}
                       </Link>
                     </td>
@@ -946,7 +946,7 @@ function DocumentEditDialog({
   const handleDelete = async () => {
     if (
       !window.confirm(
-        `文書「${doc.title}」を削除します。この文書から抽出された言及も削除されます。よろしいですか？`,
+        `文書「${doc.title}」を削除しますか？この文書から抽出された言及も削除されます。`,
       )
     )
       return
@@ -972,7 +972,7 @@ function DocumentEditDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>文書を編集</DialogTitle>
-          <DialogDescription>タイトルと要約を編集します。</DialogDescription>
+          <DialogDescription className="sr-only">タイトルと要約を編集します。</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3 py-1">
@@ -1220,7 +1220,7 @@ function RelationEditDialog({
   }
 
   const handleDelete = async () => {
-    if (!window.confirm('この関係を削除します。よろしいですか？')) return
+    if (!window.confirm('この関係を削除しますか？')) return
     setDeleting(true)
     try {
       await knowledgeEditApi.deleteRelation(relation.id)

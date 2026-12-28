@@ -8,14 +8,14 @@ import { onRequestFailures, requestFailures, type RequestFailure } from '@/lib/r
 
 const SHOW_FOR = 30_000
 const NONE: RequestFailure[] = []
-const DID: Record<string, string> = { GET: '読み込み', POST: '追加・実行', PUT: '保存', PATCH: '保存', DELETE: '削除' }
+const DID: Record<string, string> = { GET: '読込', POST: '追加・実行', PUT: '保存', PATCH: '保存', DELETE: '削除' }
 
 const time = (at: string) => new Date(at).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 const details = (failure: RequestFailure): Array<[string, string]> => [
   ['時刻', time(failure.at)],
-  ['したこと', `${DID[failure.method] ?? '通信'}（${failure.method} ${failure.path}）`],
-  ['サーバーの返事', failure.status === null ? `届く前か途中で切れました（${failure.raw}）` : `${failure.status}${failure.raw ? `（${failure.raw}）` : ''}`],
-  ['かかった時間', `${failure.seconds}秒${failure.tries > 1 ? `・${failure.tries}回試しました` : ''}`],
+  ['操作', `${DID[failure.method] ?? '通信'}（${failure.method} ${failure.path}）`],
+  ['サーバーの応答', failure.status === null ? `到達前か通信中に切断されました（${failure.raw}）` : `${failure.status}${failure.raw ? `（${failure.raw}）` : ''}`],
+  ['所要時間', `${failure.seconds}秒${failure.tries > 1 ? `・${failure.tries}回試行` : ''}`],
 ]
 const asText = (failures: RequestFailure[]) =>
   failures.map((failure) => [failure.message, ...details(failure).map(([label, value]) => `${label}：${value}`)].join('\n')).join('\n\n')
@@ -56,8 +56,8 @@ export function RequestFailureNotice() {
         >
           <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
           <span>{fresh.length > 1 ? `通信エラーが${fresh.length}件あります` : '通信エラーがあります'}</span>
-          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>くわしく</Button>
-          <button type="button" onClick={close} aria-label="通信エラーの知らせを閉じる" className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900">
+          <Button variant="outline" size="sm" onClick={() => setOpen(true)}>詳細</Button>
+          <button type="button" onClick={close} aria-label="通信エラーの通知を閉じる" className="rounded p-1.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
@@ -65,8 +65,8 @@ export function RequestFailureNotice() {
       <Dialog open={open} onOpenChange={(next) => !next && close()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>通信エラーのくわしい内容</DialogTitle>
-            <DialogDescription>新しい順です。解決しないときは、「内容をコピー」して管理者に送ってください。鍵やパスワードは入っていません。</DialogDescription>
+            <DialogTitle>通信エラーの詳細</DialogTitle>
+            <DialogDescription>新しい順です。解決しない場合は、「コピー」した内容を管理者に送信してください。キーやパスワードは含まれません。</DialogDescription>
           </DialogHeader>
           <ul className="divide-y divide-gray-200">
             {fresh.map((failure) => (
@@ -84,8 +84,8 @@ export function RequestFailureNotice() {
             ))}
           </ul>
           <DialogFooter className="gap-2 sm:items-center">
-            {copied === 'failed' && <p className="text-xs text-red-700">コピーできませんでした。文字を選んでコピーしてください。</p>}
-            <Button variant="outline" onClick={() => void copy()}>{copied === 'ok' ? 'コピーしました' : '内容をコピー'}</Button>
+            {copied === 'failed' && <p className="text-xs text-red-700">コピーできませんでした。文字を選択してコピーしてください。</p>}
+            <Button variant="outline" onClick={() => void copy()}>{copied === 'ok' ? 'コピーしました' : 'コピー'}</Button>
             <Button onClick={close}>閉じる</Button>
           </DialogFooter>
         </DialogContent>

@@ -67,7 +67,7 @@ describe('制約条件ページ', () => {
 
   it('種別は1回押すと切り替わる。領域とカテゴリは名前を貼っても選べる', async () => {
     const user = await renderPage();
-    await user.click(screen.getByRole('button', { name: /種別を切り替え/ }));
+    await user.click(screen.getByRole('button', { name: /種別を切替/ }));
     await waitFor(() => expect(api.update).toHaveBeenLastCalledWith('c1', { kind: 'ASSUMPTION' }));
     await user.click(cell(1, '種別'));
     paste('制約\t題名\t社内規定\t\t受注');
@@ -100,7 +100,7 @@ describe('制約条件ページ', () => {
     await renderPage(false);
     expect(within(screen.getByRole('grid')).queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: '1行目を削除' })).toBeNull();
-    expect(screen.getByRole('button', { name: /種別を切り替え/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /種別を切替/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'タイトル' })).toBeEnabled();
   });
 });

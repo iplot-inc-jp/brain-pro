@@ -45,14 +45,14 @@ export function InquiryMailDialog({
       setCopied(true);
     } catch {
       area.current?.select();
-      setError('自動でコピーできませんでした。文を選んであるので、そのままコピーしてください');
+      setError('自動でコピーできませんでした。文は選択済みのため、そのままコピーしてください');
     }
   };
 
   if (!selected) {
     return (
-      <RecordModal title="メールに貼る文を作る" onClose={onClose} footer={<button type="button" onClick={onClose} className={subtleButton}>閉じる</button>}>
-        <p className="text-sm text-gray-600">いま一覧に出ている中に、答えを待っているもの（未送付・回答待ち）がありません。絞り込みを変えてから、もう一度開いてください。</p>
+      <RecordModal title="メール文面を作成" onClose={onClose} footer={<button type="button" onClick={onClose} className={subtleButton}>閉じる</button>}>
+        <p className="text-sm text-gray-600">表示中の一覧に、回答を待っている項目（未送付・回答待ち）がありません。絞込を変更してから、再度開いてください。</p>
       </RecordModal>
     );
   }
@@ -60,7 +60,7 @@ export function InquiryMailDialog({
   return (
     <RecordModal
       wide
-      title="メールに貼る文を作る"
+      title="メール文面を作成"
       icon={<Mail className="h-4 w-4 flex-shrink-0 text-blue-600" />}
       onClose={onClose}
       footer={
@@ -77,7 +77,7 @@ export function InquiryMailDialog({
               className={`${subtleButton} mr-auto`}
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              送ったら {drafts.length} 件を「回答待ち」にする
+              送信後に {drafts.length} 件を「回答待ち」に変更
             </button>
           )}
           <button type="button" onClick={onClose} className={subtleButton}>閉じる</button>
@@ -88,7 +88,7 @@ export function InquiryMailDialog({
         </>
       }
     >
-      <p className="text-sm text-gray-600">コピーして、ふだんのメールに貼ってください。ここからメールは送られません。</p>
+      <p className="text-sm text-gray-600">コピーして、普段のメールに貼り付けてください。ここからメールは送信されません。</p>
       <div className="grid gap-3 md:grid-cols-[16rem_1fr]">
         <div className="space-y-3">
           <Field label="相手">
@@ -125,7 +125,7 @@ export function InquiryMailDialog({
             ))}
           </ul>
         </div>
-        <textarea ref={area} value={text} onChange={(e) => { setText(e.target.value); setCopied(false); }} rows={18} aria-label="メールに貼る文" className={`${inputClass} resize-y leading-relaxed`} />
+        <textarea ref={area} value={text} onChange={(e) => { setText(e.target.value); setCopied(false); }} rows={18} aria-label="メール文面" className={`${inputClass} resize-y leading-relaxed`} />
       </div>
       <ErrorNote>{error}</ErrorNote>
     </RecordModal>

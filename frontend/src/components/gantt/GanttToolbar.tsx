@@ -128,7 +128,7 @@ export function GanttViewTabs({
       <button
         type="button"
         onClick={addView}
-        title="今の設定をもとに、新しいビューを追加"
+        title="現在の設定を基に、新しいビューを追加"
         aria-label="ビューを追加"
         className="shrink-0 rounded p-1 text-gray-500 hover:text-gray-900"
       >
@@ -194,7 +194,7 @@ export function GanttToolbar({
         />
       </label>
 
-      <Menu icon={Filter} label="絞り込み" count={filterCount}>
+      <Menu icon={Filter} label="絞込" count={filterCount}>
         {(Object.keys(PICKER_FIELDS) as PickerField[]).map((field) => (
           <FilterSub
             key={field}
@@ -210,20 +210,20 @@ export function GanttToolbar({
           onSelect={keepOpen}
           onCheckedChange={(c) => setFilters({ overdueOnly: !!c })}
         >
-          期限切れだけ
+          期限切れのみ
         </DropdownMenuCheckboxItem>
         <DropdownMenuCheckboxItem
           checked={view.filters.hideDone}
           onSelect={keepOpen}
           onCheckedChange={(c) => setFilters({ hideDone: !!c })}
         >
-          完了を隠す
+          完了を非表示
         </DropdownMenuCheckboxItem>
         {filterCount > 0 && (
           <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => onPatch({ filters: emptyGanttFilters() })} className="text-blue-700">
-              絞り込みをやめる
+              絞込を解除
             </DropdownMenuItem>
           </>
         )}
@@ -284,7 +284,7 @@ export function GanttToolbar({
             ['showDependencies', '依存の矢印'],
             ['showCritical', 'クリティカルパス（遅れると全体が遅れる作業）'],
             ['showBaseline', 'ベースライン（計画時の日程）'],
-            ['autoShift', '日程が重なった後続を自動でずらす'],
+            ['autoShift', '日程が重なった後続を自動調整'],
           ] as const
         ).map(([key, label]) => (
           <DropdownMenuCheckboxItem

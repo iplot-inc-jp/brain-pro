@@ -52,6 +52,6 @@ describe('useNotifyingRequest（失敗を知らせる書き込み）', () => {
     });
     const { result } = renderHook(() => useNotifyingRequest());
     expect(await result.current('削除できませんでした', 'roles/r1', 'DELETE')).toBeNull();
-    expect(toast.mock.calls[0][0].description).toBe('もう一度お試しください。');
+    expect(toast.mock.calls[0][0].description).toBe('再度お試しください。');
   });
 });

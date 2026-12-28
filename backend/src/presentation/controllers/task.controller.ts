@@ -943,7 +943,7 @@ export class TaskController {
     const apiKey = await this.companyKeyService.resolveForProject(projectId, user.id);
     if (!apiKey) {
       throw new BadRequestException(
-        'AI鍵が未設定です。会社管理またはユーザー設定で Anthropic APIキーを設定してください。',
+        'Anthropic APIキーが未設定です。会社管理またはユーザー設定で設定してください。',
       );
     }
     try {
@@ -956,7 +956,7 @@ export class TaskController {
       });
     } catch (e) {
       throw new BadRequestException(
-        (e as Error)?.message ?? 'Excelの取り込みに失敗しました',
+        (e as Error)?.message ?? 'Excelの取込に失敗しました',
       );
     }
   }

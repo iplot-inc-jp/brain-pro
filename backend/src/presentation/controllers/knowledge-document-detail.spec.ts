@@ -79,7 +79,7 @@ describe('ナレッジ文書の全文と資料の情報', () => {
     expect(db.row('knowledgeDocument', 'd1')!.graphState).toBe('CHANGED'); // ナレッジグラフの更新で読み直す
     const stale = await api.call(EDITOR, 'PATCH', 'knowledge-documents/d1', { contentText: '# 古い手順', baseContentHash: contentHash });
     expect(stale.status).toBe(409);
-    expect(stale.body.message).toContain('ほかの人');
+    expect(stale.body.message).toContain('他のユーザー');
     expect(db.row('knowledgeDocument', 'd1')!.contentText).toBe('# 新しい手順\n');
   });
 
@@ -96,7 +96,7 @@ describe('ナレッジ文書の全文と資料の情報', () => {
     expect((await api.call(EDITOR, 'PATCH', 'knowledge-documents/d1', { externalRef: 'doc-1' })).status).toBe(200);
   });
 
-  it('閲覧だけの人は直せず、ほかの会社の人は読めない', async () => {
+  it('閲覧だけの人は直せず、他の会社の人は読めない', async () => {
     expect((await api.call(VIEWER, 'PATCH', 'knowledge-documents/d1', { contentText: 'x' })).status).toBe(403);
     expect((await api.call(OUTSIDER, 'GET', 'knowledge-documents/d1')).status).toBe(403);
     expect((await api.call(OUTSIDER, 'GET', `projects/${PJ}/knowledge/documents`)).status).toBe(403);

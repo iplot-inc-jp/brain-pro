@@ -53,9 +53,9 @@ describe('findRiskSigns（AI を使わない自動の点検）', () => {
       ],
     });
     const by = new Map(signs.map((s) => [s.key, s]));
-    expect(by.get('task-overdue')!.items).toEqual([{ text: '設計（期限 2026-12-25、進み 0%）', path: 'tasks/late' }]);
+    expect(by.get('task-overdue')!.items).toEqual([{ text: '設計（期限 2026-12-25、進捗 0%）', path: 'tasks/late' }]);
     expect(by.get('task-no-assignee')!.items.map((i) => i.text)).toEqual(['設計（期限 2026-12-25）', '準備（期限 2027-01-20）']);
-    expect(by.get('task-behind')!.items.map((i) => i.text)).toEqual(['試験（予定の66%まで来ているが、進みは20%）']);
+    expect(by.get('task-behind')!.items.map((i) => i.text)).toEqual(['試験（予定の66%が経過しているが、進捗は20%）']);
   });
 
   it('人: 1人に作業が集まっているとき。全員が同じくらいなら出さない', () => {
@@ -90,7 +90,7 @@ describe('findRiskSigns（AI を使わない自動の点検）', () => {
       ],
     });
     expect(signs.map((s) => [s.key, s.items])).toEqual([
-      ['dependency', [{ text: '「開発」が 2027-01-15 に始まるが、前の「設計」は 2027-01-20 まで', path: 'tasks/b' }]],
+      ['dependency', [{ text: '「開発」が 2027-01-15 に始まるが、先行の「設計」は 2027-01-20 まで', path: 'tasks/b' }]],
     ]);
   });
 

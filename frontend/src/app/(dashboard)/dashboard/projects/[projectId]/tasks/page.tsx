@@ -252,7 +252,7 @@ export default function TasksPage() {
       setRoles(roleList ?? []);
       setIssueNodes(nodeList ?? []);
     } catch (err) {
-      showError('タスクの読み込みに失敗しました', err);
+      showError('タスクの読込に失敗しました', err);
     } finally {
       setLoading(false);
     }
@@ -698,13 +698,13 @@ export default function TasksPage() {
     <div className="space-y-6">
       <PageHeader
         title="タスク管理"
-        description="やることを親子に分けて、状態・担当・期限を管理します。"
-        help="タスクを親子（WBS）構造で整理し、状態・担当・期限・進捗を一覧で管理します。マイルストーンや先行タスク（依存関係）も登録でき、ガントチャートと連動します。"
+        description="タスクを親子関係で整理し、状態・担当・期限を管理します。"
+        help="タスクを親子（WBS）構造で管理します。マイルストーンや先行タスク（依存関係）も登録でき、ガントチャートと連動します。"
         backHref={`/dashboard/projects/${projectId}`}
         tabs={<TaskViewNav projectId={projectId} current={view} />}
         toolbar={
           <>
-            <BarSearch label="タスクを探す" value={query} onChange={setQuery} placeholder="キーワードで検索（タイトル・説明・担当・カテゴリ）" />
+            <BarSearch label="タスクを検索" value={query} onChange={setQuery} placeholder="キーワードで検索（タイトル・説明・担当・カテゴリ）" />
             <BarFilter
               label="状態"
               value={filterStatus}
@@ -712,7 +712,7 @@ export default function TasksPage() {
               items={[{ value: 'ALL', label: 'すべて' }, ...TASK_STATUSES.map((s) => ({ value: s as string, label: taskStatusLabels[s].label }))]}
             />
             <PickField
-              label="絞り込む担当"
+              label="絞込対象の担当"
               options={textOptions(assigneeOptions)}
               value={filterAssignee === 'ALL' ? '' : filterAssignee}
               onChange={(v) => setFilterAssignee(v || 'ALL')}
@@ -738,7 +738,7 @@ export default function TasksPage() {
                   ]}
                 />
                 <PickField
-                  label="絞り込むカテゴリ"
+                  label="絞込対象のカテゴリ"
                   options={textOptions(categoryOptions)}
                   value={filterCategory === 'ALL' ? '' : filterCategory}
                   onChange={(v) => setFilterCategory(v || 'ALL')}
@@ -746,7 +746,7 @@ export default function TasksPage() {
                   className="h-8 w-auto max-w-[11rem] text-xs"
                 />
                 <PickField
-                  label="絞り込むスプリント"
+                  label="絞込対象のスプリント"
                   options={textOptions(sprintOptions)}
                   value={filterSprint === 'ALL' ? '' : filterSprint}
                   onChange={(v) => setFilterSprint(v || 'ALL')}
@@ -756,7 +756,7 @@ export default function TasksPage() {
               </>
             ) : (
               <button type="button" onClick={() => setMoreFilters(true)} className="h-8 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100">
-                ほかの条件
+                その他の条件
               </button>
             )}
             {hasActiveFilters && (
@@ -773,11 +773,11 @@ export default function TasksPage() {
               steps={[
                 '「タスクを追加」でタイトル・状態・優先度・担当・期限・進捗などを入力します。',
                 '種別（EPIC/STORY/TASK/SUBTASK/BUG）・エピック・SP（ストーリーポイント）・スプリントを設定すると、アジャイル（エピックボード）で集計されます。',
-                '親タスクを選ぶとサブタスクとして WBS 番号（例 1.2.3）付きでインデント表示されます。',
+                '親タスクを選択するとサブタスクになり、WBS 番号（例 1.2.3）付きでインデント表示されます。',
                 '先行タスクを指定すると依存関係が登録され、ガント／WBS 画面に反映されます。',
-                '各行の状態バッジから直接ステータスを変更でき、鉛筆で編集・ゴミ箱で削除できます。',
-                '上の帯の「一覧／ボード／ガント／アジャイル」で見方を切り替えられます。ボードではカードを別の列にドラッグして状態を変更できます（スマホではカード下の状態セレクトで変更）。',
-                '上の帯の絞り込み（状態・担当・マイルストーン・カテゴリ・種別・スプリント・キーワード）で絞り込めます。',
+                '各行の状態バッジでステータスを変更、鉛筆で編集、ゴミ箱で削除できます。',
+                '上部の「一覧／ボード／ガント／アジャイル」で表示を切り替えられます。ボードではカードを別の列にドラッグして状態を変更できます（スマホではカード下の状態セレクトで変更）。',
+                '上部で、状態・担当・マイルストーン・カテゴリ・種別・スプリント・キーワードによる絞込ができます。',
               ]}
             />
             <ManualButton feature="tasks" />
@@ -790,7 +790,7 @@ export default function TasksPage() {
             />
             {canEdit && (
               <HeaderMenuAction
-                label="ほかのツールから取り込む"
+                label="他のツールから取込"
                 hint="Backlog・Jira のCSVと、Excel"
                 icon={Download}
                 onSelect={() => setImportHubOpen(true)}
@@ -818,9 +818,6 @@ export default function TasksPage() {
               <ListTodo className="h-8 w-8 text-gray-400" />
             </div>
             <p className="text-gray-500 mb-2">タスクがありません</p>
-            <p className="text-sm text-gray-400 mb-4">
-              最初のタスクを追加して WBS を作りましょう
-            </p>
             <Button
               onClick={() => openCreate()}
               className="bg-blue-600 hover:bg-blue-700 gap-1.5"
@@ -879,7 +876,7 @@ export default function TasksPage() {
                               title={
                                 sortKey === key
                                   ? sortDir === 'asc'
-                                    ? '降順に切り替え'
+                                    ? '降順に切替'
                                     : 'ソート解除（手動順に戻す）'
                                   : `${label}で昇順ソート`
                               }
@@ -1202,7 +1199,7 @@ export default function TasksPage() {
             <DialogTitle className="text-gray-900">
               {editingId ? 'タスクを編集' : 'タスクを追加'}
             </DialogTitle>
-            <DialogDescription className="text-gray-500">
+            <DialogDescription className="sr-only">
               タイトル・状態・担当・期限・進捗・依存関係を設定します
             </DialogDescription>
           </DialogHeader>
@@ -1274,7 +1271,7 @@ export default function TasksPage() {
             <div className="grid grid-cols-2 gap-4">
               <Field
                 label="種別"
-                help="EPIC（大きな塊）/ STORY / TASK / SUBTASK / BUG / OTHER。EPIC はエピックボードのグループになります。"
+                help="EPIC（大きな単位）/ STORY / TASK / SUBTASK / BUG / OTHER。EPIC はエピックボードのグループになります。"
               >
                 <Select
                   value={form.issueType}
@@ -1302,7 +1299,7 @@ export default function TasksPage() {
 
               <Field
                 label="エピック"
-                help="このタスクが属するエピック（種別 EPIC のタスク）を選びます。種別が EPIC のときは選べません。"
+                help="このタスクが属するエピック（種別 EPIC のタスク）を選択します。種別が EPIC のときは選択できません。"
               >
                 <PickField
                   label="エピック"
@@ -1318,7 +1315,7 @@ export default function TasksPage() {
             <div className="grid grid-cols-2 gap-4">
               <Field
                 label="ストーリーポイント（SP）"
-                help="見積もりの相対値。エピックボードでエピックごとに合計されます。"
+                help="見積の相対値。エピックボードでエピックごとに合計されます。"
               >
                 <Input
                   type="number"
@@ -1350,7 +1347,7 @@ export default function TasksPage() {
 
             <Field
               label="親タスク"
-              help="選ぶとサブタスクになります。自分自身とその子孫は選べません。"
+              help="選択するとサブタスクになります。自分自身とその子孫は選択できません。"
             >
               <PickField
                 label="親タスク"
@@ -1476,7 +1473,7 @@ export default function TasksPage() {
 
             <Field
               label="先行タスク（依存関係）"
-              help="このタスクの前に完了している必要があるタスクを選びます。"
+              help="このタスクの前に完了している必要があるタスクを選択します。"
             >
               {predecessorOptions.length === 0 ? (
                 <p className="text-xs text-gray-400">

@@ -266,7 +266,7 @@ export class CrmInboxService {
   /** お客様の既定。人が選んだものと、案件にプロジェクトがあるもの以外に、今あるものとこれから届くものの両方で効く。 */
   async setCompanyDefault(organizationId: string, companyId: string, projectId: string | null): Promise<CrmAssignResult> {
     const company = await this.prisma.crmCompany.findFirst({ where: { id: companyId, connection: { organizationId } } });
-    if (!company) throw new NotFoundException('お客様が見つかりません');
+    if (!company) throw new NotFoundException('顧客が見つかりません');
     if (projectId) await this.requireProject(organizationId, projectId);
     await this.prisma.crmCompany.update({ where: { id: companyId }, data: { projectId } });
     return this.follow(organizationId, { companyId }, projectId);

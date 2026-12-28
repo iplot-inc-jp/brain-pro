@@ -152,7 +152,7 @@ export class GenerateKpisUseCase {
       input.userId,
     );
     if (!apiKey) {
-      throw new ValidationError('AI鍵未設定');
+      throw new ValidationError('AIのAPIキー未設定');
     }
 
     const context = {

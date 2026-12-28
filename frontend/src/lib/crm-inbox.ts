@@ -155,11 +155,11 @@ export interface CrmAssignResult {
 }
 
 export const KEPT_REASONS: Record<KeptReason, string> = {
-  documents: '資料が付いている',
-  decisions: '決定の記録が付いている',
-  inquiries: '確認事項が付いている',
-  series: '会議体に入れてある',
-  edited: '人が直した',
+  documents: '資料あり',
+  decisions: '決定の記録あり',
+  inquiries: '確認事項あり',
+  series: '会議体に登録済み',
+  edited: '手動で修正済み',
 }
 
 const send = <T>(method: string, path: string, body?: unknown) =>
@@ -292,16 +292,16 @@ export function describeItems(items: CrmItem[]): string {
   const [first] = items
   if (items.length === 1) {
     if (first.kind === 'thread') return `「${threadTitle(first.row)}」`
-    return first.kind === 'deal' ? dealLabel(first) : `お客様「${first.name}」`
+    return first.kind === 'deal' ? dealLabel(first) : `顧客「${first.name}」`
   }
   const count = (kind: CrmItem['kind']) => items.filter((item) => item.kind === kind).length
-  return [['お客様', count('customer'), 'つ'], ['案件', count('deal'), 'つ'], ['部屋や会議', count('thread'), '件']]
+  return [['顧客', count('customer'), '件'], ['案件', count('deal'), '件'], ['部屋や会議', count('thread'), '件']]
     .filter(([, n]) => n)
     .map((part) => part.join(''))
     .join('・')
 }
 
-export const FOLLOWS = { DEAL: '案件に従う', CUSTOMER: 'お客様の既定に従う' }
+export const FOLLOWS = { DEAL: '案件に従う', CUSTOMER: '顧客の既定に従う' }
 
 /** 個別に選ばないときに従うもの。従うものがない・案件どうしで食い違うときは null。 */
 export function followed(
@@ -320,7 +320,7 @@ export function fullReceiverUrl(url: string): string {
 }
 
 export function threadTitle(thread: Pick<CrmInboxRow, 'kind' | 'title'>): string {
-  return thread.title ?? (thread.kind === 'CHAT' ? '名前のない部屋' : '題名のない会議')
+  return thread.title ?? (thread.kind === 'CHAT' ? '名称未設定の部屋' : '無題の会議')
 }
 
 /** 今年なら年を省いた日時。 */

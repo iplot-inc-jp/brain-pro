@@ -281,8 +281,8 @@ export class ScreenService {
       if (err?.code !== 'P2002') throw e;
       throw new ConflictException(
         /external/i.test(String(err.meta?.target))
-          ? `取り込み元の番号「${input.externalRef}」は、ほかの画面で使われています`
-          : `画面 ID「${input.code}」は、ほかの画面で使われています`,
+          ? `取込元の番号「${input.externalRef}」は、他の画面で使われています`
+          : `画面 ID「${input.code}」は、他の画面で使われています`,
       );
     }
   }

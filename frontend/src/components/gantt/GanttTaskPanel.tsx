@@ -212,7 +212,7 @@ export function GanttTaskPanel({
             className="w-32 rounded px-2 py-1.5 hover:bg-gray-100"
           />
         </Row>
-        {summary && <Note>サブタスクの日程から自動で決まります。</Note>}
+        {summary && <Note>サブタスクの日程から自動で算出されます。</Note>}
         {float !== undefined && !isDone(task) && (
           <Row label="余裕">
             <span className={`px-2 text-xs ${float <= 0 ? 'font-medium text-rose-600' : 'text-gray-700'}`}>
@@ -307,7 +307,7 @@ export function GanttTaskPanel({
             disabled={!canEdit}
             multiline
             label="達成条件"
-            placeholder="完了したと言える条件"
+            placeholder="完了と判断する条件"
             onCommit={(acceptanceCriteria) => patch({ acceptanceCriteria })}
           />
         </Section>

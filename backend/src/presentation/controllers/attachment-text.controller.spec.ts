@@ -78,7 +78,7 @@ describe('資料の中身を文字で読む', () => {
     seed({ filename: 'こわれた.docx', data: Buffer.from('not a zip') });
     const { status, body } = await read();
     expect(status).toBe(400);
-    expect(body.message).toContain('読み取れませんでした');
+    expect(body.message).toContain('テキストを取得できませんでした');
   });
 
   it('プロジェクトの人だけが読める。チャットから取り込んだ原本と、無いファイルは 404', async () => {

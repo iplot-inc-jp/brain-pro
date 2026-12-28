@@ -16,7 +16,7 @@ beforeEach(() => {
     { id: 's1', name: '佐藤', affiliation: '営業部', role: '課長' },
     { id: 's2', name: '田中', affiliation: null, role: null },
   ] as never);
-  vi.mocked(listMeetings).mockResolvedValue([{ id: 'm1', name: '定例', purpose: '進み具合の確認' }] as never);
+  vi.mocked(listMeetings).mockResolvedValue([{ id: 'm1', name: '定例', purpose: '進捗の確認' }] as never);
 });
 
 describe('「、」で並べた名前', () => {
@@ -56,7 +56,7 @@ describe('マスタの名前を選ぶ欄', () => {
   it('何人も選ぶと「、」で並ぶ。空白の入った名前は1人のまま', async () => {
     const onChange = vi.fn();
     render(<NamesField projectId="p1" from="person" label="出席者" value="A社(鈴木、高橋)" onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: '出席者を選ぶ' }));
+    fireEvent.click(screen.getByRole('button', { name: '出席者を選択' }));
     fireEvent.click(await screen.findByRole('option', { name: /佐藤/ }));
     fireEvent.change(screen.getByRole('combobox'), { target: { value: '山田 太郎' } });
     fireEvent.click(screen.getByRole('option', { name: /「山田 太郎」/ }));
@@ -67,7 +67,7 @@ describe('マスタの名前を選ぶ欄', () => {
   it('会議から選べる', async () => {
     const onChange = vi.fn();
     render(<NamesField projectId="p1" from="meeting" label="主要な会議" value="" onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: '主要な会議を選ぶ' }));
+    fireEvent.click(screen.getByRole('button', { name: '主要な会議を選択' }));
     fireEvent.click(await screen.findByRole('option', { name: /定例/ }));
     fireEvent.click(screen.getByRole('button', { name: '決定（1件）' }));
     expect(onChange).toHaveBeenCalledWith('定例');

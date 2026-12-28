@@ -99,7 +99,7 @@ export function MeetingLinesDialog({
         markDone(chosen.map((l) => l.title.trim()));
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '作れませんでした');
+      setError(e instanceof Error ? e.message : '登録できませんでした');
     } finally {
       setBusy(false);
     }
@@ -111,34 +111,34 @@ export function MeetingLinesDialog({
     <RecordModal
       onTop
       wide={isTask}
-      title={isTask ? 'ネクストアクションをタスクにする' : '決定事項を決定の記録にする'}
+      title={isTask ? 'ネクストアクションをタスクに登録' : '決定事項を決定の記録に登録'}
       icon={<Icon className="h-4 w-4 flex-shrink-0 text-blue-600" />}
       onClose={onClose}
       footer={
         <>
           {made > 0 && (
             <span role="status" className="mr-auto text-sm text-green-700">
-              {made} 件を作りました。
-              <Link href={`/dashboard/projects/${projectId}/${isTask ? 'tasks' : 'decisions'}`} className="ml-1 underline">{target}を見る</Link>
+              {made} 件を登録しました。
+              <Link href={`/dashboard/projects/${projectId}/${isTask ? 'tasks' : 'decisions'}`} className="ml-1 underline">{target}を表示</Link>
             </span>
           )}
           <button type="button" onClick={onClose} className={subtleButton}>閉じる</button>
           {!lines.every(isDone) && (
             <button type="button" onClick={() => void submit()} disabled={busy || !done || chosen.length === 0} className={primaryButton}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Icon className="h-4 w-4" />}
-              {chosen.length} 件を{target}にする
+              {chosen.length} 件を{target}に登録
             </button>
           )}
         </>
       }
     >
       <p className="text-sm text-gray-600">
-        {target}にする行を選んでください。文はここで直せます。議事録の文は変わりません。
+        {target}に登録する行を選択してください。文はここで編集できます。議事録の文は変わりません。
       </p>
       <ErrorNote>{error}</ErrorNote>
       {!isTask && (
         <div className="max-w-xs">
-          <Field label="決めた人" hint="選んだ行すべてに入る">
+          <Field label="決定者" hint="選択した行すべてに適用">
             <input value={who} onChange={(e) => setWho(e.target.value)} placeholder="例：山田" className={inputClass} />
           </Field>
         </div>
@@ -153,7 +153,7 @@ export function MeetingLinesDialog({
                 checked={finished || l.selected}
                 disabled={finished || busy}
                 onChange={(e) => change(l.line, { selected: e.target.checked })}
-                aria-label={`「${l.title}」を選ぶ`}
+                aria-label={`「${l.title}」を選択`}
               />
               <input value={l.title} disabled={finished || busy} onChange={(e) => change(l.line, { title: e.target.value })} aria-label={`${l.line} 行目の題名`} className={cn(inputClass, 'w-auto min-w-[12rem] flex-1')} />
               {isTask && !finished && (
@@ -162,7 +162,7 @@ export function MeetingLinesDialog({
                   <input type="date" value={l.dueDate} disabled={busy} onChange={(e) => change(l.line, { dueDate: e.target.value })} aria-label={`${l.line} 行目の期限`} className={cn(inputClass, 'w-40')} />
                 </>
               )}
-              {finished && <span className="whitespace-nowrap text-xs text-green-700">作成済み</span>}
+              {finished && <span className="whitespace-nowrap text-xs text-green-700">登録済み</span>}
             </li>
           );
         })}

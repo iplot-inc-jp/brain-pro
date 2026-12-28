@@ -11,12 +11,12 @@ export function RiskSize({
 }) {
   const score = riskScore(probability, impact);
   if (score === null) {
-    return <span className="shrink-0 whitespace-nowrap text-xs text-gray-400">まだ</span>;
+    return <span className="shrink-0 whitespace-nowrap text-xs text-gray-400">未評価</span>;
   }
   const band = scoreBand(score);
   return (
     <span
-      title={`起きやすさ ${pickScore(probability)} × 影響 ${pickScore(impact)} = ${score}`}
+      title={`発生確率 ${pickScore(probability)} × 影響 ${pickScore(impact)} = ${score}`}
       className={`inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-bold tabular-nums ${scoreBandBadgeClasses[band]}`}
     >
       {SIZE_LABELS[band]}

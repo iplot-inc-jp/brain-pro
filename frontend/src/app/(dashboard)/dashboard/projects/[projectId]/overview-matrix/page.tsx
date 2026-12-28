@@ -75,7 +75,7 @@ export default function OverviewMatrixListPage() {
       setItems(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Failed to fetch overview matrices:', err);
-      setError('俯瞰マトリクス一覧の読み込みに失敗しました');
+      setError('俯瞰マトリクス一覧の読込に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -146,7 +146,7 @@ export default function OverviewMatrixListPage() {
 
   const handleDelete = async (item: OverviewMatrixSummary) => {
     if (!canEdit) return;
-    if (!confirm(`「${item.name}」を削除してもよろしいですか？軸・項目・セルもすべて削除されます。`))
+    if (!confirm(`「${item.name}」を削除しますか？軸・項目・セルもすべて削除されます。`))
       return;
     setBusyId(item.id);
     try {
@@ -165,7 +165,7 @@ export default function OverviewMatrixListPage() {
       <PageHeader
         title="俯瞰思考"
         description="対象を2軸以上に分解して網羅マトリクスで抜け漏れを可視化"
-        help="行・列（必要なら第3軸）に対象を並べ、交差セルを埋めて全体像を俯瞰します。非対称な組み合わせはグレーアウトで除外でき、未定セルから抜け漏れを発見できます。"
+        help="行・列（必要なら第3軸）に対象を並べ、交差セルを埋めて全体像を俯瞰します。非対称な組合せはグレーアウトで除外でき、未定セルから抜け漏れを発見できます。"
         backHref={`/dashboard/projects/${projectId}`}
         actions={
           canEdit ? (
@@ -291,9 +291,6 @@ export default function OverviewMatrixListPage() {
               <TableProperties className="h-8 w-8 text-gray-400" />
             </div>
             <p className="text-gray-500 mb-2">俯瞰マトリクスがありません</p>
-            <p className="text-sm text-gray-400 mb-4">
-              対象を2軸以上に分解して、網羅マトリクスで抜け漏れを可視化しましょう
-            </p>
             {canEdit && (
               <Button onClick={openCreate} className="bg-blue-600 hover:bg-blue-700">
                 <Plus className="h-4 w-4 mr-2" />
@@ -313,7 +310,7 @@ export default function OverviewMatrixListPage() {
               俯瞰マトリクスを作成
             </DialogTitle>
             <DialogDescription className="text-gray-500">
-              名前と目的を入力してください。2軸の空マトリクスが作成され、編集画面が開きます。
+              作成すると、2軸の空マトリクスの編集画面が開きます。
             </DialogDescription>
           </DialogHeader>
 

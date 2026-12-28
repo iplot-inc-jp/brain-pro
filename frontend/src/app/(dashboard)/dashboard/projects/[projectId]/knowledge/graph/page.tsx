@@ -378,19 +378,19 @@ export default function KnowledgeGraphPage() {
   return (
     <CanvasPage
       title="ナレッジグラフ"
-      help="取り込んだ文書から取り出したタグ・実体（人・組織・システムなど）と、そのつながりを図にしたものです。"
+      help="取り込んだ文書から抽出したタグ・実体（人・組織・システムなど）と、その関係の図です。"
       backHref={`/dashboard/projects/${projectId}`}
       backLabel="プロジェクトへ戻る"
       actions={
         <HowToPanel
           title="ナレッジグラフの使い方"
           steps={[
-            'タグや実体を押すと、説明・出典の文書・つながりのある相手が横に出ます。',
-            '名前で探すには、上の検索欄に入れます。当てはまらないものは薄くなります。',
-            '左下の「タグ」「文書」「実体」と種類の名前を押すと、その種類を隠したり出したりできます。',
-            'ドラッグすると位置を変えられます（位置は自動で保存）。',
-            '2本指のスクロールか背景のドラッグで動かし、右下のバーか、⌘（Ctrl）を押しながらのスクロールで拡大・縮小します。',
-            'あとから足した文書があると、右上に「グラフを更新」が出ます。押すと、AIが文書を読んで図につなぎます。',
+            'タグや実体を押すと、説明・出典の文書・関係する相手が横に表示されます。',
+            '名前で検索するには、上の検索欄に入力します。該当しないものは淡色で表示されます。',
+            '左下の「タグ」「文書」「実体」と種類の名前で、その種類の表示・非表示を切り替えられます。',
+            'ドラッグで位置を変更できます（位置は自動保存）。',
+            '移動は2本指のスクロールか背景のドラッグ、拡大・縮小は右下のバーか、⌘（Ctrl）を押しながらのスクロールです。',
+            '後から追加した文書があると、右上に「グラフを更新」が表示されます。押すと、AIが文書を読み取り、図に反映します。',
           ]}
         />
       }
@@ -398,7 +398,7 @@ export default function KnowledgeGraphPage() {
         error ? (
           <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
             <span className="min-w-0 flex-1">{error}</span>
-            <button type="button" aria-label="お知らせを閉じる" title="閉じる" onClick={() => setError(null)} className="shrink-0 rounded p-0.5 hover:bg-red-100">
+            <button type="button" aria-label="通知を閉じる" title="閉じる" onClick={() => setError(null)} className="shrink-0 rounded p-0.5 hover:bg-red-100">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -449,24 +449,24 @@ export default function KnowledgeGraphPage() {
             </span>
           )}
           {canEdit && <GraphUpdate projectId={projectId} version={fitSignal} onUpdated={load} />}
-          <ToolButton icon={RefreshCw} label="読み直す" onClick={() => void load()} title="最新の内容を読み直す" />
+          <ToolButton icon={RefreshCw} label="再読み込み" onClick={() => void load()} title="最新の内容を再読み込み" />
         </CanvasToolbar>
 
         {loading ? (
           <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-gray-600">
             <Loader2 className="h-5 w-5 animate-spin" />
-            読み込み中…
+            読込中…
           </div>
         ) : isEmpty ? (
           <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm">
             <Brain className="h-10 w-10 text-gray-300" />
-            <p className="text-gray-600">まだナレッジがありません。まずは取り込みで文書を読み込んでください。</p>
+            <p className="text-gray-600">まだナレッジがありません。先に文書を取り込んでください。</p>
             <Link
               href={`/dashboard/projects/${projectId}/knowledge/ingestion`}
               className="inline-flex items-center gap-1.5 text-blue-700 hover:underline"
             >
               <FileStack className="h-4 w-4" />
-              取り込みダッシュボードへ
+              取込ダッシュボードへ
             </Link>
           </div>
         ) : (

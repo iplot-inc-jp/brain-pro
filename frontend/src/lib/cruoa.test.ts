@@ -73,9 +73,9 @@ describe('情報の地図', () => {
     expect(check([cell('sales', ['C', 'R'])], [other(['C'], true)])).toEqual([]);
   });
   it('作ったあと使う工程が無いもの、どこで作るか分からないものを知らせる', () => {
-    expect(check([cell('sales', ['C'])])[0]).toContain('使う工程');
+    expect(check([cell('sales', ['C'])])[0]).toContain('使用する工程');
     expect(check([cell('sales', ['C'])], [other(['R'])])).toEqual([]);
-    expect(check([cell('sales', ['R'])])[0]).toContain('どこで作る');
+    expect(check([cell('sales', ['R'])])[0]).toContain('作成する工程');
     expect(check([cell('sales', ['R'])], [other(['C'], true)])).toEqual([]);
   });
 });

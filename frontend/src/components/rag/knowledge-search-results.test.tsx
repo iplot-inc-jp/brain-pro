@@ -44,7 +44,7 @@ describe('KnowledgeSearchResults', () => {
     }
     render(<KnowledgeSearchResults items={[document]} sourceFilter="ALL" onSourceFilterChange={() => undefined} folderNames={{}} />)
     expect(screen.getByRole('link', { name: /2\. 出荷/ })).toHaveAttribute('href', '/knowledge/documents/d1#L7')
-    expect(screen.getByRole('link', { name: /文書のはじめ/ })).toHaveAttribute('href', '/knowledge/documents/d1#L1')
+    expect(screen.getByRole('link', { name: /文書の冒頭/ })).toHaveAttribute('href', '/knowledge/documents/d1#L1')
   })
 
   it('keeps results visible with partial warnings', () => {

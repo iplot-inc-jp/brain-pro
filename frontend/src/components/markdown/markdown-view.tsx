@@ -164,8 +164,8 @@ const SectionView = memo(function SectionView({
         <button
           type="button"
           onClick={() => onEditSection(index)}
-          aria-label={`「${section.heading || '（無題）'}」を直す`}
-          title="この章を直す"
+          aria-label={`「${section.heading || '（無題）'}」を編集`}
+          title="この章を編集"
           className="absolute right-0 top-0 rounded border border-gray-200 bg-white p-1.5 text-gray-400 transition-opacity hover:text-blue-700 focus-visible:opacity-100 lg:opacity-0 lg:group-hover/section:opacity-100"
         >
           <Pencil className="h-3.5 w-3.5" />

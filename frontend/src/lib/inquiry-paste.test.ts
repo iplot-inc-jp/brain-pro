@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guessColumns, parseDay, parseTable, toInquiryRows } from './inquiry-paste';
+import { PASTE_FIELDS, guessColumns, parseDay, parseTable, toInquiryRows } from './inquiry-paste';
 
 const TODAY = '2026-04-10';
 const convert = (rows: string[][], existing: { title: string; externalRef: string | null }[] = []) => {
@@ -32,6 +32,14 @@ describe('列の見立て', () => {
   it('見出しから項目を決める。題名の行があっても見出しを探す', () => {
     const rows = [['質問一覧', '', ''], ['No.', '質問内容', 'ご担当部署'], ['1', 'a', '営業部']];
     expect(guessColumns(rows)).toEqual({ headerRow: 1, columns: ['ref', 'title', 'department'] });
+  });
+
+  it('画面と同じ見出しも、前に書き出した Excel の見出しも読む', () => {
+    const fields = ['reason', 'assumption', 'requirementCodes', 'screenCodes', 'confidence', 'sourceTitle', 'sourceDate', 'sourcePlace'];
+    const now = ['確認理由', '想定', '要求番号', '画面番号', '確度', '出典', '出典の日付', '出典の箇所'];
+    const before = ['聞く理由', 'こちらの想定', '要求の番号', '画面の番号', '確かさ', '出どころ', '出どころの日付', '出どころの箇所'];
+    for (const header of [now, before]) expect(guessColumns([['題名', ...header], ['a']]).columns).toEqual(['title', ...fields]);
+    expect(fields.map((f) => PASTE_FIELDS[f as keyof typeof PASTE_FIELDS].label)).toEqual(now);
   });
 
   it('見出しが無ければ、いちばん長い列を題名にする', () => {
@@ -86,6 +94,10 @@ describe('行の変換', () => {
     const res = convert([['番号', '題名'], ['', 'a'], ['Q-2', 'b'], ['', 'c'], ['', 'c']], existing);
     expect(res.rows.map((r) => r.title)).toEqual(['b', 'c']);
     expect(res).toMatchObject({ duplicates: 2, updates: 1 });
+  });
+
+  it('種類の以前の書き方「決めてほしいこと」も読める', () => {
+    expect(convert([['種類', '題名'], ['決めてほしいこと', 'a'], ['決定依頼', 'b']]).rows.map((r) => r.kind)).toEqual(['DECISION_REQUEST', 'DECISION_REQUEST']);
   });
 });
 

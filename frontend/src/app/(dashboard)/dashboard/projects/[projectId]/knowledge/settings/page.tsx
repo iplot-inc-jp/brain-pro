@@ -113,8 +113,8 @@ export default function KnowledgeSettingsPage() {
             ナレッジ設定
           </span>
         }
-        description="AI 抽出・OCR の課金ガードや、使うモデル・1 バッチ上限を設定します。"
-        help="OFF にした処理はジョブで無音にスキップせず、各ファイルに理由を残します。バッチ作成時にこの設定をバッチ単位で上書きできます。"
+        description="AI 抽出・OCR の課金ガード、使用モデル、1 バッチ上限を設定します。"
+        help="OFF にした処理は、各ファイルに理由を残してスキップします。この設定は、バッチ作成時にバッチ単位で上書きできます。"
       />
 
       {/* 料金注記 */}
@@ -122,7 +122,7 @@ export default function KnowledgeSettingsPage() {
         <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
         <div>
           AI 抽出・OCR/画像解析は Claude API の利用料金が発生します。料金を抑えたい場合は OFF
-          にして「素材だけ溜める」運用も可能です（後から AI 再処理できます）。
+          にして「素材だけ蓄積する」運用もできます（後から AI 再処理できます）。
         </div>
       </div>
 
@@ -141,7 +141,7 @@ export default function KnowledgeSettingsPage() {
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground py-12 justify-center">
           <Loader2 className="h-5 w-5 animate-spin" />
-          読み込み中…
+          読込中…
         </div>
       ) : !loaded ? null : (
         <Card>
@@ -159,7 +159,7 @@ export default function KnowledgeSettingsPage() {
                 className="h-4 w-4 mt-0.5"
               />
               <span className="text-sm">
-                <span className="font-medium">AI 抽出を有効にする</span>
+                <span className="font-medium">AI 抽出</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
                   Claude による 要約・タグ・実体・関係 の抽出（$）。OFF なら原本テキストのみ保持。
                 </span>
@@ -176,7 +176,7 @@ export default function KnowledgeSettingsPage() {
                 className="h-4 w-4 mt-0.5"
               />
               <span className="text-sm">
-                <span className="font-medium">OCR / 画像解析を有効にする</span>
+                <span className="font-medium">OCR / 画像解析</span>
                 <span className="block text-xs text-muted-foreground mt-0.5">
                   画像・スキャン PDF を vision/document で読みます（$$、画像トークン）。
                   テキスト層のある PDF/Office/テキストには影響しません。
@@ -186,10 +186,10 @@ export default function KnowledgeSettingsPage() {
 
             {/* 使うモデル（「AIモデルとプロンプト」と同じ値） */}
             <div className="space-y-2">
-              <AiModelSelect promptKey="knowledge-extract" label="抽出に使うモデル" />
-              <AiModelSelect promptKey="page-transcribe" label="全文転記に使うモデル" />
+              <AiModelSelect promptKey="knowledge-extract" label="抽出用モデル" />
+              <AiModelSelect promptKey="page-transcribe" label="全文転記用モデル" />
               <p className="text-xs text-muted-foreground">
-                選ぶとすぐに保存されます。バッチ作成時に、その取り込みだけ別のモデルにすることもできます。
+                選択するとすぐに保存されます。バッチ作成時に、その取込だけ別のモデルを指定することもできます。
               </p>
             </div>
 
@@ -211,7 +211,7 @@ export default function KnowledgeSettingsPage() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Excel/Word などをテキストとして扱うか画像化するかの方針です（画像化は外部変換キー設定時のみ有効）。
+                Excel/Word などを画像化するかの方針です（画像化は外部変換キーの設定時のみ有効）。
               </p>
             </div>
 
@@ -233,7 +233,7 @@ export default function KnowledgeSettingsPage() {
                 className="max-w-xs"
               />
               <p className="text-xs text-muted-foreground">
-                ZIP 展開を含む取り込み上限。超過分は警告ログに残ります。
+                ZIP 展開を含む取込上限。超過分は警告ログに残ります。
               </p>
             </div>
 
@@ -245,7 +245,7 @@ export default function KnowledgeSettingsPage() {
                   ) : (
                     <Save className="h-4 w-4 mr-1.5" />
                   )}
-                  設定を保存
+                  保存
                 </Button>
               </div>
             )}

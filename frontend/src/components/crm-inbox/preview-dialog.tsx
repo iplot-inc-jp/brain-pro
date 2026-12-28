@@ -10,8 +10,8 @@ import { crmInboxApi, shortDate, threadTitle, type CrmInboxRow, type CrmMinutes,
 import { ProjectPicker } from './sort-tree'
 
 const MINUTES_SECTIONS = [
-  ['決まったこと', 'decisions'],
-  ['次にやること', 'nextActions'],
+  ['決定事項', 'decisions'],
+  ['ネクストアクション', 'nextActions'],
   ['議事録', 'minutes'],
 ] as const
 
@@ -61,7 +61,7 @@ export function PreviewDialog({
     setError(null)
     crmInboxApi.preview(orgId, id).then(
       (loaded) => live && setPreview(loaded),
-      (err) => live && setError(err instanceof Error ? err.message : '読み込めませんでした'),
+      (err) => live && setError(err instanceof Error ? err.message : '取得できませんでした'),
     )
     return () => {
       live = false
@@ -78,22 +78,22 @@ export function PreviewDialog({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="break-words leading-snug">{row && threadTitle(row)}</DialogTitle>
-          <DialogDescription>{about ?? '読み込んでいます'}</DialogDescription>
+          <DialogDescription>{about ?? '読込中'}</DialogDescription>
         </DialogHeader>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-        {!preview && !error && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-blue-600" aria-label="読み込み中" />}
+        {!preview && !error && <Loader2 className="mx-auto my-8 h-6 w-6 animate-spin text-blue-600" aria-label="読込中" />}
         {preview && row && (
           <>
             {preview.state !== 'IGNORED' && (
               <div className="flex max-w-md items-center gap-2 text-sm">
-                <span className="shrink-0 text-gray-600">届け先</span>
-                <ProjectPicker label="届け先" row={preview} customerProject={preview.company.project} projects={projects} disabled={busy} onPick={(projectId) => onAssign(row, projectId)} />
+                <span className="shrink-0 text-gray-600">割当先</span>
+                <ProjectPicker label="割当先" row={preview} customerProject={preview.company.project} projects={projects} disabled={busy} onPick={(projectId) => onAssign(row, projectId)} />
               </div>
             )}
             {preview.meeting && <Minutes meeting={preview.meeting} />}
             {preview.messages && (
               <>
-                {preview.count > preview.messages.length && <p className="text-xs text-gray-500">新しい{preview.messages.length}件を出しています（全{preview.count}件）。</p>}
+                {preview.count > preview.messages.length && <p className="text-xs text-gray-500">最新の{preview.messages.length}件を表示しています（全{preview.count}件）。</p>}
                 <ul className="divide-y divide-gray-100 border-y border-gray-100">
                   {preview.messages.map((message) => (
                     <li key={message.id} className="py-2 text-sm">

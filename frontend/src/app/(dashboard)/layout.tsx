@@ -926,7 +926,7 @@ export default function DashboardLayout({
       { name: 'ガイド', href: '/dashboard/guide', icon: Compass },
       { name: '会社', href: '/dashboard/organizations', icon: Building2 },
       { name: 'プロジェクト', href: '/dashboard/projects', icon: FolderOpen },
-      { name: '取り込みバッチ', href: '/dashboard/batches', icon: Inbox },
+      { name: '取込バッチ', href: '/dashboard/batches', icon: Inbox },
     ]
 
     // すべての管理者のみ「会社管理（全社）」を表示
@@ -1018,7 +1018,7 @@ export default function DashboardLayout({
             icon: Users,
             children: [
               { name: 'ステークホルダー', tab: 'stakeholders' },
-              { name: '関心ごと', tab: 'interests' },
+              { name: '関心事', tab: 'interests' },
               { name: '会議・報告', tab: 'meetings' },
               { name: '導入状況', tab: 'adoption' },
             ],
@@ -1421,9 +1421,9 @@ export default function DashboardLayout({
           role="alert"
           className="fixed inset-x-0 bottom-0 z-[100] flex flex-wrap items-center justify-center gap-3 border-t border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 pb-[calc(0.75rem+var(--safe-bottom))]"
         >
-          <span>ログインの有効期限が切れました。これ以降の変更は保存されません。入力中の内容は控えてからログインし直してください。</span>
+          <span>ログインの有効期限が切れたため、以降の変更は保存されません。入力中の内容を控えてから、再ログインしてください。</span>
           <button onClick={backToLogin} className="rounded-md bg-red-600 px-3 py-1.5 font-medium text-white hover:bg-red-700">
-            ログインし直す
+            再ログイン
           </button>
         </div>
       )}

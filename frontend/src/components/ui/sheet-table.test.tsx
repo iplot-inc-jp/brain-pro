@@ -189,7 +189,7 @@ describe('SheetTable（Excel 風の表）', () => {
     expect(table()).toEqual([['A', '1月'], ['', '2月']]);
   });
 
-  it('マスを選んでいるだけの Ctrl+Z は、画面の「戻す」に任せる。打っている途中は、文字を戻す', async () => {
+  it('セルを選んでいるだけの Ctrl+Z は、画面の「戻す」に任せる。打っている途中は、文字を戻す', async () => {
     const { user } = setup([A, B]);
     const pressed = vi.fn((e: KeyboardEvent) => [e.defaultPrevented, (e.target as Element).hasAttribute('data-page-undo')]);
     window.addEventListener('keydown', pressed);
@@ -233,7 +233,7 @@ describe('SheetTable（Excel 風の表）', () => {
           render: (row) => <b>{String(row.due ?? '')}</b>,
           editor: ({ label, onSave, onClose }) => (
             <div role="dialog" aria-label={label}>
-              <button onClick={() => { onSave({ due: '選んだ月' }); onClose(); }}>決める</button>
+              <button onClick={() => { onSave({ due: '選んだ月' }); onClose(); }}>確定</button>
             </div>
           ),
         },
@@ -241,7 +241,7 @@ describe('SheetTable（Excel 風の表）', () => {
     ];
     const { user, onChange } = setup([A], { columns });
     await user.click(cell(1, 2));
-    await user.click(screen.getByRole('button', { name: '1行目の期限を選ぶ' }));
+    await user.click(screen.getByRole('button', { name: '1行目の期限を選択' }));
     await user.click(within(screen.getByRole('dialog', { name: '1行目の期限' })).getByRole('button'));
     expect(onChange).toHaveBeenCalledWith([{ id: 'a', due: '選んだ月' }]);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -256,7 +256,7 @@ describe('SheetTable（Excel 風の表）', () => {
     expect(within(grid()).queryByRole('button')).toBeNull();
   });
 
-  it('書きかけのまま表のほかのボタンを押しても、書いた内容を保存する', async () => {
+  it('書きかけのまま表の他のボタンを押しても、書いた内容を保存する', async () => {
     const { user, onChange } = setup([A, B]);
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     await user.click(cell(1, 1));
@@ -288,7 +288,7 @@ describe('選ぶ列', () => {
     const { user, onChange } = start();
     expect(texts(1)).toEqual(['A', '高', '鈴木', '本社']);
     await user.dblClick(cell(1, 3));
-    const dialog = screen.getByRole('dialog', { name: '1行目の担当を選ぶ' });
+    const dialog = screen.getByRole('dialog', { name: '1行目の担当を選択' });
     await user.type(within(dialog).getByRole('combobox'), '佐藤');
     await user.click(within(dialog).getAllByRole('option')[1]);
     expect(onChange).toHaveBeenLastCalledWith([{ id: 'a', person: 'p2' }]);
@@ -332,13 +332,13 @@ describe('選ぶ列', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('一覧にない名前・決められない名前は入れず、どのマスかを知らせる。ほかのマスは入る', async () => {
+  it('一覧にない名前・決められない名前は入れず、どのセルかを知らせる。他のセルは入る', async () => {
     const { user, onChange } = start();
     await user.click(cell(1, 1));
     paste('A1\t至急\t佐藤\nB1\t低\t田中');
     expect(onChange.mock.calls[0][0]).toEqual([{ id: 'a', goal: 'A1' }, { id: 'b', goal: 'B1', rank: 'LOW' }]);
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('1行目の優先度：「至急」は選べません（高・低から選びます）');
+    expect(alert).toHaveTextContent('1行目の優先度：「至急」は選択できません（高・低から選択します）');
     expect(alert).toHaveTextContent('1行目の担当：「佐藤」が2つあり');
     expect(alert).toHaveTextContent('2行目の担当：「田中」は一覧にありません');
     expect(texts(1)).toEqual(['A1', '高', '鈴木', '本社']);
@@ -360,7 +360,7 @@ describe('選ぶ列', () => {
 
   it('必ず入れる欄が空の行には、入れると保存することを書いておく', async () => {
     start([{ ...row, goal: '' }]);
-    expect(cell(1, 1)).toHaveTextContent('入れると保存します');
+    expect(cell(1, 1)).toHaveTextContent('入力すると保存されます');
     expect(cell(2, 1).textContent).toBe('');
   });
 });
@@ -407,7 +407,7 @@ describe('一覧の表としての使い方', () => {
     expect(names()).toEqual(['0', 'A']);
   });
 
-  it('ほかの方法で足された行は、空いている行の上に入る', () => {
+  it('他の方法で足された行は、空いている行の上に入る', () => {
     const { update } = show();
     const added: Item = { id: 'c', goal: 'C', due: '' };
     update({ rows: [A, B, added] });
@@ -456,7 +456,7 @@ describe('一覧の表としての使い方', () => {
     await user.click(cell(2, 1));
     paste('B1\nC1\nD1');
     expect(onChange).toHaveBeenCalledWith([{ id: 'b', goal: 'B1' }]);
-    expect(screen.getByRole('alert')).toHaveTextContent('行が足りないため、下の2行は入れていません');
+    expect(screen.getByRole('alert')).toHaveTextContent('行が不足しているため、下の2行は反映していません');
     await user.click(cell(2, 1));
     await user.keyboard('最後{Enter}');
     expect(input()).toHaveAccessibleName('2行目の目標');
@@ -595,16 +595,16 @@ describe('Excel と同じ動かし方', () => {
     await choose(cell(3, 1), /貼り付け/);
     await vi.waitFor(() => expect(onChange).toHaveBeenLastCalledWith([{ id: 'd', goal: '貼った', due: '9月' }]));
     // 選んである範囲の中で押したときは、その範囲のまま。外で押したときは、そのマスを選び直す
-    await choose(cell(3, 2), /中身を消す/);
+    await choose(cell(3, 2), /内容をクリア/);
     expect(onChange).toHaveBeenLastCalledWith([{ id: 'd', goal: '', due: '' }]);
-    await choose(cell(2, 2), /中身を消す/);
+    await choose(cell(2, 2), /内容をクリア/);
     expect(onChange).toHaveBeenLastCalledWith([{ id: 'b', due: '' }]);
-    await choose(cell(1, 1), /新しい行/);
+    await choose(cell(1, 1), /行を追加/);
     await vi.waitFor(() => expect(at()).toBe('3行目の目標'));
     const numbers = within(grid()).getAllByRole('rowheader');
     drag(numbers[0], numbers[1]);
-    await choose(numbers[1], /2行を消す/);
-    expect(confirm).toHaveBeenCalledWith('選んだ2行を削除しますか？');
+    await choose(numbers[1], /2行を削除/);
+    expect(confirm).toHaveBeenCalledWith('選択した2行を削除しますか？');
     expect(onDelete).toHaveBeenCalledWith(['a', 'b']);
   });
 
@@ -617,7 +617,7 @@ describe('Excel と同じ動かし方', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('閲覧だけの人と、書いている途中のマスでは、ブラウザのメニューのままにする', async () => {
+  it('閲覧だけの人と、書いている途中のセルでは、ブラウザのメニューのままにする', async () => {
     const { user } = setup([A]);
     await user.dblClick(cell(1, 1));
     expect(fireEvent.contextMenu(input())).toBe(true);
@@ -630,7 +630,7 @@ describe('Excel と同じ動かし方', () => {
     const { onChange } = setup([A, B]);
     act(() => startNewRow('sheet-測れる目標'));
     expect(at()).toBe('3行目の目標');
-    act(() => startNewRow('ほかの表'));
+    act(() => startNewRow('他の表'));
     expect(at()).toBe('3行目の目標');
     expect(onChange).not.toHaveBeenCalled();
     cleanup();
@@ -647,10 +647,10 @@ describe('Excel と同じ動かし方', () => {
 
   it('使い方の1行は、まだ1行も無いときだけ出す', () => {
     setup();
-    expect(screen.getByText(/セルを選んで打つと/)).toBeTruthy();
+    expect(screen.getByText(/セルを選択して入力すると/)).toBeTruthy();
     cleanup();
     setup([A]);
-    expect(screen.queryByText(/セルを選んで打つと/)).toBeNull();
+    expect(screen.queryByText(/セルを選択して入力すると/)).toBeNull();
   });
 
   it('横に送っても、行が何のことか分かる列までは左に残す', () => {

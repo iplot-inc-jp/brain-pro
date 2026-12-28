@@ -59,8 +59,8 @@ export default function CrossProjectBatchesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="取り込みバッチ（横断）"
-        description="閲覧権限のある全プロジェクトのナレッジ取り込みバッチをまとめて表示します（読み取り専用・最新200件）。"
+        title="取込バッチ（横断）"
+        description="閲覧できる全プロジェクトのナレッジ取込バッチの一覧です（読取専用・最新200件）。"
         actions={
           <Button variant="outline" size="sm" onClick={() => void load()}>
             <RefreshCw className="h-4 w-4 mr-1.5" />
@@ -78,14 +78,14 @@ export default function CrossProjectBatchesPage() {
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" />
-          読み込み中…
+          読込中…
         </div>
       ) : batches.length === 0 ? (
         <Card>
           <CardContent className="py-12 flex flex-col items-center gap-2 text-center text-muted-foreground">
             <Inbox className="h-8 w-8" />
-            <div>取り込みバッチがありません。</div>
-            <div className="text-xs">各プロジェクトの「ナレッジ取り込み」画面から作成できます。</div>
+            <div>取込バッチがありません。</div>
+            <div className="text-xs">各プロジェクトの「ナレッジ取込」画面から作成できます。</div>
           </CardContent>
         </Card>
       ) : (

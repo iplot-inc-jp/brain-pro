@@ -82,7 +82,7 @@ describe('マスタの名前を変えると、使っている所も変わる', (
     expect(task[0].assigneeName).toBe('佐藤');
   });
 
-  it('ほかの項目を変えただけなら、何もしない', async () => {
+  it('他の項目を変えただけなら、何もしない', async () => {
     expect(await followNames(dbOf({}), 'p1', [{ model: 'stakeholder', id: 'm1', before: { role: 'a' }, after: { role: 'b' } }])).toEqual([]);
   });
 
@@ -92,7 +92,7 @@ describe('マスタの名前を変えると、使っている所も変わる', (
       { model: 'task', id: 't1', before: { assigneeName: '佐藤' }, after: { assigneeName: '佐藤 花子' }, followed: true },
       { model: 'task', id: 't2', before: { assigneeName: '佐藤' }, after: { assigneeName: '佐藤 花子' }, followed: true },
     ]);
-    expect(describeChanges(all, new Map())).toBe('「佐藤」を「佐藤 花子」に変更（使っている2か所も変更）');
+    expect(describeChanges(all, new Map())).toBe('「佐藤」を「佐藤 花子」に変更（使用中の2か所も変更）');
   });
 
   it('書いてある表と欄は、どれも本当にあり、プロジェクトで絞れる', () => {

@@ -11,7 +11,7 @@ const VIEWS = [
 /** タスクの見方（一覧・ボード・ガント・アジャイル）の切り替え。 */
 export function TaskViewNav({ projectId, current }: { projectId: string; current: (typeof VIEWS)[number]['key'] }) {
   return (
-    <nav aria-label="タスクの見方" className={SEGMENTED}>
+    <nav aria-label="タスクの表示形式" className={SEGMENTED}>
       {VIEWS.map(({ key, label, path }) => (
         <Link
           key={key}

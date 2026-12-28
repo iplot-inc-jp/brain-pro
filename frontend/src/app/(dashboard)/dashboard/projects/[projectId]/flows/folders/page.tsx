@@ -83,7 +83,7 @@ export default function FlowFoldersPage() {
       setFolders(fol);
       setFlows(fl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '読み込みに失敗しました');
+      setError(err instanceof Error ? err.message : '読込に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -274,7 +274,7 @@ export default function FlowFoldersPage() {
     return (
       <div className="flex h-64 items-center justify-center text-gray-400">
         <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-        読み込み中…
+        読込中…
       </div>
     );
   }
@@ -288,16 +288,16 @@ export default function FlowFoldersPage() {
             業務フロー（フォルダ）
           </span>
         }
-        description="業務フローをフォルダ階層で整理します。フォルダをクリックして潜り、フローを別フォルダへ移動できます。"
-        help="フォルダは parentId で入れ子にできます。左のツリーまたはカードをクリックしてフォルダへ移動し、フロー行の「フォルダ」セレクトで所属フォルダを変更します。フォルダを削除しても業務フロー自体は消えず「未整理」に戻ります。"
+        description="業務フローをフォルダ階層で整理します。フローを別フォルダへ移動できます。"
+        help="フォルダは入れ子にできます。フロー行の「フォルダ」セレクトで所属フォルダを変更します。フォルダを削除しても業務フロー自体は削除されず「未整理」に戻ります。"
         backHref={`/dashboard/projects/${projectId}/flows`}
         backLabel="業務フロー一覧へ戻る"
         actions={
           <HowToPanel
             title="フォルダ画面の使い方"
             steps={[
-              '左のツリー、または中央の📁カードをクリックすると、そのフォルダへ潜れます。上部のパンくずで親へ戻れます。',
-              '編集権限があれば、上の入力欄に名前を入れて「フォルダ作成」で現在のフォルダ直下に作成できます。',
+              '左のツリー、または中央の📁カードをクリックすると、そのフォルダを開けます。上部のパンくずで親へ戻れます。',
+              '編集権限があれば、上の入力欄に名前を入力して「フォルダ作成」で現在のフォルダ直下に作成できます。',
               'フォルダカードの鉛筆でリネーム、ゴミ箱で削除します（子フォルダも削除、配下のフローは未整理に戻ります）。',
               'フロー行の「フォルダ」セレクトで、そのフローを別フォルダ（または未整理）へ移動できます。',
               'フロー名をクリックすると、その業務フローの編集画面を開きます。',
@@ -527,7 +527,7 @@ export default function FlowFoldersPage() {
             <div className="rounded-lg border border-dashed border-gray-300 p-6 text-center text-sm text-gray-400">
               まだフォルダがありません。
               {canEdit
-                ? '上の入力欄からフォルダを作成して、業務フローを整理しましょう。'
+                ? '上の入力欄からフォルダを作成してください。'
                 : '編集権限のあるメンバーがフォルダを作成できます。'}
               <div className="mt-2">
                 <Link href={`/dashboard/projects/${projectId}/flows`}>

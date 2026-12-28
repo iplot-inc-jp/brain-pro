@@ -54,11 +54,11 @@ describe('CRM を読む鍵', () => {
   });
 
   it.each([
-    ['鍵が違う', { url: 'https://crm.example.test', key: KEY }, 401, 'CRM がこの鍵を受け付けませんでした'],
+    ['鍵が違う', { url: 'https://crm.example.test', key: KEY }, 401, 'CRM がこのキーを受け付けませんでした'],
     ['アドレスが CRM ではない', { url: 'https://other.example.test', key: KEY }, 404, 'CRM が見つかりませんでした'],
     ['https でない', { url: 'http://crm.example.test', key: KEY }, 200, 'https://'],
-    ['内部のアドレス', { url: 'https://internal.example.test', key: KEY }, 200, 'このアドレスは使えません'],
-    ['鍵に空白や日本語がある', { url: 'https://crm.example.test', key: 'crmk_ 鍵' }, 200, '鍵の形が違います'],
+    ['内部のアドレス', { url: 'https://internal.example.test', key: KEY }, 200, 'このアドレスは使用できません'],
+    ['鍵に空白や日本語がある', { url: 'https://crm.example.test', key: 'crmk_ 鍵' }, 200, 'キーの形式が違います'],
   ])('%s ときは残さず、理由を出す', async (_name, input, status, reason) => {
     const { db, api } = setup(() => ({ status }));
     await expect(api.save(ORG, input)).rejects.toThrow(reason);
@@ -67,7 +67,7 @@ describe('CRM を読む鍵', () => {
 
   it('CRM の返事が JSON でない・つながらないときも、理由を出す', async () => {
     const { api } = setup(() => Object.assign(new Error('fetch failed'), { cause: { code: 'ECONNREFUSED' } }));
-    await expect(api.save(ORG, { url: 'https://crm.example.test', key: KEY })).rejects.toThrow('CRM につながりませんでした（ECONNREFUSED）');
+    await expect(api.save(ORG, { url: 'https://crm.example.test', key: KEY })).rejects.toThrow('CRM に接続できませんでした（ECONNREFUSED）');
   });
 });
 
@@ -97,9 +97,9 @@ describe('CRM を探す', () => {
   });
 
   it.each([
-    ['CRM が人ごとの範囲に対応していない（全部が返ってくる）', { rows: [{ id: 5, name: '架空商事' }] }, '人ごとの範囲'],
-    ['別の人の範囲が返ってきた', { rows: [{ id: 5, name: '架空商事' }], as: { email: 'other@example.test', found: true } }, '人ごとの範囲'],
-    ['CRM にいない人', { rows: [], as: { email: 'hanako@example.test', found: false } }, 'CRM に hanako@example.test の人がいません'],
+    ['CRM がユーザーごとの表示範囲に対応していない（全部が返ってくる）', { rows: [{ id: 5, name: '架空商事' }] }, 'ユーザーごとの表示範囲'],
+    ['別の人の範囲が返ってきた', { rows: [{ id: 5, name: '架空商事' }], as: { email: 'other@example.test', found: true } }, 'ユーザーごとの表示範囲'],
+    ['CRM にいない人', { rows: [], as: { email: 'hanako@example.test', found: false } }, 'CRM に hanako@example.test のユーザーがいません'],
   ])('%s ときは、何も出さずに断る', async (_name, body, reason) => {
     const { api } = await connected(() => ({ body }));
     await expect(api.companies(ORG, '', 'hanako@example.test')).rejects.toThrow(reason);
@@ -108,8 +108,8 @@ describe('CRM を探す', () => {
   it('鍵が使えなくなったら理由を残し、また使えたら消す', async () => {
     let status = 401;
     const { db, api } = await connected(() => ({ status, body: { rows: [] } }));
-    await expect(api.companies(ORG, '')).rejects.toThrow('CRM の鍵が使えなくなっています');
-    expect(db.row('crmConnection', 'conn')!.apiError).toContain('CRM の鍵が使えなくなっています');
+    await expect(api.companies(ORG, '')).rejects.toThrow('CRM の APIキーが無効になっています');
+    expect(db.row('crmConnection', 'conn')!.apiError).toContain('CRM の APIキーが無効になっています');
     status = 200;
     await api.companies(ORG, '');
     expect(db.row('crmConnection', 'conn')!.apiError).toBeNull();
@@ -117,7 +117,7 @@ describe('CRM を探す', () => {
 
   it('鍵がないときは、読みに行かない', async () => {
     const { api, sent } = setup(() => ({}));
-    await expect(api.companies(ORG, '')).rejects.toThrow('CRM を読む鍵がまだありません');
+    await expect(api.companies(ORG, '')).rejects.toThrow('CRM の APIキーが未登録です');
     expect(sent).toHaveLength(0);
   });
 });
@@ -141,9 +141,9 @@ describe('過去の分を送ってもらう', () => {
   });
 
   it.each([
-    ['送り先がない', [other], 'CRM の「外部連携」に、この受け口がありません'],
-    ['送り先を止めている', [{ ...here, active: false }], 'CRM の「外部連携」で、送るのを止めています'],
-    ['このお客様を送っていない', [{ ...here, allCompanies: false, companies: [{ id: 6, name: '別' }] }], '送る顧客に、このお客様が入っていません'],
+    ['送り先がない', [other], 'CRM の「外部連携」に、この受信URLがありません'],
+    ['送り先を止めている', [{ ...here, active: false }], 'CRM の「外部連携」で、送信が停止中です'],
+    ['このお客様を送っていない', [{ ...here, allCompanies: false, companies: [{ id: 6, name: '別' }] }], '送信対象に、この顧客が含まれていません'],
   ])('%s ときは、理由を出す', async (_name, items, reason) => {
     const { api } = await connected(() => ({ body: { items } }));
     await expect(api.sendPast(ORG, '5', '2025-12-28')).rejects.toThrow(reason);
@@ -151,6 +151,6 @@ describe('過去の分を送ってもらう', () => {
 
   it('鍵の持ち主が CRM の管理者でないときは、そう伝える', async () => {
     const { api } = await connected(() => ({ status: 403 }));
-    await expect(api.sendPast(ORG, '5', '2025-12-28')).rejects.toThrow('CRM の会社管理者の鍵が要ります');
+    await expect(api.sendPast(ORG, '5', '2025-12-28')).rejects.toThrow('CRM の会社管理者の APIキーが必要です');
   });
 });

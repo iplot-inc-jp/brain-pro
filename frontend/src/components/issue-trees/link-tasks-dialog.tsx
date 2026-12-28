@@ -66,9 +66,9 @@ export function LinkTasksDialog({
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>打ち手をタスクにする</DialogTitle>
+          <DialogTitle>打ち手をタスク化</DialogTitle>
           <DialogDescription>
-            タスクの無い打ち手です。もうあるタスクにつなぐか、新しいタスクを作ります。番号や名前の近いタスクは、先に選んであります。
+            タスクのない打ち手です。既存のタスクに紐付けるか、新しいタスクを作成します。番号や名前の近いタスクは、あらかじめ選択されています。
           </DialogDescription>
         </DialogHeader>
         <ul className="divide-y divide-gray-200 border-y border-gray-200">
@@ -92,7 +92,7 @@ export function LinkTasksDialog({
                   onChange={(taskIds) => change(r.id, { taskIds })}
                   disabled={!r.on || saving}
                 />
-                {r.taskIds.length === 0 && r.on && <p className="mt-1 text-xs text-gray-600">新しいタスクを作ります</p>}
+                {r.taskIds.length === 0 && r.on && <p className="mt-1 text-xs text-gray-600">新しいタスクを作成します</p>}
               </div>
             </li>
           ))}
@@ -100,7 +100,7 @@ export function LinkTasksDialog({
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <DialogFooter className="items-center">
           <p className="mr-auto text-xs text-gray-600">
-            つなぐタスク {toLink.length}件・新しく作るタスク {toMake.length}件
+            紐付けるタスク {toLink.length}件・新規作成するタスク {toMake.length}件
           </p>
           <Button variant="outline" onClick={onClose} disabled={saving}>キャンセル</Button>
           <Button onClick={() => void save()} disabled={saving || chosen.length === 0} className="bg-blue-600 hover:bg-blue-700">

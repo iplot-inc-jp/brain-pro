@@ -55,7 +55,7 @@ export function MeetingTaskDialog({
       setMade(0);
     } catch (e) {
       if (controller.signal.aborted) return;
-      setError(messageOf(e, '案を作れませんでした。'));
+      setError(messageOf(e, '案を作成できませんでした。'));
     }
     setReading(false);
   };
@@ -129,7 +129,7 @@ export function MeetingTaskDialog({
       failure
         ? `${left}件を登録できませんでした。${failure}`
         : unlinked > 0
-          ? `登録はできましたが、前後の関係を${unlinked}件つなげませんでした。ガントでつないでください。`
+          ? `登録しましたが、前後関係を${unlinked}件設定できませんでした。ガントで設定してください。`
           : null,
     );
     setSaving(false);
@@ -147,7 +147,7 @@ export function MeetingTaskDialog({
     <RecordModal
       onTop
       wide
-      title="AIでタスクと日程を作る"
+      title="AIでタスクと日程を作成"
       icon={<CalendarRange className="h-4 w-4 flex-shrink-0 text-blue-600" />}
       onClose={() => !saving && onClose()}
       footer={
@@ -155,38 +155,38 @@ export function MeetingTaskDialog({
           {made > 0 && (
             <span role="status" className="mr-auto text-sm text-green-700">
               {made}件を登録しました。
-              <Link href={gantt} className="ml-1 underline">ガントで見る</Link>
+              <Link href={gantt} className="ml-1 underline">ガントで表示</Link>
             </span>
           )}
-          <button type="button" onClick={onClose} disabled={saving} className={subtleButton}>{made > 0 ? '閉じる' : 'やめる'}</button>
+          <button type="button" onClick={onClose} disabled={saving} className={subtleButton}>{made > 0 ? '閉じる' : 'キャンセル'}</button>
           <button type="button" onClick={() => void run()} disabled={reading || saving} className={rows.length > 0 ? subtleButton : primaryButton}>
             <Sparkles className="h-4 w-4" />
-            {result ? '案を作り直す' : '案を作る'}
+            {result ? '案を再作成' : '案を作成'}
           </button>
           {chosen.length > 0 && (
             <button type="button" onClick={() => void register()} disabled={reading || saving} className={primaryButton}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              選んだ{chosen.length}件を登録
+              {chosen.length}件を登録
             </button>
           )}
         </>
       }
     >
       <p className="text-sm text-gray-600">
-        「{meeting.title}」の議事録・決定事項・ネクストアクションから、やることを取り出します。日付は、登録済みのタスクの日程、マイルストーン、これからの会議、祝日と年末年始を見て決めます。選んだものだけを登録します。
+        「{meeting.title}」の議事録・決定事項・ネクストアクションからタスクを抽出します。日付は、登録済みタスクの日程、マイルストーン、今後の会議、祝日・年末年始をもとに決定します。選択したものだけを登録します。
       </p>
       <ErrorNote>{error}</ErrorNote>
 
       {reading ? (
         <p aria-live="polite" className="flex items-center gap-2 rounded-md bg-gray-50 px-4 py-8 text-sm text-gray-600">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-          会議の記録と全体の日程を読んでいます。1〜2分かかることがあります。この画面を開いたままお待ちください。
+          会議の記録と全体の日程を読み込んでいます。1〜2分かかることがあります。この画面を開いたままお待ちください。
         </p>
       ) : (
         <>
           {result?.cut && (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              会議の記録が長いため、途中までを読みました。後ろのほうのやることは、入っていない場合があります。
+              会議の記録が長いため、途中までを読み込みました。後半のタスクは含まれていない場合があります。
             </p>
           )}
           {result && rows.length === 0 && (
@@ -208,7 +208,7 @@ export function MeetingTaskDialog({
                     ))}
                   </>
                 ) : (
-                  <span>日付のあるマイルストーンがまだありません。ガントで登録すると、それに合わせて日程を決めます。</span>
+                  <span>日付のあるマイルストーンがまだありません。ガントで登録すると、それに合わせて日程を決定します。</span>
                 )}
                 <a href={gantt} target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1 text-blue-700 hover:underline">
                   全体のガントを開く
@@ -218,8 +218,8 @@ export function MeetingTaskDialog({
               <ResizableTable tableId="meeting-task-plan" className="block w-full border-collapse text-sm md:table">
                 <thead className="hidden bg-gray-50 text-left text-xs text-gray-600 md:table-header-group">
                   <tr>
-                    <th className="w-9 px-2 py-2" aria-label="選ぶ" />
-                    <th className="px-2 py-2 font-semibold">やること</th>
+                    <th className="w-9 px-2 py-2" aria-label="選択" />
+                    <th className="px-2 py-2 font-semibold">タスク</th>
                     <th className="w-40 px-2 py-2 font-semibold">担当</th>
                     <th className="w-36 px-2 py-2 font-semibold">開始日</th>
                     <th className="w-36 px-2 py-2 font-semibold">期限</th>
@@ -241,7 +241,7 @@ export function MeetingTaskDialog({
             </>
           )}
           {made === 0 && (
-            <Field label="日程で考えてほしいこと" hint="なくてもかまいません">
+            <Field label="日程の要望" hint="任意">
               <textarea
                 value={focus}
                 onChange={(e) => setFocus(e.target.value)}
@@ -286,7 +286,7 @@ function PlanRow({
             checked={row.saved || row.selected}
             disabled={disabled}
             onChange={(e) => onChange({ selected: e.target.checked })}
-            aria-label={`「${row.title}」を選ぶ`}
+            aria-label={`「${row.title}」を選択`}
           />
         </td>
         <td className={cn(CELL, 'col-span-2')}>
@@ -296,7 +296,7 @@ function PlanRow({
             // 登録済みのタスクには日程だけを入れる。名前は変えない
             disabled={disabled || !!row.current}
             onChange={(e) => onChange({ title: e.target.value.replace(/\n/g, '') })}
-            aria-label="やること"
+            aria-label="タスク"
             title={row.title}
             className={cn(inputClass, 'block resize-none [field-sizing:content]')}
           />
@@ -353,8 +353,8 @@ function PlanRow({
             <p className="text-xs text-gray-600">
               <span className="mr-1.5 rounded bg-blue-50 px-1.5 py-0.5 font-medium text-blue-800">登録済みのタスク</span>
               {before
-                ? `いまの日程 ${row.current.startDate ? short(row.current.startDate) : ''}〜${row.current.dueDate ? short(row.current.dueDate) : ''} を、上の日付に直します。`
-                : '日程がまだないので、日付だけを入れます。'}
+                ? `現在の日程 ${row.current.startDate ? short(row.current.startDate) : ''}〜${row.current.dueDate ? short(row.current.dueDate) : ''} を、上の日付に変更します。`
+                : '日程が未設定のため、日付だけを設定します。'}
             </p>
           )}
           {row.warnings.map((warning) => (
@@ -365,7 +365,7 @@ function PlanRow({
           ))}
           {row.reason && <p className="text-xs text-gray-700">{row.reason}</p>}
           {row.predecessors.length > 0 && (
-            <p className="text-xs text-gray-600">先に終わらせるもの: {row.predecessors.map((p) => p.title).join('、')}</p>
+            <p className="text-xs text-gray-600">先行タスク: {row.predecessors.map((p) => p.title).join('、')}</p>
           )}
           {row.evidence.length > 0 && (
             <details className="text-xs text-gray-600">

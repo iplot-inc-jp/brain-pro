@@ -202,7 +202,7 @@ export function StakeholderDetailPanel({
                 type="button"
                 onClick={onEdit}
                 className="flex items-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-50"
-                title="この人を編集"
+                title="ステークホルダーを編集"
               >
                 <Pencil className="h-3.5 w-3.5" />
                 編集
@@ -298,10 +298,10 @@ export function StakeholderDetailPanel({
               導入状況
             </h4>
             {adoptionEntries == null ? (
-              <p className="text-xs text-gray-400">読み込み中…</p>
+              <p className="text-xs text-gray-400">読込中…</p>
             ) : adoptionLoadFailed ? (
               <p className="text-xs text-gray-400">
-                導入状況を読み込めませんでした（再度開くと再取得します）。
+                導入状況を取得できませんでした（再度開くと再取得します）。
               </p>
             ) : adoptionEntries.length === 0 ? (
               <p className="flex items-center gap-1.5 text-xs text-gray-400">
@@ -399,7 +399,7 @@ export function StakeholderDetailPanel({
               </ul>
             ) : (
               <p className="text-xs text-gray-400">
-                この人がオーナーのリスクはありません。
+                オーナーになっているリスクはありません。
               </p>
             )}
           </section>

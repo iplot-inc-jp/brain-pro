@@ -174,18 +174,18 @@ export default function CompaniesPage() {
     <div className="space-y-6" style={{ fontFamily: '"Yu Gothic", "游ゴシック", sans-serif' }}>
       <PageHeader
         title="会社管理"
-        description="会社を作り、止めたり再開したりします。"
-        help="会社（組織）の一覧です。すべての管理者は会社の作成・停止・再開ができます。各会社の設定からAPIキーやメンバーを管理できます。"
+        description="会社を作成・停止・再開します。"
+        help="会社を作成・停止・再開できるのは、すべての管理者です。APIキーやメンバーは、各会社の設定で管理します。"
         actions={
           <>
           <HowToPanel
             open={howToOpen}
             onOpenChange={setHowToOpen}
             steps={[
-              '「会社を作成」から会社名・スラッグ（URL用の短い識別子）・説明を入力して会社を作成します。',
+              '「会社を作成」で、会社名・スラッグ（URL用の短い識別子）・説明を入力します。',
               'スラッグは英小文字・数字・ハイフン（例: acme-inc）で入力してください。',
-              '各会社のカードの「停止 / 再開」でステータスを切り替えられます（記録用の区分です。停止中でも利用は制限されません）。',
-              '「設定」を押すと、その会社のAnthropic APIキーやメンバー管理画面へ移動します。',
+              '各会社のカードの「停止 / 再開」でステータスを切り替えます（記録用の区分です。停止中でも利用は制限されません）。',
+              '「設定」で、その会社のAnthropic APIキーやメンバー管理画面へ移動します。',
             ]}
             shortcuts={[{ keys: '?', desc: 'この操作方法を開く' }]}
           />
@@ -199,7 +199,7 @@ export default function CompaniesPage() {
             <DialogContent>
               <DialogHeader>
                 <DialogTitle className="text-gray-900">会社を作成</DialogTitle>
-                <DialogDescription className="text-gray-500">
+                <DialogDescription className="sr-only">
                   新しい会社（組織）を作成します
                 </DialogDescription>
               </DialogHeader>
@@ -216,7 +216,7 @@ export default function CompaniesPage() {
                 <div className="space-y-2">
                   <Label className="text-gray-700 flex items-center gap-1.5">
                     スラッグ
-                    <HelpTooltip text="URLや内部識別に使う短い名前です。英小文字・数字・ハイフン（例: acme-inc）で、会社を一意に識別します。" />
+                    <HelpTooltip text="URLや内部識別に使う、会社ごとに一意の短い名前です。英小文字・数字・ハイフンで入力します（例: acme-inc）。" />
                   </Label>
                   <Input
                     value={newCompany.slug}

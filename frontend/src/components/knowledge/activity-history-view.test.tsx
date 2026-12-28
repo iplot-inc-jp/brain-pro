@@ -73,7 +73,7 @@ describe('ActivityHistoryView', () => {
   it('チャットがまだ無いときは、CRM とつなぐところへ行ける', async () => {
     mocks.search.mockResolvedValueOnce({ items: [], nextCursor: null })
     render(<ActivityHistoryView projectId="project-1" kind="chat" />)
-    expect(await screen.findByRole('link', { name: 'CRMのお客様・案件を入れる' })).toHaveAttribute('href', '/dashboard/projects/project-1/integrations#crm')
+    expect(await screen.findByRole('link', { name: 'CRMの顧客・案件を追加' })).toHaveAttribute('href', '/dashboard/projects/project-1/integrations#crm')
   })
 
   it('CRM受信箱から割り当てた発言には「CRMから」を付ける', async () => {
@@ -117,11 +117,11 @@ describe('ActivityHistoryView', () => {
     await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(1))
 
     await userEvent.type(screen.getByRole('searchbox', { name: '受信履歴を検索' }), '見積')
-    await userEvent.click(screen.getByRole('button', { name: '検索する' }))
+    await userEvent.click(screen.getByRole('button', { name: '検索' }))
     await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(2))
     expect(mocks.search.mock.calls[1][2]).toEqual(expect.objectContaining({ q: '見積' }))
 
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: '受信期間で絞り込む' }), '7d')
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: '受信期間で絞込' }), '7d')
     await waitFor(() => expect(mocks.search).toHaveBeenCalledTimes(3))
     expect(mocks.search.mock.calls[2][2]).toEqual(expect.objectContaining({ period: '7d' }))
   })

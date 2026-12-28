@@ -144,10 +144,10 @@ export function DfdTree({
           {failed ? (
             <button type="button" onClick={() => void load()} className="flex items-center gap-1.5 px-2 py-1.5 text-xs text-rose-700 hover:underline">
               <RotateCw className="h-3.5 w-3.5" />
-              図の一覧を読めませんでした。もう一度読む
+              図の一覧を取得できませんでした。再読み込み
             </button>
           ) : (
-            diagrams === null && <Loader2 aria-label="図の一覧を読み込み中" className="mx-2 my-1.5 h-3.5 w-3.5 animate-spin text-muted-foreground" />
+            diagrams === null && <Loader2 aria-label="図の一覧を読込中" className="mx-2 my-1.5 h-3.5 w-3.5 animate-spin text-muted-foreground" />
           )}
         </div>
       )}

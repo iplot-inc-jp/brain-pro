@@ -38,7 +38,7 @@ const rowOf = (title: string) => within(screen.getByRole('button', { name: title
 
 /** 上の帯で絞り込む。選択肢には件数も出る */
 const narrow = (label: string, option: RegExp) => {
-  const select = screen.getByRole('combobox', { name: `${label}で絞り込む` });
+  const select = screen.getByRole('combobox', { name: `${label}で絞込` });
   fireEvent.change(select, { target: { value: (within(select).getByRole('option', { name: option }) as HTMLOptionElement).value } });
 };
 /** 「…」の中の操作 */
@@ -77,7 +77,7 @@ describe('確認事項・ご意見のページ', () => {
     api.update.mockResolvedValue({ ...ROWS[0], status: 'ANSWERED', answer: '16時' });
     await show();
     narrow('状態', /回答待ち.*1/);
-    const box = screen.getByLabelText('回答を書く');
+    const box = screen.getByLabelText('回答を入力');
     fireEvent.change(box, { target: { value: ' 16時 ' } });
     fireEvent.blur(box);
     await waitFor(() => expect(api.update).toHaveBeenCalledWith('q1', { answer: '16時' }));
@@ -89,7 +89,7 @@ describe('確認事項・ご意見のページ', () => {
   it('保存できなかったときは、書いた文を残して知らせる', async () => {
     api.update.mockRejectedValue(new Error('通信できません'));
     await show();
-    const box = rowOf('締め時間はいつですか').getByLabelText('回答を書く') as HTMLTextAreaElement;
+    const box = rowOf('締め時間はいつですか').getByLabelText('回答を入力') as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: '16時' } });
     fireEvent.blur(box);
     expect((await screen.findByRole('alert')).textContent).toContain('通信できません');
@@ -99,16 +99,16 @@ describe('確認事項・ご意見のページ', () => {
   it('回答のあるものだけ、1 クリックで決定の記録にできる', async () => {
     createDecision.mockResolvedValue({ id: 'd1', title: '返品の流れは' });
     await show();
-    expect(rowOf('締め時間はいつですか').queryByRole('button', { name: '決定の記録にする' })).toBeNull();
-    fireEvent.click(rowOf('返品の流れは').getByRole('button', { name: '決定の記録にする' }));
-    const link = await screen.findByRole('link', { name: '決定の記録を見る' });
+    expect(rowOf('締め時間はいつですか').queryByRole('button', { name: '決定の記録に登録' })).toBeNull();
+    fireEvent.click(rowOf('返品の流れは').getByRole('button', { name: '決定の記録に登録' }));
+    const link = await screen.findByRole('link', { name: '決定の記録を表示' });
     expect(createDecision).toHaveBeenCalledWith('p1', { inquiryId: 'q2' });
     expect(link.getAttribute('href')).toBe('/dashboard/projects/p1/decisions?id=d1');
   });
 
   it('閲覧だけの人は、見られるが直せない', async () => {
     await show(false);
-    for (const name of ['追加', 'まとめて追加', '決定の記録にする']) expect(screen.queryByRole('button', { name })).toBeNull();
+    for (const name of ['追加', '一括追加', '決定の記録に登録']) expect(screen.queryByRole('button', { name })).toBeNull();
     const row = rowOf('返品の流れは');
     expect((row.getByRole('combobox') as HTMLSelectElement).disabled).toBe(true);
     expect((row.getByRole('textbox') as HTMLTextAreaElement).disabled).toBe(true);
@@ -133,9 +133,9 @@ describe('確認事項・ご意見のページ', () => {
   it('貼り付けた表を確かめてから、まとめて足す', async () => {
     importSection.mockResolvedValue({ counts: { inquiry: 1 }, updated: { inquiry: 0 }, warnings: ['会議が見つかりません'] });
     await show();
-    await more('まとめて追加');
-    fireEvent.change(screen.getByLabelText('貼り付ける欄'), { target: { value: '題名\t部署\n見積の期限は\t営業部\n返品の流れは\t倉庫' } });
-    expect(screen.getByText('同じ内容がもうあるため、1 件は足しません')).toBeTruthy();
+    await more('一括追加');
+    fireEvent.change(screen.getByLabelText('貼り付け欄'), { target: { value: '題名\t部署\n見積の期限は\t営業部\n返品の流れは\t倉庫' } });
+    expect(screen.getByText('同じ内容が既にあるため、1 件は追加しません')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '1 件を追加' }));
     await screen.findByText('1 件を追加しました。');
     expect(importSection).toHaveBeenCalledWith('p1', 'inquiries', { rows: { inquiry: [{ id: 'row-1', title: '見積の期限は', department: '営業部', kind: 'QUESTION' }] } }, 'merge');
@@ -148,12 +148,12 @@ describe('確認事項・ご意見のページ', () => {
     api.update.mockResolvedValue(inquiry({ id: 'q3', title: '帳票の見本', status: 'WAITING' }));
     render(<InquiriesPage />);
     await screen.findByRole('button', { name: '帳票の見本' });
-    await more('メールに貼る文');
-    const area = screen.getByLabelText('メールに貼る文') as HTMLTextAreaElement;
+    await more('メール文面');
+    const area = screen.getByLabelText('メール文面') as HTMLTextAreaElement;
     expect(area.value).toContain('山田様');
     expect(area.value).toContain('1. 締め時間はいつですか');
     expect(area.value).not.toContain('文字を大きく');
-    fireEvent.click(screen.getByRole('button', { name: '送ったら 1 件を「回答待ち」にする' }));
+    fireEvent.click(screen.getByRole('button', { name: '送信後に 1 件を「回答待ち」に変更' }));
     await waitFor(() => expect(api.update).toHaveBeenCalledWith('q3', { status: 'WAITING' }));
   });
 });

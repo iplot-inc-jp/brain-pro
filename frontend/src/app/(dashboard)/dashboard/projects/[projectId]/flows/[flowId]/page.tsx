@@ -90,7 +90,7 @@ import { listStakeholders, type Stakeholder } from '@/lib/stakeholders';
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
 // 画面を巻き戻していない失敗（作成など）の説明文。
-const RETRY = 'もう一度お試しください。';
+const RETRY = '再度お試しください。';
 
 // Mermaid初期化
 if (typeof window !== 'undefined') {
@@ -252,7 +252,7 @@ export default function ProjectFlowDetailPage() {
   // 元に戻る/戻らないままだった）。ページ全体の error（エディタごと差し替え）には触れない。
   const { toast } = useToast();
   const notifySaveError = useCallback(
-    (title: string, description = 'サーバーの状態に戻しました。もう一度お試しください。') => {
+    (title: string, description = 'サーバーの状態に戻しました。再度お試しください。') => {
       toast({ variant: 'destructive', title, description });
     },
     [toast],
@@ -663,7 +663,7 @@ export default function ProjectFlowDetailPage() {
         );
       } catch (err) {
         console.error('Failed to update edge api links:', err);
-        notifySaveError('矢印と API の紐づけの保存に失敗しました');
+        notifySaveError('矢印と API の紐付けの保存に失敗しました');
         if (flowData) fetchFlowData(flowData.id, true);
       }
     },
@@ -1038,7 +1038,7 @@ export default function ProjectFlowDetailPage() {
         fetchFlowData(flowData.id);
       } catch (err) {
         console.error('Failed to create connected node:', err);
-        notifySaveError('ノードを追加してつなぐ操作に失敗しました', RETRY);
+        notifySaveError('ノードの追加と接続に失敗しました', RETRY);
         // ノードだけ作られて矢印で失敗した場合も、いまの状態を見せる。
         await fetchFlowData(flowData.id, true);
       }
@@ -1453,7 +1453,7 @@ export default function ProjectFlowDetailPage() {
         );
       } catch (err) {
         console.error('Failed to save node screens:', err);
-        notifySaveError('画面の紐づけを保存できませんでした');
+        notifySaveError('画面の紐付けを保存できませんでした');
       }
     },
     [flowData, getHeaders, notifySaveError]
@@ -1641,7 +1641,7 @@ export default function ProjectFlowDetailPage() {
         (n) => (n.roleId ?? n.role?.id ?? null) === roleId
       ).length;
       const msg = assigned > 0
-        ? `ロール「${role?.name ?? ''}」を削除しますか？\nこのレーンの ${assigned} 件のノードは「未割当」に戻ります（ノード自体は消えません）。`
+        ? `ロール「${role?.name ?? ''}」を削除しますか？\nこのレーンの ${assigned} 件のノードは「未割当」に戻ります（ノード自体は削除されません）。`
         : `ロール「${role?.name ?? ''}」を削除しますか？`;
       if (typeof window !== 'undefined' && !window.confirm(msg)) return;
       await requestOrNotify('ロールを削除できませんでした', `roles/${roleId}`, 'DELETE');
@@ -1739,7 +1739,7 @@ export default function ProjectFlowDetailPage() {
         ),
       });
       if (!res.ok) {
-        let msg = 'Mermaidの取り込みに失敗しました';
+        let msg = 'Mermaidの取込に失敗しました';
         try {
           const body = await res.json();
           if (body?.message) msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
@@ -1915,7 +1915,7 @@ export default function ProjectFlowDetailPage() {
           </span>
         </>
       }
-      help="役割（ロール）ごとのスイムレーン上で処理を並べ、矢印でつなぐ図です。ノードのドラッグでロール移動・並び替えができ、右クリックのメニューから子フロー（詳細フロー）を作ったり開いたりできます。"
+      help="役割（ロール）ごとのスイムレーン上に処理を並べ、矢印で接続する図です。ノードのドラッグでロール移動・並べ替えができ、右クリックのメニューから子フロー（詳細フロー）を作成したり開いたりできます。"
       hideToolbar={activeTab !== 'flow'}
       tabs={
         <div className={SEGMENTED} role="tablist">
@@ -2006,16 +2006,16 @@ export default function ProjectFlowDetailPage() {
             open={howToOpen}
             onOpenChange={setHowToOpen}
             steps={[
-              'ノードをドラッグすると、自由に置けます。別のロール（スイムレーン）へ落とすと、担当のロールが変わります。',
+              'ノードをドラッグすると、自由に配置できます。別のロール（スイムレーン）へドロップすると、担当のロールが変わります。',
               'ノードの4辺の丸から別のノードへドラッグすると、矢印を引けます。矢印の「＋」で、途中に工程を挿入できます。',
               'ノードをクリックすると、右のパネルで名前・種別を編集できます。右クリックで、追加・削除のメニューが開きます。',
               '配置が乱れたら「整形」で自動整列します。「縦 / 横」で図の向きを切り替えられます。レーンの境界をドラッグすると高さが変わります。',
-              '「追加」から、メモ（付箋）・コメント・スコープの囲み・アイコンを図に置けます。',
-              'ノードを選んで「画面を紐づける」で、使う画面を何枚でも選べます。「画面を表示」で工程の横に画像が並び、画像を押すと全画面で見られます。',
-              '「AIで生成」で、業務の説明文や Mermaid 記法からフローを一括で作れます。',
-              '「個別定義」には、図の工程ごとの担当・INPUT・OUTPUT・画面が並びます。そこで直しても、図が変わります。',
-              '「情報の地図」では、どの情報をだれが作り、使い、直すかと、二重に作っているものが分かります。',
-              '「…」から、表示するロールの絞り込み、共有、画像（PNG）や Mermaid での書き出しができます。',
+              '「追加」から、メモ（付箋）・コメント・スコープの囲み・アイコンを図に配置できます。',
+              'ノードを選択して「画面を紐付け」で、使用する画面を何枚でも選択できます。「画面を表示」で工程の横に画像が並び、画像を押すと全画面で表示されます。',
+              '「AIで生成」で、業務の説明文や Mermaid 記法からフローを一括作成できます。',
+              '「個別定義」には、図の工程ごとの担当・INPUT・OUTPUT・画面が並びます。そこで編集しても、図に反映されます。',
+              '「情報の地図」では、どの情報を誰が作成・使用・修正するかと、重複して作成しているものを確認できます。',
+              '「…」から、表示するロールの絞込、共有、画像（PNG）や Mermaid での出力ができます。',
               '子フローへは、ノードの右クリックメニューの「詳細フローを開く」で移動します。戻るときは、題名の前の親フロー名を押します。',
             ]}
             shortcuts={[
@@ -2032,7 +2032,7 @@ export default function ProjectFlowDetailPage() {
             size="sm"
             canEdit={canEdit}
             withModeChoice={false}
-            importHint="選択した JSON の内容で、この業務フローの工程・矢印・業務定義・注釈・情報リンクを置き換えます。このフローから書き出した JSON なら、残っている工程と矢印は同じものとして更新されるため、GAP・CRUD・インターフェース定義などの紐づけは保たれます。JSON に無い工程と矢印は、紐づけごと削除されます。"
+            importHint="選択した JSON の内容で、この業務フローの工程・矢印・業務定義・注釈・情報リンクを置き換えます。このフローから出力した JSON の場合、残っている工程と矢印は同じものとして更新され、GAP・CRUD・インターフェース定義などの紐付けは維持されます。JSON に無い工程と矢印は、紐付けごと削除されます。"
             getExport={() => entityJsonIo.exportFlow(flowData.id)}
             onImport={(parsed) =>
               entityJsonIo.importFlow(flowData.id, parsed as EntityBundle)
@@ -2068,7 +2068,7 @@ export default function ProjectFlowDetailPage() {
                 icon={Users}
                 onSelect={() => setShowRolePanel(true)}
               />
-              <HeaderMenuAction label="紐づけ画像を表示" icon={ImageIcon} onSelect={() => setGalleryOpen(true)} />
+              <HeaderMenuAction label="紐付け画像を表示" icon={ImageIcon} onSelect={() => setGalleryOpen(true)} />
               <HeaderMenuAction label="Mermaid出力" icon={FileCode} onSelect={fetchMermaid} order={22} />
             </>
           )}
@@ -2091,7 +2091,7 @@ export default function ProjectFlowDetailPage() {
               <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
                 <Users className="h-4 w-4 text-gray-500" />
                 表示するロール
-                <HelpTooltip text="ロールはスイムレーン（担当者・部署）です。最初は、この図で使っているロールだけを出します。チェックを付けると帯が出て、外すと隠れます（工程が入っているロールを外すときは、工程の移し先を選びます）。この選択は、このブラウザだけに残ります。" />
+                <HelpTooltip text="ロールはスイムレーン（担当者・部署）です。初期表示は、この図で使用中のロールだけです。チェックでレーンの表示・非表示を切り替えます（工程が入っているロールを外すときは、工程の移動先を選択します）。この選択は、このブラウザだけに保存されます。" />
               </div>
               <button
                 type="button"
@@ -2199,7 +2199,7 @@ export default function ProjectFlowDetailPage() {
                   className="text-xs text-blue-600 hover:underline"
                   onClick={() => updateHiddenRoles(null)}
                 >
-                  図で使うロールだけ
+                  図で使用中のロールのみ
                 </button>
                 <button
                   type="button"
@@ -2384,7 +2384,7 @@ export default function ProjectFlowDetailPage() {
                     <div dangerouslySetInnerHTML={{ __html: mermaidSvg }} />
                   ) : (
                     <div className="text-gray-400 text-sm text-center py-8">
-                      プレビュー読み込み中...
+                      プレビュー読込中...
                     </div>
                   )}
                 </div>
@@ -2427,7 +2427,7 @@ export default function ProjectFlowDetailPage() {
             <DialogTitle className="text-gray-900">ノードの再割当</DialogTitle>
             <DialogDescription className="text-gray-500">
               「{roles.find((r) => r.id === reassign?.roleId)?.name ?? 'このロール'}
-              」を非表示にする前に、所属するノードの割当先ロールを選んでください。
+              」を非表示にする前に、所属するノードの割当先ロールを選択してください。
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 max-h-[50vh] overflow-auto">
@@ -2488,7 +2488,7 @@ export default function ProjectFlowDetailPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-1.5 text-gray-900">
               AIで生成
-              <HelpTooltip text="Mermaid記法（flowchart / sequenceDiagram）の解析に加え、自然言語の業務説明からもAIがフローを生成できます。自然言語モードでは既存ロール・システム・帳票を文脈として渡し、ipro-bot連携が有効な会社ではIPLoT頭脳（ASIS/TOBE業務フローの方法論）が適用されます。" />
+              <HelpTooltip text="Mermaid記法（flowchart / sequenceDiagram）の解析に加え、自然言語の業務説明からもAIがフローを生成します。自然言語モードでは既存ロール・システム・帳票を文脈として渡し、ipro-bot連携が有効な会社ではIPLoT頭脳（ASIS/TOBE業務フローの方法論）が適用されます。" />
             </DialogTitle>
             <DialogDescription className="text-gray-500">
               {mermaidImportMode === 'mermaid'

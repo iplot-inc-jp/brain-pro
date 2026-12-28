@@ -144,7 +144,7 @@ export function RiskTableBoard({
 
   const ownerName = (r: Risk) => personName.get(r.ownerStakeholderId ?? '') ?? r.owner?.trim();
   const registered = (count: number) => {
-    setNotice(`${count}件を登録しました。担当と期限を確かめてください。`);
+    setNotice(`${count}件を登録しました。担当と期限を確認してください。`);
     void reload();
   };
   const save = async (input: RiskInput) => {
@@ -187,7 +187,7 @@ export function RiskTableBoard({
     return (
       <div className="flex h-60 items-center justify-center" role="status">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <span className="sr-only">読み込んでいます</span>
+        <span className="sr-only">読込中</span>
       </div>
     );
   }
@@ -199,7 +199,7 @@ export function RiskTableBoard({
       className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-2.5 text-xs font-medium text-white hover:opacity-90"
     >
       <Sparkles className="h-4 w-4" />
-      AIで洗い出す
+      AIで抽出
     </button>
   );
   const questionButton = canEdit && (
@@ -209,7 +209,7 @@ export function RiskTableBoard({
       className="inline-flex h-8 items-center gap-1.5 rounded-md border border-gray-300 bg-white px-2.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
     >
       <ListChecks className="h-4 w-4" />
-      質問に答えて見つける
+      質問から抽出
     </button>
   );
   /** 「空欄を埋める」「見直す」の案内。0件なら出さない */
@@ -292,7 +292,7 @@ export function RiskTableBoard({
           <div className="rounded-lg border border-gray-200 bg-white px-6 py-12 text-center">
             <p className="text-base font-semibold text-[#050f3e]">まだリスクがありません</p>
             <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-gray-600">
-              リスクは「起きるかもしれないこと」です。すでに登録した背景・目的、確認事項、タスクなどから、AI が候補と根拠を出します。記録がまだ少ないときは、質問に答えて見つけられます。
+              リスクは「発生しうる事象」です。登録済みの背景・目的、確認事項、タスクなどから、AI が候補と根拠を提示します。記録が少ないときは、質問への回答から抽出できます。
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-2">
               {suggestButton}
@@ -304,7 +304,7 @@ export function RiskTableBoard({
                   className="inline-flex items-center gap-1.5 rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
                 >
                   <Plus className="h-4 w-4" />
-                  自分で書く
+                  手動で追加
                 </button>
               )}
             </div>
@@ -313,7 +313,7 @@ export function RiskTableBoard({
       ) : (
         <>
           <BarTools>
-            <BarSearch label="言葉で探す" value={filter.word} onChange={(word) => setFilter({ ...filter, word })} placeholder="内容・対応策・担当" />
+            <BarSearch label="キーワードで検索" value={filter.word} onChange={(word) => setFilter({ ...filter, word })} placeholder="内容・対応策・担当" />
             <BarFilter
               label="状態"
               value={filter.lifecycle}
@@ -323,16 +323,16 @@ export function RiskTableBoard({
             <Popover.Root>
               <Popover.Trigger asChild>
                 <button type="button" className={cn(BAR_FIELD, 'hover:bg-gray-50', detailed > 0 && 'border-blue-300 bg-blue-50 text-blue-800')}>
-                  くわしく絞り込む{detailed > 0 && `（${detailed}）`}
+                  詳細条件{detailed > 0 && `（${detailed}）`}
                 </button>
               </Popover.Trigger>
               <Popover.Portal>
                 <Popover.Content align="start" sideOffset={6} collisionPadding={8} className="z-50 grid max-h-[80vh] w-[min(40rem,calc(100vw-1rem))] items-start gap-4 overflow-y-auto rounded-lg border border-gray-200 bg-white p-3 shadow-xl sm:grid-cols-2">
                   <div className="space-y-3">
                     {search('category', '種別', namedOptions(categories), '（未分類）')}
-                    {search('owner', '担当', stakeholderOptions(stakeholders), '（まだ決めていない）')}
+                    {search('owner', '担当', stakeholderOptions(stakeholders), '（未設定）')}
                     <label className="block text-xs text-gray-500">
-                      領域（親を選ぶと、その下も含む）
+                      領域（親を選択すると、その下も含む）
                       <SubProjectPicker
                         subProjects={subProjects}
                         value={filter.subProject}
@@ -342,7 +342,7 @@ export function RiskTableBoard({
                         placeholder="すべて"
                       />
                     </label>
-                    {pick('type', '区分', RISK_TYPES.map((t) => ({ value: t, label: t })), '（まだ決めていない）')}
+                    {pick('type', '区分', RISK_TYPES.map((t) => ({ value: t, label: t })), '（未設定）')}
                     {pick('riskType', '影響の向き', [
                       { value: 'THREAT', label: '悪い影響' },
                       { value: 'OPPORTUNITY', label: '良い影響' },
@@ -359,13 +359,13 @@ export function RiskTableBoard({
             {filtered && (
               <button type="button" onClick={() => setFilter(NO_FILTER)} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-xs text-gray-600 hover:bg-gray-100">
                 <FilterX className="h-3.5 w-3.5" />
-                絞り込みを外す
+                絞込を解除
               </button>
             )}
             <span className="text-xs text-gray-500">{filtered ? `${risks.length}件中 ${sorted.length}件` : `${risks.length}件`}</span>
           </BarTools>
 
-          <section aria-label="いま見るもの" className="flex flex-wrap items-center gap-1.5">
+          <section aria-label="要確認" className="flex flex-wrap items-center gap-1.5">
             {attention.length === 0 && (
               <p className="flex items-center gap-1.5 text-xs text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" />
@@ -388,8 +388,8 @@ export function RiskTableBoard({
                 <span className="font-bold tabular-nums text-gray-900">{ids.length}件</span>
               </button>
             ))}
-            {nudge(toReview, '1週間以上、見直していないリスクがあります。1件ずつ押すだけで終わります。', '見直しを始める', 'review')}
-            {nudge(blanks, '大きさや対応策が空いているリスクがあります。', '空欄を AI で埋める', 'fill')}
+            {nudge(toReview, '1週間以上、見直していないリスクがあります。1件ずつ押すだけで完了します。', '見直しを開始', 'review')}
+            {nudge(blanks, '大きさや対応策が空欄のリスクがあります。', '空欄を AI で埋める', 'fill')}
             <span className="ml-auto flex flex-wrap items-center gap-1.5">
               {suggestButton}
               {questionButton}
@@ -397,13 +397,13 @@ export function RiskTableBoard({
           </section>
 
           <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
-            <ResizableTable tableId="risk-table-board" aria-label="リスクの一覧" className="w-full min-w-[860px] border-collapse text-sm">
+            <ResizableTable tableId="risk-table-board" aria-label="リスク一覧" className="w-full min-w-[860px] border-collapse text-sm">
               <thead className="bg-gray-50 text-left text-xs text-gray-600">
                 <tr className="border-b border-gray-200">
                   {(
                     [
                       ['size', '大きさ', 'w-24'],
-                      ['event', '起きるかもしれないこと', ''],
+                      ['event', '発生しうる事象', ''],
                       ['plan', '対応策', 'w-[30%]'],
                       ['owner', '担当', 'w-32'],
                       ['deadline', '期限', 'w-32'],
@@ -564,7 +564,7 @@ export function RiskTableBoard({
           risks={risks}
           personName={(id) => personName.get(id)}
           onSaved={(count) => {
-            setNotice(`${count}件の空欄に、案を入れました。`);
+            setNotice(`${count}件の空欄に、案を入力しました。`);
             void reload();
           }}
           onClose={() => setOpen(null)}
@@ -593,7 +593,7 @@ function Deadline({ value, closed }: { value: string | null; closed: boolean }) 
   const late = urgency === 'overdue';
   return (
     <span
-      title={late ? '期限を過ぎています' : '期限まで7日以内です'}
+      title={late ? '期限切れ' : '期限まで7日以内'}
       className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold ${
         late ? 'border-red-300 bg-red-50 text-red-700' : 'border-amber-300 bg-amber-50 text-amber-800'
       }`}

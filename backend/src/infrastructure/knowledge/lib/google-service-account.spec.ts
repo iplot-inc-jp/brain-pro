@@ -55,12 +55,12 @@ describe('parseServiceAccountKey', () => {
     ['JSON ではない', 'SECRET-TEXT', '読み取れません'],
     ['オブジェクトではない', '["SECRET-TEXT"]', '読み取れません'],
     ['null', 'null', '読み取れません'],
-    ['OAuth クライアントの JSON', JSON.stringify({ web: { client_secret: 'SECRET-TEXT' } }), 'サービスアカウントの鍵ではありません'],
-    ['アドレスが無い', key({ client_email: undefined }), 'サービスアカウントの鍵ではありません'],
-    ['サービスアカウントではないアドレス', key({ client_email: 'SECRET-TEXT@example.com' }), 'サービスアカウントの鍵ではありません'],
+    ['OAuth クライアントの JSON', JSON.stringify({ web: { client_secret: 'SECRET-TEXT' } }), 'サービスアカウントのキーではありません'],
+    ['アドレスが無い', key({ client_email: undefined }), 'サービスアカウントのキーではありません'],
+    ['サービスアカウントではないアドレス', key({ client_email: 'SECRET-TEXT@example.com' }), 'サービスアカウントのキーではありません'],
     ['秘密鍵が壊れている', key({ private_key: '-----BEGIN PRIVATE KEY-----\nSECRET-TEXT\n-----END PRIVATE KEY-----' }), '秘密鍵'],
     ['秘密鍵が RSA ではない', key({ private_key: ecKey }), '秘密鍵'],
-  ])('%s → 次にすることが分かる文で断り、入力は文に含めない', (_name, input, expected) => {
+  ])('%s → ネクストアクションが分かる文で断り、入力は文に含めない', (_name, input, expected) => {
     let message = '';
     try {
       parseServiceAccountKey(input);

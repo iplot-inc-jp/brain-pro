@@ -149,8 +149,8 @@ export default function SystemsPage() {
     <div className="space-y-6">
       <PageHeader
         title="システム"
-        description="プロジェクトに登場するシステムを、対象システム／周辺システムに分けて管理します"
-        help="システムは対象システム（今回作る・改修する側）と周辺システム（連携先）に分けて整理します。各システムは領域に紐づけられます。"
+        description="プロジェクトのシステムを、対象システム／周辺システムに分けて管理します"
+        help="対象システムは今回開発・改修する側、周辺システムは連携先です。各システムは領域に紐付けられます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -188,10 +188,9 @@ export default function SystemsPage() {
             </AddPopover>
             <HowToPanel
               steps={[
-                '右上の「追加」を押し、種別（対象／周辺）を選んで名前を入れて足します。',
-                '各行の名前・説明をクリックして編集し、フォーカスを外すと保存されます。',
-                '種別や所属領域は行内の select で切り替えるとすぐ保存されます。',
-                'ゴミ箱アイコンで削除できます。',
+                '右上の「追加」で種別（対象／周辺）を選択し、名前を入力して追加します。',
+                '各行の名前・説明はクリックで編集でき、入力欄を離れると保存されます。',
+                '種別や所属領域は、行内で変更するとすぐ保存されます。',
               ]}
             />
             <FeatureSectionIo
@@ -215,7 +214,7 @@ export default function SystemsPage() {
           </div>
         ) : systems.length === 0 ? (
           <p className="py-10 text-center text-sm text-gray-400">
-            システムがありません。右上の「追加」から足してください。
+            システムがありません。右上の「追加」から登録してください。
           </p>
         ) : (
           <EditGate dim={false}>

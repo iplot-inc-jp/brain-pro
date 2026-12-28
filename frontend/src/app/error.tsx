@@ -62,7 +62,7 @@ export default function Error({
             className="border-gray-300 text-gray-700"
           >
             <RefreshCw className="w-4 h-4 mr-2" />
-            もう一度試す
+            再試行
           </Button>
           <Link href="/dashboard">
             <Button className="bg-blue-600 hover:bg-blue-700 w-full sm:w-auto">
@@ -78,7 +78,7 @@ export default function Error({
           <Link href="/dashboard/settings" className="text-blue-600 hover:underline">
             サポート
           </Link>
-          にお問い合わせください。
+          にお問合せください。
         </p>
       </div>
     </div>

@@ -56,7 +56,7 @@ const show = async (canEdit = true) => {
       <ObjectMapPage />
     </ReadOnlyProvider>,
   );
-  await screen.findByRole('button', { name: '囲みを隠す' });
+  await screen.findByRole('button', { name: '囲みを非表示' });
 };
 const bar = () => within(screen.getByRole('banner'));
 
@@ -83,7 +83,7 @@ describe('オブジェクト関係性マップ', () => {
     }
     await userEvent.click(bar().getByRole('button', { name: 'その他の操作' }));
     expect(await screen.findByRole('menuitem', { name: /AIで生成/ })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('menuitem', { name: /DFDのデータストアから取り込む/ }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /DFDのデータストアから取込/ }));
     await waitFor(() => expect(calls.some((c) => /^POST .*import-from-dfd$/.test(c))).toBe(true));
   });
 
@@ -100,7 +100,7 @@ describe('オブジェクト関係性マップ', () => {
     expect(bar().queryByRole('button', { name: 'オブジェクト追加' })).toBeNull();
     await userEvent.click(bar().getByRole('button', { name: 'その他の操作' }));
     await screen.findByRole('menu');
-    expect(screen.queryByRole('menuitem', { name: /AIで生成|取り込む/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /AIで生成|取込/ })).toBeNull();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(bar().getByRole('button', { name: 'オブジェクト' }));
     expect(screen.queryByRole('button', { name: 'オブジェクト追加' })).toBeNull();
@@ -117,15 +117,15 @@ describe('オブジェクト関係性マップ', () => {
   it('AIでの生成が動いているあいだだけ、1行で知らせる', async () => {
     jobs = [job({ status: 'RUNNING', progress: 40, finishedAt: null })];
     await show();
-    expect(await screen.findByText(/AIがマップを作っています（40%）/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '処理状況を見る' })).toHaveAttribute('href', '/dashboard/projects/p1/jobs');
+    expect(await screen.findByText(/AIがマップを作成中（40%）/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '処理状況を表示' })).toHaveAttribute('href', '/dashboard/projects/p1/jobs');
   });
 
   it('直前の生成が失敗していたら理由を出し、閉じられる', async () => {
     jobs = [job({ status: 'FAILED', error: '混み合っています' })];
     await show();
     expect(await screen.findByRole('alert')).toHaveTextContent('混み合っています');
-    await userEvent.click(screen.getByRole('button', { name: 'お知らせを閉じる' }));
+    await userEvent.click(screen.getByRole('button', { name: '通知を閉じる' }));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -140,6 +140,6 @@ describe('オブジェクト関係性マップ', () => {
     objects = [];
     render(<ObjectMapPage />);
     expect(await screen.findByText(/オブジェクトはまだありません/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'DFDのデータストアから取り込む' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'DFDのデータストアから取込' })).toBeInTheDocument();
   });
 });

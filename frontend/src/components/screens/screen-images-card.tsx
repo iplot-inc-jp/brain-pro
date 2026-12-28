@@ -45,7 +45,7 @@ export function ScreenImagesCard({
           <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {screen.images.map((image, index) => (
               <li key={image.id} className="overflow-hidden rounded-md border border-gray-200">
-                <button type="button" onClick={() => setZoomed(index)} className="block w-full cursor-zoom-in bg-gray-50" title="全画面で見る">
+                <button type="button" onClick={() => setZoomed(index)} className="block w-full cursor-zoom-in bg-gray-50" title="全画面で表示">
                   <ScreenImageView image={image} className="h-44 w-full object-contain" />
                 </button>
                 <div className="flex items-center gap-1 border-t border-gray-200 px-2 py-1">
@@ -58,9 +58,9 @@ export function ScreenImagesCard({
                     <button
                       type="button"
                       disabled={busy}
-                      aria-label={`${image.filename} を外す`}
+                      aria-label={`${image.filename} を削除`}
                       onClick={() => {
-                        if (confirm(`画像「${image.filename}」を外しますか？`)) void run(() => screenApi.removeImage(image.id))
+                        if (confirm(`画像「${image.filename}」を削除しますか？`)) void run(() => screenApi.removeImage(image.id))
                       }}
                       className="flex-shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600"
                     >
@@ -84,7 +84,7 @@ export function ScreenImagesCard({
               })
             }
           >
-            <span>画像をここに置くか、押して選んでください（1枚 4MB まで）</span>
+            <span>画像をここにドロップ、またはクリックして選択（1枚 4MB まで）</span>
           </FileDropZone>
         )}
       </CardContent>

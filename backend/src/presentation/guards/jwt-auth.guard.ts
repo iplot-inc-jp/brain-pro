@@ -107,7 +107,7 @@ export class JwtAuthGuard implements CanActivate {
     const payload = this.tokenService.verifyToken(token);
 
     if (!payload) {
-      throw new UnauthorizedException('ログインの有効期限が切れています。もう一度ログインしてください');
+      throw new UnauthorizedException('ログインの有効期限が切れています。再度ログインしてください');
     }
 
     request.user = {

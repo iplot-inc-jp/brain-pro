@@ -41,7 +41,7 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
       const data = await interestRowsApi.list(projectId);
       setRows(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -126,7 +126,7 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
       )}
 
       <p className="text-xs text-gray-500">
-        各フェーズ（行）について、現場・先方プロマネ・役員それぞれの関心ごとを整理します。各セルは入力後フォーカスを外すと自動保存されます。
+        フェーズ（行）ごとに、現場・先方プロマネ・役員それぞれの関心事を整理します。入力欄を離れると自動保存されます。
       </p>
 
       <Card className="bg-white border-gray-200">
@@ -211,8 +211,8 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
                         type="button"
                         onClick={() => handleDelete(r.id)}
                         className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                        title="このフェーズ行を削除"
-                        aria-label="このフェーズ行を削除"
+                        title="フェーズ行を削除"
+                        aria-label="フェーズ行を削除"
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -225,7 +225,7 @@ export function InterestMatrixBoard({ projectId }: { projectId: string }) {
                       colSpan={INTEREST_FIELDS.length + 2}
                       className="px-4 py-10 text-center text-sm text-gray-400"
                     >
-                      まだフェーズ行がありません。「フェーズ行を追加」から始めましょう。
+                      まだフェーズ行がありません。
                     </td>
                   </tr>
                 )}

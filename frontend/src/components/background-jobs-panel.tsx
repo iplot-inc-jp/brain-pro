@@ -36,8 +36,8 @@ const typeMeta: Record<string, string> = {
   AI_KPI: 'KPI 生成',
   AI_ISSUE_SUGGEST: '課題ノード提案',
   AI_RAG_SUMMARIZE: 'RAG用の概要作成',
-  TRACKER_IMPORT: '課題トラッカーの取り込み',
-  KG_INGEST_FILE: '資料取り込み',
+  TRACKER_IMPORT: '課題トラッカーの取込',
+  KG_INGEST_FILE: '資料取込',
   KG_INGEST_PAGE: 'ページ抽出',
   KG_MERGE_INGEST_FILE: 'ページ結果の統合',
 };
@@ -124,7 +124,7 @@ function JobsTable({
               onToggle={toggleSort}
               className={`${thClass} w-[120px]`}
             >
-              <HelpTooltip text="処理の状態。待機中 → 実行中 → 成功 または 失敗 の順に進みます。失敗したときは、結果の欄に理由が表示されます。" />
+              <HelpTooltip text="待機中 → 実行中 → 成功 または 失敗 の順に進みます。失敗の理由は、結果の欄に表示されます。" />
             </SortableTh>
             <SortableTh
               label="種別"
@@ -455,7 +455,7 @@ export const BackgroundJobsPanel = forwardRef<BackgroundJobsPanelHandle, Backgro
             <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
               <Cog className="h-5 w-5 text-gray-500" />
               バックグラウンド処理
-              <HelpTooltip text="AIによるMermaid解析やKPI生成などの重い処理は、バックグラウンドジョブとして非同期で実行されます。ここで各ジョブの状態・進捗・失敗理由を確認できます。" />
+              <HelpTooltip text="AIによるMermaid解析やKPI生成などの重い処理は、バックグラウンドで非同期に実行されます。各ジョブの状態・進捗・失敗理由を確認できます。" />
             </h2>
             <Button
               variant="outline"
@@ -481,7 +481,7 @@ export const BackgroundJobsPanel = forwardRef<BackgroundJobsPanelHandle, Backgro
           {loading && jobs.length === 0 ? (
             <div className="flex items-center justify-center py-8 text-gray-400">
               <Loader2 className="h-5 w-5 animate-spin mr-2" />
-              読み込み中...
+              読込中...
             </div>
           ) : jobs.length === 0 ? (
             <p className="flex items-center gap-2 py-6 text-sm text-gray-400">

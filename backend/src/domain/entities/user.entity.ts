@@ -141,7 +141,7 @@ export class User extends BaseEntity {
     // 設定画面は選んだ画像を128pxに縮小して data URL で送る（数KB〜数十KB）。
     const max = url?.startsWith('data:image/') ? MAX_AVATAR_DATA_URL_LENGTH : MAX_AVATAR_URL_LENGTH;
     if (url && url.length > max) {
-      throw new ValidationError('アイコン画像が大きすぎます。小さい画像を選んでください');
+      throw new ValidationError('アイコン画像が大きすぎます。小さい画像を選択してください');
     }
     this._avatarUrl = url;
     this.touch();

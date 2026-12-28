@@ -50,13 +50,13 @@ export function useAnalysisSheet<T extends Record<string, unknown>>(
         if (fetched.length > 0) setRows(fetched);
         loadedRef.current = true;
       } else if (res.status !== 404) {
-        setError('読み込みに失敗しました');
+        setError('読込に失敗しました');
       } else {
         loadedRef.current = true;
       }
     } catch (err) {
       console.error('Failed to fetch analysis sheet:', err);
-      setError('読み込み中にエラーが発生しました');
+      setError('読込中にエラーが発生しました');
     } finally {
       setLoading(false);
     }
@@ -71,7 +71,7 @@ export function useAnalysisSheet<T extends Record<string, unknown>>(
   const save = useCallback(
     async () => {
       if (!loadedRef.current) {
-        setError('読み込みが完了していないため保存できません。再読み込みしてください');
+        setError('読込が完了していないため保存できません。再読み込みしてください');
         return;
       }
       // GET の行に付く id は保存用 DTO に無いキー（送ると 400）なので除く

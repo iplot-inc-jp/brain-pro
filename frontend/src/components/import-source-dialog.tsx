@@ -56,8 +56,8 @@ export function ImportSourceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>タスクの取り込み</DialogTitle>
-          <DialogDescription>取り込み元を選択してください。</DialogDescription>
+          <DialogTitle>タスクの取込</DialogTitle>
+          <DialogDescription className="sr-only">取込元を選択してください。</DialogDescription>
         </DialogHeader>
         <div className="space-y-2 py-2">
           {SOURCES.map((s) => {

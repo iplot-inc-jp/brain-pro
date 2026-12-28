@@ -346,12 +346,12 @@ export class ClaudeService {
     if (usage) await this.usageRecorder.record(usage, run.model, run.usage);
     if (run.stopReason === 'refusal') {
       throw new LlmRequestError(
-        `モデル「${run.model}」が安全上の判定で回答を控えました。入力の表現を変えるか、「プロンプト設定」で別のモデルを選んでください。`,
+        `モデル「${run.model}」が安全上の判定で回答を控えました。入力の表現を変更するか、「プロンプト設定」で別のモデルを選択してください。`,
       );
     }
     if (run.stopReason === 'max_tokens' && !options.allowPartial) {
       throw new LlmRequestError(
-        'AI の回答が長すぎて途中で切れました。入力を小さく分けてもう一度お試しください。',
+        'AI の回答が長すぎて途中で切れました。入力を分割して、再度お試しください。',
       );
     }
   }

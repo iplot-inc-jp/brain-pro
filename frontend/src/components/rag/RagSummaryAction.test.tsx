@@ -3,7 +3,7 @@ import { ragActionPresentation } from './rag-action-state'
 
 describe('ragActionPresentation', () => {
   it('未生成・生成中・最新・要更新・失敗・未対応を短い表示へ変換する', () => {
-    expect(ragActionPresentation({ supported: true, state: 'UNGENERATED' }).label).toBe('RAG用の概要を作る')
+    expect(ragActionPresentation({ supported: true, state: 'UNGENERATED' }).label).toBe('RAG概要を作成')
     expect(ragActionPresentation({ supported: true, state: 'RUNNING' }).label).toBe('RAG概要を作成中')
     expect(ragActionPresentation({ supported: true, state: 'FRESH' }).tone).toBe('fresh')
     expect(ragActionPresentation({ supported: true, state: 'STALE' }).label).toBe('RAG概要 要更新')

@@ -153,7 +153,7 @@ export const overviewMatrixApi = {
       `${API_URL}/api/projects/${projectId}/overview-matrices`,
       { headers: getHeaders() },
     );
-    if (!res.ok) throw new Error('俯瞰マトリクス一覧の読み込みに失敗しました');
+    if (!res.ok) throw new Error('俯瞰マトリクス一覧の読込に失敗しました');
     return res.json();
   },
 
@@ -180,7 +180,7 @@ export const overviewMatrixApi = {
       `${API_URL}/api/overview-matrices/${matrixId}`,
       { headers: getHeaders() },
     );
-    if (!res.ok) throw new Error('俯瞰マトリクスの読み込みに失敗しました');
+    if (!res.ok) throw new Error('俯瞰マトリクスの読込に失敗しました');
     return res.json();
   },
 

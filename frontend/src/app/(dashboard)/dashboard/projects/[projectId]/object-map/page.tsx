@@ -244,11 +244,11 @@ export default function ObjectMapPage() {
       const result = await dataObjectApi.importFromDfd(projectId);
       toast({
         title: 'DFDのデータストアから取り込みました',
-        description: `新規作成 ${result.created}件 / DFDノード紐づけ ${result.linked}件`,
+        description: `新規作成 ${result.created}件 / DFDノード紐付け ${result.linked}件`,
       });
       await refresh();
     } catch (err) {
-      showError(err, 'DFDからの取り込みに失敗しました');
+      showError(err, 'DFDからの取込に失敗しました');
     } finally {
       setImporting(false);
     }
@@ -744,7 +744,7 @@ export default function ObjectMapPage() {
         await dataObjectApi.linkTableToObject(tableId, dataObjectId);
         await refresh();
       } catch (err) {
-        showError(err, 'テーブルの紐づけに失敗しました');
+        showError(err, 'テーブルの紐付けに失敗しました');
       }
     },
     [refresh, showError],
@@ -768,18 +768,18 @@ export default function ObjectMapPage() {
   const generating = !!mermaidJob && !isTerminalStatus(mermaidJob.status);
   const jobsLink = (
     <Link href={`/dashboard/projects/${projectId}/jobs`} className="shrink-0 underline">
-      処理状況を見る
+      処理状況を表示
     </Link>
   );
 
   return (
     <CanvasPage
       title="オブジェクト関係性マップ"
-      help="業務で扱うデータのまとまり（オブジェクト）と、そのつながりを描く図です。オブジェクトは、DFDのデータストア・ER図の囲みと同じものを指します。"
+      help="業務で扱うデータのまとまり（オブジェクト）と、その関係の図です。オブジェクトは、DFDのデータストア・ER図の囲みと同じものを指します。"
       backHref={`/dashboard/projects/${projectId}`}
       backLabel="プロジェクトへ戻る"
       tabs={
-        <div role="group" aria-label="表示の切り替え" className={SEGMENTED}>
+        <div role="group" aria-label="表示切替" className={SEGMENTED}>
           {TABS.map((tab) => (
             <button
               key={tab.key}
@@ -798,14 +798,14 @@ export default function ObjectMapPage() {
           <HowToPanel
             title="オブジェクト関係性マップの使い方"
             steps={[
-              '「オブジェクト追加」で足すか、「…」の「DFDのデータストアから取り込む」「AIで生成」でまとめて作ります。',
-              'カードをドラッグして並べます（位置は自動で保存）。2本指のスクロールか背景のドラッグで動かし、右下のバーか、⌘（Ctrl）を押しながらのスクロールで拡大・縮小します。',
-              'カードに触れると出る4辺の丸を、相手のカードまでドラッグすると関係線が引けます。「関係線を追加」を押して、2つを順に選んでも引けます。',
-              '関係線を押すと、件数の対応（1:1 / 1:多 / 多:多）・線の形・ラベルを変えたり、削除したりできます。',
-              'カードを押すと詳細が開き、名前・説明・色と、所属テーブルを変えられます。',
-              '「囲みを追加」で領域を囲みます。囲みに領域を選ぶと、中のオブジェクトがその領域に入ります。',
-              '画像は、図の上へドラッグして置けます。',
-              '「オブジェクト」「関係線」「領域」のタブでは、一覧でまとめて直せます。',
+              '「オブジェクト追加」で追加するか、「…」の「DFDのデータストアから取込」「AIで生成」で一括作成します。',
+              'カードはドラッグで配置します（位置は自動保存）。移動は2本指のスクロールか背景のドラッグ、拡大・縮小は右下のバーか、⌘（Ctrl）を押しながらのスクロールです。',
+              'カードにカーソルを合わせると表示される4辺の丸を、相手のカードまでドラッグすると関係線を追加できます。「関係線を追加」を押し、2つを順に選択しても追加できます。',
+              '関係線を押すと、件数の対応（1:1 / 1:多 / 多:多）・線の形・ラベルの変更や、削除ができます。',
+              'カードを押すと、名前・説明・色・所属テーブルを変更できます。',
+              '「囲みを追加」で領域を囲みます。囲みに領域を設定すると、中のオブジェクトがその領域に紐付きます。',
+              '画像は、図の上へドラッグして配置できます。',
+              '「オブジェクト」「関係線」「領域」のタブでは、一覧でまとめて編集できます。',
             ]}
           />
           <ManualButton feature="object-map" />
@@ -830,7 +830,7 @@ export default function ObjectMapPage() {
         generating ? (
           <p role="status" className="flex shrink-0 items-center gap-2 border-b border-blue-200 bg-blue-50 px-3 py-1.5 text-xs text-blue-800">
             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />
-            <span className="min-w-0 truncate">AIがマップを作っています（{mermaidJob.progress}%）</span>
+            <span className="min-w-0 truncate">AIがマップを作成中（{mermaidJob.progress}%）</span>
             {jobsLink}
           </p>
         ) : jobError ? (
@@ -838,7 +838,7 @@ export default function ObjectMapPage() {
             <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="min-w-0 truncate" title={jobError}>AIでの生成に失敗しました: {jobError}</span>
             {jobsLink}
-            <button type="button" aria-label="お知らせを閉じる" title="閉じる" onClick={() => setJobError(null)} className="ml-auto shrink-0 rounded p-0.5 hover:bg-red-100">
+            <button type="button" aria-label="通知を閉じる" title="閉じる" onClick={() => setJobError(null)} className="ml-auto shrink-0 rounded p-0.5 hover:bg-red-100">
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
@@ -861,22 +861,16 @@ export default function ObjectMapPage() {
           <Boxes className="h-10 w-10 text-gray-300" />
           <p className="text-gray-600">
             オブジェクトはまだありません。
-            {canEdit && (
-              <>
-                <br />
-                DFDのデータストアから取り込むと、早く始められます。
-              </>
-            )}
           </p>
           {canEdit && (
             <div className="flex flex-wrap items-center justify-center gap-2">
               <Button onClick={() => void handleImportFromDfd()} disabled={importing}>
                 {importing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Import className="mr-2 h-4 w-4" />}
-                DFDのデータストアから取り込む
+                DFDのデータストアから取込
               </Button>
               <Button variant="outline" onClick={() => void handleAddObject()}>
                 <Plus className="mr-2 h-4 w-4" />
-                オブジェクトを手で追加
+                手動で追加
               </Button>
             </div>
           )}

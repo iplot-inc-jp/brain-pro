@@ -51,7 +51,7 @@ describe('ASIS と TOBE の比較', () => {
   it('選んでいない側には、選ぶよう案内する', async () => {
     nav.query = '';
     render(<FlowComparePage />);
-    expect(await screen.findByText('上の「TOBE」から業務フローを選んでください')).toBeInTheDocument();
+    expect(await screen.findByText('上の「TOBE」から業務フローを選択してください')).toBeInTheDocument();
   });
 
   it('全画面にしても業務フローを替えられ、Esc で戻る', async () => {

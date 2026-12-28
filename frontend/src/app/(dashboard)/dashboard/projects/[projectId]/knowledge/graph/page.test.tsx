@@ -91,14 +91,14 @@ describe('ナレッジグラフ', () => {
     show();
     await screen.findByText('基幹システム');
     calls.length = 0;
-    await userEvent.click(bar().getByRole('button', { name: '読み直す' }));
+    await userEvent.click(bar().getByRole('button', { name: '再読み込み' }));
     await waitFor(() => expect(calls.slice().sort()).toEqual(['projects/p1/knowledge/graph', 'projects/p1/knowledge/graph/pending']));
   });
 
   it('まだ何も無いときは、取り込みへ案内し、検索と絞り込みは出さない', async () => {
     graph = { nodes: [], edges: [], documents: [], mentions: [] };
     show();
-    expect(await screen.findByRole('link', { name: /取り込み/ })).toHaveAttribute('href', '/dashboard/projects/p1/knowledge/ingestion');
+    expect(await screen.findByRole('link', { name: /取込/ })).toHaveAttribute('href', '/dashboard/projects/p1/knowledge/ingestion');
     expect(screen.queryByPlaceholderText('ラベル検索…')).toBeNull();
     expect(screen.queryByRole('group', { name: '表示する種類' })).toBeNull();
   });
@@ -141,23 +141,23 @@ describe('グラフを更新（あとから足した文書をつなぐ）', () =
     expect(calls.filter((c) => c.endsWith('/extract'))).toEqual([]);
     const reads = () => calls.filter((c) => c.endsWith('/knowledge/graph')).length;
     const before = reads();
-    await userEvent.click(within(dialog).getByRole('button', { name: '2件を読んでつなぐ' }));
-    expect(await within(dialog).findByText('2件をつなぎました。')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: '2件を更新' }));
+    expect(await within(dialog).findByText('2件を反映しました。')).toBeInTheDocument();
     expect(calls.filter((c) => c.endsWith('/extract'))).toEqual(['knowledge-documents/d2/extract', 'knowledge-documents/d3/extract']);
     expect(reads()).toBeGreaterThan(before);
   });
 
-  it('読めなかった文書は、名前と理由を残す。ほかの文書は続ける', async () => {
+  it('読めなかった文書は、名前と理由を残す。他の文書は続ける', async () => {
     pending = two;
     const ok = extract;
     extract = (id) => (id === 'd2' ? new Response(JSON.stringify({ message: '鍵がありません' }), { status: 400 }) : ok(id));
     show();
     await userEvent.click(await screen.findByRole('button', { name: /グラフを更新/ }));
     const dialog = screen.getByRole('dialog', { name: 'グラフを更新' });
-    await userEvent.click(within(dialog).getByRole('button', { name: '2件を読んでつなぐ' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '2件を更新' }));
     expect(await within(dialog).findByText(/見積のメモ.*鍵がありません/)).toBeInTheDocument();
-    expect(within(dialog).getByText('1件をつなぎました。')).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: '1件を読んでつなぐ' })).toBeInTheDocument();
+    expect(within(dialog).getByText('1件を反映しました。')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '1件を更新' })).toBeInTheDocument();
   });
 
   it('同じ理由で続けて読めないときは、残りを読まずに止まって、理由を1度だけ出す', async () => {
@@ -166,7 +166,7 @@ describe('グラフを更新（あとから足した文書をつなぐ）', () =
     show();
     await userEvent.click(await screen.findByRole('button', { name: /グラフを更新/ }));
     const dialog = screen.getByRole('dialog', { name: 'グラフを更新' });
-    await userEvent.click(within(dialog).getByRole('button', { name: '3件を読んでつなぐ' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '3件を更新' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('鍵がありません');
     expect(within(dialog).getAllByText(/鍵がありません/)).toHaveLength(1);
     expect(calls.filter((c) => c.endsWith('/extract'))).toHaveLength(2);
@@ -178,7 +178,7 @@ describe('グラフを更新（あとから足した文書をつなぐ）', () =
     show();
     await userEvent.click(await screen.findByRole('button', { name: /グラフを更新/ }));
     const dialog = screen.getByRole('dialog', { name: 'グラフを更新' });
-    await userEvent.click(within(dialog).getByRole('button', { name: '2件を読んでつなぐ' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '2件を更新' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('ナレッジ設定');
     expect(calls.filter((c) => c.endsWith('/extract'))).toHaveLength(1);
   });
@@ -191,13 +191,13 @@ describe('グラフを更新（あとから足した文書をつなぐ）', () =
     show();
     await userEvent.click(await screen.findByRole('button', { name: /グラフを更新/ }));
     const dialog = screen.getByRole('dialog', { name: 'グラフを更新' });
-    await userEvent.click(within(dialog).getByRole('button', { name: '2件を読んでつなぐ' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '2件を更新' }));
     expect(await within(dialog).findByText(/1 \/ 2件目.*見積のメモ/)).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: '止める' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: '停止' }));
     finish();
-    expect(await within(dialog).findByText('1件をつなぎました。')).toBeInTheDocument();
+    expect(await within(dialog).findByText('1件を反映しました。')).toBeInTheDocument();
     expect(calls.filter((c) => c.endsWith('/extract'))).toHaveLength(1);
-    expect(within(dialog).getByRole('button', { name: '1件を読んでつなぐ' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: '1件を更新' })).toBeInTheDocument();
   });
 
   it('全部つながっているときは、ボタンを出さない', async () => {

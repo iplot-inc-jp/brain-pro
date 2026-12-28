@@ -147,7 +147,7 @@ export default function IoTypesPage() {
     const nameOf = new Map(ioTypes.map((t) => [t.id, t.name]));
     return tables.map((t): PickOption => {
       const linked = t.informationTypeId ? nameOf.get(t.informationTypeId) : undefined;
-      return { value: t.id, label: t.displayName || t.name, sub: [t.displayName ? t.name : '', linked ? `「${linked}」に結び付け済み` : ''].filter(Boolean).join(' / ') || null };
+      return { value: t.id, label: t.displayName || t.name, sub: [t.displayName ? t.name : '', linked ? `「${linked}」に紐付け済み` : ''].filter(Boolean).join(' / ') || null };
     });
   }, [tables, ioTypes]);
 
@@ -172,8 +172,8 @@ export default function IoTypesPage() {
     <div className="space-y-6">
       <PageHeader
         title="帳票一覧（input/output）"
-        description="業務フローとDFDで受け渡す帳票・情報・物の一覧。どの画面でも、ここにあるものから選びます。"
-        help="帳票・情報・物を追加し、分類（情報/物体/帳票）・説明・領域をインライン編集します。対応するカタログ表も、各行の「紐づくカタログ表」で選べます。"
+        description="業務フローとDFDで受け渡す帳票・情報・物の一覧。どの画面でも、この一覧から選択します。"
+        help="分類（情報/物体/帳票）・説明・領域は一覧上で編集できます。対応するカタログ表は「紐付くカタログ表」で選択します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -215,12 +215,12 @@ export default function IoTypesPage() {
             </AddPopover>
             <HowToPanel
               steps={[
-                '右上の「追加」を押し、分類（情報／物体／帳票）と名前を入れて足します。',
-                '各行はクリックではなくフォーカスを外す（onBlur）と自動保存されます。名前・説明・分類・領域を編集できます。',
-                '行末のゴミ箱で削除します（紐づく具体帳票も削除されます）。',
-                '「紐づくカタログ表」で、この帳票の中身が入るテーブルを選びます。「データカタログ」の各表からも選べます。',
-                '行頭の「>」（📎件数）をクリックすると展開し、具体データ（PDF・画像）をアップロード・閲覧・削除できます。',
-                '具体データはフォルダごとに整理できます。鉛筆アイコンで表示名を編集、select でフォルダ移動（「＋ 新しいフォルダ…」で新規作成）、アップロード時も振り分け先フォルダを指定できます。',
+                '右上の「追加」で、分類（情報／物体／帳票）と名前を入力して追加します。',
+                '名前・説明・分類・領域は各行で編集でき、入力欄を離れると自動保存されます。',
+                '行末のゴミ箱で削除します（紐付く具体帳票も削除されます）。',
+                '「紐付くカタログ表」で、この帳票の内容が入るテーブルを選択します。「データカタログ」の各表からも選択できます。',
+                '行頭の「>」（📎件数）を押すと、具体データ（PDF・画像）のアップロード・閲覧・削除ができます。',
+                '具体データは、鉛筆アイコンで表示名の編集、select でフォルダの移動・作成ができます。振分先フォルダはアップロード時にも指定できます。',
               ]}
             />
             <FeatureSectionIo
@@ -244,7 +244,7 @@ export default function IoTypesPage() {
             </div>
           ) : ioTypes.length === 0 ? (
             <p className="py-6 text-center text-sm text-gray-400">
-              まだ何もありません。右上の「追加」から足してください。
+              まだ登録がありません。右上の「追加」から登録してください。
             </p>
           ) : (
             <ul className="divide-y divide-gray-100 rounded border border-gray-100">
@@ -367,7 +367,7 @@ function IoTypeRow({
   );
 
   const handleDelete = useCallback(async () => {
-    if (!confirm(`「${ioType.name}」を削除しますか？（紐づく具体帳票も削除されます）`)) return;
+    if (!confirm(`「${ioType.name}」を削除しますか？（紐付く具体帳票も削除されます）`)) return;
     setBusy(true);
     setRowError(null);
     try {
@@ -457,7 +457,7 @@ function IoTypeRow({
           <div className="flex items-center gap-1.5 px-1.5">
             <span className="inline-flex shrink-0 items-center gap-1 text-xs text-gray-500">
               <Table2 className="h-3 w-3" />
-              紐づくカタログ表
+              紐付くカタログ表
             </span>
             <PickManyField
               label={`「${ioType.name}」のカタログ表`}

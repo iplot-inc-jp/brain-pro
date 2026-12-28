@@ -90,7 +90,7 @@ export function AiSuggestDialog({
       setKeyMissing(res.keyMissing);
       setError(
         res.keyMissing
-          ? 'AIの鍵が未設定です。設定からAI鍵を登録すると候補生成が使えます。'
+          ? 'AIのキーが未設定です。設定からAIキーを登録すると、候補を生成できます。'
           : res.message || '候補の生成に失敗しました。時間をおいて再度お試しください。',
       );
       setCandidates([]);
@@ -128,7 +128,7 @@ export function AiSuggestDialog({
         setKeyMissing(res.keyMissing);
         setError(
           res.keyMissing
-            ? 'AIの鍵が未設定です。設定からAI鍵を登録すると候補生成が使えます。'
+            ? 'AIのキーが未設定です。設定からAIキーを登録すると、候補を生成できます。'
             : res.message || '候補の生成に失敗しました。時間をおいて再度お試しください。',
         );
         return;
@@ -226,13 +226,13 @@ export function AiSuggestDialog({
             <div className="flex flex-col items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-5 text-center">
               <AlertCircle className="h-6 w-6 text-amber-500" />
               <p className="text-sm text-amber-800">
-                AIの鍵が未設定です。設定からAI鍵を登録すると候補生成が使えます。
+                AIのキーが未設定です。設定からAIキーを登録すると、候補を生成できます。
               </p>
               {settingsHref && (
                 <Link href={settingsHref}>
                   <Button size="sm" variant="outline" className="gap-1.5 text-amber-700">
                     <Settings className="h-4 w-4" />
-                    設定でAI鍵を登録
+                    設定でAIキーを登録
                   </Button>
                 </Link>
               )}
@@ -275,7 +275,7 @@ export function AiSuggestDialog({
             </ul>
           ) : fetched ? (
             <div className="flex h-[140px] items-center justify-center text-sm text-gray-400">
-              候補が得られませんでした。補足を入れて「再生成」をお試しください。
+              候補が得られませんでした。補足を入力して「再生成」をお試しください。
             </div>
           ) : null}
         </div>

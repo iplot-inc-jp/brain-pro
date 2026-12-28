@@ -102,7 +102,7 @@ export function MeetingTranscript({
     try {
       write(await readTranscriptFile(file));
     } catch (e) {
-      setError(messageOf(e, 'ファイルを読めませんでした'));
+      setError(messageOf(e, 'ファイルを読み込めませんでした'));
     }
   };
   const save = async () => {
@@ -130,7 +130,7 @@ export function MeetingTranscript({
           aria-label="全文"
           value={draft}
           onChange={(e) => write(e.target.value)}
-          placeholder="文字起こしや、話したことの全文を貼り付けます"
+          placeholder="文字起こしや発言の全文を貼り付けます"
           className={cn('w-full resize-y rounded-md border border-gray-300 p-3 text-sm leading-relaxed focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500', boxed ? 'h-72' : 'h-[60vh]')}
         />
         {problem}
@@ -141,9 +141,9 @@ export function MeetingTranscript({
               保存
             </Button>
           )}
-          <Button type="button" size="sm" variant="outline" onClick={() => write(null)} disabled={saving}>やめる</Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => write(null)} disabled={saving}>キャンセル</Button>
           <span className="text-xs text-gray-600">
-            {draft.length.toLocaleString()}文字{onDraft && '。画面の「保存」を押すと入ります'}
+            {draft.length.toLocaleString()}文字{onDraft && '。画面の「保存」を押すと登録されます'}
           </span>
         </div>
       </div>
@@ -154,7 +154,7 @@ export function MeetingTranscript({
     return error ? (
       <div className="space-y-2">
         {problem}
-        <Button type="button" size="sm" variant="outline" onClick={load}>もう一度読む</Button>
+        <Button type="button" size="sm" variant="outline" onClick={load}>再読み込み</Button>
       </div>
     ) : (
       <p role="status" className="flex items-center gap-2 text-sm text-gray-600">
@@ -166,15 +166,15 @@ export function MeetingTranscript({
   if (!text.trim()) {
     return (
       <div className="space-y-2">
-        <p className="text-sm text-gray-600">全文はまだ入っていません。</p>
+        <p className="text-sm text-gray-600">全文は未登録です。</p>
         {canEdit && (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-            <FileDropZone inputLabel="全文のファイルを選ぶ" accept={TRANSCRIPT_FILES} multiple={false} onFiles={pick} className="flex-1 py-3">
-              文字起こしのファイル（txt・md・vtt・srt）を落とすか、押して選ぶ
+            <FileDropZone inputLabel="全文のファイルを選択" accept={TRANSCRIPT_FILES} multiple={false} onFiles={pick} className="flex-1 py-3">
+              文字起こしのファイル（txt・md・vtt・srt）をドラッグ＆ドロップ、またはクリックして選択
             </FileDropZone>
             <Button type="button" variant="outline" onClick={() => write('')} className="h-auto min-h-10 bg-white">
               <ClipboardPaste className="mr-1.5 h-4 w-4" />
-              貼り付けて入れる
+              貼り付けて登録
             </Button>
           </div>
         )}
@@ -190,7 +190,7 @@ export function MeetingTranscript({
           <Search className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-500" aria-hidden="true" />
           <input
             type="search"
-            aria-label="全文から探す"
+            aria-label="全文検索"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -201,7 +201,7 @@ export function MeetingTranscript({
               e.preventDefault();
               setStep((n) => n + (e.shiftKey ? -1 : 1));
             }}
-            placeholder="全文から探す"
+            placeholder="全文検索"
             className="h-9 w-full rounded-md border border-gray-300 pl-8 pr-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
@@ -221,7 +221,7 @@ export function MeetingTranscript({
         {canEdit && (
           <button type="button" onClick={() => write(text)} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-sm text-blue-700 hover:bg-blue-50">
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-            全文を直す
+            全文を編集
           </button>
         )}
       </div>

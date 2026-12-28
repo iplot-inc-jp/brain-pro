@@ -39,7 +39,7 @@ export function RiskFillDialog({
         setRemaining(result.remaining);
       })
       .catch((e) => {
-        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : '案を出せませんでした。');
+        if (!controller.signal.aborted) setError(e instanceof Error ? e.message : '案を作成できませんでした。');
       });
     return () => controller.abort();
     // show は毎回作り直されるが、中身は状態の更新だけ
@@ -51,7 +51,7 @@ export function RiskFillDialog({
     const { done, failed } = await save(({ riskId, patch }) => updateRisk(riskId, patch));
     if (done > 0) onSaved(done);
     if (failed === 0) return onClose();
-    setError(`${failed}件を保存できませんでした。もう一度お試しください。`);
+    setError(`${failed}件を保存できませんでした。再度お試しください。`);
   };
 
   const loading = remaining === null && !error;
@@ -61,17 +61,17 @@ export function RiskFillDialog({
         <DialogHeader>
           <DialogTitle className="text-base">空欄を AI で埋める</DialogTitle>
           <DialogDescription>
-            大きさや対応策が空いているリスクに、AI が記録を読んで案を出します。すでに書いてある項目は変えません。確かめて、選んだものだけを入れます。
+            大きさや対応策が未入力のリスクに、AI が記録をもとに案を作成します。入力済みの項目は変更せず、選択したものだけを反映します。
           </DialogDescription>
         </DialogHeader>
 
         {loading && (
           <DialogWaiting>
-            記録を読んで、案を考えています。1〜2分かかることがあります。この画面を開いたままお待ちください。
+            記録を読み込み、案を作成しています。1〜2分かかることがあります。この画面を開いたままお待ちください。
           </DialogWaiting>
         )}
         {remaining !== null && items.length === 0 && (
-          <p className="rounded-md bg-gray-50 p-4 text-sm text-gray-600">入れられる案がありませんでした。</p>
+          <p className="rounded-md bg-gray-50 p-4 text-sm text-gray-600">反映できる案がありませんでした。</p>
         )}
         <ul className="space-y-2">
           {items.map((fill) => {
@@ -88,14 +88,14 @@ export function RiskFillDialog({
                 disabled={saving}
                 onToggle={(on) => toggle(fill, on)}
                 rows={[
-                  ['起きやすさ', patch.probabilityScore && scoreLabel(PROBABILITY_OPTIONS, pickScore(patch.probabilityScore))],
-                  ['影響の大きさ', patch.impactScore && scoreLabel(IMPACT_OPTIONS, pickScore(patch.impactScore))],
+                  ['発生確率', patch.probabilityScore && scoreLabel(PROBABILITY_OPTIONS, pickScore(patch.probabilityScore))],
+                  ['影響度', patch.impactScore && scoreLabel(IMPACT_OPTIONS, pickScore(patch.impactScore))],
                   ['大きさの理由', fill.reason],
-                  ['対応のしかた', patch.strategy],
+                  ['対応方針', patch.strategy],
                   ['対応策', patch.responsePlan],
-                  ['起きたときの動き', patch.contingencyPlan],
-                  ['気づくサイン', patch.trigger],
-                  ['担当の案', patch.ownerStakeholderId && personName(patch.ownerStakeholderId)],
+                  ['発生時の対応', patch.contingencyPlan],
+                  ['兆候', patch.trigger],
+                  ['担当案', patch.ownerStakeholderId && personName(patch.ownerStakeholderId)],
                 ]}
               />
             );
@@ -103,23 +103,23 @@ export function RiskFillDialog({
         </ul>
         {!!remaining && (
           <p className="text-xs text-gray-500">
-            1回に出すのは20件までです。残り{remaining}件は、保存したあとにもう一度押すと出ます。
+            1回に表示するのは20件までです。残り{remaining}件は、保存後に再度押すと表示されます。
           </p>
         )}
 
         <DialogError>{error}</DialogError>
         <DialogActions>
           <ActionButton onClick={onClose} disabled={saving}>
-            やめる
+            キャンセル
           </ActionButton>
           {error && remaining === null && (
             <ActionButton primary onClick={() => setAttempt((n) => n + 1)}>
-              もう一度試す
+              再試行
             </ActionButton>
           )}
           {items.length > 0 && (
             <ActionButton onClick={apply} disabled={saving || chosen.size === 0} busy={saving} primary>
-              選んだ{chosen.size}件に入れる
+              {chosen.size}件に反映
             </ActionButton>
           )}
         </DialogActions>

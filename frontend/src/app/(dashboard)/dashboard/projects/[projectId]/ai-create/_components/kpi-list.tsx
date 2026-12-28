@@ -193,7 +193,7 @@ export function KpiList({
                 ? `${KPI_CATEGORY_LABELS[lockedCategory]}がまだありません。「＋手動で追加」から作成できます。`
                 : `${KPI_CATEGORY_LABELS[lockedCategory]}がまだありません。`
               : kpis.length === 0
-                ? 'KPIがまだありません。右上の「AIで生成」か「プリセットから追加」で足してください。'
+                ? 'KPIがまだありません。右上の「AIで生成」か「プリセットから追加」で追加してください。'
                 : 'この区分のKPIはありません。'}
           </p>
         ) : (
@@ -291,7 +291,7 @@ function KpiCard({
               onClick={onAdopt}
               disabled={busy}
               className="inline-flex items-center gap-0.5 rounded border border-emerald-300 bg-emerald-50 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100 disabled:opacity-50"
-              title="この下書きを採用して運用中にする"
+              title="この下書きを採用して運用開始"
             >
               <CheckCircle2 className="h-3 w-3" />
               採用
@@ -313,7 +313,7 @@ function KpiCard({
               onClick={onArchive}
               disabled={busy}
               className="text-gray-400 hover:text-amber-600 disabled:opacity-40"
-              title="アーカイブする"
+              title="アーカイブ"
             >
               <Archive className="h-3.5 w-3.5" />
             </button>

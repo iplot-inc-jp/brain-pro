@@ -85,11 +85,11 @@ export function MeetingFilePane({ doc }: { doc: MeetingDocument }) {
           <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-gray-600">
             <FileText className="h-8 w-8 text-gray-400" aria-hidden="true" />
             {isOldOffice(file.filename) ? (
-              <p>古い形式の資料です。新しい形式（.pptx / .docx / .xlsx）で保存し直して入れると、ここで読めます。</p>
+              <p>旧形式の資料です。新形式（.pptx / .docx / .xlsx）で保存し直して登録すると、ここに表示できます。</p>
             ) : (
               <>
                 <p>この形式は画面に表示できません。ダウンロードして開いてください。</p>
-                <p className="text-xs">PDFにして入れると、ここで読めます。</p>
+                <p className="text-xs">PDFに変換して登録すると、ここに表示できます。</p>
               </>
             )}
           </div>

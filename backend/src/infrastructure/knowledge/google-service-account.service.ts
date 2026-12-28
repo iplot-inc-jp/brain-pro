@@ -73,8 +73,8 @@ export class GoogleServiceAccountService {
       this.logger.warn(error.message);
       throw new ValidationError(
         error.rejected
-          ? 'Google がこの鍵を受け付けませんでした。Google Cloud で、サービスアカウントとキーが有効か確かめ、新しいキー（JSON）を作って登録してください'
-          : 'Google に接続できず、鍵を確かめられませんでした。少し待ってから、もう一度登録してください',
+          ? 'Google がこのキーを受け付けませんでした。Google Cloud で、サービスアカウントとキーが有効か確認し、新しいキー（JSON）を作成して登録してください'
+          : 'Google に接続できず、キーを確認できませんでした。しばらく待ってから、再度登録してください',
       );
     });
 

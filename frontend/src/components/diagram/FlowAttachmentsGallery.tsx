@@ -98,7 +98,7 @@ export function FlowAttachmentsGallery({
         <div className="flex items-center justify-between border-b px-4 py-3">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
             <ImageIcon className="h-4 w-4 text-blue-600" />
-            このフローに紐づく画像・ファイル
+            このフローに紐付く画像・ファイル
             {!loading && (
               <span className="text-xs font-normal text-gray-400">{entries.length}件</span>
             )}
@@ -118,7 +118,7 @@ export function FlowAttachmentsGallery({
             </div>
           ) : entries.length === 0 ? (
             <p className="py-16 text-center text-sm text-gray-400">
-              まだ画像・ファイルが添付されていません（ノードや矢印を選んで「添付」から追加できます）
+              画像・ファイルはまだ添付されていません（ノードや矢印を選択して「添付」から追加できます）
             </p>
           ) : (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">

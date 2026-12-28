@@ -151,7 +151,7 @@ export default function MeetingOccurrencesPage() {
       });
       if (my === seq.current) setOccurrences(oc);
     } catch (e) {
-      if (my === seq.current) setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      if (my === seq.current) setError(e instanceof Error ? e.message : '読込に失敗しました');
     } finally {
       if (my === seq.current) {
         setSearching(false);
@@ -262,17 +262,17 @@ export default function MeetingOccurrencesPage() {
     <div className="space-y-6">
       <PageHeader
         title="実会議（議事録）"
-        description="会議帯（定例など）の「1回分の開催実体」。議事録・決定事項・ネクストアクションを記録します。"
-        help="会議帯（会議マスタ）が“定義”なのに対し、こちらは“実際に開催された1回”です。会議帯に紐づけるのが基本ですが、どの会議帯にも属さない単発／例外会議は会議帯を未選択で作成できます。録画の文字起こしから ipro-agent が自動で議事録を投入するのと同じデータです。"
+        description="会議帯（定例など）の1回ごとに、議事録・決定事項・ネクストアクションを記録します。"
+        help="会議帯（会議マスタ）は定義、実会議は実際に開催された1回です。単発／例外会議は、会議帯を未選択のまま作成できます。ipro-agent が録画の文字起こしから自動登録する議事録も、同じデータです。"
         backHref={`/dashboard/projects/${projectId}/meetings`}
         backLabel="会議マスタへ戻る"
         toolbar={
           <>
             {/* 題名・議事録・全文・決定・ネクストアクション・出席者・アジェンダを横断して探す */}
             <BarSearch label="実会議をキーワードで検索" value={q} onChange={setQ} placeholder="議事録・決定・ネクストアクション・出席者を横断検索" />
-            {searching && <Loader2 className="h-4 w-4 animate-spin text-gray-400" aria-label="検索しています" />}
+            {searching && <Loader2 className="h-4 w-4 animate-spin text-gray-400" aria-label="検索中" />}
           <PickField
-            label="絞り込む会議帯"
+            label="絞込対象の会議帯"
             options={namedOptions(meetings)}
             value={filterMeetingId}
             onChange={setFilterMeetingId}
@@ -310,12 +310,11 @@ export default function MeetingOccurrencesPage() {
           <BarAdd label="実会議を追加" onClick={openCreate} />
           <HowToPanel
             steps={[
-              '「実会議を追加」から開催回を作成します。',
-              '会議帯を選ぶと定例などに紐づきます。単発／例外会議は会議帯を未選択のままにします。',
-              '議事録本文・決定事項・ネクストアクションを記録できます。話したことの全文（文字起こし）も、貼り付けるかファイルを選んで入れられます。',
-              '決定事項の「決定の記録にする」で、1 行ずつ選んで決定の記録に残せます。',
-              '「AIでタスクと日程を作る」で、議事録からやることを取り出し、マイルストーンや全体の日程を見て開始日と期限を付けた案を作れます。直して、選んだものだけを登録します。',
-              'ネクストアクションの「タスクにする」で、1 行ずつ選んでタスクに足せます。ipro-agent を使っているときは自動でもタスクになります。',
+              '会議帯を選択すると定例などに紐付きます。単発／例外会議は未選択のままにします。',
+              '議事録本文・決定事項・ネクストアクションを記録します。発言の全文（文字起こし）も、貼り付けかファイルの選択で登録できます。',
+              '決定事項の「決定の記録に登録」で、1 行ずつ選択して決定の記録に登録できます。',
+              '「AIでタスクと日程を作成」で、議事録からタスクを抽出し、マイルストーンや全体の日程を踏まえた開始日と期限の案を作成します。編集して、選択したものだけを登録します。',
+              'ネクストアクションの「タスク化」で、1 行ずつ選択してタスクに追加できます。ipro-agent の使用時は自動でもタスクになります。',
             ]}
           />
           </>
@@ -380,8 +379,8 @@ export default function MeetingOccurrencesPage() {
                               type="button"
                               onClick={() => handleDelete(o)}
                               className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                              title="この実会議を削除"
-                              aria-label="この実会議を削除"
+                              title="実会議を削除"
+                              aria-label="実会議を削除"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -393,11 +392,11 @@ export default function MeetingOccurrencesPage() {
                       <tr>
                         <td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-400">
                           {hasFilter
-                            ? '検索条件に一致する実会議がありません。条件を変えてください。'
+                            ? '検索条件に一致する実会議がありません。条件を変更してください。'
                             : (
                               <>
-                                まだ実会議がありません。「実会議を追加」から始めるか、
-                                <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMのお客様・案件を入れる</Link>
+                                まだ実会議がありません。「実会議を追加」から登録するか、
+                                <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMの顧客・案件を追加</Link>
                                 と議事録が届きます。
                               </>
                             )}
@@ -491,7 +490,7 @@ export default function MeetingOccurrencesPage() {
                   {/* 保存した文を AI が読むので、直している途中は使えない */}
                   <ConvertButton text={draft.minutes} saved={!!saved && saved.minutes === draft.minutes} onClick={() => setConverting('risk')}>
                     <ShieldAlert className="h-3.5 w-3.5" />
-                    リスクを拾う
+                    リスクを抽出
                   </ConvertButton>
                   {picked && picked.id === editId && (
                     <p role="status" className="mt-1 text-xs text-emerald-700">
@@ -516,7 +515,7 @@ export default function MeetingOccurrencesPage() {
                   </Field>
                   <ConvertButton text={draft.decisions} saved={!!editId} onClick={() => setConverting('decision')}>
                     <CheckCheck className="h-3.5 w-3.5" />
-                    決定の記録にする
+                    決定の記録に登録
                   </ConvertButton>
                 </div>
                 <div>
@@ -525,14 +524,14 @@ export default function MeetingOccurrencesPage() {
                       value={draft.nextActions}
                       onChange={(e) => setF('nextActions', e.target.value)}
                       rows={3}
-                      placeholder="担当・期限つきで箇条書き"
+                      placeholder="担当・期限付きで箇条書き"
                       className={`${inputClass} resize-y`}
                     />
                   </Field>
                   <div className="flex flex-wrap items-center gap-x-4">
                     <ConvertButton text={draft.nextActions} saved={!!editId} onClick={() => setConverting('task')}>
                       <ListTodo className="h-3.5 w-3.5" />
-                      タスクにする
+                      タスク化
                     </ConvertButton>
                     {/* 保存した記録を AI が読む。ネクストアクションが空でも、議事録から取り出せる */}
                     <ConvertButton
@@ -542,7 +541,7 @@ export default function MeetingOccurrencesPage() {
                       onClick={() => setConverting('schedule')}
                     >
                       <CalendarRange className="h-3.5 w-3.5" />
-                      AIでタスクと日程を作る
+                      AIでタスクと日程を作成
                     </ConvertButton>
                   </div>
                 </div>
@@ -588,7 +587,7 @@ function ConvertButton({ text, saved, strong, onClick, children }: { text: strin
       type="button"
       onClick={onClick}
       disabled={!saved}
-      title={saved ? undefined : '会議を保存すると使えます'}
+      title={saved ? undefined : '会議の保存後に利用できます'}
       className={cn(
         'mt-1 inline-flex items-center gap-1 text-xs font-medium',
         strong

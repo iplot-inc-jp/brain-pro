@@ -82,7 +82,7 @@ describe('FillRisksUseCase（空欄の案を AI が出す。保存はしない�
   });
 
   it('鍵がないときは理由を返す。読めない返事は1回だけやり直す', async () => {
-    await expect(setup({ apiKey: null }).run()).rejects.toThrow('AI鍵');
+    await expect(setup({ apiKey: null }).run()).rejects.toThrow('APIキーが未設定');
     expect((await setup({ replies: [new Error('bad'), [REPLY]] }).run()).fills).toHaveLength(1);
     const limit = setup({ replies: [new LlmRequestError('上限です')] });
     await expect(limit.run()).rejects.toThrow('上限です');

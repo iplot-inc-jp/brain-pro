@@ -307,7 +307,7 @@ export default function CompanySettingsPage() {
           : body?.message || 'メンバーを追加しました';
         setMessage({
           type: 'success',
-          text: role === 'MEMBER' ? `${done}。まだどのプロジェクトも見えません。見せたいプロジェクトの「メンバー権限」で、この人を選んでください` : done,
+          text: role === 'MEMBER' ? `${done}。まだどのプロジェクトも閲覧できません。閲覧させるプロジェクトの「メンバー権限」で、この人を選択してください` : done,
         });
       } else {
         setMessage({
@@ -496,18 +496,18 @@ export default function CompanySettingsPage() {
         orgId={orgId}
         current={tab}
         company={org}
-        help="この会社のAnthropic APIキー・稼働ステータス・メンバーを管理します。APIキーは会社単位で利用され、設定の有無のみ表示されます。"
+        help="この会社のAnthropic APIキー・稼働ステータス・メンバーを管理します。APIキーは会社単位で使用し、設定の有無だけを表示します。"
         actions={
           <HowToPanel
             open={howToOpen}
             onOpenChange={setHowToOpen}
             steps={[
-              '「AI設定」タブで、この会社専用のAnthropic APIキーを設定できます（設定の有無のみ表示されます）。',
-              '「AIモデルとプロンプト」タブで、AI を使う機能ごとの会社の標準（モデルと指示）を決められます。',
+              '「AI設定」タブで、この会社専用のAnthropic APIキーを設定します（設定の有無のみ表示）。',
+              '「AIモデルとプロンプト」タブで、AI機能ごとに会社の標準（モデルと指示）を設定します。',
               '「CRM受信箱」タブで、CRM から届いたチャットと議事録をプロジェクトへ振り分けます。',
-              '「ステータス」タブで、会社の稼働 / 停止の記録を確認できます（切り替えはすべての管理者のみ。停止中でも利用は制限されません）。',
+              '「ステータス」タブで、会社の稼働 / 停止の記録を確認します（切替はすべての管理者のみ。停止中でも利用は制限されません）。',
               '「メンバー」タブで、メールアドレスと権限（会社管理者 / 会社メンバー）を指定してメンバーを追加します。',
-              '会社管理者は、すべてのプロジェクトを見られます。会社メンバーが見られるのは、プロジェクトの「メンバー権限」で選ばれたものだけです。',
+              '会社管理者は、すべてのプロジェクトを閲覧できます。会社メンバーが閲覧できるのは、プロジェクトの「メンバー権限」で選択されたものだけです。',
               '既存メンバーは権限の変更や削除ができます。会社管理者(OWNER)は最低1人必要です。本登録済みの人の氏名・パスワードは、本人だけが変更できます。',
             ]}
             shortcuts={[{ keys: '?', desc: 'この操作方法を開く' }]}
@@ -527,7 +527,7 @@ export default function CompanySettingsPage() {
         </div>
       )}
 
-      {loading && <Loader2 className="mx-auto my-16 h-7 w-7 animate-spin text-blue-600" aria-label="読み込み中" />}
+      {loading && <Loader2 className="mx-auto my-16 h-7 w-7 animate-spin text-blue-600" aria-label="読込中" />}
 
       {/* AI設定 */}
       {!loading && tab === 'ai' && (
@@ -536,10 +536,10 @@ export default function CompanySettingsPage() {
             <CardHeader>
               <CardTitle className="text-gray-900 flex items-center gap-2">
                 Anthropic (Claude) APIキー
-                <HelpTooltip text="この会社専用のAPIキーです。設定されている場合、この会社のプロジェクトでのAI処理にこのキーが優先的に使われます。未設定の場合はユーザー設定または全体設定が使われます。" />
+                <HelpTooltip text="この会社のプロジェクトのAI処理で、優先して使用する専用のAPIキーです。未設定の場合はユーザー設定または全体設定を使用します。" />
               </CardTitle>
               <CardDescription className="text-gray-500">
-                会社単位のAI APIキーを設定します（保存後はキー文字列は表示されません）
+                会社単位のAI APIキーを設定します（保存後は表示されません）
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -620,8 +620,8 @@ export default function CompanySettingsPage() {
             <CardHeader>
               <CardTitle className="text-gray-900">会社ステータス</CardTitle>
               <CardDescription className="text-gray-500">
-                会社の稼働状態の記録です。停止中にしても、メンバーの利用は制限されません。
-                {!isSuperAdmin && ' 切り替えられるのは、すべての管理者だけです。'}
+                会社の稼働状態の記録です。停止中でも、メンバーの利用は制限されません。
+                {!isSuperAdmin && ' 切替できるのは、すべての管理者だけです。'}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -644,7 +644,7 @@ export default function CompanySettingsPage() {
                   className="bg-green-600 hover:bg-green-700"
                 >
                   {statusSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-                  稼働させる
+                  再開
                 </Button>
                 <Button
                   variant="outline"
@@ -652,7 +652,7 @@ export default function CompanySettingsPage() {
                   disabled={!isSuperAdmin || statusSaving || status === 'suspended'}
                   className="border-red-300 text-red-600 hover:bg-red-50"
                 >
-                  停止する
+                  停止
                 </Button>
               </div>
             </CardContent>
@@ -760,13 +760,13 @@ export default function CompanySettingsPage() {
                   <div className="space-y-1.5">
                     <Label className="text-gray-700 text-sm flex items-center gap-1.5">
                       初期パスワード（任意）
-                      <HelpTooltip text="管理者が初期パスワード（8文字以上）を設定すると、本人はメール＋このパスワードで即ログインできます。空なら招待（本人が登録時に設定）。すでに登録済みの人には使われず、会社への追加だけを行います。" />
+                      <HelpTooltip text="初期パスワード（8文字以上）を設定すると、本人はメールアドレスとこのパスワードですぐにログインできます。空欄の場合は招待になり、本人が登録時に設定します。登録済みの人には使われず、会社への追加だけを行います。" />
                     </Label>
                     <Input
                       type="password"
                       value={newMemberPassword}
                       onChange={(e) => setNewMemberPassword(e.target.value)}
-                      placeholder="未入力なら招待"
+                      placeholder="未入力の場合は招待"
                       autoComplete="new-password"
                       minLength={MIN_PASSWORD_LENGTH}
                       className="bg-white border-gray-300 text-gray-900"
@@ -793,7 +793,7 @@ export default function CompanySettingsPage() {
                               {!m.claimed && (
                                 <span
                                   className="ml-2 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-normal text-amber-700"
-                                  title="本人がまだ登録していません。本人が登録するか、初期パスワードを設定するとログインできます"
+                                  title="本人が未登録です。本人が登録するか、初期パスワードを設定するとログインできます"
                                 >
                                   招待中
                                 </span>
@@ -862,7 +862,7 @@ export default function CompanySettingsPage() {
                         {tokenPanelFor === m.userId && (
                           <div className="px-4 pb-4 space-y-3 bg-gray-50 border-t border-gray-100">
                             <p className="text-xs text-gray-500 pt-3">
-                              このメンバーの権限で動く、この会社だけに効くAPIトークン（JWT）です。ipro など外部連携に貼り付けて使います。
+                              このメンバーの権限で動作する、この会社専用のAPIトークン（JWT）です。ipro などの外部連携に貼り付けて使用します。
                             </p>
                             <div className="flex gap-2">
                               <Input

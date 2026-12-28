@@ -65,7 +65,7 @@ export default function ConstraintsPage() {
       setSubProjects(sps);
       setLoads((n) => n + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -139,8 +139,8 @@ export default function ConstraintsPage() {
             type="button"
             disabled={!canEdit}
             onClick={() => sheet.onChange([{ id: row.id, kind: kind === 'CONSTRAINT' ? 'ASSUMPTION' : 'CONSTRAINT' }])}
-            title="クリックで 制約 ⇔ 前提条件 を切り替え"
-            aria-label={`種別を切り替え（現在：${constraintKindMeta[kind].label}）`}
+            title="クリックで 制約 ⇔ 前提条件 を切替"
+            aria-label={`種別を切替（現在：${constraintKindMeta[kind].label}）`}
             className={`inline-flex items-center whitespace-nowrap rounded-full border px-2.5 text-xs font-medium hover:opacity-75 ${constraintKindMeta[kind].badge}`}
           >
             {constraintKindMeta[kind].label}
@@ -158,8 +158,8 @@ export default function ConstraintsPage() {
     <div className="space-y-6">
       <PageHeader
         title="制約条件・前提条件"
-        description="ASIS/TOBE 共通の制約条件（守るべき条件）と前提条件（成り立つと仮定する条件）。領域に紐づけられます。"
-        help="法令・社内規定・技術・予算など、設計や業務で必ず守るべき条件（制約）と、計画の前提として成り立つと仮定する条件（前提条件）を登録します。各行は領域（サブプロジェクト）に紐づけられます。"
+        description="ASIS/TOBE 共通の制約条件（守るべき条件）と前提条件（成り立つと仮定する条件）。領域に紐付けできます。"
+        help="制約は、法令・社内規定・技術・予算など、設計や業務で必ず守るべき条件です。前提条件は、計画の前提として成り立つと仮定する条件です。各行は領域（サブプロジェクト）に紐付けできます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         tabs={
@@ -182,12 +182,12 @@ export default function ConstraintsPage() {
             <BarAdd label="追加" onClick={() => startNewRow('constraints')} />
             <HowToPanel
               steps={[
-                '「追加」を押すと、いちばん下の空いている行に移ります。そのまま打って Enter で足せます。',
-                '一覧は Excel と同じように使えます。マスを選んで打つと書き換わり、書いたものはすぐ保存されます。いちばん下の空いている行に書いても増えます。',
-                'Excel の表をコピーして、まとめて貼り付けることもできます。カテゴリと領域は、名前を貼り付けると選ばれます。',
+                '「追加」を押すと、最下部の空き行に移動します。そのまま入力して Enter で追加できます。',
+                '一覧は Excel と同様に操作できます。セルを選択して入力すると上書きされ、すぐに保存されます。最下部の空き行に入力しても追加できます。',
+                'Excel の表をコピーして、一括で貼り付けることもできます。カテゴリと領域は、名前を貼り付けると選択されます。',
                 '「種別」バッジをクリックすると、制約 ⇔ 前提条件 を切り替えられます。',
-                '上の帯の「すべて／制約／前提条件」で絞り込めます。',
-                '「領域」を選ぶと、その行を特定の領域（サブプロジェクト）に紐づけられます。',
+                '上部のバーの「すべて／制約／前提条件」で絞り込めます。',
+                '「領域」を選択すると、その行を特定の領域（サブプロジェクト）に紐付けできます。',
                 '不要になった行はゴミ箱ボタンで削除します。',
               ]}
             />

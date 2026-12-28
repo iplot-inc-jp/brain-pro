@@ -251,7 +251,7 @@ export default function ErDiagramPage() {
               }
             : g,
         );
-        setActionError(err instanceof Error ? err.message : 'テーブルの紐づけに失敗しました');
+        setActionError(err instanceof Error ? err.message : 'テーブルの紐付けに失敗しました');
       } finally {
         setSavingLinkTableId(null);
       }
@@ -293,7 +293,7 @@ export default function ErDiagramPage() {
         }
         setActionError(null);
       } catch (err) {
-        setActionError(err instanceof Error ? err.message : 'テーブルの紐づけに失敗しました');
+        setActionError(err instanceof Error ? err.message : 'テーブルの紐付けに失敗しました');
       }
       await load();
     },
@@ -308,7 +308,7 @@ export default function ErDiagramPage() {
       await dataObjectApi.importFromDfd(projectId);
       await load();
     } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'DFDからの取り込みに失敗しました');
+      setActionError(err instanceof Error ? err.message : 'DFDからの取込に失敗しました');
     } finally {
       setImporting(false);
     }
@@ -326,11 +326,11 @@ export default function ErDiagramPage() {
   return (
     <CanvasPage
       title="ER図"
-      help="データカタログのテーブルを並べ、オブジェクト（点線の囲み）ごとにまとめた図です。オブジェクトは、DFDのデータストア・オブジェクト関係性マップと同じものを指します。"
+      help="データカタログのテーブルを、オブジェクト（点線の囲み）ごとにまとめた図です。オブジェクトは、DFDのデータストア・オブジェクト関係性マップと共通です。"
       backHref={`/dashboard/projects/${projectId}`}
       backLabel="プロジェクトへ戻る"
       tabs={
-        <div role="group" aria-label="表示の切り替え" className={SEGMENTED}>
+        <div role="group" aria-label="表示切替" className={SEGMENTED}>
           {TABS.map((tab) => (
             <button
               key={tab.key}
@@ -355,14 +355,14 @@ export default function ErDiagramPage() {
           <HowToPanel
             title="ER図の使い方"
             steps={[
-              'テーブルのカードをドラッグして並べます（位置は自動で保存）。点線の囲みはカードに合わせて動きます。',
-              '2本指のスクロールか背景のドラッグで動かし、右下のバーか、⌘（Ctrl）を押しながらのスクロールで拡大・縮小します。',
-              '「全カラム / キーのみ / テーブル名のみ」で、カードに出す内容を切り替えます。',
+              'テーブルのカードをドラッグして配置します（位置は自動保存）。点線の囲みはカードに合わせて動きます。',
+              '2本指のスクロールか背景のドラッグで移動し、右下のバーか、⌘（Ctrl）を押しながらのスクロールで拡大・縮小します。',
+              '「全カラム / キーのみ / テーブル名のみ」で、カードに表示する内容を切り替えます。',
               'テーブル間の実線はFK参照、囲み同士の点線はオブジェクトの関係です。両端の 1 / N は、対応する件数を表します。',
-              '「…」の「自動整列」で、オブジェクトごとに並べ直せます（未分類は最後）。',
-              '「テーブル一覧」のタブで、テーブルの所属オブジェクトを変えられます。テーブル名を押すと、データカタログの詳細が開きます。',
-              '「オブジェクト追加」で新しい囲みを作ります。テーブル一覧の所属の欄からも作れ、そのテーブルがそのまま入ります。',
-              'カラムやFKは、データカタログのテーブルの詳細で直します。',
+              '「…」の「自動整列」で、オブジェクトごとに再配置できます（未分類は最後）。',
+              '「テーブル一覧」のタブで、テーブルの所属オブジェクトを変更できます。テーブル名を押すと、データカタログの詳細が開きます。',
+              '「オブジェクト追加」で新しい囲みを作成します。テーブル一覧の所属の欄からも作成でき、そのテーブルが自動で所属します。',
+              'カラムやFKは、データカタログのテーブルの詳細で編集します。',
             ]}
           />
           <ManualButton feature="er-diagram" />
@@ -373,7 +373,7 @@ export default function ErDiagramPage() {
           {actionError && (
             <div role="alert" className="flex shrink-0 items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-1.5 text-xs text-red-700">
               <span className="min-w-0 flex-1">{actionError}</span>
-              <button type="button" aria-label="お知らせを閉じる" title="閉じる" onClick={() => setActionError(null)} className="shrink-0 rounded p-0.5 hover:bg-red-100">
+              <button type="button" aria-label="通知を閉じる" title="閉じる" onClick={() => setActionError(null)} className="shrink-0 rounded p-0.5 hover:bg-red-100">
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
@@ -381,7 +381,7 @@ export default function ErDiagramPage() {
           {graph && hasTables && !hasObjects && (
             <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
               <Boxes className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="min-w-0 flex-1">オブジェクトがまだ無いため、すべてのテーブルを「未分類」に並べています。</span>
+              <span className="min-w-0 flex-1">オブジェクトがまだないため、すべてのテーブルを「未分類」に表示しています。</span>
               <Link href={`/dashboard/projects/${projectId}/object-map`} className="shrink-0 underline">
                 関係性マップを開く
               </Link>
@@ -393,7 +393,7 @@ export default function ErDiagramPage() {
                   className="h-7 bg-amber-600 px-2 text-xs text-white hover:bg-amber-700"
                 >
                   {importing && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-                  DFDから取り込む
+                  DFDから取込
                 </Button>
               )}
             </div>
@@ -419,7 +419,7 @@ export default function ErDiagramPage() {
           <p className="text-gray-600">
             テーブルがまだありません。
             <br />
-            データカタログにテーブルを登録すると、ここに図が出ます。
+            データカタログにテーブルを登録すると、ここに図が表示されます。
           </p>
           <Button asChild className="bg-blue-600 hover:bg-blue-700">
             <Link href={`/dashboard/projects/${projectId}/catalog`}>

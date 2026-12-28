@@ -9,8 +9,8 @@ import type { Stakeholder } from '@/lib/stakeholders';
 type DeciderKey = 'sponsorStakeholderId' | 'approverStakeholderId';
 
 const DECIDERS: { key: DeciderKey; label: string; hint: string }[] = [
-  { key: 'sponsorStakeholderId', label: 'スポンサー', hint: '予算と後ろ盾を出す人' },
-  { key: 'approverStakeholderId', label: '承認者', hint: '進めてよいと決める人' },
+  { key: 'sponsorStakeholderId', label: 'スポンサー', hint: '予算と支援を提供する人' },
+  { key: 'approverStakeholderId', label: '承認者', hint: '実施を承認する人' },
 ];
 
 /** スポンサーと承認者を、ステークホルダー管理に登録した人から選ぶ。人の登録・編集はそちらの画面でする。 */
@@ -45,7 +45,7 @@ export function DeciderSection({
                 options={people}
                 value={value[key] ?? ''}
                 onChange={(id) => onSelect(key, id || null)}
-                emptyLabel="まだ決まっていない"
+                emptyLabel="未定"
                 className="mt-1 min-h-9 font-normal"
               />
             </label>

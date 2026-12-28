@@ -100,7 +100,7 @@ export class AddTaskDependencyUseCase {
       isAncestorOf(parentOf, predecessor.id, successor.id) ||
       isAncestorOf(parentOf, successor.id, predecessor.id)
     ) {
-      throw new ValidationError('親子関係にあるタスクどうしに依存は設定できません');
+      throw new ValidationError('親子関係にあるタスク同士に依存は設定できません');
     }
 
     const cycle = findDependencyCycle(dependencies, predecessor.id, successor.id);

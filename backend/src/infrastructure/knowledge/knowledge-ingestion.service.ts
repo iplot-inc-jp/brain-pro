@@ -138,7 +138,7 @@ export class KnowledgeIngestionService {
         this.isPptx(file.filename, mimeType ?? file.mimeType)
       ) {
         if (!parentJobId) {
-          throw new Error('PDF/PPTX の取り込みには親ジョブIDが必要です');
+          throw new Error('PDF/PPTX の取込には親ジョブIDが必要です');
         }
         return await this.preparePagedFile(
           file,
@@ -563,7 +563,7 @@ export class KnowledgeIngestionService {
       where: { id: parentJobId, projectId: page.projectId, status: 'RUNNING' },
       data: {
         status: 'FAILED',
-        error: 'キャンセルまたはスキップされたため、残りのページを処理せずに止めました',
+        error: 'キャンセルまたはスキップされたため、残りのページを処理せずに停止しました',
         finishedAt: new Date(),
       },
     });
@@ -1420,7 +1420,7 @@ export class KnowledgeIngestionService {
       return await this.drive.downloadFile(projectId, driveFileId, { serviceAccount: 'ORGANIZATION' });
     } catch (error) {
       const raw = (error as Error).message;
-      this.logger.warn(`Google ドライブから取れませんでした（${driveFileId}）: ${raw}`);
+      this.logger.warn(`Google ドライブから取得できませんでした（${driveFileId}）: ${raw}`);
       const accounts = await this.drive.shareAccounts(projectId, 'ORGANIZATION');
       throw new Error(classifyDriveFetchError(raw, accounts.map((account) => account.email)).userMessage);
     }

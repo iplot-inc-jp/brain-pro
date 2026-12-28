@@ -56,7 +56,7 @@ describe('Google Drive からの取り込み', () => {
     // 中のフォルダにも進める
     await userEvent.click(screen.getByRole('button', { name: /12月/ }));
     await userEvent.click(await screen.findByLabelText(/議事録\.docx/));
-    await userEvent.click(screen.getByRole('button', { name: '取り込みを開始' }));
+    await userEvent.click(screen.getByRole('button', { name: '取込' }));
     await waitFor(() => expect(onCreated).toHaveBeenCalledWith('b1'));
     const files = calls.find((c) => c.method === 'POST' && c.path.endsWith('/ingestion-batches'))!.body.files;
     expect(files.map((f: any) => [f.sourceType, f.sourceRef])).toEqual([['DRIVE', 'f1'], ['DRIVE', 'f2']]);
@@ -77,7 +77,7 @@ describe('Google Drive からの取り込み', () => {
   it('何も設定が無いときは、設定の場所を案内する', async () => {
     driveFiles = () => ({ status: 503, body: { message: '未設定' } });
     await open();
-    expect(await screen.findByRole('link', { name: 'Google連携を設定する' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Google連携を設定' })).toHaveAttribute(
       'href',
       '/dashboard/projects/p1/integrations#google',
     );

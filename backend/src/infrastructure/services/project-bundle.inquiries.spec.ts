@@ -211,7 +211,7 @@ describe('前の決定（supersedesRef）', () => {
     const text = res.warnings.join('\n');
     expect(text).toContain('nai');
     expect(text).toMatch(/自分自身/);
-    expect(text).toMatch(/輪/);
+    expect(text).toMatch(/循環/);
   });
 });
 
@@ -255,7 +255,7 @@ describe('値の受け取り方', () => {
     const res = await run(svc, { inquiries: [{ title: 'x' }, INQUIRY], decisions: [{ title: 'y' }] });
     expect(db.rows('inquiry')).toHaveLength(1);
     expect(db.rows('decision')).toHaveLength(0);
-    expect(res.warnings.filter((w) => /1 件飛ばしました/.test(w))).toHaveLength(2);
+    expect(res.warnings.filter((w) => /1 件スキップしました/.test(w))).toHaveLength(2);
   });
 
   it('省略した項目は決まった値になり、並びはファイルの順で最後に足す', async () => {

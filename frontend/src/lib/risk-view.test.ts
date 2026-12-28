@@ -29,7 +29,7 @@ describe('riskAttention', () => {
   it('手を打つ必要があるものを、理由ごとに集める', () => {
     expect(
       pick([
-        risk('起きた', { lifecycle: 'OCCURRED' }),
+        risk('発生済み', { lifecycle: 'OCCURRED' }),
         risk('遅れ', { deadline: '2026/12/1' }),
         risk('策なし', { probabilityScore: 4, impactScore: 5, responsePlan: ' ' }),
         risk('小さく策なし', { responsePlan: null }),
@@ -37,7 +37,7 @@ describe('riskAttention', () => {
         risk('未評価', { impactScore: null }),
         risk('問題なし'),
       ]),
-    ).toEqual({ occurred: ['起きた'], overdue: ['遅れ'], noPlan: ['策なし'], noOwner: ['担当なし'], unscored: ['未評価'] });
+    ).toEqual({ occurred: ['発生済み'], overdue: ['遅れ'], noPlan: ['策なし'], noOwner: ['担当なし'], unscored: ['未評価'] });
   });
 
   it('前からある対応策・担当の欄も数え、終わったものは出さない', () => {
@@ -104,10 +104,10 @@ describe('signToInput', () => {
   it('点検の結果を登録の内容にし、見つけたものを備考に残す', () => {
     const draft = { event: '遅れるおそれがある', probabilityScore: 4, impactScore: 3, strategy: '軽減', responsePlan: '聞く', contingencyPlan: 'ずらす', trigger: '減らない', categoryId: null };
     expect(
-      signToInput({ key: 'k', title: '期限を過ぎたタスクがある', count: 6, items: [{ text: '設計', path: 'tasks/t1' }], firstStep: '', risk: draft, registeredRiskId: null }, 3),
+      signToInput({ key: 'k', title: '期限切れのタスクがある', count: 6, items: [{ text: '設計', path: 'tasks/t1' }], firstStep: '', risk: draft, registeredRiskId: null }, 3),
     ).toEqual({
       ...draft, type: 'リスク', riskType: 'THREAT', lifecycle: 'IDENTIFIED', order: 3, signKey: 'k',
-      note: '自動の点検：期限を過ぎたタスクがある（6件）\n・設計\nほか5件',
+      note: '自動点検：期限切れのタスクがある（6件）\n・設計\nほか5件',
     });
   });
 });

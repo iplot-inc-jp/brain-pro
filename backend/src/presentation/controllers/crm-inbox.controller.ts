@@ -199,6 +199,6 @@ export class CrmInboxController {
 
   private async assertAdmin(organizationId: string, user: CurrentUserPayload): Promise<void> {
     if (await this.access.isPrincipalOrganizationAdmin(user, organizationId)) return;
-    throw new ForbiddenError('CRM受信箱を扱えるのは、この会社の管理者だけです');
+    throw new ForbiddenError('CRM受信箱を操作できるのは、この会社の管理者だけです');
   }
 }

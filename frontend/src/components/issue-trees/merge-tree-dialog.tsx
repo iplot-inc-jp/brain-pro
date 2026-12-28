@@ -41,7 +41,7 @@ export function MergeTreeDialog({
     try {
       setCounts(await merge(id, true));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '中身を確かめられませんでした');
+      setError(e instanceof Error ? e.message : '内容を確認できませんでした');
     }
   };
 
@@ -53,7 +53,7 @@ export function MergeTreeDialog({
       await onDone();
       onClose();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'まとめられませんでした');
+      setError(e instanceof Error ? e.message : '統合できませんでした');
       setSaving(false);
     }
   };
@@ -62,16 +62,16 @@ export function MergeTreeDialog({
     <Dialog open onOpenChange={(o) => !o && !saving && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>ツリーを1本にまとめる</DialogTitle>
-          <DialogDescription>選んだツリーのカードを、このツリーに移します。打ち手は、もとになった原因の下に入ります。</DialogDescription>
+          <DialogTitle>ツリーを1本に統合</DialogTitle>
+          <DialogDescription>選択したツリーのカードを、このツリーに移動します。打ち手は、元になった原因の下に配置されます。</DialogDescription>
         </DialogHeader>
-        <PickField label="入れるツリー" options={loadTrees} value={source} onChange={(v) => void choose(v)} placeholder="ツリーを選ぶ" disabled={saving} />
+        <PickField label="統合するツリー" options={loadTrees} value={source} onChange={(v) => void choose(v)} placeholder="ツリーを選択" disabled={saving} />
         {counts && (
           <div className="space-y-1.5 text-sm text-gray-800">
-            <p>{counts.moved}枚のカードを移します。そのうち{counts.underCause}枚は、もとになった原因の下に入ります。</p>
-            <p>つながっているタスクと課題（GAP）は、そのまま残ります。</p>
+            <p>{counts.moved}枚のカードを移動します。そのうち{counts.underCause}枚は、元になった原因の下に配置されます。</p>
+            <p>紐付いているタスクと課題（GAP）は、そのまま残ります。</p>
             <p className="text-red-700">
-              「{names[source] ?? '選んだツリー'}」は一覧から無くなり、共有リンクも開けなくなります。元の2本には戻せません。
+              「{names[source] ?? '選択したツリー'}」は一覧から削除され、共有リンクも開けなくなります。元の2本には戻せません。
             </p>
           </div>
         )}
@@ -79,7 +79,7 @@ export function MergeTreeDialog({
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saving}>キャンセル</Button>
           <Button onClick={() => void save()} disabled={!counts || saving} className="bg-blue-600 hover:bg-blue-700">
-            {saving ? 'まとめています…' : 'まとめる'}
+            {saving ? '統合中…' : '統合'}
           </Button>
         </DialogFooter>
       </DialogContent>

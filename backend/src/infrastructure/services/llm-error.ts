@@ -20,7 +20,7 @@ export function toLlmRequestError(error: unknown, model: string): unknown {
   const name = error.constructor?.name ?? '';
   if (/Timeout/.test(name)) {
     return new LlmRequestError(
-      `AI の応答が時間内に返りませんでした（モデル: ${model}）。入力を分けるか、より速いモデルを選んでください。${CHANGE_MODEL_HINT}`,
+      `AI の応答が時間内に返りませんでした（モデル: ${model}）。入力を分割するか、より高速なモデルを選択してください。${CHANGE_MODEL_HINT}`,
       HttpStatus.SERVICE_UNAVAILABLE,
       error,
     );
@@ -44,14 +44,14 @@ export function toLlmRequestError(error: unknown, model: string): unknown {
   }
   if (status === 429) {
     return new LlmRequestError(
-      'Anthropic API の利用上限に達しました。少し待ってからもう一度お試しください。',
+      'Anthropic API の利用上限に達しました。しばらく待ってから、再度お試しください。',
       HttpStatus.SERVICE_UNAVAILABLE,
       error,
     );
   }
   if (status >= 500) {
     return new LlmRequestError(
-      'Anthropic API が混み合っているか、一時的に利用できません。少し待ってからもう一度お試しください。',
+      'Anthropic API が混み合っているか、一時的に利用できません。しばらく待ってから、再度お試しください。',
       HttpStatus.SERVICE_UNAVAILABLE,
       error,
     );

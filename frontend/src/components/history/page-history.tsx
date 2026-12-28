@@ -132,7 +132,7 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
         if (!on) return null;
         const { restored, ...state } = await operationHistoryApi.restore(projectId, on, action);
         if (!restored) {
-          if (action.type !== 'go-to') toast({ title: action.type === 'undo' ? '戻せる操作はありません' : 'やり直せる操作はありません' });
+          if (action.type !== 'go-to') toast({ title: action.type === 'undo' ? '元に戻せる操作はありません' : 'やり直せる操作はありません' });
           return state;
         }
         // ページと、その中の部品が、それぞれ読み直し方を伝えていることがある
@@ -148,21 +148,21 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
         window.dispatchEvent(new Event('meeting-docs-changed'));
         const opposite = restored.direction === 'undo' ? 'redo' : 'undo';
         toast({
-          title: `${restored.label} を${restored.direction === 'undo' ? '戻しました' : 'やり直しました'}`,
-          ...(restored.kept > 0 ? { description: `ほかの人がそのあとに変えた${restored.kept}項目は、そのままにしています。` } : {}),
+          title: `${restored.label} を${restored.direction === 'undo' ? '元に戻しました' : 'やり直しました'}`,
+          ...(restored.kept > 0 ? { description: `他の人がその後に変更した${restored.kept}項目は、そのまま残しています。` } : {}),
           ...(action.type === 'go-to'
             ? {}
             : {
                 action: (
-                  <ToastAction altText={opposite === 'redo' ? 'やり直す' : '戻す'} onClick={() => void restoreRef.current({ type: opposite })}>
-                    {opposite === 'redo' ? 'やり直す' : '戻す'}
+                  <ToastAction altText={opposite === 'redo' ? 'やり直し' : '元に戻す'} onClick={() => void restoreRef.current({ type: opposite })}>
+                    {opposite === 'redo' ? 'やり直し' : '元に戻す'}
                   </ToastAction>
                 ),
               }),
         });
         return state;
       } catch (error) {
-        toast({ variant: 'destructive', title: '戻せませんでした', description: error instanceof Error ? error.message : undefined });
+        toast({ variant: 'destructive', title: '元に戻せませんでした', description: error instanceof Error ? error.message : undefined });
         return null;
       } finally {
         running.current = false;
@@ -231,11 +231,11 @@ export function PageHistoryControls() {
   if (!history?.enabled) return null;
   const { busy, restore } = history;
   return (
-    <div role="group" aria-label="操作を戻す" className="flex items-center gap-1 print:hidden">
-      <button type="button" aria-label="戻す（⌘Z）" title="戻す（⌘Z）" disabled={busy} onClick={() => void restore({ type: 'undo' })} className={iconButton}>
+    <div role="group" aria-label="操作を元に戻す" className="flex items-center gap-1 print:hidden">
+      <button type="button" aria-label="元に戻す（⌘Z）" title="元に戻す（⌘Z）" disabled={busy} onClick={() => void restore({ type: 'undo' })} className={iconButton}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Undo2 className="h-4 w-4" aria-hidden="true" />}
       </button>
-      <button type="button" aria-label="やり直す（⌘⇧Z）" title="やり直す（⌘⇧Z）" disabled={busy} onClick={() => void restore({ type: 'redo' })} className={cn(iconButton, 'hidden sm:inline-flex')}>
+      <button type="button" aria-label="やり直し（⌘⇧Z）" title="やり直し（⌘⇧Z）" disabled={busy} onClick={() => void restore({ type: 'redo' })} className={cn(iconButton, 'hidden sm:inline-flex')}>
         <Redo2 className="h-4 w-4" aria-hidden="true" />
       </button>
       <HistoryPanel history={history} />
@@ -263,7 +263,7 @@ function HistoryPanel({ history: { targets, busy, restore } }: { history: PageHi
     try {
       if (on) setState(await operationHistoryApi.list(projectId, on));
     } catch (error) {
-      setFailed(error instanceof Error ? error.message : '読み込めませんでした');
+      setFailed(error instanceof Error ? error.message : '取得できませんでした');
     }
   };
   const goTo = async (operationId: string | null) => {
@@ -294,10 +294,10 @@ function HistoryPanel({ history: { targets, busy, restore } }: { history: PageHi
       </button>
       {asking?.operationId === id && (
         <div role="alert" className="mx-2 mb-2 rounded border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900">
-          ほかの人の操作{asking.others}件も戻ります。
+          他の人の操作{asking.others}件も元に戻ります。
           <span className="mt-1.5 flex gap-1.5">
-            <button type="button" onClick={() => void goTo(id)} className="rounded bg-amber-600 px-2 py-1 font-medium text-white hover:bg-amber-700">戻す</button>
-            <button type="button" onClick={() => setAsking(null)} className="rounded border border-amber-300 bg-white px-2 py-1">やめる</button>
+            <button type="button" onClick={() => void goTo(id)} className="rounded bg-amber-600 px-2 py-1 font-medium text-white hover:bg-amber-700">元に戻す</button>
+            <button type="button" onClick={() => setAsking(null)} className="rounded border border-amber-300 bg-white px-2 py-1">キャンセル</button>
           </span>
         </div>
       )}
@@ -328,7 +328,7 @@ function HistoryPanel({ history: { targets, busy, restore } }: { history: PageHi
           <div className="flex items-start justify-between gap-2 border-b border-gray-200 px-3 py-2">
             <div>
               <p className="text-sm font-bold text-gray-900">操作履歴</p>
-              <p className="text-xs text-gray-500">選んだ操作の直後の状態に戻ります</p>
+              <p className="text-xs text-gray-500">選択した操作の直後の状態に戻ります</p>
             </div>
             <Popover.Close aria-label="閉じる" className="rounded p-1 text-gray-500 hover:bg-gray-100">
               <X className="h-4 w-4" aria-hidden="true" />
@@ -338,13 +338,13 @@ function HistoryPanel({ history: { targets, busy, restore } }: { history: PageHi
             {failed ? (
               <p role="alert" className="p-3 text-sm text-red-700">{failed}</p>
             ) : !state ? (
-              <p role="status" className="p-3 text-sm text-gray-500">読み込んでいます…</p>
+              <p role="status" className="p-3 text-sm text-gray-500">読込中…</p>
             ) : operations.length === 0 ? (
-              <p className="p-3 text-sm text-gray-600">まだ操作はありません。この画面で何か変えると、ここに並びます。</p>
+              <p className="p-3 text-sm text-gray-600">操作はまだありません。この画面での変更が、ここに表示されます。</p>
             ) : (
               <ol>
                 {operations.map((op, i) => row(op.id, <OperationRow op={op} current={i === now} />, i === now, op.undone))}
-                {row(null, '最初の状態（一覧のいちばん古い操作の前）', now === -1, false)}
+                {row(null, '最初の状態（一覧の最も古い操作の前）', now === -1, false)}
               </ol>
             )}
           </div>
@@ -362,8 +362,8 @@ function OperationRow({ op, current }: { op: Operation; current: boolean }) {
         <span className="tabular-nums">{time(op.createdAt)}</span>
         <span>{op.mine ? '自分' : op.userName}</span>
         {op.viaApi && <span className="rounded bg-violet-50 px-1 text-violet-700">API・AI</span>}
-        {op.undone && <span>戻してある</span>}
-        {current && <span className="font-medium text-blue-700">いまここ</span>}
+        {op.undone && <span>取消済み</span>}
+        {current && <span className="font-medium text-blue-700">現在</span>}
       </span>
     </>
   );

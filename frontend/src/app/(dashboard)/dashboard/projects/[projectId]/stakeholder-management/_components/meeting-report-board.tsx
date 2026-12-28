@@ -113,7 +113,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
       setStakeholders(sh);
       setReports(rc);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -377,12 +377,12 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
         )}
 
         <p className="text-xs text-gray-500">
-          各会議体に名前・目的・頻度・曜日時刻・意思決定者・議事録担当を設定し、対象ステークホルダーを複数選択します。各セルは入力後フォーカスを外すと自動保存されます。
+          各会議体に名前・目的・頻度・曜日時刻・意思決定者・議事録担当を設定し、対象ステークホルダーを複数選択します。入力欄を離れると自動保存されます。
         </p>
 
         {!hasStakeholders && (
           <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700">
-            「ステークホルダー」タブで関係者を登録すると、各会議体の対象として選べるようになります。
+            「ステークホルダー」タブで関係者を登録すると、各会議体の対象に選択できます。
           </div>
         )}
 
@@ -486,7 +486,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                                   type="button"
                                   onClick={() => toggleStakeholder(m.id, sid)}
                                   className="text-blue-500 hover:text-blue-800"
-                                  aria-label="外す"
+                                  aria-label="解除"
                                 >
                                   ×
                                 </button>
@@ -496,7 +496,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                         </div>
                         {/* 足すのはここから。外すのは札の × から */}
                         <PickField
-                          label="足す対象ステークホルダー"
+                          label="追加する対象ステークホルダー"
                           options={stakeholders
                             .filter((s) => !m.stakeholderIds.includes(s.id))
                             .map((s) => ({
@@ -507,7 +507,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                             }))}
                           value=""
                           onChange={(id) => toggleStakeholder(m.id, id)}
-                          placeholder="＋ 足す"
+                          placeholder="＋ 追加"
                           disabled={!hasStakeholders}
                           className="mt-1 w-28 border-blue-200 text-xs text-blue-700"
                         />
@@ -518,8 +518,8 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                           type="button"
                           onClick={() => handleDelete(m)}
                           className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                          title="この会議体を削除"
-                          aria-label="この会議体を削除"
+                          title="会議体を削除"
+                          aria-label="会議体を削除"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -532,7 +532,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                         colSpan={MEETING_FIELDS.length + 3}
                         className="px-4 py-10 text-center text-sm text-gray-400"
                       >
-                        まだ会議体がありません。「会議体を追加」から始めましょう。
+                        まだ会議体がありません。
                       </td>
                     </tr>
                   )}
@@ -572,7 +572,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
         </div>
 
         <p className="text-xs text-gray-500">
-          「誰に・何を・どの会議で・どの頻度で」報告・連絡するかを行ごとに設計します。報告対象はステークホルダー、関連会議は会議体から選べます（未登録のときはフリーテキストで補えます）。各セルは入力後フォーカスを外すと自動保存されます。
+          「誰に・何を・どの会議で・どの頻度で」報告・連絡するかを行ごとに設定します。報告対象はステークホルダー、関連会議は会議体から選択します（未登録のときは自由入力できます）。入力欄を離れると自動保存されます。
         </p>
 
         <Card className="bg-white border-gray-200">
@@ -705,8 +705,8 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                           type="button"
                           onClick={() => handleDeleteReport(r.id)}
                           className="rounded-md p-1.5 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600"
-                          title="この報告行を削除"
-                          aria-label="この報告行を削除"
+                          title="報告行を削除"
+                          aria-label="報告行を削除"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -719,7 +719,7 @@ export function MeetingReportBoard({ projectId }: { projectId: string }) {
                         colSpan={REPORT_FIELDS.length + 4}
                         className="px-4 py-10 text-center text-sm text-gray-400"
                       >
-                        まだ報告行がありません。「報告行を追加」から始めましょう。
+                        まだ報告行がありません。
                       </td>
                     </tr>
                   )}

@@ -218,13 +218,13 @@ export default function TobeManagementPage() {
         const data = await flowRes.json();
         setFlows(Array.isArray(data) ? data : []);
       } else {
-        setError('業務フローの読み込みに失敗しました');
+        setError('業務フローの読込に失敗しました');
       }
       setSubProjects(Array.isArray(subProjectsData) ? subProjectsData : []);
       setTobeVisions(Array.isArray(tobeVisionsData) ? tobeVisionsData : []);
     } catch (err) {
       console.error('Failed to fetch TOBE data:', err);
-      setError('読み込み中にエラーが発生しました');
+      setError('読込中にエラーが発生しました');
     } finally {
       setLoading(false);
     }
@@ -381,7 +381,7 @@ export default function TobeManagementPage() {
           </span>
         }
         description="あるべき姿（TOBE）の業務フロー・打ち手・段階設計を管理"
-        help="このページであるべき姿（TOBE）の業務フローを選んで開き、打ち手・段階設計（3ヶ月/1年/3年）を一箇所で管理します。"
+        help="あるべき姿（TOBE）の業務フロー・打ち手・段階設計（3ヶ月/1年/3年）を一元管理します。"
         actions={
           <>
             <BarAdd label="あるべき姿を追加" onClick={() => setIsCreateOpen(true)} />
@@ -391,8 +391,8 @@ export default function TobeManagementPage() {
               title="TOBE管理の使い方"
               steps={[
                 'TOBE業務フローのカードをクリックすると、そのフローを開いて編集できます。',
-                '「あるべき姿を追加」で領域（ASISと共通）を選んで新しいあるべき姿フローを作成し、そのまま編集画面に移動します。',
-                'あるべき姿・打ち手の表に、領域ごとのあるべき姿と打ち手・期待効果を書き留めます。',
+                '「あるべき姿を追加」で領域（ASISと共通）を選択してフローを作成すると、編集画面に移動します。',
+                'あるべき姿・打ち手の表に、領域ごとのあるべき姿と打ち手・期待効果を記録します。',
                 '段階設計の表で、打ち手を 3ヶ月/1年/3年 に割り当て、ROI・コスト・回収期間・スコープ判断を整理します。',
               ]}
             />
@@ -433,7 +433,7 @@ export default function TobeManagementPage() {
               <Card className="border-dashed border-emerald-200 bg-emerald-50/40">
                 <CardContent className="py-10 text-center">
                   <p className="text-sm text-muted-foreground">
-                    TOBE業務フローはまだありません。「あるべき姿を追加」からあるべき姿フローを追加しましょう。
+                    TOBE業務フローはまだありません。「あるべき姿を追加」から追加してください。
                   </p>
                 </CardContent>
               </Card>
@@ -511,9 +511,6 @@ export default function TobeManagementPage() {
                   <Sparkles className="h-5 w-5 text-emerald-600" />
                   あるべき姿・打ち手
                 </h2>
-                <p className="text-sm text-muted-foreground">
-                  領域ごとのあるべき姿と打ち手・期待効果を整理する
-                </p>
               </div>
               <Link href={`/dashboard/projects/${projectId}/issue-trees`}>
                 <Button variant="outline" size="sm" className="gap-1.5">
@@ -564,7 +561,7 @@ export default function TobeManagementPage() {
                 段階設計（TOBE3段階）
               </h2>
               <p className="text-sm text-muted-foreground">
-                打ち手を 3ヶ月(Quick Win)/1年(Phase2)/3年(Phase3) に分け、ROI÷実装コスト＝回収期間でスコープ判断する
+                打ち手を 3ヶ月(Quick Win)/1年(Phase2)/3年(Phase3) に分類し、ROI÷実装コスト＝回収期間でスコープを判断します
               </p>
             </div>
             <EditableMemoBoard<TobeRoadmap, TobeRoadmapInput>
@@ -577,7 +574,7 @@ export default function TobeManagementPage() {
                 // 「あるべき姿・打ち手」テーブルの行を選んで紐づける（データ連携）。
                 {
                   key: 'tobeVisionId',
-                  label: '紐づく打ち手（あるべき姿）',
+                  label: '紐付く打ち手（あるべき姿）',
                   kind: 'select',
                   options: tobeVisionOptions,
                   emptyLabel: '未選択',

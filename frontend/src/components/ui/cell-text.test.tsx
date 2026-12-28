@@ -47,7 +47,7 @@ describe('表の文字の見せ方', () => {
   it('はじめは折り返して最後まで見せる', () => {
     render(show());
     expect(table()).toHaveAttribute('data-text', 'wrap');
-    expect(choice('折り返す')).toHaveAttribute('aria-pressed', 'true');
+    expect(choice('折り返し')).toHaveAttribute('aria-pressed', 'true');
     expect(choice('1行')).toHaveAttribute('aria-pressed', 'false');
   });
 

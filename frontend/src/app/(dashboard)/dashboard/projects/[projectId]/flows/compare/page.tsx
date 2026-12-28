@@ -57,7 +57,7 @@ function FlowSelect({
         options={treeOptions(flows)}
         value={value ?? ''}
         onChange={(id) => onChange(id || null)}
-        emptyLabel="選んでください"
+        emptyLabel="選択してください"
         className="min-h-8 flex-1 py-1 text-xs sm:w-72 sm:flex-none"
       />
     </div>
@@ -104,7 +104,7 @@ function ComparePane({
         />
       ) : (
         <div className="flex h-full items-center justify-center px-6 text-center text-sm text-gray-600">
-          上の「{kind}」から業務フローを選んでください
+          上の「{kind}」から業務フローを選択してください
         </div>
       )}
     </div>
@@ -165,7 +165,7 @@ export default function FlowComparePage() {
           const data = await flowRes.json();
           setFlowSummaries(Array.isArray(data) ? data : []);
         } else if (!cancelled) {
-          setError('業務フローの読み込みに失敗しました');
+          setError('業務フローの読込に失敗しました');
         }
         if (!cancelled && rolesRes.ok) {
           const data = await rolesRes.json();
@@ -173,7 +173,7 @@ export default function FlowComparePage() {
         }
       } catch (err) {
         console.error('Failed to fetch compare data:', err);
-        if (!cancelled) setError('読み込み中にエラーが発生しました');
+        if (!cancelled) setError('読込中にエラーが発生しました');
       } finally {
         if (!cancelled) setListLoading(false);
       }
@@ -295,7 +295,7 @@ export default function FlowComparePage() {
   return (
     <CanvasPage
       title="ASIS⇔TOBE 比較"
-      help="現状（ASIS）とあるべき姿（TOBE）の業務フローを、上下に並べて見比べます。ASIS を選ぶと、対応する TOBE が自動で選ばれます。対応は、TOBE の業務フローの「対応ASIS」で決めます。"
+      help="現状（ASIS）とあるべき姿（TOBE）の業務フローを、上下に並べて比較します。ASIS を選択すると、対応する TOBE が自動で選択されます。対応は、TOBE の業務フローの「対応ASIS」で設定します。"
       backHref={`/dashboard/projects/${projectId}/asis`}
       backLabel="ASIS 管理へ戻る"
       notice={

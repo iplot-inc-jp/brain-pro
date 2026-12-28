@@ -4,7 +4,7 @@ import { api } from './api'
 import type { KeptMeeting } from './crm-inbox'
 
 export type CrmLinkKind = 'customer' | 'deal'
-export const LINK_KINDS: Record<CrmLinkKind, string> = { customer: 'お客様', deal: '案件' }
+export const LINK_KINDS: Record<CrmLinkKind, string> = { customer: '顧客', deal: '案件' }
 
 export interface CrmProjectLink {
   kind: CrmLinkKind

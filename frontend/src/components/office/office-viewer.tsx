@@ -53,7 +53,7 @@ export function OfficeViewer({ title, load, sheet }: { title: string; load: () =
     load().then(
       (next) => {
         if (!live) return;
-        if (isLocked(next.bytes)) setError('パスワードが付いているか、古い形式の資料です。ダウンロードして開いてください。');
+        if (isLocked(next.bytes)) setError('パスワード付きか、旧形式の資料です。ダウンロードして開いてください。');
         else setFile(next);
       },
       (e) => live && setError(e instanceof Error ? e.message : 'ファイルを開けませんでした。'),
@@ -96,7 +96,7 @@ export function OfficeViewer({ title, load, sheet }: { title: string; load: () =
           </button>
           <button
             type="button"
-            aria-label={`100% に戻す（いま ${Math.round(zoom * 100)}%）`}
+            aria-label={`100% に戻す（現在 ${Math.round(zoom * 100)}%）`}
             title="100% に戻す"
             className="w-12 rounded py-1 text-center text-xs tabular-nums hover:bg-gray-100"
             onClick={() => setZoom(1)}
@@ -117,7 +117,7 @@ export function OfficeViewer({ title, load, sheet }: { title: string; load: () =
               onClick={() => setAttempt((n) => n + 1)}
               className="rounded-md border border-gray-300 bg-white px-3 py-1.5 font-medium hover:bg-gray-50"
             >
-              もう一度開く
+              再度開く
             </button>
           </div>
         ) : (

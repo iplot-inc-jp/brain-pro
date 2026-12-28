@@ -11,7 +11,7 @@ export default function KnowledgeFoldersPage() {
     <div className="space-y-5">
       <PageHeader
         title="ナレッジフォルダ"
-        description="資料の保存場所はそのままに、用途ごとの棚へ分けます。1つの資料を複数の棚に入れられます。"
+        description="資料の保存場所は変えずに、用途ごとの棚へ分類します。1つの資料を複数の棚に登録できます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
       />

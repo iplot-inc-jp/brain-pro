@@ -221,7 +221,7 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
       const result = await dataObjectApi.importFromDfd(projectId);
       toast({
         title: 'データストアをオブジェクトに統合しました',
-        description: `新規作成 ${result.created}件 / DFDノード紐づけ ${result.linked}件`,
+        description: `新規作成 ${result.created}件 / DFDノード紐付け ${result.linked}件`,
       });
       await load();
       await loadDataObjects();
@@ -446,13 +446,13 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
         flowId
           ? '1つの業務フローの作業を「処理」として描き、社外・他部署やオブジェクトとのデータの受け渡しを表します。'
           : extraId
-            ? '自由に描けるDFDです。業務の範囲やシステムごとに分けて、何枚でも作れます。'
-            : 'プロジェクトの業務フローを「処理」として並べ、フロー間のデータの受け渡しを1枚で見渡す図です。処理をダブルクリックすると、その業務フローの図へ移ります。'
+            ? '自由に作成できるDFDです。業務の範囲やシステムごとに分けて、何枚でも作成できます。'
+            : '業務フローを「処理」として並べ、フロー間のデータの受け渡しを1枚で俯瞰する図です。処理をダブルクリックすると、その業務フローの図へ移動します。'
       }
       backHref={flowId || extraId ? base : `/dashboard/projects/${projectId}`}
       backLabel={flowId || extraId ? 'プロジェクト全体のDFD' : 'プロジェクトへ戻る'}
       tabs={
-        <div role="group" aria-label="表示の切り替え" className={SEGMENTED}>
+        <div role="group" aria-label="表示切替" className={SEGMENTED}>
           {TABS.map((tab) => (
             <button
               key={tab.key}
@@ -484,8 +484,8 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
           )}
           {canEdit && !extraId && (
             <HeaderMenuAction
-              label="業務フローから作り直す"
-              hint="手で足したものと位置は残ります"
+              label="業務フローから再作成"
+              hint="手動で追加したものと位置は残ります"
               icon={RotateCw}
               disabled={busy || loading}
               onSelect={() => void handleRegenerate()}
@@ -493,20 +493,19 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
           )}
           {canEdit && extraId && diagram && (
             <>
-              <HeaderMenuAction label="図の名前を変える" icon={Pencil} onSelect={() => setDialog('rename')} />
+              <HeaderMenuAction label="図の名前を変更" icon={Pencil} onSelect={() => setDialog('rename')} />
               <HeaderMenuAction label="この図を削除" icon={Trash2} order={90} onSelect={() => setDialog('delete')} />
             </>
           )}
           <HowToPanel
             title="DFDの使い方"
             steps={[
-              '左上の図の名前か、左のメニューの「DFD」を開くと、このプロジェクトのDFDを切り替えられます。「新しいDFD」で何枚でも増やせます。',
-              '上の帯の「処理」「外部実体」「オブジェクト」で要素を足し、4辺の点をドラッグしてデータの流れをつなぎます。',
-              '矢印をダブルクリックすると、流れるデータの名前を書けます。矢印を選ぶと、流れる帳票を選べます。',
-              '全体の図では、処理をダブルクリックすると、その業務フローの図へ移ります。',
-              '業務フローを直したあとは、「…」の「業務フローから作り直す」で図に反映します。',
+              '左上の図の名前か、左のメニューの「DFD」で、このプロジェクトのDFDを切り替えます。「新しいDFD」で何枚でも追加できます。',
+              '上部のバーの「処理」「外部実体」「オブジェクト」で要素を追加し、4辺の点をドラッグしてデータの流れを接続します。',
+              '矢印をダブルクリックすると、流れるデータの名前を入力できます。矢印を選択すると、流れる帳票を選択できます。',
+              '業務フローを編集した後は、「…」の「業務フローから再作成」で図に反映します。',
               '「一覧表」でデータの流れを表で確認できます。帳票は「帳票（input/output）」で編集します。',
-              '「…」から、画像での保存・共有・書き出しができます。',
+              '「…」から、画像での保存・共有・出力ができます。',
             ]}
           />
           <ManualButton feature="dfd" />
@@ -526,7 +525,7 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
             size="sm"
             canEdit={canEdit}
             withModeChoice={false}
-            importHint={`選択した JSON でこの図の中身（ノード・データフロー）を丸ごと置き換えます。JSON に無いノードは、手動で追加したものも自動生成したものも削除されます。機能ノードの ${flowId ? 'refNodeId（業務フローのノードへのリンク）' : 'refFlowId（業務フローへのリンク）'}は自動生成で同じノードを見つけるために使うので、書き換えないでください。このプロジェクトに無い業務フローへのリンクは外して取り込みます。`}
+            importHint={`選択した JSON でこの図の中身（ノード・データフロー）をすべて置き換えます。JSON に無いノードは、手動で追加したものも自動生成したものも削除されます。機能ノードの ${flowId ? 'refNodeId（業務フローのノードへのリンク）' : 'refFlowId（業務フローへのリンク）'}は自動生成で同じノードを特定する際に使うため、変更しないでください。このプロジェクトに無い業務フローへのリンクは除外して取り込みます。`}
             getExport={() =>
               flowId
                 ? entityJsonIo.exportFlowDfd(flowId)
@@ -551,7 +550,7 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-800">
             <Boxes className="h-4 w-4 shrink-0" />
             <span className="min-w-0 flex-1">
-              データストア {diagram.unlinkedDataStoreCount}件が、オブジェクトに登録されていません。統合すると、オブジェクトマップ・ER図と名前がそろいます。
+              データストア {diagram.unlinkedDataStoreCount}件が、オブジェクトに登録されていません。統合すると、オブジェクトマップ・ER図と名前が統一されます。
             </span>
             <Button
               size="sm"
@@ -588,12 +587,12 @@ function DfdView({ projectId, flowId, extraId }: { projectId: string; flowId: st
         <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
           <p className="text-gray-600">
             {flowId ? 'この業務フロー' : 'プロジェクト全体'}のDFDは、まだありません。
-            {!canEdit && '編集できる人に作成を依頼してください。'}
+            {!canEdit && '編集権限のある人に作成を依頼してください。'}
           </p>
           {canEdit && (
             <Button onClick={handleRegenerate} disabled={busy}>
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Network className="mr-2 h-4 w-4" />}
-              業務フローから作る
+              業務フローから作成
             </Button>
           )}
         </div>

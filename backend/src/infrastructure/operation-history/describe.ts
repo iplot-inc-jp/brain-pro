@@ -53,7 +53,7 @@ const NOUNS: Record<string, string> = {
   overviewMatrixAxis: 'マトリクスの軸',
   overviewMatrixAxisItem: 'マトリクスの項目',
   overviewMatrixCell: 'マトリクスのマス',
-  knowledgeFolderItem: 'フォルダの中身',
+  knowledgeFolderItem: 'フォルダの内容',
   projectKnowledgeSettings: 'ナレッジの設定',
   flowDefinition: '個別定義',
   cruoaCol: '情報の地図',
@@ -65,14 +65,14 @@ const NOUNS: Record<string, string> = {
 /** 1項目だけを変えたときの、項目の呼び方 */
 const FIELDS: Record<string, string> = {
   status: '状態', stage: '段階', priority: '優先度', assigneeName: '担当', assigneeRoleId: '担当', ownerName: '担当', owner: '担当',
-  ownerStakeholderId: '担当', roleId: '担当', startDate: '開始日', dueDate: '期限', deadline: '期限', heldAt: '日時', progress: '進み具合',
+  ownerStakeholderId: '担当', roleId: '担当', startDate: '開始日', dueDate: '期限', deadline: '期限', heldAt: '日時', progress: '進捗',
   description: '説明', summary: '要約', note: 'メモ', body: '本文', content: '本文', contentText: '本文', agenda: '議題', attendees: '出席者',
-  minutes: '議事録', transcript: '全文', decisions: '決定事項', nextActions: '次にすること', answer: '回答', category: '分類',
-  categoryId: '分類', informationTypeId: '帳票', folderId: '置き場所', folder: '置き場所', subProjectId: '領域', parentId: '親', meetingId: '会議', occurrenceId: '会議',
-  probability: '起こりやすさ', impact: '影響', countermeasure: '対策', responsePlan: '対策', type: '種類', kind: '種類', color: '色',
-  milestone: 'マイルストーン', sprint: 'スプリント', epicId: 'エピック', storyPoints: 'ポイント', estimatedHours: '予定の工数',
-  actualHours: '実際の工数', definition: '定義', purpose: '目的', influence: '影響力', interest: '関心', role: '役割',
-  targetValue: '目標', currentValue: '現状の値', dataType: '型', value: '値',
+  minutes: '議事録', transcript: '全文', decisions: '決定事項', nextActions: 'ネクストアクション', answer: '回答', category: '分類',
+  categoryId: '分類', informationTypeId: '帳票', folderId: '格納先', folder: '格納先', subProjectId: '領域', parentId: '親', meetingId: '会議', occurrenceId: '会議',
+  probability: '発生確率', impact: '影響', countermeasure: '対策', responsePlan: '対策', type: '種類', kind: '種類', color: '色',
+  milestone: 'マイルストーン', sprint: 'スプリント', epicId: 'エピック', storyPoints: 'ポイント', estimatedHours: '予定工数',
+  actualHours: '実績工数', definition: '定義', purpose: '目的', influence: '影響力', interest: '関心', role: '役割',
+  targetValue: '目標', currentValue: '現状値', dataType: '型', value: '値',
 };
 const TITLE_KEYS = ['label', 'name', 'title', 'dataItem', 'text'];
 const PLACE_KEYS = new Set(['positionX', 'positionY', 'erPositionX', 'erPositionY', 'order']);
@@ -163,7 +163,7 @@ export function describeChanges(all: RowChange[], names: Map<string, string>): s
   const own = all.filter((change) => !change.followed);
   const count = all.length - own.length;
   if (own.length === 0 || count === 0) return describeOwn(all, names);
-  return `${describeOwn(own, names)}（使っている${count}か所も変更）`;
+  return `${describeOwn(own, names)}（使用中の${count}か所も変更）`;
 }
 
 function describeOwn(changes: RowChange[], names: Map<string, string>): string {

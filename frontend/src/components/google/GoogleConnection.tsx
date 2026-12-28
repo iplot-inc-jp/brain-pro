@@ -13,11 +13,11 @@ import { useReadOnly } from '@/components/read-only-context';
 import { ShareAddress } from './GoogleShareGuide';
 
 const KEY_STEPS = [
-  'Google Cloud（console.cloud.google.com）を開き、使うプロジェクトを選びます。無ければ新しく作ります。',
+  'Google Cloud（console.cloud.google.com）を開き、使用するプロジェクトを選択します。ない場合は新規作成します。',
   '「APIとサービス」の「ライブラリ」で、Google Drive API・Google Docs API・Google Sheets API を有効にします。',
-  '「IAMと管理」の「サービスアカウント」で、アカウントを1つ作ります。役割は付けなくて構いません。',
-  '作ったアカウントの「鍵」で「新しい鍵を作成」を押し、JSON を選ぶと、鍵ファイルが保存されます。',
-  'そのファイルを下に入れます。鍵は暗号化して保存し、画面には二度と出しません。',
+  '「IAMと管理」の「サービスアカウント」で、アカウントを1つ作成します。役割の付与は不要です。',
+  '作成したアカウントの「鍵」で「新しい鍵を作成」を押し、JSON を選択すると、キーファイルが保存されます。',
+  'そのファイルを下で登録します。キーは暗号化して保存し、以後は画面に表示しません。',
 ];
 
 export function GoogleConnection({ projectId }: { projectId: string }) {
@@ -29,7 +29,7 @@ export function GoogleConnection({ projectId }: { projectId: string }) {
       setState(await serviceAccountApi.getForProject(projectId));
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '読み込めませんでした');
+      setError(err instanceof Error ? err.message : '取得できませんでした');
     }
   }, [projectId]);
   useEffect(() => {
@@ -37,7 +37,7 @@ export function GoogleConnection({ projectId }: { projectId: string }) {
   }, [load]);
 
   return (
-    <section id="google" aria-label="Google の連携" className="scroll-mt-4 rounded-lg border border-gray-200 bg-white">
+    <section id="google" aria-label="Google 連携" className="scroll-mt-4 rounded-lg border border-gray-200 bg-white">
       <header className="border-b border-gray-200 px-5 py-3">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
           <HardDrive className="h-4 w-4 text-gray-600" aria-hidden="true" />
@@ -100,26 +100,26 @@ function ServiceAccountSection({
       <h3 className="font-medium text-gray-900">招待用アカウント（会社で1つ）</h3>
       {account ? (
         <>
-          <p>Googleのファイルかフォルダの「共有」で、このアドレスを「閲覧者」に追加すると、Brain Pro が読めるようになります。</p>
+          <p>Googleのファイルまたはフォルダの「共有」で、このアドレスを「閲覧者」に追加すると、Brain Pro で読み込めるようになります。</p>
           <ShareAddress email={account.email} />
         </>
       ) : (
         <p>
           招待用アカウントは、まだ登録されていません。
           {canManage
-            ? '登録すると、招待するアドレスがここに出ます。'
-            : '登録は会社の管理者ができます。管理者に依頼してください。'}
+            ? '登録すると、招待用のアドレスがここに表示されます。'
+            : '登録は会社の管理者に依頼してください。'}
         </p>
       )}
 
       {canManage && !registering && !removing && (
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant={account ? 'outline' : 'default'} onClick={() => setRegistering(true)}>
-            {account ? '別のアカウントに変える' : '招待用アカウントを登録'}
+            {account ? 'アカウントを変更' : '招待用アカウントを登録'}
           </Button>
           {account?.source === 'ORGANIZATION' && (
             <Button size="sm" variant="ghost" className="text-red-700" onClick={() => setRemoving(true)}>
-              登録を外す
+              登録解除
             </Button>
           )}
         </div>
@@ -138,7 +138,7 @@ function ServiceAccountSection({
               id="google-key-file"
               type="file"
               accept=".json,application/json"
-              aria-label="鍵ファイル（JSON）"
+              aria-label="キーファイル（JSON）"
               className="sr-only"
               disabled={busy}
               onChange={(e) => {
@@ -149,10 +149,10 @@ function ServiceAccountSection({
             />
             <Button size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
               {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Upload className="mr-1.5 h-4 w-4" />}
-              {busy ? '確かめています' : '鍵ファイルを選ぶ'}
+              {busy ? '確認中' : 'キーファイルを選択'}
             </Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRegistering(false)}>
-              やめる
+              キャンセル
             </Button>
           </div>
         </div>
@@ -160,12 +160,12 @@ function ServiceAccountSection({
 
       {removing && (
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 p-3">
-          <span className="mr-auto">外すと、このアドレスに共有されたファイルを新しく読み込めなくなります。</span>
+          <span className="mr-auto">解除すると、このアドレスに共有されたファイルを新たに読み込めなくなります。</span>
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => setRemoving(false)}>
-            やめる
+            キャンセル
           </Button>
           <Button size="sm" variant="destructive" disabled={busy} onClick={() => void run(() => serviceAccountApi.remove(organizationId))}>
-            外す
+            解除
           </Button>
         </div>
       )}
@@ -184,7 +184,7 @@ const readText = (file: File) =>
   new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('ファイルを読めませんでした'));
+    reader.onerror = () => reject(new Error('ファイルを読み込めませんでした'));
     reader.readAsText(file);
   });
 
@@ -222,14 +222,14 @@ function PersonalAccountSection({ projectId }: { projectId: string }) {
   if (!drive) return null;
   return (
     <div className="space-y-3 px-5 py-4 text-sm text-gray-700">
-      <h3 className="font-medium text-gray-900">自分のアカウントをつなぐ（このプロジェクト）</h3>
+      <h3 className="font-medium text-gray-900">自分のアカウントの接続（このプロジェクト）</h3>
       {drive.connected ? (
         <p className="flex flex-wrap items-center gap-1.5">
           <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-          {drive.email ?? 'Googleアカウント'} とつながっています。このアカウントで開けるファイルは、招待しなくても読めます。
+          {drive.email ?? 'Googleアカウント'} と接続済みです。このアカウントで開けるファイルは、招待なしで読み込めます。
         </p>
       ) : (
-        <p>つなぐと、そのアカウントで開けるファイルを、招待しなくても読めます。</p>
+        <p>接続すると、そのアカウントで開けるファイルを、招待なしで読み込めます。</p>
       )}
       {canEdit && (
         <Button
@@ -242,7 +242,7 @@ function PersonalAccountSection({ projectId }: { projectId: string }) {
           }}
         >
           {waiting && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-          {waiting ? '許可を待っています' : drive.connected ? '別のアカウントでつなぎ直す' : 'Googleアカウントをつなぐ'}
+          {waiting ? '許可待ち' : drive.connected ? '別のアカウントで再接続' : '接続'}
         </Button>
       )}
     </div>
@@ -260,7 +260,7 @@ function CheckSection({ projectId }: { projectId: string }) {
     try {
       setResult(await checkGoogleUrl(projectId, url.trim()));
     } catch (err) {
-      setResult({ ok: false, reason: 'ERROR', message: err instanceof Error ? err.message : '確かめられませんでした' });
+      setResult({ ok: false, reason: 'ERROR', message: err instanceof Error ? err.message : '確認できませんでした' });
     } finally {
       setBusy(false);
     }
@@ -275,7 +275,7 @@ function CheckSection({ projectId }: { projectId: string }) {
       }}
     >
       <Label htmlFor="google-check-url" className="font-medium text-gray-900">
-        GoogleのファイルかフォルダのURL
+        GoogleのファイルまたはフォルダのURL
       </Label>
       <div className="flex flex-wrap gap-2">
         <Input
@@ -287,7 +287,7 @@ function CheckSection({ projectId }: { projectId: string }) {
         />
         <Button type="submit" variant="outline" disabled={busy || !url.trim()}>
           {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-          読めるか確かめる
+          確認
         </Button>
       </div>
       {result && (
@@ -298,7 +298,7 @@ function CheckSection({ projectId }: { projectId: string }) {
             <AlertCircle className="mr-1 inline h-4 w-4" aria-hidden="true" />
           )}
           {result.ok
-            ? `「${result.name}」を読めます（${result.via === 'SERVICE_ACCOUNT' ? '招待用アカウント' : 'つないだアカウント'}）。`
+            ? `「${result.name}」を読み込めます（${result.via === 'SERVICE_ACCOUNT' ? '招待用アカウント' : '接続したアカウント'}）。`
             : result.message}
         </p>
       )}

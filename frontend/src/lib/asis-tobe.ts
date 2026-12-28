@@ -99,7 +99,7 @@ function makeApi<T, TInput>(
         `${API_URL}/api/projects/${projectId}/${listPath}`,
         { headers: getHeaders() },
       );
-      if (!res.ok) throw new Error(`${label}の読み込みに失敗しました`);
+      if (!res.ok) throw new Error(`${label}の読込に失敗しました`);
       return res.json();
     },
     async create(projectId: string, input: TInput): Promise<T> {

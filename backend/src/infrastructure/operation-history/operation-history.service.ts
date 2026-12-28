@@ -332,7 +332,7 @@ export class OperationHistoryService {
       return done.result;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
-        throw new ConflictException('同じ名前のものが別にあるため、戻せませんでした。名前を変えてから、もう一度お試しください。');
+        throw new ConflictException('同じ名前のものが別にあるため、戻せませんでした。名前を変更してから、再度お試しください。');
       }
       throw error;
     }

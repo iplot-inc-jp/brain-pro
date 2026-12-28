@@ -38,19 +38,19 @@ export class CrmApiService {
   /** 使えることを確かめてから残す。 */
   async save(organizationId: string, input: { url: string; key: string }): Promise<void> {
     const row = await this.prisma.crmConnection.findUnique({ where: { organizationId }, select: { id: true } });
-    if (!row) throw new NotFoundException('CRM の受け口がまだありません。先に「受け口を作る」を押してください');
+    if (!row) throw new NotFoundException('CRM の受信設定がまだありません。先に「受信設定を作成」を押してください');
     const url = originOf(input.url);
     const key = input.key.trim();
-    if (!/^[\x21-\x7e]{8,500}$/.test(key)) throw new BadRequestException('鍵の形が違います。CRM で出た鍵を、そのまま貼ってください');
+    if (!/^[\x21-\x7e]{8,500}$/.test(key)) throw new BadRequestException('APIキーの形式が違います。CRM で発行したキーを、そのまま貼り付けてください');
     try {
       const { rows } = await request(url, key, '/api/data/picker?kind=company');
       if (!Array.isArray(rows)) throw new CrmReplyError(404);
     } catch (error) {
       if (error instanceof CrmReplyError && error.status === 401) {
-        throw new BadRequestException('CRM がこの鍵を受け付けませんでした。CRM で鍵が有効かを確かめて、貼り直してください');
+        throw new BadRequestException('CRM がこのキーを受け付けませんでした。CRM でキーが有効かを確認し、再度貼り付けてください');
       }
       if (error instanceof CrmReplyError) {
-        throw new BadRequestException(`このアドレスに CRM が見つかりませんでした（${error.status}）。CRM を開いたときのアドレスを入れてください`);
+        throw new BadRequestException(`このアドレスに CRM が見つかりませんでした（${error.status}）。CRM を開いたときのアドレスを入力してください`);
       }
       throw error;
     }
@@ -92,11 +92,11 @@ export class CrmApiService {
     const token = reader.tokenEnc && this.crypto.decrypt(reader.tokenEnc);
     const place = 'CRM の「外部連携」';
     const to = listOf(items).find((item) => token && String(item.url).endsWith(`/${token}`));
-    if (!to) throw new ConflictException(`${place}に、この受け口がありません。会社の管理者が${WHERE}の URL と鍵を CRM に貼ってください`);
-    if (to.active !== true) throw new ConflictException(`${place}で、送るのを止めています。再開してから、もう一度取り寄せてください`);
+    if (!to) throw new ConflictException(`${place}に、この受信URLがありません。会社の管理者が${WHERE}の URL とキーを CRM に貼り付けてください`);
+    if (to.active !== true) throw new ConflictException(`${place}で、送信が停止中です。再開してから、再度取得してください`);
     const companyId = Number(customerId);
     if (to.allCompanies !== true && !listOf(to.companies).some((company) => String(company.id) === customerId)) {
-      throw new ConflictException(`${place}の送る顧客に、このお客様が入っていません。CRM で足してから、もう一度取り寄せてください`);
+      throw new ConflictException(`${place}の送信対象に、この顧客が含まれていません。CRM で追加してから、再度取得してください`);
     }
     let queued = 0;
     let cursor: string | null = null;
@@ -116,19 +116,19 @@ export class CrmApiService {
     // その人の範囲で返した、と CRM が答えたときだけ使う（対応していない CRM は、鍵の持ち主の範囲＝すべてを返してしまう）
     const seen = (reply.as ?? {}) as Json;
     if (textOf(seen.email)?.toLowerCase() !== as.toLowerCase()) {
-      throw new ConflictException('CRM が、人ごとの範囲をまだ返せません。CRM が対応するまでは、会社の管理者だけが入れられます');
+      throw new ConflictException('CRM がユーザーごとの表示範囲に未対応です。CRM が対応するまで、追加できるのは会社の管理者だけです');
     }
-    if (seen.found !== true) throw new ConflictException(`CRM に ${as} の人がいません。CRM に同じメールアドレスで登録すると、選べるようになります`);
+    if (seen.found !== true) throw new ConflictException(`CRM に ${as} のユーザーがいません。CRM に同じメールアドレスで登録すると、選択できます`);
     return { rows: listOf(reply.rows), name: textOf(seen.name) };
   }
 
   private async reader(organizationId: string): Promise<Reader> {
     const row = await this.prisma.crmConnection.findUnique({ where: { organizationId } });
-    if (!row?.apiUrl || !row.apiKeyEnc) throw new ConflictException(`CRM を読む鍵がまだありません。会社の管理者が${WHERE}で入れます`);
+    if (!row?.apiUrl || !row.apiKeyEnc) throw new ConflictException(`CRM の APIキーが未登録です。会社の管理者が${WHERE}で登録してください`);
     try {
       return { id: row.id, url: row.apiUrl, key: this.crypto.decrypt(row.apiKeyEnc), tokenEnc: row.tokenEnc };
     } catch {
-      throw new ConflictException(`保存した CRM の鍵を読めませんでした。会社の管理者が${WHERE}で入れ直してください`);
+      throw new ConflictException(`保存した CRM の APIキーを取得できませんでした。会社の管理者が${WHERE}で再設定してください`);
     }
   }
 
@@ -154,9 +154,9 @@ export class CrmApiService {
 }
 
 const REPLIES: Record<number, string> = {
-  401: `CRM の鍵が使えなくなっています。会社の管理者が${WHERE}で入れ直してください`,
-  403: `CRM の会社管理者の鍵が要ります。会社の管理者が${WHERE}で入れ直してください`,
-  429: 'CRM が混み合っています。少し待ってから、もう一度試してください',
+  401: `CRM の APIキーが無効になっています。会社の管理者が${WHERE}で再設定してください`,
+  403: `CRM の会社管理者の APIキーが必要です。会社の管理者が${WHERE}で再設定してください`,
+  429: 'CRM が混み合っています。しばらく待ってから、再度お試しください',
 };
 
 /** CRM は返事をしたが、うまくいかなかった。 */
@@ -170,7 +170,7 @@ async function request(origin: string, key: string, path: string, body?: Json, a
   try {
     await assertSafeOutboundUrl(origin);
   } catch {
-    throw new BadRequestException('このアドレスは使えません。CRM を開いたときのアドレスを入れてください');
+    throw new BadRequestException('このアドレスは使用できません。CRM を開いたときのアドレスを入力してください');
   }
   let response: Response;
   try {
@@ -191,7 +191,7 @@ async function request(origin: string, key: string, path: string, body?: Json, a
   } catch (error) {
     const { name, cause } = error as Error & { cause?: { code?: string } };
     throw new BadGatewayException(
-      name === 'TimeoutError' ? 'CRM から返事がありませんでした' : `CRM につながりませんでした（${cause?.code ?? name}）`,
+      name === 'TimeoutError' ? 'CRM から応答がありませんでした' : `CRM に接続できませんでした（${cause?.code ?? name}）`,
     );
   }
   if (!response.ok) throw new CrmReplyError(response.status);
@@ -207,7 +207,7 @@ function originOf(value: string): string {
   } catch {
     // 下で断る
   }
-  throw new BadRequestException('CRM のアドレスは、https:// から入れてください');
+  throw new BadRequestException('CRM のアドレスは、https:// から入力してください');
 }
 
 const textOf = (value: unknown): string | null => (typeof value === 'string' && value.trim() ? value.trim() : null);

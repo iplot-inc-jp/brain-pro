@@ -299,7 +299,7 @@ export const dataObjectApi = {
     const res = await fetch(`${API_URL}/api/projects/${projectId}/data-objects/import-from-dfd`, {
       method: 'POST', headers: headers(),
     });
-    if (!res.ok) throw new Error('DFDからの取り込みに失敗しました');
+    if (!res.ok) throw new Error('DFDからの取込に失敗しました');
     return res.json();
   },
 
@@ -323,7 +323,7 @@ export const dataObjectApi = {
     const res = await fetch(`${API_URL}/api/tables/${tableId}/data-object`, {
       method: 'PUT', headers: headers(), body: JSON.stringify({ dataObjectId }),
     });
-    if (!res.ok) throw new Error('テーブルの紐づけに失敗しました');
+    if (!res.ok) throw new Error('テーブルの紐付けに失敗しました');
   },
 
   /**

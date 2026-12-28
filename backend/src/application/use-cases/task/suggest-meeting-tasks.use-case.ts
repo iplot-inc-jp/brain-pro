@@ -206,7 +206,7 @@ export class SuggestMeetingTasksUseCase {
       : [['議事録', meetingText]];
     const everything = texts.flatMap(([label, text]) => Array.from(new Set(sentencesOf(text)), (line) => ({ label, text: line })));
     if (everything.length === 0) {
-      throw new ValidationError('この会議の記録には、まだ文章がありません。議事録や決定事項を書いてから、お試しください。');
+      throw new ValidationError('この会議の記録には、まだ文章がありません。議事録や決定事項を入力してから、お試しください。');
     }
     let room = MAX_RECORD_CHARS;
     const kept = everything.filter(({ text }) => (room -= text.length) >= 0);

@@ -250,7 +250,7 @@ export class MeetingDocumentController {
     }
     const kind = dto.kind ?? 'INTERNAL';
     if (kind !== 'FILE' && dto.attachmentId) {
-      throw new BadRequestException('ファイル（attachmentId）は、種類が FILE の資料でだけ指定できます');
+      throw new BadRequestException('ファイル（attachmentId）は、種類が FILE の資料でのみ指定できます');
     }
     const file = kind === 'FILE' ? await this.loadFile(projectId, dto.attachmentId) : null;
     const doc = await this.prisma.meetingDocument.create({
@@ -280,7 +280,7 @@ export class MeetingDocumentController {
     // チャットから取り込んだ原本は配信しない（attachment.controller の serveFile）ので、資料にしても開けない
     if (file.folder === 'LINE・Slack' || [file.url, file.blobUrl].some((u) => u?.startsWith('private-blob:'))) {
       throw new BadRequestException(
-        'チャットから取り込んだファイルは、そのままでは会議の資料にできません。一度保存してから、アップロードし直してください',
+        'チャットから取り込んだファイルは、会議の資料にできません。一度保存して、再度アップロードしてください',
       );
     }
     return file;
@@ -331,7 +331,7 @@ export class MeetingDocumentByIdController {
     const { projectId, googleDocUrl } = await this.assertDocAccess(id, user, 'view');
     const file = await this.downloadGoogle(projectId, googleDocUrl);
     if (file.bytes.length > MAX_RESPONSE_BYTES) {
-      throw new PayloadTooLargeException('ファイルが大きいため、ここには表示できません。「Google で開く」を押してください');
+      throw new PayloadTooLargeException('ファイルが大きいため、表示できません。「Google で開く」を押してください');
     }
     res.setHeader('Content-Type', file.mimeType);
     res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.filename)}"`);
@@ -490,7 +490,7 @@ export class MeetingDocumentByIdController {
 
   /** Google ネイティブ形式（ドキュメント・シート・スライド）は、Office の形（docx / xlsx / pptx）で受け取る。 */
   private async downloadGoogle(projectId: string, url: string | null) {
-    if (!url) throw new BadRequestException('Google の資料（GOOGLE_DOC）だけが中身を取得できます');
+    if (!url) throw new BadRequestException('内容を取得できるのは、Google の資料（GOOGLE_DOC）だけです');
     const fileId = parseDriveFileId(url);
     if (!fileId) throw new BadRequestException('URL から Google ファイルIDを特定できませんでした');
     try {

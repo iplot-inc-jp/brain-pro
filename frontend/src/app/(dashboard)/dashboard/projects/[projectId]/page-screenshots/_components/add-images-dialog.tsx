@@ -64,7 +64,7 @@ export function AddImagesDialog({
   const submit = async () => {
     if (!slug.trim()) return setError('画面の URL を入力してください（例: /orders/list）');
     if (source === 'UPLOAD' ? files.length === 0 : !linkUrl.trim()) {
-      return setError(source === 'UPLOAD' ? '画像を選んでください' : 'リンクを入力してください');
+      return setError(source === 'UPLOAD' ? '画像を選択してください' : 'リンクを入力してください');
     }
     setSaving(true);
     setError(null);
@@ -110,10 +110,10 @@ export function AddImagesDialog({
               allowNew
               className="font-mono"
             />
-            <p className="text-xs text-gray-500">https:// とドメインの後ろの部分です。番号などが変わる所は [id] と書きます（例: /orders/[id]）。</p>
+            <p className="text-xs text-gray-500">https:// とドメインの後ろの部分です。番号などの可変部分は [id] と入力します（例: /orders/[id]）。</p>
           </div>
           <div className="space-y-2">
-            <Label>登録するもの</Label>
+            <Label>登録対象</Label>
             <Select value={source} onValueChange={(v) => setSource(v as AddSource)}>
               <SelectTrigger className="bg-white">
                 <SelectValue />
@@ -128,7 +128,7 @@ export function AddImagesDialog({
           {source === 'UPLOAD' ? (
             <div className="space-y-2">
               <FileDropZone accept="image/*" busy={saving} onFiles={addFiles}>
-                <span>画像をここに置くか、押して選んでください（1枚 4MB まで）</span>
+                <span>画像をここにドロップ、またはクリックして選択（1枚 4MB まで）</span>
               </FileDropZone>
               {files.length > 0 && (
                 <ul className="max-h-48 space-y-1 overflow-auto">
@@ -147,7 +147,7 @@ export function AddImagesDialog({
                         type="button"
                         disabled={saving}
                         onClick={() => setFiles((prev) => prev.filter((_, k) => k !== i))}
-                        aria-label={`${entry.file.name} を外す`}
+                        aria-label={`${entry.file.name} を除外`}
                         className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
                       >
                         <X className="h-4 w-4" />
@@ -171,7 +171,7 @@ export function AddImagesDialog({
                   className="bg-white"
                 />
                 {source === 'FIGMA' && (
-                  <p className="text-xs text-gray-500">この画面の中に Figma を表示します。業務フローの図には並びません。</p>
+                  <p className="text-xs text-gray-500">この画面の中に Figma を表示します。業務フローの図には表示されません。</p>
                 )}
               </div>
               <div className="space-y-2">

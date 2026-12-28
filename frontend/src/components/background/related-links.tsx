@@ -14,7 +14,7 @@ const LINKS: {
 }[] = [
   { label: '要求', page: '要求定義', path: 'requirements', count: (c) => `${c.requirements}件` },
   {
-    label: 'やること・やらないことの内訳',
+    label: '範囲・対象外の内訳',
     page: 'GAP（課題）',
     path: 'gap-items',
     count: (c) => `${c.gaps}件（うちスコープ外 ${c.gapsOutOfScope}件）`,
@@ -29,10 +29,10 @@ const LINKS: {
     label: '主なマイルストーン',
     page: 'WBS/ガント',
     path: 'tasks/gantt',
-    count: (c) => `節目を付けたタスク ${c.milestones}件`,
+    count: (c) => `マイルストーン付きタスク ${c.milestones}件`,
   },
   { label: '主なリスク', page: 'リスクマネジメント', path: 'risk-management', count: (c) => `${c.risks}件` },
-  { label: '続けて測る数字', page: '業務KPI', path: 'business-kpi', count: (c) => `${c.kpis}件` },
+  { label: '継続して測定する指標', page: '業務KPI', path: 'business-kpi', count: (c) => `${c.kpis}件` },
 ];
 
 /** ほかの画面で管理している項目への案内。ここでは中身を持たず、件数だけを出す。 */

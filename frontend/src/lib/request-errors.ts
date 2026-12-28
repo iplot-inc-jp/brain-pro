@@ -73,27 +73,27 @@ function sizeOf(body: BodyInit | null | undefined): number {
 }
 
 function explainStatus(status: number, raw: string): string {
-  if (status === 400 || status === 422) return `入力の内容をサーバーが受け付けませんでした${raw ? `（${raw}）` : ''}。`
-  if (status === 401) return 'ログインの有効期限が切れています。ログインし直してください。'
-  if (status === 403) return 'この操作をする権限がありません。会社かプロジェクトの管理者に確認してください。'
-  if (status === 404) return '対象が見つかりません。消されたか、移されたかもしれません。画面を読み込み直してください。'
-  if (status === 409) return 'ほかの変更と重なりました。画面を読み込み直してから、もう一度お試しください。'
-  if (status === 413) return '送ったものが大きすぎて、サーバーが受け取れませんでした。小さく分けてお試しください。'
-  if (status === 429) return '短い時間にたくさん送ったため、止められました。1分ほど待ってから、もう一度お試しください。'
-  if (status === 504) return 'サーバーの処理が時間内に終わりませんでした（504）。対象を減らすか、少し待ってからお試しください。'
-  if (status === 502 || status === 503) return `サーバーが混み合っているか、入れ替え中です（${status}）。少し待ってから、もう一度お試しください。`
-  if (status >= 500) return `サーバーの中でエラーが起きました（${status}）。もう一度試しても同じなら、「くわしく」の内容を管理者に送ってください。`
+  if (status === 400 || status === 422) return `入力内容をサーバーが受け付けませんでした${raw ? `（${raw}）` : ''}。`
+  if (status === 401) return 'ログインの有効期限が切れています。再度ログインしてください。'
+  if (status === 403) return 'この操作の権限がありません。会社かプロジェクトの管理者に確認してください。'
+  if (status === 404) return '対象が見つかりません。削除または移動された可能性があります。画面を再読み込みしてください。'
+  if (status === 409) return '他の変更と競合しました。画面を再読み込みしてから、再度お試しください。'
+  if (status === 413) return '送信データが大きすぎるため、サーバーが受信できませんでした。分割してお試しください。'
+  if (status === 429) return '短時間に大量に送信したため、制限されました。1分ほど待ってから、再度お試しください。'
+  if (status === 504) return 'サーバーの処理が時間内に完了しませんでした（504）。対象を減らすか、少し待ってからお試しください。'
+  if (status === 502 || status === 503) return `サーバーが混雑しているか、入替中です（${status}）。少し待ってから、再度お試しください。`
+  if (status >= 500) return `サーバー内でエラーが発生しました（${status}）。再試行しても解決しない場合は、「詳細」の内容を管理者に送信してください。`
   return `サーバーがエラーを返しました（${status}）。`
 }
 
 function explainLost(lost: { write: boolean; online: boolean; reachable: boolean; seconds: number; bytes: number; tries: number }): string {
-  if (!lost.online) return 'インターネットにつながっていません。つながってから、もう一度お試しください。'
-  if (!lost.reachable) return 'Brain Pro のサーバーにつながりません。Wi-Fi、VPN、社内ネットワークの制限を確かめてください。'
-  if (lost.bytes > MAX_BODY_BYTES) return '送ったものが大きすぎて、サーバーが受け取れませんでした（約4.5MBまで）。小さく分けてお試しください。'
-  if (lost.seconds >= MAX_SECONDS) return '5分たっても終わらなかったため、サーバーが処理を打ち切りました。対象を減らしてお試しください。'
-  const cut = 'サーバーとの通信が途中で切れました。サーバーは動いています。'
-  if (lost.write) return `${cut}届いたかどうか分からないので、画面を読み込み直して、反映されているか確かめてください。`
-  return `${cut}${lost.tries > 1 ? `自動で${lost.tries}回試しましたが、つながりませんでした。` : ''}回線が不安定なときに起きます。少し待って、もう一度お試しください。`
+  if (!lost.online) return 'インターネットに接続されていません。接続してから、再度お試しください。'
+  if (!lost.reachable) return 'Brain Pro のサーバーに接続できません。Wi-Fi、VPN、社内ネットワークの制限を確認してください。'
+  if (lost.bytes > MAX_BODY_BYTES) return '送信データが大きすぎるため、サーバーが受信できませんでした（約4.5MBまで）。分割してお試しください。'
+  if (lost.seconds >= MAX_SECONDS) return '5分以内に完了しなかったため、サーバーが処理を打ち切りました。対象を減らしてお試しください。'
+  const cut = 'サーバーとの通信が途中で切断されました。サーバーは稼働しています。'
+  if (lost.write) return `${cut}送信できたか不明なため、画面を再読み込みして、反映されているか確認してください。`
+  return `${cut}${lost.tries > 1 ? `自動で${lost.tries}回試行しましたが、接続できませんでした。` : ''}回線が不安定なときに発生します。少し待ってから、再度お試しください。`
 }
 
 /** サーバーまで届くかだけを確かめる（中身は読まない）。 */

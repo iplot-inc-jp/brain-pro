@@ -135,7 +135,7 @@ function ObjectRow({
         <div className="flex flex-wrap items-center gap-1">
           <span
             className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600"
-            title={tableNames || '紐づくテーブルなし'}
+            title={tableNames || '紐付くテーブルなし'}
           >
             テーブル {obj.tables.length}
           </span>
@@ -203,7 +203,7 @@ export function ObjectListTable({
             />
             <th className="w-48 px-3 py-2">色</th>
             <SortableTh
-              label="紐づき"
+              label="紐付け"
               sortKey="links"
               current={sortKey}
               dir={sortDir}

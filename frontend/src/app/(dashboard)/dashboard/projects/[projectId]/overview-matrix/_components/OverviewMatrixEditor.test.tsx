@@ -61,11 +61,11 @@ describe('俯瞰マトリクスの編集画面', () => {
     expect(screen.getByRole('list', { name: '記号の意味' })).toHaveTextContent('必須');
   });
 
-  it('「編集」を押すと、行・列・3つ目の軸・マスの入れ方・名前がまとめて出る', async () => {
+  it('「編集」を押すと、行・列・3つ目の軸・セルの入れ方・名前がまとめて出る', async () => {
     show();
     await userEvent.click(screen.getByRole('button', { name: '編集' }));
     const panel = screen.getByRole('region', { name: '表の設定' });
-    for (const name of [/^行/, /^列/, /^3つ目の軸/, /^マスの入れ方/, /^名前と目的/]) {
+    for (const name of [/^行/, /^列/, /^3つ目の軸/, /^セルの入力方法/, /^名前と目的/]) {
       expect(within(panel).getByRole('button', { name, expanded: true })).toBeInTheDocument();
     }
     expect(within(panel).getByDisplayValue('図面変更')).toBeInTheDocument();
@@ -108,7 +108,7 @@ describe('俯瞰マトリクスの編集画面', () => {
     await userEvent.type(screen.getByDisplayValue('図面変更'), '2');
     act(() => flushPendingSaves());
     expect(await screen.findByRole('alert')).toHaveTextContent('保存できませんでした');
-    await userEvent.click(screen.getByRole('button', { name: 'もう一度保存' }));
+    await userEvent.click(screen.getByRole('button', { name: '再保存' }));
     expect(await screen.findByText('保存しました')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });

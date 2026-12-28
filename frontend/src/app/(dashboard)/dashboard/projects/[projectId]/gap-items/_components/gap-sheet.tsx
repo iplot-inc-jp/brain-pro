@@ -107,7 +107,7 @@ export function GapSheet({
       if (status !== 'RESOLVED' && scope !== 'OUT') return item;
       // 追加では受け取れない2つは、続けて送る。ここで失敗しても、行はもう足されている
       return updateGap(item.id, { ...(status === 'RESOLVED' && { status }), ...(scope === 'OUT' && { scope }) }).catch(() => {
-        setError(`「${item.businessArea}」は追加しましたが、状態と対象を保存できませんでした。もう一度選んでください。`);
+        setError(`「${item.businessArea}」は追加しましたが、状態と対象を保存できませんでした。再度選択してください。`);
         return item;
       });
     },
@@ -193,7 +193,7 @@ export function GapSheet({
     },
     {
       key: 'scope', label: '対象', width: '7.5rem', sortable: true, required: true,
-      help: '今回の取り組みに入れるかどうか。スコープ外にした行は灰色になり、ロードマップには出ません。',
+      help: '今回の取り組みに含めるかどうか。スコープ外にした行は灰色になり、ロードマップには表示されません。',
       choice: { options: [{ value: 'IN', label: '対象' }, { value: 'OUT', label: 'スコープ外' }] },
       render: (row) => {
         if (!row.scope) return null;
@@ -214,7 +214,7 @@ export function GapSheet({
     },
     {
       key: 'issueTreeId', label: '課題ツリー', width: '9rem', readOnly: true,
-      help: 'このGAPを起点に、「なぜ起きるのか（なぜ型）」と「どう解決するか（打ち手/どうやって型）」をツリー状に分解して検討する画面へ展開できます。',
+      help: 'このGAPを起点に、「なぜ発生するのか（なぜ型）」と「どう解決するか（打ち手/どうやって型）」をツリー状に分解して検討できます。',
       text: (row) => (row.issueTreeId ? 'あり' : ''),
       render: (row) => {
         const item = itemOf(row);
@@ -238,7 +238,7 @@ export function GapSheet({
             className={cn(badge, 'border-blue-300 bg-white text-blue-700 hover:bg-blue-50 disabled:opacity-50')}
           >
             {creatingTreeId === item.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <GitBranch className="h-3.5 w-3.5" />}
-            作成する
+            作成
           </button>
         );
       },

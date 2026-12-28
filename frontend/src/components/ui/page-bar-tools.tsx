@@ -73,7 +73,7 @@ export function BarSearch({ label, value, onChange, placeholder = label, inputRe
         className={cn(BAR_FIELD, 'w-full pl-7 pr-7 [&::-webkit-search-cancel-button]:hidden')}
       />
       {value && (
-        <button type="button" aria-label="検索の文字を消す" onClick={() => onChange('')} className="absolute right-1.5 top-2 text-gray-400 hover:text-gray-700">
+        <button type="button" aria-label="検索語をクリア" onClick={() => onChange('')} className="absolute right-1.5 top-2 text-gray-400 hover:text-gray-700">
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       )}
@@ -100,7 +100,7 @@ export function BarFilter<T extends string>({ label, value, onChange, items }: C
   const active = value !== items[0]?.value;
   return (
     <select
-      aria-label={`${label}で絞り込む`}
+      aria-label={`${label}で絞込`}
       title={label}
       value={value}
       onChange={(e) => onChange(e.target.value as T)}

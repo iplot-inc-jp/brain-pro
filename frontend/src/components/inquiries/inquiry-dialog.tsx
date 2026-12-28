@@ -119,13 +119,13 @@ export function InquiryDialog({
   const isFeedback = draft.kind === 'FEEDBACK';
 
   const close = () => {
-    if (dirty && !confirm('保存していない内容があります。閉じますか？')) return;
+    if (dirty && !confirm('未保存の内容があります。閉じますか？')) return;
     onClose();
   };
 
   const save = async () => {
     if (!draft.title.trim()) {
-      setError('題名を入れてください');
+      setError('題名を入力してください');
       return;
     }
     setSaving(true);
@@ -222,8 +222,8 @@ export function InquiryDialog({
         <Field label={isFeedback ? 'ご意見の内容' : '本文'}>{area('body', 3)}</Field>
         {!isFeedback && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="聞く理由">{area('reason')}</Field>
-            <Field label="こちらの想定">{area('assumption')}</Field>
+            <Field label="確認理由">{area('reason')}</Field>
+            <Field label="想定">{area('assumption')}</Field>
           </div>
         )}
         <div className="grid gap-3 sm:grid-cols-2">
@@ -232,7 +232,7 @@ export function InquiryDialog({
           <Field label="ステークホルダー">
             <PickField
               label="ステークホルダー"
-              emptyLabel="（結ばない）"
+              emptyLabel="（紐付けなし）"
               options={stakeholderOptions(stakeholders)}
               value={draft.stakeholderId}
               onChange={(id) => {
@@ -247,7 +247,7 @@ export function InquiryDialog({
             />
           </Field>
           <Field label="会議">
-            <PickField label="会議" options={occurrenceOptions(meetings)} value={draft.meetingOccurrenceId} onChange={(v) => set('meetingOccurrenceId', v)} emptyLabel="（結ばない）" />
+            <PickField label="会議" options={occurrenceOptions(meetings)} value={draft.meetingOccurrenceId} onChange={(v) => set('meetingOccurrenceId', v)} emptyLabel="（紐付けなし）" />
           </Field>
           <Field label="期限"><input type="date" value={draft.dueDate} onChange={(e) => set('dueDate', e.target.value)} className={inputClass} /></Field>
           {word('category', '分類', '例：受注')}

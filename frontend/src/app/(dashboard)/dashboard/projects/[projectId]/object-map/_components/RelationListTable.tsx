@@ -88,7 +88,7 @@ function RelationRow({
     <tr className="border-b border-gray-100 last:border-0 hover:bg-blue-50/30">
       <td className="px-3 py-1.5">
         <PickField
-          label="元のオブジェクト"
+          label="接続元のオブジェクト"
           options={objectsExcept(objects, rel.targetObjectId)}
           value={rel.sourceObjectId}
           onChange={(id) => void onUpdate(rel.id, { sourceObjectId: id })}
@@ -99,7 +99,7 @@ function RelationRow({
       </td>
       <td className="px-3 py-1.5">
         <PickField
-          label="先のオブジェクト"
+          label="接続先のオブジェクト"
           options={objectsExcept(objects, rel.sourceObjectId)}
           value={rel.targetObjectId}
           onChange={(id) => void onUpdate(rel.id, { targetObjectId: id })}
@@ -212,7 +212,7 @@ export function RelationListTable({
           {relations.length === 0 && (
             <tr className="border-b border-gray-100">
               <td colSpan={6} className="px-3 py-6 text-center text-sm text-gray-400">
-                関係線がありません。下の行か、図の「関係線を追加」で足せます。
+                関係線がありません。下の行か、図の「関係線を追加」で追加できます。
               </td>
             </tr>
           )}
@@ -229,11 +229,11 @@ export function RelationListTable({
           <tr className="bg-gray-50/50">
             <td className="px-3 py-1.5">
               <PickField
-                label="足す関係線の元"
+                label="追加する関係線の接続元"
                 options={objectsExcept(objects, newTargetId)}
                 value={newSourceId}
                 onChange={setNewSourceId}
-                emptyLabel="元を選ぶ"
+                emptyLabel="接続元を選択"
               />
             </td>
             <td className="w-8 px-1 py-1.5 text-center">
@@ -241,11 +241,11 @@ export function RelationListTable({
             </td>
             <td className="px-3 py-1.5">
               <PickField
-                label="足す関係線の先"
+                label="追加する関係線の接続先"
                 options={objectsExcept(objects, newSourceId)}
                 value={newTargetId}
                 onChange={setNewTargetId}
-                emptyLabel="先を選ぶ"
+                emptyLabel="接続先を選択"
               />
             </td>
             <td className="px-3 py-1.5">

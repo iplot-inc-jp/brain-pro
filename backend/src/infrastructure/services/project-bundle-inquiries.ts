@@ -56,7 +56,7 @@ const day = (field: string, warn: Warn) => (value: unknown) => {
   if (value === null || value === '') return null;
   const at = typeof value === 'string' ? parseJstDay(value) : null;
   if (at) return at.toISOString();
-  warn(field, `${field} を日付として読めない {n} 件は、日付を取り込みませんでした（例: 2026-01-31）`);
+  warn(field, `${field} を日付として認識できない {n} 件は、日付を取り込みませんでした（例: 2026-01-31）`);
   return undefined;
 };
 
@@ -313,10 +313,10 @@ export async function linkRecordsByName(
           row[link.fk] = found;
         } else {
           delete row[link.fk];
-          const why = found > 1 ? '同じ題名のものが複数あり、選べない' : '見つからない';
+          const why = found > 1 ? '同じ題名のものが複数あり、特定できない' : '見つからない';
           warnings.add(
             `link:${input.spec.model}.${link.name}:${name}`,
-            (n) => `${input.label}: ${link.what}「${name}」が${why}ため、${n} 件は結ばずに取り込みました`,
+            (n) => `${input.label}: ${link.what}「${name}」が${why}ため、${n} 件は紐付けずに取り込みました`,
           );
         }
       } else if (!id && !name) {
@@ -391,8 +391,8 @@ export async function settleDecisions(
         at.supersedesId = null;
         warnings.add(`decision-loop:${id}`, () =>
           next === id
-            ? `決定の記録: 「${title}」は、自分自身が「前の決定」になっていたため、つながりを外しました`
-            : `決定の記録: 「${title}」の「前の決定」は、つながりが輪になるため外しました`,
+            ? `決定の記録: 「${title}」は、自分自身が「前の決定」になっていたため、紐付けを解除しました`
+            : `決定の記録: 「${title}」の「前の決定」は、前後関係が循環するため解除しました`,
         );
       }
       at = at.supersedesId ? byId.get(at.supersedesId) : undefined;

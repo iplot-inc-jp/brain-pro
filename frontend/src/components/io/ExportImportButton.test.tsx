@@ -35,7 +35,7 @@ async function importWith(result: unknown) {
   const file = new File(['{}'], 't.json', { type: 'application/json' });
   file.text = async () => '{}';
   fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
-  fireEvent.click(await screen.findByText('置換で取り込む'));
+  fireEvent.click(await screen.findByText('置換で取込'));
   await waitFor(() => expect(onDone).toHaveBeenCalled());
 }
 

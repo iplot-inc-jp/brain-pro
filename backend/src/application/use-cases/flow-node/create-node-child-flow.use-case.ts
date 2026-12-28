@@ -131,7 +131,7 @@ export class CreateNodeChildFlowUseCase {
 
     // 紐付けられない種別なら、フローを保存する前に断る（親の無いフローだけが残るのを防ぐ）
     if (!node.isBusinessBlock) {
-      throw new ValidationError('詳細フローを作れるのは「処理」と「分岐」のノードだけです');
+      throw new ValidationError('詳細フローを作成できるのは「処理」と「分岐」のノードだけです');
     }
 
     // 新規子フローを作成（kind は親から継承、depth = 親.depth + 1）

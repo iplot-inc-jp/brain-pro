@@ -345,7 +345,7 @@ export function NodeDetailPanel({
           {pagesLoading ? (
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              読み込み中…
+              読込中…
             </div>
           ) : pages.length === 0 ? (
             <p className="text-sm text-muted-foreground">
@@ -527,7 +527,7 @@ export function NodeDetailPanel({
         {loading ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            読み込み中…
+            読込中…
           </div>
         ) : detail && detail.mentions.length > 0 ? (
           <ul className="space-y-2">
@@ -559,7 +559,7 @@ export function NodeDetailPanel({
         {loading ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            読み込み中…
+            読込中…
           </div>
         ) : relations.length > 0 ? (
           <ul className="space-y-1">

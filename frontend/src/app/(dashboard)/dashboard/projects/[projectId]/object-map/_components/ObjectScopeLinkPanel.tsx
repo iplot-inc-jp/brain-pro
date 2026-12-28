@@ -83,7 +83,7 @@ export function ObjectScopeLinkPanel({
     <section aria-label="領域ごとのオブジェクト" className="space-y-4 p-4">
       {subProjects.length === 0 && (
         <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          領域がまだありません。プロジェクト設定で領域を作ると、ここで紐づけできます。
+          領域がまだありません。プロジェクト設定で領域を作成すると、ここで紐付けできます。
         </p>
       )}
       <div className="grid items-start gap-4 xl:grid-cols-2">
@@ -104,7 +104,7 @@ export function ObjectScopeLinkPanel({
               <div className="divide-y divide-gray-100">{group.members.map(renderRow)}</div>
             ) : (
               <p className="px-3 py-3 text-xs text-gray-400">
-                まだありません。ほかの領域のオブジェクトの右の欄で、この領域を選ぶと移せます。
+                まだありません。他の領域のオブジェクトの右の欄でこの領域を選択すると、移動できます。
               </p>
             )}
           </div>

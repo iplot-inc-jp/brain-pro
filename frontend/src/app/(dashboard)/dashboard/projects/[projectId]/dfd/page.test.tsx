@@ -161,7 +161,7 @@ describe('DFD', () => {
   it('図の名前を押すと、このプロジェクトのDFDが種類ごとに並び、選んだ図へ移る', async () => {
     render(page);
     await screen.findByTestId('canvas');
-    await userEvent.click(screen.getByRole('button', { name: /図を切り替える/ }));
+    await userEvent.click(screen.getByRole('button', { name: /図を切替/ }));
     expect(await screen.findByRole('menuitem', { name: /プロジェクト全体/ })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /受注/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('menuitem', { name: /基幹まわり/ }));
@@ -173,8 +173,8 @@ describe('DFD', () => {
     await screen.findByTestId('canvas');
     await userEvent.click(screen.getByRole('button', { name: '新しいDFD' }));
     await userEvent.type(await screen.findByLabelText('図の名前'), '外注とのやりとり');
-    await userEvent.click(screen.getByRole('radio', { name: /いま開いている図を写す/ }));
-    await userEvent.click(screen.getByRole('button', { name: '作る' }));
+    await userEvent.click(screen.getByRole('radio', { name: /現在の図を複製/ }));
+    await userEvent.click(screen.getByRole('button', { name: '作成' }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard/projects/p1/dfd?diagram=d-new'));
     expect(bodies['POST projects/p1/dfd-diagrams']).toEqual({ title: '外注とのやりとり', copyFromId: 'd-all' });
   });
@@ -193,17 +193,17 @@ describe('DFD', () => {
     render(page);
     await screen.findByTestId('canvas');
     await userEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: '図の名前を変える' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: '図の名前を変更' }));
     const name = await screen.findByLabelText('図の名前');
     await userEvent.clear(name);
     await userEvent.type(name, '基幹まわり');
-    await userEvent.click(screen.getByRole('button', { name: '変える' }));
+    await userEvent.click(screen.getByRole('button', { name: '変更' }));
     await waitFor(() => expect(bodies['PATCH dfd-diagrams/d-x1']).toEqual({ title: '基幹まわり' }));
 
     await userEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'この図を削除' }));
     expect(calls).not.toContain('DELETE dfd-diagrams/d-x1');
-    await userEvent.click(await screen.findByRole('button', { name: '削除する' }));
+    await userEvent.click(await screen.findByRole('button', { name: '削除' }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/dashboard/projects/p1/dfd'));
     expect(calls).toContain('DELETE dfd-diagrams/d-x1');
   });
@@ -212,7 +212,7 @@ describe('DFD', () => {
     render(page);
     await screen.findByTestId('canvas');
     await userEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
-    expect(await screen.findByRole('menuitem', { name: /業務フローから作り直す/ })).toBeInTheDocument();
+    expect(await screen.findByRole('menuitem', { name: /業務フローから再作成/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'この図を削除' })).toBeNull();
   });
 

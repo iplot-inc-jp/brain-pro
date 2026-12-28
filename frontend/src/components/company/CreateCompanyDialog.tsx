@@ -103,7 +103,7 @@ export function CreateCompanyDialog({
             <Building2 className="h-5 w-5" /> 会社を作成
           </DialogTitle>
           <DialogDescription className="text-gray-500">
-            あなたが作成した会社のオーナーになります。後からメンバーを招待できます。
+            自分が会社のオーナーになります。後からメンバーを招待できます。
           </DialogDescription>
         </DialogHeader>
 

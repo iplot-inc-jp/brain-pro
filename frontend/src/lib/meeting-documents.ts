@@ -158,7 +158,7 @@ export const meetingDocumentApi = {
       const data = await res.json().catch(() => null);
       throw new Error(
         (data && (Array.isArray(data.message) ? data.message.join(' / ') : data.message)) ||
-          'Google ドキュメント本文の取り込みに失敗しました',
+          'Google ドキュメント本文の取込に失敗しました',
       );
     }
     return res.json();
@@ -169,7 +169,7 @@ export const meetingDocumentApi = {
     const res = await fetch(`${API_URL}/api/meeting-documents/${id}/google-file`, { headers: headers() });
     if (!res.ok) throw new Error(await messageOf(res, 'Google の資料を読み込めませんでした'));
     const kind = officeKind('', res.headers.get('Content-Type') ?? '');
-    if (!kind) throw new Error('この形式は、ここには表示できません。「Google の画面」で見てください。');
+    if (!kind) throw new Error('この形式は、ここには表示できません。「Google の画面」で確認してください。');
     return { bytes: await res.arrayBuffer(), kind };
   },
 

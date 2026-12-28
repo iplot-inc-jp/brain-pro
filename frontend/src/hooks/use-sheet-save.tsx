@@ -214,7 +214,7 @@ export function useSheetSave<T extends { id: string }>(options: Options<T>) {
 
   const note: ReactNode = left > 0 && (
     <p role="status" className="ml-auto text-xs text-gray-500">
-      保存しています…{left > 1 && `（残り${left}行）`}
+      保存中…{left > 1 && `（残り${left}行）`}
     </p>
   );
   const alert: ReactNode = failure !== null && (
@@ -225,8 +225,8 @@ export function useSheetSave<T extends { id: string }>(options: Options<T>) {
       </p>
       {failed.current.length > 0 && (
         <span className="flex gap-2">
-          <button type="button" onClick={flush} className="rounded-md border border-red-300 bg-white px-2.5 py-1 font-medium hover:bg-red-100">もう一度保存する</button>
-          <button type="button" onClick={cancel} className="rounded-md px-2.5 py-1 hover:bg-red-100">入力を取り消す</button>
+          <button type="button" onClick={flush} className="rounded-md border border-red-300 bg-white px-2.5 py-1 font-medium hover:bg-red-100">再保存</button>
+          <button type="button" onClick={cancel} className="rounded-md px-2.5 py-1 hover:bg-red-100">入力を取消</button>
         </span>
       )}
     </div>

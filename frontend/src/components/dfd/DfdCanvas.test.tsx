@@ -80,11 +80,11 @@ describe('DfdCanvas', () => {
     elements.list.mockResolvedValue([]);
     const empty = { ...diagram, nodes: [], flows: [] };
     const { unmount } = render(<DfdCanvas diagram={empty} onAddNode={vi.fn()} onSavePositions={vi.fn()} />);
-    expect(await screen.findByText(/「処理」や「外部実体」を押して置き/)).toBeInTheDocument();
+    expect(await screen.findByText(/「処理」や「外部実体」を押して配置し/)).toBeInTheDocument();
     unmount();
     render(<DfdCanvas diagram={empty} />);
     expect(await screen.findByText('この図には、まだ何もありません。')).toBeInTheDocument();
-    expect(screen.queryByText(/押して置き/)).toBeNull();
+    expect(screen.queryByText(/押して配置し/)).toBeNull();
   });
 
   it('接続側が未保存の矢印は、向かい合う辺につなぐ', async () => {

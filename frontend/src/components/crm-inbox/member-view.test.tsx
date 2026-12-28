@@ -41,7 +41,7 @@ describe('メンバーが開いた CRM受信箱', () => {
   it('参画しているプロジェクトだけが並び、参画していないものは名前も出さない', async () => {
     render(<MemberView orgId="o1" />)
     expect(within(await card('発注の見直し')).getByText('新SFA')).toBeInTheDocument()
-    expect(within(await card('在庫の見直し')).getByRole('button', { name: 'お客様・案件を入れる' })).toBeInTheDocument()
+    expect(within(await card('在庫の見直し')).getByRole('button', { name: '顧客・案件を追加' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: '発注の見直し' })).toHaveAttribute('href', '/dashboard/projects/p1/integrations#crm')
     expect(screen.queryByText(/よその仕事/)).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -56,17 +56,17 @@ describe('メンバーが開いた CRM受信箱', () => {
       return { projectId: 'p2', id: 'd1', changed: 4, unfinished: 0, kept: [] }
     })
     render(<MemberView orgId="o1" />)
-    fireEvent.click(within(await card('在庫の見直し')).getByRole('button', { name: 'お客様・案件を入れる' }))
+    fireEvent.click(within(await card('在庫の見直し')).getByRole('button', { name: '顧客・案件を追加' }))
     fireEvent.click(await screen.findByRole('option', { name: /新SFA/ }))
-    fireEvent.click(await screen.findByRole('button', { name: '移す' }))
+    fireEvent.click(await screen.findByRole('button', { name: '移動' }))
     await waitFor(() => expect(mocks.link).toHaveBeenCalledWith('p2', expect.objectContaining({ externalId: '345' })))
     const [from, to] = [await card('発注の見直し'), await card('在庫の見直し')]
     await waitFor(() => expect(within(to).getByText('#345')).toBeInTheDocument())
     expect(within(from).queryByText('#345')).not.toBeInTheDocument()
-    expect(within(to).getByText(/「新SFA」を入れました/)).toBeInTheDocument()
+    expect(within(to).getByText(/「新SFA」を追加しました/)).toBeInTheDocument()
   })
 
-  it('ほかの欄の操作で中身が変わったら、前の「入れました」は消す', async () => {
+  it('他の欄の操作で中身が変わったら、前の「入れました」は消す', async () => {
     const denied = new ApiError('権限がありません', 403)
     mocks.past.mockResolvedValue({ queued: 1 })
     mocks.candidates.mockImplementation(async (id: string) => ({ items: [id === 'p1' ? { ...candidate, place: null, project: null } : candidate], notice: null }))
@@ -77,26 +77,26 @@ describe('メンバーが開いた CRM受信箱', () => {
     answers({ p1: status(), p2: status(), p3: denied })
     render(<MemberView orgId="o1" />)
     const [first, second] = [within(await card('発注の見直し')), within(await card('在庫の見直し'))]
-    fireEvent.click(first.getByRole('button', { name: 'お客様・案件を入れる' }))
+    fireEvent.click(first.getByRole('button', { name: '顧客・案件を追加' }))
     fireEvent.click(await screen.findByRole('option', { name: /新SFA/ }))
-    expect(await first.findByText(/「新SFA」を入れました。この1年の分/)).toBeInTheDocument()
+    expect(await first.findByText(/「新SFA」を追加しました。過去1年分/)).toBeInTheDocument()
     expect(first.getByText('#345')).toBeInTheDocument()
 
-    fireEvent.click(second.getByRole('button', { name: 'お客様・案件を入れる' }))
+    fireEvent.click(second.getByRole('button', { name: '顧客・案件を追加' }))
     fireEvent.click(await screen.findByRole('option', { name: /新SFA/ }))
-    fireEvent.click(await screen.findByRole('button', { name: '移す' }))
-    expect(await second.findByText(/「新SFA」を入れました。この1年の分/)).toBeInTheDocument()
-    expect(first.getByText('まだ何も入っていません。')).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('button', { name: '移動' }))
+    expect(await second.findByText(/「新SFA」を追加しました。過去1年分/)).toBeInTheDocument()
+    expect(first.getByText('顧客・案件はまだありません。')).toBeInTheDocument()
     expect(first.queryByText(/入れました/)).not.toBeInTheDocument()
   })
 
   it('入れられないプロジェクトは、同じ理由ごとに1回だけまとめる', async () => {
-    const blocked = 'いちど Google でログインしてください'
+    const blocked = '一度 Google でログインしてください'
     answers({ p1: status({ blocked }), p2: status({ blocked }), p3: status() })
     render(<MemberView orgId="o1" />)
     await card('よその仕事')
     expect(screen.getAllByText(blocked)).toHaveLength(1)
-    const list = within(screen.getByRole('region', { name: 'まだ入れられないプロジェクト' }))
+    const list = within(screen.getByRole('region', { name: 'まだ追加できないプロジェクト' }))
     expect(list.getByRole('link', { name: '発注の見直し' })).toBeInTheDocument()
     expect(list.getByRole('link', { name: '在庫の見直し' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: '発注の見直し の CRM' })).not.toBeInTheDocument()
@@ -105,18 +105,18 @@ describe('メンバーが開いた CRM受信箱', () => {
   it('つながっていない・参画していない・読めなかったときは、そのことを言う', async () => {
     answers({ p1: status({ connected: false }), p2: status({ connected: false }), p3: status({ connected: false }) })
     const { unmount } = render(<MemberView orgId="o1" />)
-    expect(await screen.findByText(/CRM とまだつながっていません/)).toBeInTheDocument()
+    expect(await screen.findByText(/CRM と未連携です/)).toBeInTheDocument()
     unmount()
 
     const denied = new ApiError('権限がありません', 403)
     answers({ p1: denied, p2: denied, p3: denied })
     const second = render(<MemberView orgId="o1" />)
-    expect(await screen.findByText(/参画しているプロジェクトが、まだありません/)).toBeInTheDocument()
+    expect(await screen.findByText(/参画しているプロジェクトがまだありません/)).toBeInTheDocument()
     second.unmount()
 
     answers({ p1: status(), p2: new ApiError('サーバーで問題が起きました', 500), p3: denied })
     render(<MemberView orgId="o1" />)
     await card('発注の見直し')
-    expect(screen.getByRole('alert')).toHaveTextContent('「在庫の見直し」を読み込めませんでした：サーバーで問題が起きました')
+    expect(screen.getByRole('alert')).toHaveTextContent('「在庫の見直し」を取得できませんでした：サーバーで問題が起きました')
   })
 })

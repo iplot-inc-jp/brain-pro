@@ -85,7 +85,7 @@ export const KNOWLEDGE_DOCUMENT_RECORD: Partial<ModelSpec> = {
         if (v === null || v === '') return null;
         const day = typeof v === 'string' ? parseJstDay(v) : null;
         if (day) return day.toISOString();
-        warn('docDate', 'docDate を日付として読めない {n} 件は、日付を取り込みませんでした（例: 2026-01-31）');
+        warn('docDate', 'docDate を日付として認識できない {n} 件は、日付を取り込みませんでした（例: 2026-01-31）');
         return undefined;
       },
     }),
@@ -117,7 +117,7 @@ export const SCREEN_RECORD: ModelSpec = {
   // [projectId, code] @unique。ref の無い画面は画面 ID で突き合わせる。
   uniqueBy: ['code'],
   sameKeyNote:
-    '画面 ID が同じ画面がすでにあるため、{n} 件は取り込みませんでした（例: {key}）。画面 ID を変えるか、先にある画面を消してください',
+    '画面 ID が同じ画面がすでにあるため、{n} 件は取り込みませんでした（例: {key}）。画面 ID を変更するか、既存の画面を削除してください',
   normalizeRow: (row, warn) =>
     normalizeFields(row, {
       code: requiredText,

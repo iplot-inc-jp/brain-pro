@@ -140,7 +140,7 @@ function accountLockReason(account: AccountState, actorIsSuperAdmin: boolean): s
     return '全体管理者のアカウントは変更できません';
   }
   if (isClaimed(account)) {
-    return 'すでに本人が利用しているアカウントのため、パスワードと氏名は変更できません（本人がアカウント設定から変更してください）';
+    return 'すでに本人が利用中のため、パスワードと氏名は変更できません（本人がアカウント設定から変更してください）';
   }
   return null;
 }
@@ -403,7 +403,7 @@ export class OrganizationController {
       invited: !isClaimed(target),
       existingAccount,
       message: existingAccount
-        ? '既存のアカウントをそのまま会社に追加しました（パスワードと氏名は変更していません）'
+        ? '既存のアカウントを会社に追加しました（パスワードと氏名は変更していません）'
         : undefined,
     };
   }

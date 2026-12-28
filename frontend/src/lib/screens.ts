@@ -141,7 +141,7 @@ export const screenApi = {
     return (await send(`screens/${id}`, '画面を読み込めませんでした')).json()
   },
   async linkOptions(projectId: string): Promise<ScreenLinkOptions> {
-    return (await send(`projects/${projectId}/screens/link-options`, '関係する資料を読み込めませんでした')).json()
+    return (await send(`projects/${projectId}/screens/link-options`, '関連する資料を読み込めませんでした')).json()
   },
   async create(projectId: string, input: ScreenPatch): Promise<ScreenSpec> {
     return (await send(`projects/${projectId}/screens`, '画面を追加できませんでした', json('POST', input))).json()
@@ -164,7 +164,7 @@ export const screenApi = {
     return (await send(`screen-images/${id}`, '画像の説明を保存できませんでした', json('PATCH', patch))).json()
   },
   async removeImage(id: string): Promise<void> {
-    await send(`screen-images/${id}`, '画像を外せませんでした', { method: 'DELETE' })
+    await send(`screen-images/${id}`, '画像を削除できませんでした', { method: 'DELETE' })
   },
   async imageBlob(id: string): Promise<Blob> {
     return (await send(`screen-images/${id}/file`, '画像を読み込めませんでした')).blob()

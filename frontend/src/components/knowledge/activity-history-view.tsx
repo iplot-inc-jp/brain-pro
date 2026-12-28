@@ -37,9 +37,9 @@ import {
 export const ACTIVITY_HISTORY_COPY = {
   chat: {
     title: 'チャット履歴',
-    description: '外から届いた会話を、ルームや発言者をまたいで確認できます。',
+    description: '外部から受信した会話を、ルームや発言者を横断して確認できます。',
     emptyTitle: '受信したチャットはまだありません',
-    emptyBody: 'チャットが届くか、CRM のお客様・案件をこのプロジェクトに入れると、ここに新しい順で表示されます。',
+    emptyBody: 'チャットを受信するか、CRM の顧客・案件をこのプロジェクトに追加すると、ここに新しい順で表示されます。',
     filterLabel: 'プラットフォーム',
   },
   resource: {
@@ -100,7 +100,7 @@ function messageName(message: ActivityChatMessage): string {
 
 function TimelineSkeleton() {
   return (
-    <div aria-label="受信履歴を読み込み中" className="divide-y divide-slate-200">
+    <div aria-label="受信履歴を読込中" className="divide-y divide-slate-200">
       {[0, 1, 2, 3].map((index) => (
         <div key={index} className="flex gap-4 px-4 py-5 sm:px-5">
           <div className="mt-1 h-9 w-9 animate-pulse rounded-full bg-slate-200" />
@@ -126,7 +126,7 @@ function EmptyHistory({ kind, projectId }: { kind: ActivityHistoryKind; projectI
       <p className="mt-2 max-w-md text-sm leading-6 text-slate-600">{copy.emptyBody}</p>
       {kind === 'chat' && (
         <p className="mt-3 text-sm">
-          <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMのお客様・案件を入れる</Link>
+          <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMの顧客・案件を追加</Link>
         </p>
       )}
     </div>
@@ -197,7 +197,7 @@ function ChatInspector({
   if (loading) {
     return (
       <div className="flex min-h-48 items-center justify-center gap-2 text-sm text-slate-600">
-        <Loader2 className="h-4 w-4 animate-spin" /> 前後の会話を読み込んでいます
+        <Loader2 className="h-4 w-4 animate-spin" /> 前後の会話を読込中
       </div>
     )
   }
@@ -351,9 +351,9 @@ export function ActivityHistoryView({
         }
         description={copy.description}
         toolbar={
-          <form onSubmit={submitSearch} aria-label="受信履歴の絞り込み" className="flex flex-wrap items-center gap-1.5">
+          <form onSubmit={submitSearch} aria-label="受信履歴の絞込" className="flex flex-wrap items-center gap-1.5">
             <BarSearch label="受信履歴を検索" value={draftQuery} onChange={setDraftQuery} placeholder={kind === 'chat' ? '発言・ルーム・発言者を検索' : 'タイトル・本文を検索'} />
-            <Button type="submit" variant="outline" size="sm" className="h-8 text-xs" aria-label="検索する">検索</Button>
+            <Button type="submit" variant="outline" size="sm" className="h-8 text-xs" aria-label="検索">検索</Button>
             <BarFilter
               label="受信期間"
               value={filters.period ?? 'all'}
@@ -528,9 +528,6 @@ export function ActivityHistoryView({
                     ? <MessageSquareText className="h-7 w-7 text-slate-300" />
                     : <LibraryBig className="h-7 w-7 text-slate-300" />}
                   <p className="mt-3 text-sm font-medium text-slate-700">一覧から1件選択してください</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
-                    {kind === 'chat' ? '選択した発言の前後を表示します。' : '受信元とイベント情報を表示します。'}
-                  </p>
                 </div>
               ) : kind === 'chat' ? (
                 <ChatInspector

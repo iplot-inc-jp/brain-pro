@@ -356,7 +356,7 @@ function FlowHierarchyMap() {
   return (
     <CanvasPage
       title="フロー階層マップ"
-      help="業務フローの親子関係を1枚で見渡す図です。左の親フローから、右の詳細フロー（子）へ矢印でつながります。カードを押すと、その業務フローを開きます。"
+      help="業務フローの親子関係を1枚で俯瞰する図です。左の親フローから、右の詳細フロー（子）へ矢印で接続されます。カードを押すと、その業務フローを開きます。"
       backHref={`/dashboard/projects/${projectId}/flows`}
       backLabel="業務フロー一覧に戻る"
       actions={
@@ -366,11 +366,10 @@ function FlowHierarchyMap() {
             open={howToOpen}
             onOpenChange={setHowToOpen}
             steps={[
-              'カード1枚が1つの業務フローです。右へ行くほど、くわしいフローになります。',
-              '子フローは、業務フローの図でノードを右クリックし「詳細フロー作成」を選ぶと作られ、ここで親とつながります。',
-              'カードの「◯◯ から」は、親フローのどのノードをくわしくしたものかを表します。',
-              'カードにマウスを乗せると、その親と子が目立ちます。',
-              'カードを押すと、その業務フローを開きます。',
+              'カード1枚が1つの業務フローです。右へ行くほど、詳細なフローになります。',
+              '業務フローの図でノードを右クリックし「詳細フロー作成」を選択すると、子フローが作成され、ここで親と接続されます。',
+              'カードの「◯◯ から」は、親フローのどのノードを詳細化したものかを表します。',
+              'カードにマウスを乗せると、その親と子を強調表示します。',
             ]}
             shortcuts={[{ keys: 'Shift+/（?）', desc: 'この操作方法を開く' }]}
           />
@@ -444,10 +443,10 @@ function EmptyState({
       </div>
       <p className="text-base font-semibold text-gray-700">まだフローがありません</p>
       <p className="max-w-md text-sm leading-relaxed text-gray-500">
-        まずは業務フローを作成しましょう。フローのスイムレーン図で
+        まず業務フローを作成してください。フローのスイムレーン図で
         <span className="font-medium text-gray-700">ノードを右クリック</span>
-        し「詳細フロー作成」を選ぶと、そのノードを掘り下げる<span className="font-medium text-gray-700">詳細フロー（子フロー）</span>
-        が作られ、ここに親子のつながりが表示されます。
+        し「詳細フロー作成」を選択すると、そのノードを掘り下げる<span className="font-medium text-gray-700">詳細フロー（子フロー）</span>
+        が作成され、ここに親子関係が表示されます。
       </p>
       <Button
         className="mt-1 bg-blue-600 hover:bg-blue-700"

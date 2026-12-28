@@ -23,7 +23,7 @@ export function emptyToNull(v: string | null | undefined): string | null | undef
 
 export function requireTitle(title: string | null | undefined): string {
   const t = title?.trim();
-  if (!t) throw new ValidationError('題名を入れてください');
+  if (!t) throw new ValidationError('題名を入力してください');
   return t;
 }
 

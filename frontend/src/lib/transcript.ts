@@ -60,12 +60,12 @@ export const TRANSCRIPT_FILES = '.txt,.md,.vtt,.srt';
 export async function readTranscriptFile(file: File): Promise<string> {
   const kind = /\.([a-z]+)$/i.exec(file.name)?.[1].toLowerCase();
   if (!kind || !TRANSCRIPT_FILES.split(',').includes(`.${kind}`)) {
-    throw new Error('読めるのは txt・md・vtt・srt のファイルです。Word などは、中の文をコピーして貼り付けてください。');
+    throw new Error('対応形式は txt・md・vtt・srt です。Word などは、本文をコピーして貼り付けてください。');
   }
   const bytes = await new Promise<ArrayBuffer>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as ArrayBuffer);
-    reader.onerror = () => reject(new Error('ファイルを読めませんでした'));
+    reader.onerror = () => reject(new Error('ファイルを読み込めませんでした'));
     reader.readAsArrayBuffer(file);
   });
   let text: string;

@@ -25,7 +25,7 @@ beforeEach(() => {
   vi.spyOn(knowledgeDocumentApi, 'get').mockResolvedValue(doc)
 })
 
-describe('文書を読む画面', () => {
+describe('文書閲覧画面', () => {
   it('全文と資料の情報を出し、生の HTML は動かさない', async () => {
     render(<KnowledgeDocumentPage />)
     expect(await screen.findByRole('heading', { name: '出荷' })).toBeInTheDocument()
@@ -43,10 +43,10 @@ describe('文書を読む画面', () => {
     expect(at.id).toBe('doc-section-請求')
   })
 
-  it('1つの章だけを直し、ほかの章はそのまま保存する', async () => {
+  it('1つの章だけを直し、他の章はそのまま保存する', async () => {
     const update = vi.spyOn(knowledgeDocumentApi, 'update').mockResolvedValue({ ...doc, contentHash: 'h2' })
     render(<KnowledgeDocumentPage />)
-    fireEvent.click(await screen.findByRole('button', { name: /出荷.*直す/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /出荷.*編集/ }))
     const box = screen.getByLabelText('本文（Markdown）')
     expect(box).toHaveValue('## 出荷\n\n出荷票を貼る。')
     fireEvent.change(box, { target: { value: '## 出荷\n\n送り状を貼る。' } })
@@ -63,12 +63,12 @@ describe('文書を読む画面', () => {
   })
 
   it('保存できなかったら、理由を出して書いた内容を残す', async () => {
-    vi.spyOn(knowledgeDocumentApi, 'update').mockRejectedValue(new Error('ほかの人が先に直しました'))
+    vi.spyOn(knowledgeDocumentApi, 'update').mockRejectedValue(new Error('他の人が先に直しました'))
     render(<KnowledgeDocumentPage />)
-    fireEvent.click(await screen.findByRole('button', { name: '全文を直す' }))
+    fireEvent.click(await screen.findByRole('button', { name: '全文を編集' }))
     fireEvent.change(screen.getByLabelText('本文（Markdown）'), { target: { value: '# 書きかけ' } })
     fireEvent.click(screen.getByRole('button', { name: '保存' }))
-    expect(await screen.findByText('ほかの人が先に直しました')).toBeInTheDocument()
+    expect(await screen.findByText('他の人が先に直しました')).toBeInTheDocument()
     expect(screen.getByLabelText('本文（Markdown）')).toHaveValue('# 書きかけ')
   })
 

@@ -68,12 +68,12 @@ export function InformationMap({
   if (failed) {
     return (
       <div role="alert" className="flex flex-col items-center gap-3 rounded-lg border border-red-200 bg-red-50 py-10 text-sm text-red-700">
-        情報の地図を読み込めませんでした。
-        <button type="button" onClick={() => void load()} className="font-medium underline">もう一度読み込む</button>
+        情報の地図を取得できませんでした。
+        <button type="button" onClick={() => void load()} className="font-medium underline">再読み込み</button>
       </div>
     );
   }
-  if (!map) return <Loader2 className="mx-auto my-16 h-6 w-6 animate-spin text-blue-600" aria-label="読み込み中" />;
+  if (!map) return <Loader2 className="mx-auto my-16 h-6 w-6 animate-spin text-blue-600" aria-label="読込中" />;
 
   const edit = (next: ManualMap) => {
     setManual(next);
@@ -92,22 +92,22 @@ export function InformationMap({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
         <p className="mr-auto">
-          色の付いた印は、フロー図と CRUD 表から出しています。
+          色付きの印は、フロー図と CRUD 表から表示しています。
           <span className="mx-1 rounded border border-dashed border-gray-500 px-1.5 text-xs">点線</span>
-          は、手で足した印です。
+          は、手動で追加した印です。
         </p>
         <SaveStatus status={status} retry={() => void retry()} />
         {canEdit && (
           <>
-            <PickButton label="情報" options={informationTypeOptions(freeTypes)} allowNew onPick={(value) => void add(value)}>情報を足す</PickButton>
-            <PickButton label="担当" options={roleOptions(freeRoles)} onPick={(id) => edit(addRole(manual, roles.find((role) => role.id === id)!))}>担当を足す</PickButton>
+            <PickButton label="情報" options={informationTypeOptions(freeTypes)} allowNew onPick={(value) => void add(value)}>情報を追加</PickButton>
+            <PickButton label="担当" options={roleOptions(freeRoles)} onPick={(id) => edit(addRole(manual, roles.find((role) => role.id === id)!))}>担当を追加</PickButton>
           </>
         )}
       </div>
 
       {lines.length === 0 ? (
         <p className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-sm text-gray-600">
-          フロー図の工程に INPUT・OUTPUT を付けると、ここに並びます。
+          フロー図の工程に INPUT・OUTPUT を設定すると、ここに表示されます。
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
@@ -123,8 +123,8 @@ export function InformationMap({
                     </span>
                   </th>
                 ))}
-                <th className={cn(TH, 'min-w-[11rem]')}>ほかの業務フロー</th>
-                <th className={cn(TH, 'min-w-[14rem]')}>確かめること</th>
+                <th className={cn(TH, 'min-w-[11rem]')}>他の業務フロー</th>
+                <th className={cn(TH, 'min-w-[14rem]')}>要確認事項</th>
               </tr>
             </thead>
             <tbody>
@@ -141,7 +141,7 @@ export function InformationMap({
                         options={informationTypeOptions(freeTypes)}
                         value=""
                         onChange={(id) => edit(linkLine(manual, line, informationTypes.find((type) => type.id === id)!))}
-                        emptyLabel="マスタの項目とつなぐ"
+                        emptyLabel="マスタの項目と紐付け"
                         className="mt-1"
                       />
                     )}
@@ -179,7 +179,7 @@ function LineName({ line, onOpen }: { line: MapLine; onOpen: (item: FlowInformat
     return <InformationName item={{ id: line.informationTypeId, name: line.name, category: line.category, fileCount: line.fileCount }} onOpen={onOpen} />;
   }
   return (
-    <span className="inline-flex min-w-0 items-center gap-1 text-gray-900" title={line.kind === 'TABLE' ? 'テーブル' : 'マスタに無い名前'}>
+    <span className="inline-flex min-w-0 items-center gap-1 text-gray-900" title={line.kind === 'TABLE' ? 'テーブル' : 'マスタにない名前'}>
       {line.kind === 'TABLE' && <InformationIcon category={null} />}
       <span className="min-w-0 break-words">{line.name}</span>
     </span>
@@ -187,7 +187,7 @@ function LineName({ line, onOpen }: { line: MapLine; onOpen: (item: FlowInformat
 }
 
 const RemoveButton = ({ name, onClick }: { name: string; onClick: () => void }) => (
-  <button type="button" onClick={onClick} aria-label={`${name}を表から外す`} className="shrink-0 rounded p-0.5 text-gray-500 hover:bg-gray-200 hover:text-gray-900">
+  <button type="button" onClick={onClick} aria-label={`${name}を表から除外`} className="shrink-0 rounded p-0.5 text-gray-500 hover:bg-gray-200 hover:text-gray-900">
     <X className="h-3.5 w-3.5" />
   </button>
 );
@@ -227,7 +227,7 @@ function MapCell({ line, column, onToggle }: { line: MapLine; column: MapColumn;
           )}
           {onToggle && (
             <fieldset>
-              <legend className="mb-1 text-gray-600">手で足す</legend>
+              <legend className="mb-1 text-gray-600">手動で追加</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {MANUAL_TAGS.filter((tag) => !fromFlow.some((mark) => mark.tag === tag)).map((tag) => (
                   <label key={tag} className="inline-flex items-center gap-1.5">
@@ -249,8 +249,8 @@ function SaveStatus({ status, retry }: { status: ReturnType<typeof useWholeSave>
   return (
     <span role={status === 'error' ? 'alert' : 'status'} className={cn('inline-flex items-center gap-1', status === 'error' ? 'text-red-700' : 'text-gray-600')}>
       {status === 'saving' ? <Loader2 className="h-4 w-4 animate-spin" /> : status === 'saved' ? <Check className="h-4 w-4 text-emerald-600" /> : <AlertCircle className="h-4 w-4" />}
-      {status === 'saving' ? '保存しています' : status === 'saved' ? '保存しました' : '保存できませんでした。'}
-      {status === 'error' && <button type="button" onClick={retry} className="font-medium underline">もう一度保存</button>}
+      {status === 'saving' ? '保存中' : status === 'saved' ? '保存しました' : '保存できませんでした。'}
+      {status === 'error' && <button type="button" onClick={retry} className="font-medium underline">再保存</button>}
     </span>
   );
 }

@@ -66,7 +66,7 @@ export class UpdateKnowledgeNodeUseCase {
       // 同じ種別・同じ名前のノードは1つだけ（@@unique [projectId, type, normalizedLabel]）
       if ((e as { code?: string })?.code === 'P2002') {
         throw new ConflictException(
-          `同じ種類のノードに「${node.label}」が既にあります。別の名前にするか、既にあるノードを使ってください`,
+          `同じ種類のノードに「${node.label}」が既にあります。別の名前に変更するか、既存のノードを使用してください`,
         );
       }
       throw e;

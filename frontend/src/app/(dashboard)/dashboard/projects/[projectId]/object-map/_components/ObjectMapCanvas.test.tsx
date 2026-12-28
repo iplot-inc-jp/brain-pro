@@ -83,7 +83,7 @@ describe('ObjectMapCanvas', () => {
 
   it('個別に隠した囲みを、まとめて表示に戻せる', () => {
     setup({ annotations: [scope('s1', false), scope('s2', true), scope('s3', false)] });
-    fireEvent.click(screen.getByRole('button', { name: '隠した囲みを戻す（2）' }));
+    fireEvent.click(screen.getByRole('button', { name: '非表示の囲みを再表示（2）' }));
     expect(callbacks.onUpdateScope.mock.calls).toEqual([
       ['s1', { visible: true }],
       ['s3', { visible: true }],
@@ -92,10 +92,10 @@ describe('ObjectMapCanvas', () => {
 
   it('隠した囲みが無いとき、閲覧専用のときは「戻す」ボタンを出さない', () => {
     setup({ annotations: [scope('s2', true)] });
-    expect(screen.queryByText(/隠した囲みを戻す/)).toBeNull();
+    expect(screen.queryByText(/非表示の囲みを再表示/)).toBeNull();
     cleanup();
     setup({ annotations: [scope('s1', false)], readOnly: true });
-    expect(screen.queryByText(/隠した囲みを戻す/)).toBeNull();
+    expect(screen.queryByText(/非表示の囲みを再表示/)).toBeNull();
   });
 
   it('囲みを非表示にしている間の移動は、領域へ編入しない保存にする', () => {
@@ -111,7 +111,7 @@ describe('ObjectMapCanvas', () => {
     };
     drag();
     expect(callbacks.onObjectMoved).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: '囲みを隠す' }));
+    fireEvent.click(screen.getByRole('button', { name: '囲みを非表示' }));
     drag();
     expect(callbacks.onObjectMoved).toHaveBeenCalledTimes(1);
     expect(callbacks.onObjectMovedSilent).toHaveBeenCalledTimes(1);

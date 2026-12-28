@@ -44,11 +44,11 @@ import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorat
 import { ProjectAccessGuard } from '../guards/project-access.guard';
 
 const NOT_A_FOLDER_MESSAGE =
-  'Google ドライブのフォルダの URL を貼ってください（https://drive.google.com/drive/folders/… の形）';
+  'Google ドライブのフォルダの URL を貼り付けてください（https://drive.google.com/drive/folders/… の形式）';
 
 class GoogleCheckDto {
   @ApiProperty({ description: 'Google のファイルかフォルダの URL' })
-  @IsString({ message: 'Google のファイルかフォルダの URL を入れてください' })
+  @IsString({ message: 'Google のファイルまたはフォルダの URL を入力してください' })
   @MaxLength(2000, { message: 'URL が長すぎます' })
   url!: string;
 }
@@ -92,7 +92,7 @@ export class DriveController {
     await this.projectAccess.assertPrincipalAccess(user, projectId, 'edit');
     if (!this.drive.driveEnabled) {
       throw new HttpException(
-        '個人の Google アカウントをつなぐ機能は、この環境ではまだ使えません。会社の管理者がサービスアカウントを登録すると、共有されたファイルを読めます',
+        'この環境では、個人の Google アカウントをまだ接続できません。会社の管理者がサービスアカウントを登録すると、共有されたファイルを読み込めます',
         HttpStatus.SERVICE_UNAVAILABLE,
       );
     }

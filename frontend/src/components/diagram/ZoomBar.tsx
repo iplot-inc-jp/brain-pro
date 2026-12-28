@@ -54,7 +54,7 @@ export function ZoomBar({
     <div
       ref={root}
       role="group"
-      aria-label="図の大きさ"
+      aria-label="図の表示倍率"
       title="⌘（Ctrl）を押しながらのスクロールでも拡大できます"
       className={cn('pointer-events-auto flex shrink-0 items-center rounded-lg border border-gray-200 bg-white p-0.5 shadow-md print:hidden', className)}
     >
@@ -63,7 +63,7 @@ export function ZoomBar({
       </button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button type="button" aria-label={`倍率 ${percent}%`} title="倍率を選ぶ" className={cn(button, 'w-14 text-sm tabular-nums')}>{percent}%</button>
+          <button type="button" aria-label={`倍率 ${percent}%`} title="倍率を選択" className={cn(button, 'w-14 text-sm tabular-nums')}>{percent}%</button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="center" className="min-w-[7rem] bg-white">
           {onFitWidth && <DropdownMenuItem onSelect={onFitWidth} className="justify-center">横幅に合わせる</DropdownMenuItem>}

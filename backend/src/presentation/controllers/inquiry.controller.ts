@@ -47,7 +47,7 @@ const CommaList = () =>
   );
 
 export class InquiryListQueryDto {
-  @ApiPropertyOptional({ description: '種類（カンマ区切りで複数）: QUESTION=質問 / DOCUMENT_REQUEST=資料の依頼 / DECISION_REQUEST=決めてほしいこと / FEEDBACK=ご意見', type: String })
+  @ApiPropertyOptional({ description: '種類（カンマ区切りで複数）: QUESTION=質問 / DOCUMENT_REQUEST=資料の依頼 / DECISION_REQUEST=決定依頼 / FEEDBACK=ご意見', type: String })
   @IsOptional() @CommaList() @IsEnum(InquiryKind, { each: true })
   kind?: InquiryKind[];
 
@@ -77,7 +77,7 @@ export class InquiryListQueryDto {
 }
 
 export class UpdateInquiryDto {
-  @ApiPropertyOptional({ enum: InquiryKind, description: 'QUESTION=質問 / DOCUMENT_REQUEST=資料の依頼 / DECISION_REQUEST=決めてほしいこと / FEEDBACK=ご意見・要望' })
+  @ApiPropertyOptional({ enum: InquiryKind, description: 'QUESTION=質問 / DOCUMENT_REQUEST=資料の依頼 / DECISION_REQUEST=決定依頼 / FEEDBACK=ご意見・要望' })
   @IsOptional() @IsEnum(InquiryKind)
   kind?: InquiryKind;
 

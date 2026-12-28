@@ -110,7 +110,7 @@ const ENTITY_LABELS: Record<string, string> = {
   attachments: '添付ファイル',
   'risk-categories': 'リスク種別',
   'report-calendars': '会議・報告',
-  'interest-rows': '関心ごと',
+  'interest-rows': '関心事',
   projects: 'プロジェクト',
   // 参考マスタ
   suppliers: 'サプライヤー',
@@ -152,7 +152,7 @@ const ENTITY_LABELS: Record<string, string> = {
   // テーブル定義
   tables: 'テーブル',
   columns: 'カラム',
-  'crud-mappings': 'CRUD紐づけ',
+  'crud-mappings': 'CRUD紐付け',
   statuses: 'テーブルのステータス',
   'database-connections': 'DB接続',
   'data-objects': 'オブジェクト',
@@ -190,9 +190,9 @@ const ENTITY_LABELS: Record<string, string> = {
   'knowledge-folders': 'ナレッジフォルダ',
   'knowledge-folder-templates': 'フォルダのテンプレート',
   folders: 'ナレッジフォルダ',
-  'ingestion-batches': 'ナレッジ取り込み',
-  'ingestion-files': 'ナレッジ取り込み',
-  'ingestion-uploads': 'ナレッジ取り込み',
+  'ingestion-batches': 'ナレッジ取込',
+  'ingestion-files': 'ナレッジ取込',
+  'ingestion-uploads': 'ナレッジ取込',
   'external-materials': '外部資料',
   // 設定・連携
   prompts: 'AIモデルとプロンプト',
@@ -205,11 +205,11 @@ const ENTITY_LABELS: Record<string, string> = {
   webhook: 'Webhook',
   'ipro-webhook-sources': 'IPROくん連携',
   'crm-inbox': 'CRM受信箱',
-  'crm-connection': 'CRM受信箱の受け口',
+  'crm-connection': 'CRM受信箱の受信設定',
   'ai-jobs': 'AI処理',
   jobs: '処理状況',
   'risk-suggest': 'リスクの洗い出し',
-  'operation-history': '戻す・やり直す',
+  'operation-history': '元に戻す・やり直し',
 };
 
 /** 内容の列に出す文。背景・目的は名前を持たないので、変えた項目名を出す。 */
@@ -299,7 +299,7 @@ export default function HistoryPage() {
         setForbidden(true);
         setLogs([]);
       } else {
-        setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+        setError(e instanceof Error ? e.message : '読込に失敗しました');
       }
     }
   }, [projectId]);
@@ -368,8 +368,8 @@ export default function HistoryPage() {
             変更履歴
           </span>
         }
-        description="作成・更新・削除の操作が、自動で記録されます（会社の管理者だけが見られます）。"
-        help="各画面での書き込み操作（作成・更新・削除）はサーバー側で自動記録されます（操作者・リクエスト内容を含む。パスワード等の機微情報は[REDACTED]でマスク）。「内容を表示」で送信内容を展開できます。失敗した操作（4xx/5xx）はグレーの打消し表示になります。閲覧は会社管理者・すべての管理者に限定されています。"
+        description="作成・更新・削除の操作を自動で記録します（会社の管理者だけが閲覧できます）。"
+        help="各画面での書き込み操作（作成・更新・削除）を、操作者・リクエスト内容を含めて自動記録します（パスワード等の機微情報は[REDACTED]でマスク）。「内容を表示」で送信内容を展開できます。失敗した操作（4xx/5xx）はグレーの打消し表示になります。閲覧できるのは会社管理者・すべての管理者だけです。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={
@@ -400,7 +400,6 @@ export default function HistoryPage() {
           <>
             <HowToPanel
               steps={[
-                'この一覧は自動記録です。各画面で作成・更新・削除を行うと、その操作が自動でここに残ります。',
                 '「対象種別」プルダウンで、業務フロー・タスクなど対象を絞り込みます。',
                 '「アクション」プルダウンで、作成／更新／削除を絞り込みます。',
                 '最新の操作を反映するには「更新」ボタンを押します。',
@@ -440,7 +439,7 @@ export default function HistoryPage() {
               操作履歴は会社管理者・すべての管理者のみ閲覧できます
             </p>
             <p className="text-xs text-gray-400">
-              閲覧が必要な場合は、会社の管理者にお問い合わせください。
+              閲覧が必要な場合は、会社の管理者にお問合せください。
             </p>
           </CardContent>
         </Card>
@@ -564,7 +563,7 @@ export default function HistoryPage() {
                                 className="shrink-0 rounded border border-gray-200 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 hover:bg-gray-50"
                                 title="リクエスト内容（body）を表示"
                               >
-                                {expanded.has(log.id) ? '内容を隠す' : '内容を表示'}
+                                {expanded.has(log.id) ? '内容を非表示' : '内容を表示'}
                               </button>
                             )}
                           </div>
@@ -581,7 +580,7 @@ export default function HistoryPage() {
                     <tr>
                       <td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-400">
                         {logs.length === 0
-                          ? 'まだ変更履歴がありません。各画面で作成・更新・削除を行うと自動で記録されます。'
+                          ? 'まだ変更履歴がありません。作成・更新・削除を行うと自動で記録されます。'
                           : '条件に一致する履歴がありません。フィルタを変更してください。'}
                       </td>
                     </tr>

@@ -31,7 +31,7 @@ describe('AutosaveText', () => {
   it('入力の途中で別の保存結果が届いても、打っている文章を消さない', async () => {
     const { rerender } = render(<AutosaveText label="背景" value="" onSave={vi.fn()} />);
     await userEvent.type(box(), '書きかけ');
-    rerender(<AutosaveText label="背景" value="ほかの人の文章" onSave={vi.fn()} />);
+    rerender(<AutosaveText label="背景" value="他の人の文章" onSave={vi.fn()} />);
     expect(box().value).toBe('書きかけ');
   });
 
@@ -60,7 +60,7 @@ describe('AutosaveText', () => {
     const more = screen.getByRole('button', { name: '全文を表示' });
     expect(box()).toHaveFocus();
     await userEvent.click(more);
-    expect(screen.getByRole('button', { name: 'たたむ' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '折りたたむ' })).toBeInTheDocument();
     height.mockRestore();
   });
 

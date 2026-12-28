@@ -53,7 +53,7 @@ export function EditPanel({
           className={TEXT_BUTTON}
           onClick={() => setClosed(allClosed ? new Set() : new Set(sections.map((s) => s.key)))}
         >
-          {allClosed ? 'すべて開く' : 'すべて畳む'}
+          {allClosed ? 'すべて開く' : 'すべて折りたたむ'}
         </button>
         <button type="button" aria-label="設定を閉じる" title="設定を閉じる" className={TEXT_BUTTON} onClick={onClose}>
           <X className="h-4 w-4" aria-hidden="true" />

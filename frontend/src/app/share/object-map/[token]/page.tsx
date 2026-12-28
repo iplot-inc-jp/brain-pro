@@ -53,7 +53,7 @@ export default function SharedObjectMapPage() {
           setError(
             err instanceof SharedViewError
               ? err
-              : new SharedViewError('error', '読み込みに失敗しました'),
+              : new SharedViewError('error', '読込に失敗しました'),
           );
         }
       } finally {

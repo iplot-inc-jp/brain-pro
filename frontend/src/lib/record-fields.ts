@@ -62,7 +62,7 @@ export async function requestJson<T>(method: string, path: string, body?: unknow
       // 本文が JSON でないとき（通信の途中で切れたなど）は決まった文を出す
     }
     const detail = Array.isArray(message) ? message.join('、') : message;
-    throw new Error(typeof detail === 'string' && detail ? detail : `うまくいきませんでした（${res.status}）`);
+    throw new Error(typeof detail === 'string' && detail ? detail : `処理に失敗しました（${res.status}）`);
   }
   return (text ? JSON.parse(text) : undefined) as T;
 }

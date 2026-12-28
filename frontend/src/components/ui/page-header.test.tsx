@@ -33,7 +33,7 @@ describe('PageHeader の操作', () => {
       />,
     );
     expect(screen.getByRole('button', { name: '追加' })).toBeTruthy();
-    for (const name of ['操作方法', 'マニュアルを見る', '共有', 'エクスポート', 'インポート']) {
+    for (const name of ['操作方法', 'マニュアルを表示', '共有', 'エクスポート', 'インポート']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
     await userEvent.click(screen.getByRole('button', { name: 'その他の操作' }));
@@ -59,7 +59,7 @@ describe('PageHeader の操作', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: '使い方' }));
     expect(await screen.findByText('データの流れを描く図です')).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'マニュアルを見る' })).toBeTruthy();
+    expect(screen.getByRole('menuitem', { name: 'マニュアルを表示' })).toBeTruthy();
     await userEvent.click(screen.getByRole('menuitem', { name: '操作方法' }));
     expect(await screen.findByText('ドラッグで動かす')).toBeTruthy();
   });
@@ -154,7 +154,7 @@ describe('ページの上は、1本の帯にまとめる', () => {
 
   it('長い文字の見せ方は帯に1つだけ出し、ページの表すべてに効く', async () => {
     render(<><PageHeader title="用語集" />{table('a')}{table('b')}</>);
-    expect(screen.getAllByRole('group', { name: '長い文字の見せ方' })).toHaveLength(1);
+    expect(screen.getAllByRole('group', { name: '長い文字列の表示方法' })).toHaveLength(1);
     await userEvent.click(within(bar()).getByRole('button', { name: '1行' }));
     expect([getCellText('a'), getCellText('b')]).toEqual(['line', 'line']);
     expect(within(bar()).getByRole('button', { name: '1行' }).getAttribute('aria-pressed')).toBe('true');
@@ -162,12 +162,12 @@ describe('ページの上は、1本の帯にまとめる', () => {
 
   it('表の無いページには、長い文字の見せ方を出さない。帯の無い画面とモーダルでは、表の上に出す', () => {
     const { rerender } = render(<PageHeader title="設定" />);
-    expect(screen.queryByRole('group', { name: '長い文字の見せ方' })).toBeNull();
+    expect(screen.queryByRole('group', { name: '長い文字列の表示方法' })).toBeNull();
     rerender(<><PageHeader title="設定" /><Dialog open><DialogContent><DialogTitle>一覧</DialogTitle>{table('c')}</DialogContent></Dialog></>);
-    expect(within(screen.getByRole('dialog')).getByRole('group', { name: '長い文字の見せ方' })).toBeTruthy();
-    expect(screen.getAllByRole('group', { name: '長い文字の見せ方', hidden: true })).toHaveLength(1);
+    expect(within(screen.getByRole('dialog')).getByRole('group', { name: '長い文字列の表示方法' })).toBeTruthy();
+    expect(screen.getAllByRole('group', { name: '長い文字列の表示方法', hidden: true })).toHaveLength(1);
     rerender(table('d'));
-    expect(screen.getByRole('group', { name: '長い文字の見せ方' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: '長い文字列の表示方法' })).toBeTruthy();
   });
 
   it('編集できない人には、帯に「閲覧専用」と出す', () => {

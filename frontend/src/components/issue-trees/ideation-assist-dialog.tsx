@@ -247,7 +247,7 @@ export function IdeationAssistDialog({
       setAiKeyMissing(res.keyMissing);
       setAiError(
         res.keyMissing
-          ? 'AIの鍵が未設定です。設定からAI鍵を登録すると具体化が使えます。'
+          ? 'AIのキーが未設定です。設定からAIキーを登録すると、具体化を利用できます。'
           : res.message || 'AIによる具体化に失敗しました。時間をおいて再度お試しください。',
       );
       setAiCandidates([]);
@@ -323,16 +323,16 @@ export function IdeationAssistDialog({
           <DialogDescription>
             「{parentLabel || 'ルートの問い'}」を、IPLoT 発想法のレンズで子ノード候補に分解します。
             {step === 1
-              ? ' まず、いまの行き詰まりに合う発想法を選んでください。'
+              ? ' まず、現在の行き詰まりに合う発想法を選択してください。'
               : ' チェックした候補を子ノードとしてツリーに追加します。'}
           </DialogDescription>
         </DialogHeader>
 
         {/* ステップインジケータ */}
         <div className="flex items-center gap-2 text-xs">
-          <StepBadge active={step === 1} done={step > 1} index={1} label="発想法を選ぶ" />
+          <StepBadge active={step === 1} done={step > 1} index={1} label="発想法を選択" />
           <span className="text-gray-300">→</span>
-          <StepBadge active={step === 2} done={false} index={2} label="候補を選んで追加" />
+          <StepBadge active={step === 2} done={false} index={2} label="候補を選択して追加" />
         </div>
 
         {/* Step 1: 発想法選択 */}
@@ -371,7 +371,7 @@ export function IdeationAssistDialog({
                   </div>
                   <p className="mt-1 flex items-start gap-1.5 text-[11px] font-medium text-amber-700">
                     <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
-                    こんな時に: {m.trigger}
+                    適した場面: {m.trigger}
                   </p>
                   <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-gray-500">
                     {m.purpose}
@@ -394,7 +394,7 @@ export function IdeationAssistDialog({
             <div className="flex items-center gap-2">
               <span className="flex items-center gap-1 text-xs font-medium text-gray-500">
                 追加する種別
-                <HelpTooltip text="原因（なぜ型のレンズ）か打ち手（解決策型のレンズ）かを選びます。発想法ごとに推奨の種別を初期選択しています。" />
+                <HelpTooltip text="原因（なぜ型のレンズ）か打ち手（解決策型のレンズ）かを選択します。発想法ごとに推奨の種別を初期選択しています。" />
               </span>
               <div className="flex gap-1">
                 <KindToggle
@@ -483,7 +483,7 @@ export function IdeationAssistDialog({
                     <span className="text-xs font-semibold text-violet-800">
                       AIで具体化
                     </span>
-                    <HelpTooltip text="チェック中のレンズと発想法名をAIに渡し、対象ノードに対する具体的で実行可能な子ノード候補を起案させます。返った候補はチェックして採用できます。" />
+                    <HelpTooltip text="チェック中のレンズと発想法名をAIに渡し、対象ノードに対する具体的で実行可能な子ノード候補を生成します。候補はチェックして採用できます。" />
                   </div>
                   <Button
                     type="button"
@@ -513,8 +513,8 @@ export function IdeationAssistDialog({
                 {!aiEnabled && !aiKeyMissing && (
                   <p className="text-[11px] text-violet-700/80">
                     {parentId
-                      ? 'AIによる具体化は現在ご利用いただけません。'
-                      : 'ルート直下では対象ノードが無いためAI具体化は使えません。'}
+                      ? 'AIによる具体化は現在利用できません。'
+                      : 'ルート直下では対象ノードがないため、AI具体化は利用できません。'}
                   </p>
                 )}
 
@@ -522,12 +522,12 @@ export function IdeationAssistDialog({
                   <div className="flex flex-col items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-center">
                     <AlertCircle className="h-5 w-5 text-amber-500" />
                     <p className="text-[11px] text-amber-800">
-                      AIの鍵が未設定です。設定からAI鍵を登録すると具体化が使えます。
+                      AIのキーが未設定です。設定からAIキーを登録すると、具体化を利用できます。
                     </p>
                     <Link href={settingsHref}>
                       <Button size="sm" variant="outline" className="gap-1.5 text-amber-700">
                         <Settings className="h-3.5 w-3.5" />
-                        設定でAI鍵を登録
+                        設定でAIキーを登録
                       </Button>
                     </Link>
                   </div>
@@ -605,7 +605,7 @@ export function IdeationAssistDialog({
                   </p>
                 ) : (
                   <p className="text-[11px] text-violet-700/80">
-                    チェック中のレンズ（{checkedCount}件）を使ってAIに具体的な子候補を起案させます。
+                    チェック中のレンズ（{checkedCount}件）を使って、AIが具体的な子候補を生成します。
                   </p>
                 )}
 
@@ -636,7 +636,7 @@ export function IdeationAssistDialog({
               className="text-gray-600"
             >
               <ChevronLeft className="mr-1 h-4 w-4" />
-              発想法を選び直す
+              発想法を再選択
             </Button>
           ) : (
             <span />

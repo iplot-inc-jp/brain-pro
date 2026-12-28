@@ -47,7 +47,7 @@ export function AiUsesTable({ api, projectId, canEdit, onOpen }: {
   }
 
   if (!listing) {
-    return error ? <ErrorLine>{error}</ErrorLine> : <Loader2 className="mx-auto my-20 h-7 w-7 animate-spin text-gray-400" aria-label="読み込み中" />
+    return error ? <ErrorLine>{error}</ErrorLine> : <Loader2 className="mx-auto my-20 h-7 w-7 animate-spin text-gray-400" aria-label="読込中" />
   }
   return (
     <div className="space-y-3">

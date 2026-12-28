@@ -41,11 +41,11 @@ describe('normalizeDetails（読み込んだ JSON を、画面で使う形にそ
 
   it('書かれている値を残し、id の無い行は落とす', () => {
     const d = normalizeDetails({
-      purpose: { goals: [{ id: 'g1', goal: '減らす' }, { goal: 'id なし' }] },
+      purpose: { goals: [{ id: 'g1', goal: '減少' }, { goal: 'id なし' }] },
       resources: { people: { gap: '2人足りない' }, money: { rows: [{ id: 'm1', topic: '初期費用', gapItemIds: ['gap-1', 3] }, { topic: 'id なし' }] } },
     });
     expect(d.purpose.goals).toEqual([
-      { id: 'g1', goal: '減らす', metric: '', current: '', target: '', due: '' },
+      { id: 'g1', goal: '減少', metric: '', current: '', target: '', due: '' },
     ]);
     // 前の形（1マスずつの文章）は、1行として読む
     expect(d.resources.people).toEqual([{ id: 'people', topic: '', asis: '', tobe: '', gap: '2人足りない', gapItemIds: [] }]);
@@ -54,7 +54,7 @@ describe('normalizeDetails（読み込んだ JSON を、画面で使う形にそ
 });
 
 describe('applyCharterPatch（送る前・送信中の入力を画面に重ねる）', () => {
-  it('渡した項目だけが変わり、ほかの文章はそのまま残る', () => {
+  it('渡した項目だけが変わり、他の文章はそのまま残る', () => {
     const before = charter({
       background: '長い文章\n2行目',
       details: { background: { trigger: '元', whyNow: '残る' } },
@@ -109,7 +109,7 @@ describe('判定する人（ステークホルダー管理に登録した人）'
     expect(judgeText({ judgeIds: [], judge: '' }, people)).toBe('');
   });
 
-  it('貼り付けた名前は、登録されている人なら紐づけ、ほかは文字で残す', () => {
+  it('貼り付けた名前は、登録されている人なら紐付け、他は文字で残す', () => {
     expect(parseJudges('田中 誠、監査役', people)).toEqual({ judgeIds: ['s1'], judge: '監査役' });
     expect(parseJudges('東京事業所 営業・設計\n田中 誠', people)).toEqual({ judgeIds: ['s2', 's1'], judge: '' });
     // 同じ名前が2人いるときは、どちらか決められないので文字のまま残す
@@ -184,7 +184,7 @@ describe('describeCharterChange（変更履歴に出す、変えた項目の名�
     [{ background: 'x' }, '背景のまとめ'],
     [{ scopeOut: 'x', budgetNote: null }, '対象外、予算'],
     [{ sponsorStakeholderId: 'x' }, 'スポンサー'],
-    [{ details: { background: { whyNow: 'x' } } }, 'なぜ今やるのか'],
+    [{ details: { background: { whyNow: 'x' } } }, '今取り組む理由'],
     [{ details: { purpose: { goals: [{ id: 'g', goal: 'x' }] } } }, '測れる目標'],
     [{ details: { success: { criteria: [{ id: 'g', deleted: true }] } } }, '成功基準の表'],
     [{ details: { resources: { money: { gap: 'x' } } } }, '金のGAP'],

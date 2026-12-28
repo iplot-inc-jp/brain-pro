@@ -517,7 +517,7 @@ export default function IntegrationsPage() {
 
   // ---- 削除 ----
   const handleDelete = async (conn: GithubConnection) => {
-    if (!confirm(`リポジトリ連携「${conn.repoFullName}」を削除してもよろしいですか？`)) return;
+    if (!confirm(`リポジトリ連携「${conn.repoFullName}」を削除しますか？`)) return;
     try {
       const res = await fetch(`${API_URL}/api/github-connections/${conn.id}`, {
         method: 'DELETE',
@@ -536,7 +536,7 @@ export default function IntegrationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="外部連携"
-        description="Google・GitHub・課題管理ツールなどとつなぎます。"
+        description="Google・GitHub・課題管理ツールなどと連携します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -545,13 +545,13 @@ export default function IntegrationsPage() {
             onOpenChange={setHowToOpen}
             title="外部連携の使い方"
             steps={[
-              'Google: 招待用アカウントを登録し、そのアドレスをファイルの「共有」に追加すると、読み込めるようになります。',
-              'GitHub でトークン（読み取り用の鍵）を作ります。作り方は「リポジトリ連携」を押すと出ます。',
-              '「リポジトリ連携」で、リポジトリの名前・ブランチ・トークンを入れて「連携する」を押します。',
-              '画面の画像を取り込むだけなら、つないだあと「ページ別スクリーンショット」の「GitHub から取り込む」を押します。',
-              '「今すぐ同期」を押すと、AI がコードを読み、API・テーブル・ステータス・ロールを取り出します。docs/screenshots/ の画像も一緒に取り込みます。',
-              '「自動同期」をONにすると、背景エージェントが指定間隔で commit を監視し、変更を検知するたびに同期します。',
-              '「実行履歴」で過去の同期の状態（PENDING/RUNNING/SUCCESS/FAILED）や抽出結果を確認できます。',
+              'Google: 招待用アカウントを登録し、ファイルの「共有」にそのアドレスを追加すると読み取れます。',
+              'GitHub でトークン（読み取り用のキー）を作成します。手順は「リポジトリ連携」に表示されます。',
+              '「リポジトリ連携」でリポジトリ名・ブランチ・トークンを入力し、「連携」を押します。',
+              '画面の画像だけを取り込む場合は、連携後に「ページ別スクリーンショット」の「GitHub から取込」を押します。',
+              '「今すぐ同期」で、AI がコードから API・テーブル・ステータス・ロールを抽出し、docs/screenshots/ の画像も取り込みます。',
+              '「自動同期」をONにすると、背景エージェントが指定間隔で commit を監視し、変更時に同期します。',
+              '「実行履歴」で、過去の同期の状態と抽出結果を確認できます。',
             ]}
             shortcuts={[
               { keys: '⌘/Ctrl+Enter', desc: 'リポジトリ連携フォームを開く' },
@@ -627,7 +627,7 @@ export default function IntegrationsPage() {
             <div className="space-y-2">
               <Label className="text-gray-700 flex items-center gap-1.5">
                 トークン（Personal Access Token） <span className="text-red-500">*</span>
-                <HelpTooltip text="BrainPro がリポジトリを読むための鍵です。読み取りだけができるものを作ってください。" />
+                <HelpTooltip text="BrainPro がリポジトリを読み取るためのキーです。読み取り専用で作成してください。" />
               </Label>
               <Input
                 type="password"
@@ -645,16 +645,16 @@ export default function IntegrationsPage() {
                     rel="noopener noreferrer"
                     className="text-blue-700 underline"
                   >
-                    GitHub のトークンを作る画面
+                    GitHub のトークン作成画面
                   </a>
-                  を開き、名前と期限を決めます。
+                  を開き、名前と期限を設定します。
                 </li>
-                <li>「Repository access」で「Only select repositories」を選び、つなぐリポジトリを選びます。</li>
-                <li>「Permissions」の「Contents」を「Read-only」にします。</li>
-                <li>「Generate token」を押し、出てきた文字をここに貼ります。</li>
+                <li>「Repository access」で「Only select repositories」を選択し、連携するリポジトリを選択します。</li>
+                <li>「Permissions」の「Contents」を「Read-only」に設定します。</li>
+                <li>「Generate token」を押し、表示された文字列をここに貼り付けます。</li>
               </ol>
               <p className="text-xs text-gray-500">
-                会社のリポジトリは、GitHub の管理者の許可が要ることがあります。期限が切れたら、この連携を削除して、新しいトークンでつなぎ直します。
+                会社のリポジトリは、GitHub の管理者の許可が必要な場合があります。期限が切れたら、この連携を削除し、新しいトークンで再接続します。
               </p>
             </div>
 
@@ -664,7 +664,7 @@ export default function IntegrationsPage() {
                   checked={form.autoSync}
                   onChange={(next) => setForm({ ...form, autoSync: next })}
                 />
-                <Label className="text-gray-700">自動同期を有効にする</Label>
+                <Label className="text-gray-700">自動同期</Label>
               </div>
               <div className="space-y-2">
                 <Label className="text-gray-700">同期間隔（分）</Label>
@@ -707,7 +707,7 @@ export default function IntegrationsPage() {
                 ) : (
                   <>
                     <Plus className="h-4 w-4 mr-2" />
-                    連携する
+                    連携
                   </>
                 )}
               </Button>
@@ -742,7 +742,7 @@ export default function IntegrationsPage() {
             </p>
             <Button onClick={() => setShowCreate(true)} className="bg-blue-600 hover:bg-blue-700">
               <Plus className="h-4 w-4 mr-2" />
-              最初のリポジトリを連携
+              リポジトリを連携
             </Button>
           </CardContent>
         </Card>
@@ -853,7 +853,7 @@ export default function IntegrationsPage() {
                         >
                           {conn.autoSync ? 'ON' : 'OFF'}
                         </span>
-                        <HelpTooltip text="ONにすると、背景エージェントが指定した間隔（分）ごとに対象ブランチの commit を監視し、変更があれば自動で再同期します。" />
+                        <HelpTooltip text="背景エージェントが指定間隔（分）で対象ブランチの commit を監視し、変更があれば自動で再同期します。" />
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -880,7 +880,7 @@ export default function IntegrationsPage() {
                       {runsLoading === conn.id ? (
                         <div className="flex items-center justify-center py-6 text-gray-400">
                           <Loader2 className="h-5 w-5 animate-spin mr-2" />
-                          履歴を読み込み中...
+                          履歴を読込中...
                         </div>
                       ) : connRuns.length === 0 ? (
                         <p className="py-4 text-sm text-gray-400 text-center">

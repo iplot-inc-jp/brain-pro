@@ -36,7 +36,7 @@ const row = (patch = {}) => ({
 const cellAt = (columns: string[]) => (row: number, column: string) =>
   within(within(screen.getByRole('grid')).getAllByRole('row')[row]).getAllByRole('gridcell')[columns.indexOf(column)];
 const paste = (text: string) => fireEvent.paste(document.activeElement!, { clipboardData: { getData: () => text } });
-const cell = cellAt(['名前', 'カテゴリ', 'パス・URL', '説明', '誰が見られるか', '鮮度・注意点', '元の情報リソース（リンク）', '領域', '承認状態']);
+const cell = cellAt(['名前', 'カテゴリ', 'パス・URL', '説明', '閲覧範囲', '鮮度・注意点', '元の情報リソース（リンク）', '領域', '承認状態']);
 const open = async () => {
   render(
     <ReadOnlyProvider value={{ canEdit: true, level: 'EDIT', loading: false }}>
@@ -76,7 +76,7 @@ describe('一次データ所在ページ', () => {
   it('行の中のボタンで承認できる', async () => {
     api.approve.mockResolvedValue(row({ approvalStatus: 'APPROVED', approvedAt: '2026-01-03T00:00:00.000Z' }));
     const user = await open();
-    await user.click(screen.getByRole('button', { name: '承認する' }));
+    await user.click(screen.getByRole('button', { name: '承認' }));
     await waitFor(() => expect(cell(1, '承認状態')).toHaveTextContent('承認済み'));
     expect(api.approve).toHaveBeenCalledWith('l1');
   });

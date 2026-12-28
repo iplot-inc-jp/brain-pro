@@ -137,14 +137,14 @@ export function readXlsx(data: Uint8Array): ReadSheet[] {
       filter: (f) => /^xl\/(workbook|styles|sharedStrings)\.xml$|^xl\/_rels\/|^xl\/worksheets\/[^/]+\.xml$/.test(f.name) && f.originalSize < PART_LIMIT,
     });
   } catch {
-    throw new Error('Excel ファイル（.xlsx）として読めませんでした。古い形式（.xls）は .xlsx で保存し直してください');
+    throw new Error('Excel ファイル（.xlsx）として読み込めませんでした。旧形式（.xls）は .xlsx で保存し直してください');
   }
   const xml = (path: string): Document | null =>
     parts[path] ? new DOMParser().parseFromString(strFromU8(parts[path]), 'application/xml') : null;
 
   const workbook = xml('xl/workbook.xml');
   const rels = xml('xl/_rels/workbook.xml.rels');
-  if (!workbook || !rels) throw new Error('Excel ファイル（.xlsx）として読めませんでした');
+  if (!workbook || !rels) throw new Error('Excel ファイル（.xlsx）として読み込めませんでした');
 
   const shared = tags(xml('xl/sharedStrings.xml') ?? workbook, 'si').map(richText);
   const styles = xml('xl/styles.xml');

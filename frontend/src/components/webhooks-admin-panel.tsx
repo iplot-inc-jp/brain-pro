@@ -237,7 +237,7 @@ export function WebhooksAdminPanel({ projectId }: { projectId: string }) {
   const handleDelete = async (w: Webhook) => {
     if (
       !confirm(
-        `Webhook「${w.label || w.targetUrl}」を削除してもよろしいですか？`,
+        `Webhook「${w.label || w.targetUrl}」を削除しますか？`,
       )
     )
       return;
@@ -288,7 +288,7 @@ export function WebhooksAdminPanel({ projectId }: { projectId: string }) {
           <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
             <WebhookIcon className="h-5 w-5 text-gray-500" />
             タスク Webhook（外部送信）
-            <HelpTooltip text="タスクの作成・更新・状態変更・削除を購読し、指定した URL へ JSON で配信します（Brain Pro → 外部）。secret を設定すると配信に署名を付けられます。実際の配信はバックグラウンドジョブで行われ、成否はバッチ管理（種別 WEBHOOK_DELIVERY）で確認できます。" />
+            <HelpTooltip text="タスクの作成・更新・状態変更・削除を、指定した URL へ JSON で配信します（Brain Pro → 外部）。secret を設定すると配信に署名が付きます。" />
             <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-700">
               <ShieldAlert className="h-3 w-3" />
               管理者限定
@@ -381,7 +381,7 @@ export function WebhooksAdminPanel({ projectId }: { projectId: string }) {
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-1.5">
                     <Label className="text-gray-700">署名シークレット（任意）</Label>
-                    <HelpTooltip text="設定すると配信リクエストに署名（HMAC）が付き、受信側で改ざん検知できます。保存後は値を表示できません（伏字運用）。編集時は、空のままなら変更されません。" />
+                    <HelpTooltip text="設定すると配信リクエストに署名（HMAC）が付き、受信側で改ざんを検知できます。保存後は値を表示できません。編集時は、空欄の場合は変更されません。" />
                   </div>
                   <Input
                     type="password"
@@ -409,7 +409,7 @@ export function WebhooksAdminPanel({ projectId }: { projectId: string }) {
                         }}
                         className="h-3.5 w-3.5 accent-red-500"
                       />
-                      署名シークレットを解除する（署名なしに戻す）
+                      署名シークレットを解除（署名なしに戻す）
                     </label>
                   )}
                 </div>
@@ -499,9 +499,6 @@ export function WebhooksAdminPanel({ projectId }: { projectId: string }) {
                 </div>
                 <p className="text-sm text-gray-600">
                   登録済みの Webhook はありません
-                </p>
-                <p className="mt-0.5 text-xs text-gray-400">
-                  タスクの変更を外部サービスへ通知できます
                 </p>
               </div>
             ) : (

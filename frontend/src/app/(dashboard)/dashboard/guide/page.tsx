@@ -197,10 +197,10 @@ type GuideSection = {
 const SECTIONS: GuideSection[] = [
   {
     badge: '準備',
-    title: '共通マスタを整える',
+    title: '共通マスタの整備',
     accent: 'hsl(var(--navy))',
     summary:
-      'はじめに、フローや成果物の土台になる共通マスタ（領域・ロール・システム・帳票一覧・制約条件・会議マスタ）を登録します。あとから追加・修正もできます。',
+      '最初に、フローや成果物の土台になる共通マスタ（領域・ロール・システム・帳票一覧・制約条件・会議マスタ）を登録します。後から追加・修正できます。',
     features: [
       {
         name: '領域',
@@ -240,7 +240,7 @@ const SECTIONS: GuideSection[] = [
     title: '現状把握（ASIS）',
     accent: '#d97706',
     summary:
-      '現状の業務を業務フロー（ASIS）として書き起こし、業務定義を整理して「いまどうなっているか」を見える化します。',
+      '現状の業務を業務フロー（ASIS）として書き起こし、業務定義を整理して見える化します。',
     features: [
       {
         name: 'ASIS管理',
@@ -260,7 +260,7 @@ const SECTIONS: GuideSection[] = [
     title: '現状システム把握',
     accent: '#4f46e5',
     summary:
-      '現状システムのデータ構造を「粗 → 細」の階層で把握します。DFD で業務間のデータの流れを描き、データが溜まる場所（データストア）を「オブジェクト」として捉えます。オブジェクト関係性マップでオブジェクトどうしの関係とカーディナリティ（1対1 / 1対多 / 多対多）を整理し、ER図で各オブジェクトを実テーブルに細分化。テーブルの実体はデータカタログで一元管理し、カタログ・CRUD表・ER図で同じテーブルを共用します。',
+      '現状システムのデータ構造を「粗 → 細」の階層で把握します。DFD で業務間のデータの流れを描き、データの蓄積場所（データストア）を「オブジェクト」として捉えます。オブジェクト関係性マップでオブジェクト同士の関係とカーディナリティ（1対1 / 1対多 / 多対多）を整理し、ER図で各オブジェクトを実テーブルに細分化します。テーブルの実体はデータカタログで一元管理し、CRUD表・ER図と共用します。',
     features: [
       {
         name: 'DFD',
@@ -285,10 +285,10 @@ const SECTIONS: GuideSection[] = [
     ],
     manualKeys: ['dfd', 'catalog'],
     steps: [
-      'DFD（データフロー図）で業務間のデータの流れを描き、データが溜まる場所を「データストア」ノードとして置きます。データストアを選択すると編集パネルの「オブジェクト」selectで共通マスタのオブジェクトに紐づけられ、紐づくとノード上に小バッジが出ます。',
-      'オブジェクト関係性マップを開き、「DFDから取り込み」で第1レベルDFDのデータストアをオブジェクトとして一括登録（同名は再利用）。オブジェクトどうしを線で結び、カーディナリティ（1対1 / 1対多 / 多対多）を設定して関係を整理します。',
-      'ER図でオブジェクトの中身を実テーブルに細分化します。同じオブジェクトに属するテーブルは点線囲みでグループ表示され、カラム表示の切替や、FK（外部キー）線でテーブル間の参照関係を確認できます。',
-      'データカタログでテーブル実体（テーブル・カラムのメタデータ）を管理します。テーブルはカタログ・CRUD表・ER図で共用され、各テーブルカードの「オブジェクト」selectでどのオブジェクトに属するかを紐づけます。',
+      'DFD（データフロー図）で業務間のデータの流れを描き、データの蓄積場所を「データストア」ノードとして配置します。データストアを選択し、編集パネルの「オブジェクト」で共通マスタのオブジェクトに紐付けると、ノード上に小さなバッジが表示されます。',
+      'オブジェクト関係性マップの「DFDから取込」で、第1レベルDFDのデータストアをオブジェクトとして一括登録します（同名は再利用）。オブジェクト同士を線で結び、カーディナリティ（1対1 / 1対多 / 多対多）を設定して関係を整理します。',
+      'ER図でオブジェクトの中身を実テーブルに細分化します。同じオブジェクトのテーブルは点線囲みでグループ表示され、カラム表示の切替や、FK（外部キー）線での参照関係の確認ができます。',
+      'データカタログでテーブル実体（テーブル・カラムのメタデータ）を管理します。テーブルはCRUD表・ER図と共用し、各テーブルカードの「オブジェクト」で、属するオブジェクトに紐付けます。',
     ],
   },
   {
@@ -316,7 +316,7 @@ const SECTIONS: GuideSection[] = [
     title: '業務フローキャンバスの新機能',
     accent: '#0ea5e9',
     summary:
-      'ASIS/TOBE の業務フローキャンバスに、スコープ囲み・メモ（付箋）・DB/人アイコン・矢印へのAPI紐づけが加わりました。フローを「業務の説明図」としてだけでなく、システム設計（CRUD表のAPI）とつながる設計図として使えます。',
+      'ASIS/TOBE の業務フローキャンバスに、スコープ囲み・メモ（付箋）・DB/人アイコン・矢印へのAPI紐付けが加わりました。業務の説明図としてだけでなく、システム設計（CRUD表のAPI）と連動する設計図として使えます。',
     features: [
       {
         name: 'ASIS管理',
@@ -330,16 +330,16 @@ const SECTIONS: GuideSection[] = [
       },
       {
         name: 'CRUD表',
-        description: '矢印に紐づけるAPIエンドポイントはCRUD表で管理します',
+        description: '矢印に紐付けるAPIエンドポイントはCRUD表で管理します',
         icon: Grid3X3,
       },
     ],
     manualKeys: [],
     steps: [
       'スコープ囲み: まとまりのある業務領域を点線枠＋背景色の矩形で囲って見える化します。枠線スタイル（実線/点線）と背景色の濃さは編集パネルで変更できます。',
-      'メモ（付箋）: 補足・申し送り・検討メモを付箋としてキャンバスの好きな位置に置けます。',
+      'メモ（付箋）: 補足・申し送り・検討メモを付箋としてキャンバスの任意の位置に配置できます。',
       'DB/人アイコン: データベース（データの所在）や人（フロー外の登場人物）を表すアイコンをキャンバスに配置し、フローの文脈を補足します。',
-      '矢印へのAPI紐づけ: システム⇄人をまたぐ矢印を選択すると、CRUD表のAPIエンドポイントを複数紐づけられます。どの業務のやり取りがどのAPIで実現されるかをフロー上で確認できます。',
+      '矢印へのAPI紐付け: システム⇄人をまたぐ矢印を選択すると、CRUD表のAPIエンドポイントを複数紐付けできます。どの業務のやり取りをどのAPIで実現するかをフロー上で確認できます。',
     ],
   },
   {
@@ -347,7 +347,7 @@ const SECTIONS: GuideSection[] = [
     title: 'KPI（業務KPI・AI精度KPI）',
     accent: '#db2777',
     summary:
-      '業務KPIは業務フローのゴール指標として自分たちで決めて登録します（SMARTの5軸で質を確認）。一方 AI精度KPI（認識精度・自動化率など）はAIシステムの性能指標で、対象システムに紐づけて baseline / target / current と達成率で継続管理します。',
+      '業務KPIは業務フローのゴール指標として、チームで決定して登録します（SMARTの5軸で質を確認）。AI精度KPI（認識精度・自動化率など）はAIシステムの性能指標で、対象システムに紐付けて baseline / target / current と達成率で継続管理します。',
     features: [
       {
         name: '業務KPI',
@@ -356,24 +356,24 @@ const SECTIONS: GuideSection[] = [
       },
       {
         name: 'AI精度KPI',
-        description: '認識精度・自動化率などAIシステムの精度指標を対象システムに紐づけて管理します',
+        description: '認識精度・自動化率などAIシステムの精度指標を対象システムに紐付けて管理します',
         icon: Sparkles,
       },
     ],
     manualKeys: [],
     steps: [
-      '業務KPIは「＋手動で追加」で作成します。業務フローのゴール指標として、チームで議論して決めて登録します（区分は業務KPIに固定）。',
+      '業務KPIは「＋手動で追加」で作成します（区分は業務KPIに固定）。業務フローのゴール指標として、チームで議論して決定します。',
       '各業務KPIには SMART（Specific / Measurable / Achievable / Relevant / Time-bound）の5軸採点とコメントが付くので、KPIの質をその場で確認できます。',
-      'AI精度KPI（認識精度・自動化率などのプリセット、またはAI生成）はAIシステムの性能指標として対象システムに紐づけて登録します。',
+      'AI精度KPI（認識精度・自動化率などのプリセット、またはAI生成）はAIシステムの性能指標として対象システムに紐付けて登録します。',
       '各KPIは baseline（現状値）・target（目標値）・current（最新値）と達成率で管理し、測定頻度（日次/週次/月次/四半期）と測定方法・オーナー（ロール）を設定して運用します。',
     ],
   },
   {
     badge: 'STEP 3',
-    title: 'GAPを抽出する',
+    title: 'GAPの抽出',
     accent: 'hsl(var(--brand-blue))',
     summary:
-      'GAP は「TOBE − ASIS」の差分です。あるべき姿に対して現状に足りないことを GAP として登録し、課題の出発点にします。',
+      'GAP は「TOBE − ASIS」の差分です。あるべき姿に対する現状の不足を GAP として登録し、課題の出発点にします。',
     features: [
       {
         name: 'GAP',
@@ -385,10 +385,10 @@ const SECTIONS: GuideSection[] = [
   },
   {
     badge: 'STEP 4',
-    title: '課題ツリーで構造化する',
+    title: '課題ツリーで構造化',
     accent: '#7c3aed',
     summary:
-      'GAP を起点に「なぜ」を繰り返して原因を究明し（検証 ○×△）、確かめられた原因に打ち手（採用/保留/不採用）をぶら下げて整理します。',
+      'GAP を起点に「なぜ」を繰り返して原因を究明し（検証 ○×△）、確認できた原因に打ち手（採用/保留/不採用）を紐付けて整理します。',
     features: [
       {
         name: '課題ツリー',
@@ -400,14 +400,14 @@ const SECTIONS: GuideSection[] = [
   },
   {
     badge: 'STEP 5',
-    title: 'タスクに落として推進する',
+    title: 'タスク化と推進',
     accent: 'hsl(var(--navy))',
     summary:
-      '採用した打ち手をタスクに落とし、ガントチャートとロードマップでスケジュール・段取りを管理しながら実行します。',
+      '採用した打ち手をタスク化し、ガントチャートとロードマップでスケジュール・段取りを管理しながら実行します。',
     features: [
       {
         name: 'タスク管理',
-        description: '打ち手をタスクに落として実行管理します',
+        description: '打ち手をタスク化して実行管理します',
         icon: ListTodo,
       },
       {
@@ -417,17 +417,17 @@ const SECTIONS: GuideSection[] = [
       },
       {
         name: 'ロードマップ',
-        description: '中期の段取り（ロードマップ）を描いて合意します',
+        description: '中期の段取り（ロードマップ）を作成して合意します',
         icon: MapIcon,
       },
       {
         name: '確認事項・ご意見',
-        description: '聞くことと、もらったご意見をまとめて管理します',
+        description: '確認事項と、受領したご意見を一元管理します',
         icon: MessageCircleQuestion,
       },
       {
         name: '決定の記録',
-        description: '決めたことを、理由ややめた案と一緒に残します',
+        description: '決定事項を、理由や不採用案と一緒に記録します',
         icon: Gavel,
       },
     ],
@@ -435,7 +435,7 @@ const SECTIONS: GuideSection[] = [
   },
   {
     badge: 'PMBOK',
-    title: 'プロジェクトを統制する',
+    title: 'プロジェクトの統制',
     accent: '#0f766e',
     summary:
       '背景・目的で立ち上げの合意を1枚にまとめ、プロジェクト内の作成・更新・削除は変更履歴に自動で記録されます。',
@@ -494,7 +494,7 @@ function ManualAccordion({ entryKeys }: { entryKeys: string[] }) {
     <details className="blueprint-card group/manual">
       <summary className="flex cursor-pointer select-none items-center gap-2 p-4 text-sm font-semibold text-foreground list-none [&::-webkit-details-marker]:hidden">
         <BookOpen className="h-4 w-4 flex-shrink-0 text-primary" />
-        <span className="flex-shrink-0">操作方法を見る</span>
+        <span className="flex-shrink-0">操作方法を表示</span>
         <span className="truncate text-xs font-normal text-muted-foreground">
           {entries.map((e) => e.title).join(' / ')}
         </span>
@@ -573,7 +573,7 @@ export default function GuidePage() {
             ガイド
           </span>
         }
-        description="このツールの全体の流れ（ASIS → TOBE → GAP → 課題ツリー → タスク）と、各ステップで使う機能を案内します。各機能の操作はプロジェクトを開いてサイドバーから行います。"
+        description="全体の流れ（ASIS → TOBE → GAP → 課題ツリー → タスク）と、各ステップで使う機能を案内します。各機能の操作はプロジェクトを開いてサイドバーから行います。"
       />
 
       {/* まず見る動画と配布用 PDF */}
@@ -584,7 +584,7 @@ export default function GuidePage() {
         <h2 className="text-sm font-semibold text-foreground">全体の流れ</h2>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           現状（ASIS）とあるべき姿（TOBE）を業務フローで見える化し、その差分を GAP
-          として抽出。課題ツリーで原因と打ち手を構造化し、タスクに落として推進します。
+          として抽出。課題ツリーで原因と打ち手を構造化し、タスク化して推進します。
         </p>
         <div className="mt-4 overflow-x-auto pb-1">
           <PipelineDiagram />

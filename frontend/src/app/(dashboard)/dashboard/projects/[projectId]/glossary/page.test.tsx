@@ -61,7 +61,7 @@ it('対応の件数を押すと、行の下に用語対応と備考が開き、�
 it('Excel の表を貼ると用語が増える。絞り込んだ分類から外れても、選び直すまで見える', async () => {
   const create = vi.spyOn(glossaryTermApi, 'create').mockImplementation(async (_, body) => ({ ...term, category: null, ...body, id: 't2' }) as never);
   const { user, update } = await open();
-  await user.selectOptions(screen.getByRole('combobox', { name: 'カテゴリで絞り込む' }), '営業');
+  await user.selectOptions(screen.getByRole('combobox', { name: 'カテゴリで絞込' }), '営業');
   await user.click(cell(1, 'カテゴリ'));
   paste('取引先');
   await waitFor(() => expect(update).toHaveBeenCalledWith('t1', { category: '取引先' }));

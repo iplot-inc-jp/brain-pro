@@ -112,7 +112,7 @@ function MeetingNode({
       {open && (
         <div className="ml-2 mt-0.5 space-y-0.5 border-l border-border/60 pl-2">
           {held.length === 0 && loose.length === 0 && (
-            <div className="px-2 py-1 text-[11px] text-muted-foreground">まだ開いていません</div>
+            <div className="px-2 py-1 text-[11px] text-muted-foreground">未開催</div>
           )}
           {held.map(({ occurrence, docs }) => (
             <div key={occurrence.id}>

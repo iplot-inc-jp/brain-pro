@@ -198,7 +198,7 @@ export default function ProjectMembersPage() {
     <div className="space-y-6">
       <PageHeader
         title="メンバー権限"
-        description="ここで「閲覧」か「編集」にした人と、会社の管理者だけが見られます。「なし」の人には、一覧に名前も出ません。"
+        description="ここで「閲覧」か「編集」に設定した人と、会社の管理者だけが閲覧できます。「なし」の人には、一覧に名前も表示されません。"
         help="このプロジェクトに対する会社メンバーごとの権限（閲覧／編集）を設定します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"

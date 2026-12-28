@@ -65,7 +65,7 @@ export default function DataSourceLocationsPage() {
       setSubProjects(sps);
       setLoads((n) => n + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -135,9 +135,9 @@ export default function DataSourceLocationsPage() {
     { key: 'category', label: 'カテゴリ', width: '8.5rem', sortable: true, choice: { options: textOptions(categoryWords), allowNew: true, emptyLabel: '（なし）' } },
     { key: 'path', label: 'パス・URL', width: '12rem', sortable: true, example: '例：フォルダの場所やURL' },
     { key: 'description', label: '説明', width: '15rem', example: '例：中身の説明' },
-    { key: 'visibility', label: '誰が見られるか', width: '10rem', sortable: true, example: '例：PJメンバー全員' },
+    { key: 'visibility', label: '閲覧範囲', width: '10rem', sortable: true, example: '例：PJメンバー全員' },
     { key: 'freshnessNote', label: '鮮度・注意点', width: '11rem', example: '例：週次更新' },
-    { key: 'links', label: '元の情報リソース（リンク）', width: '14rem', className: 'break-all', help: '1行に1つのURLを書きます。マスの中の改行は Alt（⌘）+ Enter です。' },
+    { key: 'links', label: '元の情報リソース（リンク）', width: '14rem', className: 'break-all', help: '1行に1つのURLを入力します。セル内の改行は Alt（⌘）+ Enter です。' },
     { key: 'subProjectId', label: '領域', width: '9rem', sortable: true, choice: { options: subProjectOptions(subProjects) } },
     {
       key: 'approval',
@@ -167,8 +167,8 @@ export default function DataSourceLocationsPage() {
     <div className="space-y-6">
       <PageHeader
         title="一次データ所在"
-        description="まだ構造化・取り込みされていない生データの置き場（Box・共有ドライブ・個人マイドライブ・Chatスペース等）の登録簿。"
-        help="実際にファイルを取り込む機能ではありません。「どこに何があり、誰が見られるか」を横断的に記録するための登録簿です。実際の取り込みは「取り込みバッチ」から行えます。"
+        description="構造化・取込が済んでいない生データの保管場所（Box・共有ドライブ・個人マイドライブ・Chatスペース等）の登録簿。"
+        help="保管場所と閲覧範囲を横断的に記録する登録簿です。ファイルは取り込みません。取込は「取込バッチ」から行えます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -176,11 +176,11 @@ export default function DataSourceLocationsPage() {
             <BarAdd label="追加" onClick={() => startNewRow('data-source-locations')} />
             <HowToPanel
               steps={[
-                '「追加」を押すと、いちばん下の空いている行に移ります。そのまま打って Enter で足せます。',
-                '一覧は Excel と同じように使えます。マスを選んで打つと書き換わり、書いたものはすぐ保存されます。いちばん下の空いている行に書いても増えます。',
-                'Excel の表をコピーして、まとめて貼り付けることもできます。カテゴリと領域は、名前を貼り付けると選ばれます。',
-                'リンクのマスには、1行に1つのURLを書きます。マスの中の改行は Alt（⌘）+ Enter です。',
-                '「領域」を選ぶと、その行を特定の領域（サブプロジェクト）に紐づけられます。',
+                '「追加」を押すと、最下部の空き行に移動します。そのまま入力して Enter で追加できます。',
+                '一覧は Excel と同様に操作できます。セルを選択して入力すると上書きされ、すぐに保存されます。最下部の空き行に入力しても追加できます。',
+                'Excel の表をコピーして、一括で貼り付けることもできます。カテゴリと領域は、名前を貼り付けると選択されます。',
+                'リンクのセルには、1行に1つのURLを入力します。セル内の改行は Alt（⌘）+ Enter です。',
+                '「領域」を選択すると、その行を特定の領域（サブプロジェクト）に紐付けできます。',
                 '不要になった行はゴミ箱ボタンで削除します。',
               ]}
             />

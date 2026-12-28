@@ -43,7 +43,7 @@ export class CrmConnectionService {
 
   async create(organizationId: string, userId: string): Promise<IssuedCrmConnection> {
     if (await this.prisma.crmConnection.findUnique({ where: { organizationId }, select: { id: true } })) {
-      throw new ConflictException('受け口はもう作ってあります。URL と鍵は「URL と鍵を表示」で見られます');
+      throw new ConflictException('受信設定は作成済みです。URL とキーは「URL とキーを表示」で確認できます');
     }
     const issued = this.issue();
     const row = await this.prisma.crmConnection.create({
@@ -55,15 +55,15 @@ export class CrmConnectionService {
   /** 今の URL と鍵。 */
   async keys(organizationId: string): Promise<CrmConnectionKeys> {
     const row = await this.require(organizationId);
-    const again = '「URL と鍵を作り直す」を押すと、新しい URL と鍵が出ます';
-    if (!row.tokenEnc) throw new ConflictException(`この受け口の URL は残っていないので、表示できません。${again}`);
+    const again = '「URL とキーを再発行」を押すと、新しい URL とキーが表示されます';
+    if (!row.tokenEnc) throw new ConflictException(`この受信URLは保存されていないため、表示できません。${again}`);
     try {
       return {
         receiverUrl: webhookReceiverUrl('crm', this.crypto.decrypt(row.tokenEnc)),
         secret: this.crypto.decrypt(row.secretEnc),
       };
     } catch {
-      throw new ConflictException(`保存した URL と鍵を読めませんでした。${again}`);
+      throw new ConflictException(`保存した URL とキーを取得できませんでした。${again}`);
     }
   }
 
@@ -131,7 +131,7 @@ export class CrmConnectionService {
 
   private async require(organizationId: string): Promise<CrmConnection> {
     const row = await this.prisma.crmConnection.findUnique({ where: { organizationId } });
-    if (!row) throw new NotFoundException('CRM の受け口がまだありません');
+    if (!row) throw new NotFoundException('CRM の受信設定がまだありません');
     return row;
   }
 

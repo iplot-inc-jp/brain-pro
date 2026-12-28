@@ -35,7 +35,7 @@ export function useRiskBoardData(projectId: string) {
       setMeetings(mts);
       setTasks(taskRes.tasks ?? []);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 

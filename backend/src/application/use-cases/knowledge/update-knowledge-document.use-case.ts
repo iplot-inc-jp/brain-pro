@@ -38,7 +38,7 @@ export interface UpdateKnowledgeDocumentInput {
 
 const contentConflict = () =>
   new ConflictException(
-    'ほかの人がこの文書の全文を直しました。書いた文をコピーしてから、画面を開き直してください',
+    '他のユーザーがこの文書の全文を編集しました。入力した文をコピーしてから、画面を開き直してください',
   );
 
 /**
@@ -132,7 +132,7 @@ export class UpdateKnowledgeDocumentUseCase {
     });
     if (!other) return;
     throw new ConflictException(
-      `取り込み元の番号「${externalRef}」は、「${other.title}」で使われています`,
+      `取込元の番号「${externalRef}」は、「${other.title}」で使われています`,
     );
   }
 }

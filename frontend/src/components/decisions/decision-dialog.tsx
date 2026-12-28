@@ -73,12 +73,12 @@ export function DecisionDetail({
               {!next && (
                 <button type="button" onClick={onReplace} className={subtleButton}>
                   <Repeat2 className="h-4 w-4" />
-                  新しい決定で置き換える
+                  新しい決定で置き換え
                 </button>
               )}
               <button type="button" onClick={onEdit} className={primaryButton}>
                 <Pencil className="h-4 w-4" />
-                直す
+                編集
               </button>
             </>
           )}
@@ -103,18 +103,18 @@ export function DecisionDetail({
       <dl className="space-y-3">
         {item('内容', decision.detail)}
         {item('理由', decision.reason)}
-        {item('やめた案と理由', decision.rejected)}
+        {item('不採用案と理由', decision.rejected)}
         {item('会議', decision.meeting && `${[shortDate(decision.meeting.heldAt), decision.meeting.title].filter(Boolean).join(' ')}`)}
-        {item('もとの確認事項', decision.inquiry && (
+        {item('元の確認事項', decision.inquiry && (
           <Link href={`/dashboard/projects/${projectId}/inquiries?id=${decision.inquiry.id}`} className="text-blue-700 hover:underline">{decision.inquiry.title}</Link>
         ))}
-        {item('関係する要求・画面', [...decision.requirementCodes, ...decision.screenCodes].join('、'))}
-        {item('出どころ', sourceText(decision.source))}
-        {item('確かさ', decision.confidence && CONFIDENCE_LABELS[decision.confidence])}
+        {item('関連する要求・画面', [...decision.requirementCodes, ...decision.screenCodes].join('、'))}
+        {item('出典', sourceText(decision.source))}
+        {item('確度', decision.confidence && CONFIDENCE_LABELS[decision.confidence])}
       </dl>
       {chain.length > 1 && (
-        <section aria-label="決定の移り変わり" className="border-t border-gray-100 pt-3">
-          <h5 className="mb-2 text-[11px] font-medium text-gray-500">決定の移り変わり（古い順）</h5>
+        <section aria-label="決定の変遷" className="border-t border-gray-100 pt-3">
+          <h5 className="mb-2 text-[11px] font-medium text-gray-500">決定の変遷（古い順）</h5>
           <ol className="space-y-1">
             {chain.map((d, i) => (
               <li key={d.id}>
@@ -219,12 +219,12 @@ export function DecisionForm({
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((d) => ({ ...d, [key]: value }));
 
   const close = () => {
-    if (dirty && !confirm('保存していない内容があります。閉じますか？')) return;
+    if (dirty && !confirm('未保存の内容があります。閉じますか？')) return;
     onClose();
   };
   const save = async () => {
     if (!draft.title.trim()) {
-      setError('決めたことを入れてください');
+      setError('決定事項を入力してください');
       return;
     }
     setSaving(true);
@@ -245,7 +245,7 @@ export function DecisionForm({
 
   return (
     <RecordModal
-      title={decision ? '決定の記録を直す' : supersedes ? '新しい決定で置き換える' : '決定の記録を追加'}
+      title={decision ? '決定の記録を編集' : supersedes ? '新しい決定で置き換え' : '決定の記録を追加'}
       icon={<Gavel className="h-4 w-4 flex-shrink-0 text-blue-600" />}
       onClose={close}
       footer={
@@ -264,17 +264,17 @@ export function DecisionForm({
           保存すると、前の決定「{supersedes.title}」は「置き換え済み」になります。
         </p>
       )}
-      <Field label="決めたこと" required>
+      <Field label="決定事項" required>
         <input value={draft.title} onChange={(e) => set('title', e.target.value)} maxLength={500} placeholder="例：注文の締め時間は16時にする" className={inputClass} />
       </Field>
-      <Field label="内容">{area('detail', 'くわしい内容')}</Field>
+      <Field label="内容">{area('detail', '詳細な内容')}</Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="理由">{area('reason', 'なぜそう決めたか')}</Field>
-        <Field label="やめた案と理由">{area('rejected', '例：17時のまま。出荷に間に合わないため')}</Field>
+        <Field label="理由">{area('reason', '決定の理由')}</Field>
+        <Field label="不採用案と理由">{area('rejected', '例：17時のまま。出荷に間に合わないため')}</Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="決めた日"><input type="date" value={draft.decidedAt} onChange={(e) => set('decidedAt', e.target.value)} className={inputClass} /></Field>
-        <Field label="決めた人"><NamesField projectId={projectId} from="person" label="決めた人" value={draft.decidedBy} onChange={(v) => set('decidedBy', v)} /></Field>
+        <Field label="決定日"><input type="date" value={draft.decidedAt} onChange={(e) => set('decidedAt', e.target.value)} className={inputClass} /></Field>
+        <Field label="決定者"><NamesField projectId={projectId} from="person" label="決定者" value={draft.decidedBy} onChange={(v) => set('decidedBy', v)} /></Field>
         <Field label="状態">
           <select value={draft.status} onChange={(e) => set('status', e.target.value as DecisionStatus)} disabled={!!decision?.supersededBy.length} className={inputClass}>
             {DECISION_STATUSES.map((s) => <option key={s} value={s}>{DECISION_STATUS_META[s].label}</option>)}
@@ -282,9 +282,9 @@ export function DecisionForm({
         </Field>
       </div>
       <Field label="会議">
-        <PickField label="会議" options={occurrenceOptions(meetings)} value={draft.meetingOccurrenceId} onChange={(v) => set('meetingOccurrenceId', v)} emptyLabel="（結ばない）" />
+        <PickField label="会議" options={occurrenceOptions(meetings)} value={draft.meetingOccurrenceId} onChange={(v) => set('meetingOccurrenceId', v)} emptyLabel="（紐付けなし）" />
       </Field>
-      <Field label="前の決定" hint="選ぶと、前の決定は「置き換え済み」になる">
+      <Field label="前の決定" hint="選択すると、前の決定は「置き換え済み」になります">
         <PickField
           label="前の決定"
           options={decisions.filter((d) => !laterIds.has(d.id)).map((d) => ({ value: d.id, label: d.title, sub: [shortDate(d.decidedAt), d.decidedBy].filter(Boolean).join('　') || null }))}

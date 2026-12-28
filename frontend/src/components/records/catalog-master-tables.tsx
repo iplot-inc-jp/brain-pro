@@ -308,7 +308,7 @@ export function SupplierTable({
       setRows(data);
       onSuppliersChange?.(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -502,7 +502,7 @@ export function ProductTable({
       const data = await productsApi.list(projectId);
       setRows(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     } finally {
       setLoading(false);
     }
@@ -667,7 +667,7 @@ export function DemandDataTable({ projectId }: { projectId: string }) {
       const data = await demandDataApi.list(projectId);
       setRows(data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     } finally {
       setLoading(false);
     }

@@ -131,7 +131,7 @@ export default function DashboardPage() {
       <PageHeader
         title="ダッシュボード"
         description="プロジェクトを選択して作業を開始"
-        help="プロジェクト単位で、データカタログ・業務フロー・ロール・フェーズ（Ph.0〜7）をまとめて管理します。"
+        help="プロジェクト単位で、データカタログ・業務フロー・ロール・フェーズ（Ph.0〜7）を一元管理します。"
         actions={
           <>
             <HowToPanel
@@ -170,7 +170,7 @@ export default function DashboardPage() {
               brain-pro へようこそ
             </h2>
             <p className="text-muted-foreground mb-6 max-w-md">
-              まずはプロジェクトを作成しましょう。プロジェクト内でデータカタログ、業務フロー、ロールを管理できます。
+              まずプロジェクトを作成しましょう。データカタログ、業務フロー、ロールを管理できます。
             </p>
             <Link href="/dashboard/projects">
               <Button size="lg">
@@ -244,7 +244,7 @@ export default function DashboardPage() {
                   <div>
                     <h2 className="font-semibold text-foreground flex items-center gap-1.5">
                       最近のプロジェクト
-                      <HelpTooltip text="最終更新日時が新しい順に表示されます。クリックするとそのプロジェクトの作業画面へ移動します。" />
+                      <HelpTooltip text="最終更新日時が新しい順に表示されます。クリックするとプロジェクトの作業画面へ移動します。" />
                     </h2>
                     <p className="text-sm text-muted-foreground">プロジェクトを選択して作業を開始</p>
                   </div>
@@ -303,7 +303,7 @@ export default function DashboardPage() {
                   { 
                     step: 1, 
                     title: 'プロジェクトを選択', 
-                    desc: '左のリストからプロジェクトを選ぶか、新規作成します',
+                    desc: '左のリストからプロジェクトを選択するか、新規作成します',
                     active: true
                   },
                   { 

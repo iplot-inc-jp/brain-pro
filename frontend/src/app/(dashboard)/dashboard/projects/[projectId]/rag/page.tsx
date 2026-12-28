@@ -120,8 +120,8 @@ export default function RagIndexPage() {
     <div className="space-y-6">
       <PageHeader
         title="ナレッジ横断検索"
-        description="文書・チャット・受信した資料・各ページの概要を、まとめて検索します。"
-        help="各ページの概要は、そのページの右上にある「RAG用の概要を作る」で作ると、検索に出るようになります。"
+        description="文書・チャット・受信した資料・各ページの概要を、横断検索します。"
+        help="各ページの概要は、そのページの右上の「RAG概要を作成」で作成すると、検索結果に表示されます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
       />

@@ -89,7 +89,7 @@ export function RoleOrderDialog({
         <DialogHeader>
           <DialogTitle className="text-gray-900">レーン（ロール）の順番</DialogTitle>
           <DialogDescription className="text-gray-500">
-            ドラッグ、または上下の矢印で並び替えます。上にあるほど最初のレーンになります。
+            ドラッグ、または上下の矢印で並べ替えます。上にあるほど最初のレーンになります。
           </DialogDescription>
         </DialogHeader>
 
@@ -128,7 +128,7 @@ export function RoleOrderDialog({
                           <span
                             {...p.dragHandleProps}
                             className="text-gray-400 cursor-grab active:cursor-grabbing"
-                            title="ドラッグで並び替え"
+                            title="ドラッグで並べ替え"
                           >
                             <GripVertical className="h-4 w-4" />
                           </span>

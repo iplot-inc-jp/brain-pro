@@ -14,9 +14,9 @@ import { useChosen } from './use-chosen';
 
 type Source = 'project' | 'meeting' | 'text';
 const SOURCES: { value: Source; label: string }[] = [
-  { value: 'project', label: 'プロジェクトの記録すべて' },
+  { value: 'project', label: 'プロジェクトの全記録' },
   { value: 'meeting', label: '登録した会議の記録' },
-  { value: 'text', label: '議事録を貼り付ける' },
+  { value: 'text', label: '議事録を貼り付け' },
 ];
 const INPUT =
   'mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-sm font-normal text-gray-800 focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary';
@@ -94,7 +94,7 @@ export function RiskSuggestDialog({
       show(next.suggestions);
     } catch (e) {
       if (controller.signal.aborted) return;
-      setError(e instanceof Error ? e.message : '洗い出しに失敗しました。');
+      setError(e instanceof Error ? e.message : '抽出に失敗しました。');
     }
     setReading(false);
   };
@@ -111,7 +111,7 @@ export function RiskSuggestDialog({
     );
     if (done > 0) onRegistered(done);
     if (failed === 0) return onClose();
-    setError(`${failed}件を登録できませんでした。もう一度お試しください。`);
+    setError(`${failed}件を登録できませんでした。再度お試しください。`);
   };
 
   return (
@@ -119,30 +119,30 @@ export function RiskSuggestDialog({
       <DialogContent size="lg">
         <DialogHeader>
           <DialogTitle className="text-base">
-            {meeting ? '会議の記録からリスクを拾う' : 'AIでリスクを洗い出す'}
+            {meeting ? '会議の記録からリスクを抽出' : 'AIでリスクを抽出'}
           </DialogTitle>
           <DialogDescription>
             {meeting
-              ? `「${meetingName(meeting)}」の議事録・決定事項・ネクストアクションを読み、まだ登録していないリスクを根拠つきで出します。選んだものだけを登録します。`
-              : '記録を読み、まだ登録していないリスクを根拠つきで出します。選んだものだけを登録します。'}
+              ? `「${meetingName(meeting)}」の議事録・決定事項・ネクストアクションから、未登録のリスクを根拠付きで抽出します。選択したものだけを登録します。`
+              : '記録から、未登録のリスクを根拠付きで抽出します。選択したものだけを登録します。'}
           </DialogDescription>
         </DialogHeader>
 
         {reading ? (
           <DialogWaiting>
-            記録を読んでいます。1〜2分かかることがあります。この画面を開いたままお待ちください。
+            記録を読み込んでいます。1〜2分かかることがあります。この画面を開いたままお待ちください。
           </DialogWaiting>
         ) : (
           <>
             {result && (
               <div>
                 <p className="text-xs text-gray-500">
-                  読んだ記録: {result.meeting ? `${result.meeting} ` : ''}
+                  読み込んだ記録: {result.meeting ? `${result.meeting} ` : ''}
                   {result.sources.map((s) => `${s.label} ${s.count}件`).join('・')}
                 </p>
                 {items.length === 0 && (
                   <p className="mt-2 rounded-md bg-gray-50 p-4 text-sm text-gray-600">
-                    いまの記録からは、新しいリスクは見つかりませんでした。
+                    現在の記録から、新しいリスクは見つかりませんでした。
                   </p>
                 )}
                 <ul className="mt-2 space-y-2">
@@ -158,7 +158,7 @@ export function RiskSuggestDialog({
                       rows={[
                         ['理由', item.reason],
                         ['対応策', planText(item.strategy, item.responsePlan)],
-                        ['担当の案', item.ownerStakeholderId && personName?.(item.ownerStakeholderId)],
+                        ['担当案', item.ownerStakeholderId && personName?.(item.ownerStakeholderId)],
                         [
                           '根拠',
                           item.evidence.length > 0 && <ul key="evidence" className="space-y-0.5">
@@ -182,8 +182,8 @@ export function RiskSuggestDialog({
                       if (e.key === 'Enter' && !e.nativeEvent.isComposing) addOwn();
                     }}
                     disabled={saving}
-                    aria-label="自分で足す"
-                    placeholder="ほかに思いつくリスクを、自分で書いて足す"
+                    aria-label="リスクを手入力で追加"
+                    placeholder="他のリスクを入力して追加"
                     className={INPUT}
                   />
                   <button
@@ -193,7 +193,7 @@ export function RiskSuggestDialog({
                     className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
                   >
                     <Plus className="h-4 w-4" />
-                    足す
+                    追加
                   </button>
                 </div>
               </div>
@@ -201,7 +201,7 @@ export function RiskSuggestDialog({
 
             {!meeting && (
               <fieldset disabled={saving} className="space-y-2">
-                <legend className="text-xs font-medium text-gray-600">読むもの</legend>
+                <legend className="text-xs font-medium text-gray-600">対象の記録</legend>
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   {SOURCES.map(({ value, label }) => (
                     <label key={value} className="flex cursor-pointer items-center gap-1.5 text-sm text-gray-800">
@@ -218,7 +218,7 @@ export function RiskSuggestDialog({
                 </div>
                 {source === 'project' && (
                   <p className="text-xs leading-5 text-gray-500">
-                    背景・目的、制約条件、GAP、要求定義、確認事項、決定の記録、タスク、ナレッジ、議事録などを読みます。
+                    背景・目的、制約条件、GAP、要求定義、確認事項、決定の記録、タスク、ナレッジ、議事録などが対象です。
                   </p>
                 )}
                 {source === 'meeting' &&
@@ -234,7 +234,7 @@ export function RiskSuggestDialog({
                         options={occurrenceOptions(meetings ?? [])}
                         value={meetingId}
                         onChange={setMeetingId}
-                        emptyLabel={meetings ? '選んでください' : '読み込んでいます'}
+                        emptyLabel={meetings ? '選択してください' : '読込中'}
                         className="mt-1 font-normal"
                       />
                     </label>
@@ -247,7 +247,7 @@ export function RiskSuggestDialog({
                       onChange={(e) => setText(e.target.value)}
                       rows={7}
                       maxLength={300000}
-                      placeholder="議事録や、録音の文字起こしを貼り付けます。ここに貼った文章は保存されません。"
+                      placeholder="議事録や録音の文字起こしを貼り付けます。貼り付けた文章は保存されません。"
                       className={`${INPUT} resize-y`}
                     />
                   </label>
@@ -256,7 +256,7 @@ export function RiskSuggestDialog({
             )}
 
             <label className="block text-xs font-medium text-gray-600">
-              特に見てほしいこと（なくてもかまいません）
+              特に確認してほしい点（任意）
               <textarea
                 value={focus}
                 onChange={(e) => setFocus(e.target.value)}
@@ -272,15 +272,15 @@ export function RiskSuggestDialog({
         <DialogError>{error}</DialogError>
         <DialogActions>
           <ActionButton onClick={onClose} disabled={saving}>
-            やめる
+            キャンセル
           </ActionButton>
           <ActionButton onClick={run} disabled={reading || saving || !ready} primary={items.length === 0}>
             <Sparkles className="h-4 w-4" />
-            {result ? 'もう一度洗い出す' : '洗い出す'}
+            {result ? '再抽出' : '抽出'}
           </ActionButton>
           {items.length > 0 && (
             <ActionButton onClick={register} disabled={reading || saving || chosen.size === 0} busy={saving} primary>
-              選んだ{chosen.size}件を登録
+              {chosen.size}件を登録
             </ActionButton>
           )}
         </DialogActions>

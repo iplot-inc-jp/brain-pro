@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 確認事項・ご意見。こちらから聞くこと（質問・資料の依頼・決めてほしいこと）と、
+ * 確認事項・ご意見。こちらから聞くこと（質問・資料の依頼・決定依頼）と、
  * もらったこと（ご意見・要望）を 1 つの表で持つ。状態と回答は一覧でそのまま書ける。
  */
 
@@ -82,7 +82,7 @@ export default function InquiriesPage() {
       setRows(await inquiryApi.list(projectId));
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込めませんでした');
+      setError(e instanceof Error ? e.message : '取得できませんでした');
     } finally {
       setLoading(false);
     }
@@ -102,7 +102,7 @@ export default function InquiriesPage() {
     opened.current = openId;
     const row = rows.find((r) => r.id === openId);
     if (row) setDialog({ type: 'edit', row });
-    else setError('お探しの確認事項は見つかりませんでした。消された可能性があります');
+    else setError('お探しの確認事項は見つかりませんでした。削除された可能性があります');
   }, [openId, loading, rows]);
 
   const setFilter = useCallback((patch: Partial<InquiryFilter>) => {
@@ -148,9 +148,9 @@ export default function InquiriesPage() {
       const { id, title } = await decisionApi.create(projectId, { inquiryId: row.id });
       setRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, decisions: [{ id, title }] } : r)));
       setError(null);
-      toast({ title: '決定の記録を作りました', description: `「${title}」。題名や理由は、決定の記録で直せます。` });
+      toast({ title: '決定の記録を作成しました', description: `「${title}」。題名や理由は、決定の記録で編集できます。` });
     } catch (e) {
-      setError(e instanceof Error ? e.message : '決定の記録を作れませんでした');
+      setError(e instanceof Error ? e.message : '決定の記録を作成できませんでした');
     }
   }, [projectId]);
 
@@ -185,8 +185,8 @@ export default function InquiriesPage() {
     <div className="space-y-4">
       <PageHeader
         title="確認事項・ご意見"
-        description="お客様や関係者に聞くことと、もらったご意見をまとめて管理します。"
-        help="質問・資料の依頼・決めてほしいことと、ご意見・要望を 1 つの表で持ちます。状態と回答は一覧でそのまま書けます。回答は「決定の記録」に残せます。"
+        description="顧客や関係者への確認事項と、受領したご意見を一元管理します。"
+        help="質問・資料の依頼・決定の依頼と、ご意見・要望を 1 つの表で管理します。状態と回答は一覧で直接入力できます。回答は「決定の記録」に残せます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         tabs={
@@ -227,7 +227,7 @@ export default function InquiriesPage() {
                 ...departmentCounts.map(({ key, total, open: left }) => ({ value: key, label: `${key || '未設定'} ${total}件${left > 0 ? `・残り${left}` : ''}` })),
               ]}
             />
-            <PickField label="絞り込む相手" options={textOptions(people)} value={filter.person ?? ''} onChange={(person) => setFilter({ person: person || null })} emptyLabel="相手：すべて" className="h-8 w-auto max-w-[11rem] text-xs" />
+            <PickField label="相手で絞込" options={textOptions(people)} value={filter.person ?? ''} onChange={(person) => setFilter({ person: person || null })} emptyLabel="相手：すべて" className="h-8 w-auto max-w-[11rem] text-xs" />
             <BarFilter
               label="優先度"
               value={filter.priority}
@@ -252,24 +252,24 @@ export default function InquiriesPage() {
         actions={
           <>
             <BarAdd label="追加" onClick={() => setDialog({ type: 'edit', row: null })} />
-            {canEdit && <HeaderMenuAction label="まとめて追加" icon={ClipboardPaste} hint="Excel や CSV の表から足します" onSelect={() => setDialog({ type: 'paste' })} />}
-            <HeaderMenuAction label="メールに貼る文" icon={Mail} hint="相手ごとの文を作ってコピーします" onSelect={() => setDialog({ type: 'mail' })} />
+            {canEdit && <HeaderMenuAction label="一括追加" icon={ClipboardPaste} hint="Excel や CSV の表から追加" onSelect={() => setDialog({ type: 'paste' })} />}
+            <HeaderMenuAction label="メール文面" icon={Mail} hint="相手ごとの文面を作成してコピー" onSelect={() => setDialog({ type: 'mail' })} />
             <HeaderMenuAction
               label={filter.kind === 'FEEDBACK' ? 'Excel（対応表）' : 'Excel'}
               icon={FileSpreadsheet}
-              hint={filter.kind === 'FEEDBACK' ? 'お客様に見せる対応表を、いま見えている内容で書き出します' : 'いま見えている内容を書き出します'}
+              hint={filter.kind === 'FEEDBACK' ? '顧客に提示する対応表を、表示中の内容で出力' : '表示中の内容を出力'}
               disabled={visible.length === 0}
               onSelect={() => void exportExcel()}
             />
             <HowToPanel
               steps={[
-                '「追加」で 1 件ずつ、「…」の「まとめて追加」で Excel や CSV の表から足します。',
-                '上の帯で、質問・資料の依頼・決めてほしいこと・ご意見を切り替えます。',
-                '上の帯で、状態・部署・相手などを選ぶと、その件だけに絞れます。件数も見られます。',
-                '状態と回答は、一覧でそのまま書けます。欄の外を押すと保存されます。',
-                '「…」の「メールに貼る文」で、相手ごとの文を作ってコピーします。メールは送られません。',
-                '回答が決まりごとになったら「決定の記録にする」を押します。',
-                'ご意見のタブで「…」の「Excel」を押すと、お客様に見せる対応表になります。',
+                '「追加」で 1 件ずつ、「…」の「一括追加」で Excel や CSV の表から追加します。',
+                '上部のバーで、質問・資料の依頼・決定の依頼・ご意見を切り替えます。',
+                '上部のバーで、状態・部署・相手などを選択すると絞り込めます。件数も確認できます。',
+                '状態と回答は、一覧で直接入力できます。欄の外を押すと保存されます。',
+                '「…」の「メール文面」で、相手ごとの文面を作成してコピーします。メールは送信されません。',
+                '回答が決定事項になったら「決定の記録に登録」を押します。',
+                'ご意見のタブで「…」の「Excel」を押すと、顧客に提示する対応表を出力します。',
               ]}
             />
             <FeatureSectionIo projectId={projectId} sectionKey="inquiries" label="確認事項・ご意見" canEdit={canEdit} onDone={() => void load()} />
@@ -306,7 +306,7 @@ export default function InquiriesPage() {
               {visible.length === 0 && (
                 <tr className="block md:table-row">
                   <td colSpan={9} className="block px-4 py-10 text-center text-sm text-gray-400 md:table-cell">
-                    {rows.length > 0 ? '条件に合うものがありません。絞り込みを変えてください。' : error ? '' : canEdit ? 'まだありません。「追加」か「まとめて追加」から始めましょう。' : 'まだありません。'}
+                    {rows.length > 0 ? '条件に合うものがありません。絞込条件を変更してください。' : error ? '' : canEdit ? 'まだありません。「追加」か「一括追加」から登録してください。' : 'まだありません。'}
                   </td>
                 </tr>
               )}

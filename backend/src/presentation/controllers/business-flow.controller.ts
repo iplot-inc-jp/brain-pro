@@ -1470,7 +1470,7 @@ export class BusinessFlowController {
     }
     await this.assertFlowMembership(id, user, 'edit');
     if (dto.asisFlowId === id) {
-      throw new BadRequestException('対応ASISに自分自身は選べません');
+      throw new BadRequestException('対応ASISに自分自身は選択できません');
     }
     await this.assertFlowReferences(flow.projectId, {
       subProjectId: dto.subProjectId,

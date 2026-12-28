@@ -11,9 +11,9 @@ const MAX_KEY_LENGTH = 20_000;
 
 class RegisterGoogleServiceAccountDto {
   @ApiProperty({ description: 'Google Cloud でダウンロードした鍵ファイル（JSON）の中身' })
-  @IsString({ message: '鍵ファイル（JSON）の中身を貼り付けてください' })
-  @IsNotEmpty({ message: '鍵ファイル（JSON）の中身を貼り付けてください' })
-  @MaxLength(MAX_KEY_LENGTH, { message: '長すぎます。サービスアカウントの鍵ファイル（JSON）の中身だけを貼り付けてください' })
+  @IsString({ message: 'キーファイル（JSON）の内容を貼り付けてください' })
+  @IsNotEmpty({ message: 'キーファイル（JSON）の内容を貼り付けてください' })
+  @MaxLength(MAX_KEY_LENGTH, { message: '長すぎます。サービスアカウントのキーファイル（JSON）の内容だけを貼り付けてください' })
   keyJson!: string;
 }
 

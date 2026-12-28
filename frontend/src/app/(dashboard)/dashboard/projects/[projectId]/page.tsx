@@ -123,7 +123,7 @@ export default function ProjectDetailPage() {
     <div className="space-y-6">
       <PageHeader
         title={project?.name || 'プロジェクト'}
-        help="プロジェクトダッシュボードです。方法論の各エリア（背景→現状把握→課題→設計→推進）の設定充実度を自動集計し、今 何を設定すべきかを可視化します。下部ではデータカタログ・業務フロー・ロールも横断的に確認できます。"
+        help="各エリア（背景→現状把握→課題→設計→推進）の設定充実度を自動集計し、次に設定すべき項目を可視化します。下部でデータカタログ・業務フロー・ロールも確認できます。"
         backHref="/dashboard/projects"
         backLabel="プロジェクト一覧へ戻る"
         actions={
@@ -132,10 +132,7 @@ export default function ProjectDetailPage() {
             open={howToOpen}
             onOpenChange={setHowToOpen}
             steps={[
-              '上部の3つのカードでテーブル・業務フロー・ロールの登録数をひと目で確認できます。',
               '各セクションの「すべて表示」から、データカタログ・業務フロー・ロールの管理ページへ移動できます。',
-              '一覧の項目をクリックすると、そのテーブルやフローの詳細ページを開けます。',
-              'データが無いセクションでは、その場の追加ボタンから登録を始められます。',
             ]}
             shortcuts={[
               { keys: 'T', desc: 'データカタログへ移動' },
@@ -157,7 +154,7 @@ export default function ProjectDetailPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-1.5">
               テーブル数
-              <HelpTooltip text="データカタログに登録されたテーブル（データの入れ物）の数です。各テーブルはカラム定義やタグを持ち、業務フローのCRUD（作成・参照・更新・削除）と紐付きます。" />
+              <HelpTooltip text="データカタログに登録されたテーブルの数です。各テーブルはカラム定義やタグを持ち、業務フローのCRUD（作成・参照・更新・削除）と紐付きます。" />
             </CardTitle>
             <Database className="h-4 w-4 text-blue-600" />
           </CardHeader>
@@ -169,7 +166,7 @@ export default function ProjectDetailPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-1.5">
               業務フロー
-              <HelpTooltip text="ロールごとのスイムレーンで処理の流れを表した図の数です。ASIS（現状）とTOBE（あるべき姿）を描き分け、その差（GAP）からシステム化の打ち手を導きます。" />
+              <HelpTooltip text="ロールごとのスイムレーンで処理の流れを表した図の数です。ASIS（現状）とTOBE（あるべき姿）の差（GAP）からシステム化の打ち手を導きます。" />
             </CardTitle>
             <GitBranch className="h-4 w-4 text-cyan-600" />
           </CardHeader>
@@ -181,7 +178,7 @@ export default function ProjectDetailPage() {
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium text-gray-500 flex items-center gap-1.5">
               ロール
-              <HelpTooltip text="業務を担当する主体（人・システム・その他）の数です。業務フロー図ではロールごとに横レーン（スイムレーン）が割り当てられ、誰が・何がその処理を担うかを表します。" />
+              <HelpTooltip text="業務を担当する主体（人・システム・その他）の数です。業務フロー図では、ロールごとに横レーン（スイムレーン）が割り当てられます。" />
             </CardTitle>
             <Users className="h-4 w-4 text-purple-600" />
           </CardHeader>

@@ -95,7 +95,7 @@ export function RiskEditDialog({
     key: keyof Draft,
     label: string,
     options: readonly { value: string; label: string }[],
-    empty = '（まだ決めていない）',
+    empty = '（未設定）',
   ) => (
     <label className="block text-xs font-medium text-gray-600">
       {label}
@@ -110,7 +110,7 @@ export function RiskEditDialog({
     </label>
   );
   /** プロジェクトの資料（人・会議・領域など）から選ぶ欄。検索できる */
-  const pick = (key: keyof Draft, label: string, options: PickOption[], empty = '（まだ決めていない）') => (
+  const pick = (key: keyof Draft, label: string, options: PickOption[], empty = '（未設定）') => (
     <label className="block text-xs font-medium text-gray-600">
       {label}
       <PickField
@@ -153,11 +153,11 @@ export function RiskEditDialog({
           <DialogTitle className="text-base">
             {!canEdit ? 'リスクの内容' : risk ? 'リスクを編集' : 'リスクを追加'}
           </DialogTitle>
-          <DialogDescription className="sr-only">上から順に、わかるところだけ書けば保存できます。</DialogDescription>
+          <DialogDescription className="sr-only">上から順に、分かる項目だけ入力すれば保存できます。</DialogDescription>
         </DialogHeader>
         <fieldset disabled={!canEdit || busy !== null} className="m-0 min-w-0 space-y-5 border-0 p-0">
-          <Step number={1} title="何が起きるか">
-            {text('event', '起きるかもしれないこと', '例：回答が遅れるため、移行の準備が間に合わなくなるおそれがある', 2)}
+          <Step number={1} title="事象の内容">
+            {text('event', '発生しうる事象', '例：回答が遅れるため、移行の準備が間に合わなくなるおそれがある', 2)}
             <div className="grid gap-3 sm:grid-cols-2">
               <Choices
                 legend="影響の向き"
@@ -173,15 +173,15 @@ export function RiskEditDialog({
             </div>
           </Step>
 
-          <Step number={2} title="どのくらい大きいか">
+          <Step number={2} title="大きさの評価">
             <div className="grid gap-3 sm:grid-cols-2">
-              {select('probabilityScore', '起きやすさ', PROBABILITY_OPTIONS, '（まだ見積もっていない）')}
-              {select('impactScore', '影響の大きさ', IMPACT_OPTIONS, '（まだ見積もっていない）')}
+              {select('probabilityScore', '発生確率', PROBABILITY_OPTIONS, '（未評価）')}
+              {select('impactScore', '影響度', IMPACT_OPTIONS, '（未評価）')}
             </div>
             <p className="text-sm text-gray-600">
               大きさ:{' '}
               {score === null ? (
-                '両方を選ぶと出ます'
+                '両方を選択すると表示されます'
               ) : (
                 <span className={`rounded-full border px-2 py-0.5 text-xs font-bold ${scoreBandBadgeClasses[scoreBand(score)]}`}>
                   {`${SIZE_LABELS[scoreBand(score)]}（${draft.probabilityScore} × ${draft.impactScore} = ${score}）`}
@@ -190,9 +190,9 @@ export function RiskEditDialog({
             </p>
           </Step>
 
-          <Step number={3} title="どうするか">
+          <Step number={3} title="対応の内容">
             <Choices
-              legend="対応のしかた"
+              legend="対応方針"
               name="strategy"
               value={draft.strategy}
               options={[
@@ -201,20 +201,20 @@ export function RiskEditDialog({
               ]}
               onChange={(v) => set('strategy', v)}
             />
-            {text('responsePlan', '対応策（いまからすること）', '例：質問の回答を今週中に催促し、来なければ仮の値で進める', 2)}
+            {text('responsePlan', '対応策（事前の対応）', '例：質問の回答を今週中に催促し、来なければ仮の値で進める', 2)}
             <div className="grid gap-3 sm:grid-cols-2">
-              {text('trigger', '起きそうだと気づく兆し', '例：3日たっても返事がない', 2)}
-              {text('contingencyPlan', '起きてしまったときにすること', '例：移行の日を1週間延ばす', 2)}
+              {text('trigger', '兆候', '例：3日たっても返事がない', 2)}
+              {text('contingencyPlan', '発生時の対応', '例：移行の日を1週間延ばす', 2)}
             </div>
           </Step>
 
-          <Step number={4} title="だれが、いつまでに">
+          <Step number={4} title="担当と期限">
             <div className="grid gap-3 sm:grid-cols-3">
               {pick(
                 'ownerStakeholderId',
                 '担当',
                 stakeholderOptions(masters.stakeholders),
-                draft.owner.trim() ? `${draft.owner.trim()}（名前だけ）` : undefined,
+                draft.owner.trim() ? `${draft.owner.trim()}（名前のみ）` : undefined,
               )}
               {text('deadline', '期限', '例：2027/1/15')}
               {select('lifecycle', '状態', RISK_LIFECYCLES.map((v) => ({ value: v, label: riskLifecycleMeta[v].label })))}
@@ -225,17 +225,17 @@ export function RiskEditDialog({
                 {canEdit && risk && (
                   <button
                     type="button"
-                    onClick={() => run('task', onCreateTask, '対応タスクを作れませんでした')}
+                    onClick={() => run('task', onCreateTask, '対応タスクを作成できませんでした')}
                     className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
                   >
                     {busy === 'task' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
-                    保存して対応タスクを作る
+                    保存して対応タスクを作成
                   </button>
                 )}
               </div>
               {tasks.length === 0 ? (
                 <p className="mt-1 text-xs text-gray-500">
-                  {risk ? 'まだありません。作ると、タスク管理に「[リスク対応]」で始まるタスクが入ります。' : '保存すると、対応タスクを作れます。'}
+                  {risk ? 'まだありません。作成すると、タスク管理に「[リスク対応]」で始まるタスクが追加されます。' : '保存すると、対応タスクを作成できます。'}
                 </p>
               ) : (
                 <ul className="mt-1.5 space-y-1">
@@ -260,22 +260,22 @@ export function RiskEditDialog({
 
           <details className="rounded-md border border-gray-200 p-3">
             <summary className="cursor-pointer text-sm font-medium text-gray-700">
-              そのほかの項目（備考・領域・見直す会議など）
+              その他の項目（備考・領域・レビュー会議など）
             </summary>
             <div className="mt-3 space-y-3">
               {text('note', '備考（根拠・経緯など）', '', 4)}
               <div className="grid gap-3 sm:grid-cols-2">
                 {pick('subProjectId', '領域', treeOptions(subProjects))}
-                {pick('reviewMeetingId', '見直す会議', namedOptions(masters.meetings))}
+                {pick('reviewMeetingId', 'レビュー会議', namedOptions(masters.meetings))}
                 {select('type', '区分', same(RISK_TYPES))}
                 {select('causeCategory', '原因の区分', same(CAUSE_CATEGORIES))}
                 {select('priority', '優先度', same(LEVELS))}
-                {select('needsMtg', '打ち合わせが必要か', same(NEEDS_MTG_OPTIONS))}
-                {text('mtgDate', '打ち合わせの日', '例：2027/1/10')}
+                {select('needsMtg', '打合せの要否', same(NEEDS_MTG_OPTIONS))}
+                {text('mtgDate', '打合せ日', '例：2027/1/10')}
               </div>
               {old.length > 0 && (
                 <dl className="space-y-1 rounded-md border border-dashed border-gray-300 bg-gray-50 p-2.5 text-xs text-gray-600">
-                  <p className="font-medium text-gray-500">前の画面で書いた内容（上の欄に書くと、そちらを使います）</p>
+                  <p className="font-medium text-gray-500">旧画面での入力内容（上の欄に入力すると、そちらを優先します）</p>
                   {old.map(([label, value]) => (
                     <div key={label} className="flex gap-2">
                       <dt className="shrink-0 text-gray-500">{label}</dt>
@@ -300,7 +300,7 @@ export function RiskEditDialog({
             disabled={busy !== null}
             className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:opacity-50"
           >
-            {canEdit ? 'やめる' : '閉じる'}
+            {canEdit ? 'キャンセル' : '閉じる'}
           </button>
           {canEdit && (
             <button

@@ -58,7 +58,7 @@ function ExtraField({ initial, onChange, ...props }: {
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <Field
-      placeholder="図に無いことがあれば書く"
+      placeholder="図にない内容があれば入力"
       {...props}
       value={draft ?? initial}
       onChange={(e) => {
@@ -124,11 +124,11 @@ export function FlowDefinitionView(props: FlowDefinitionViewProps) {
     version,
     canEdit,
     onLeaveError: () =>
-      toast({ variant: 'destructive', title: '個別定義の最後の編集を保存できませんでした', description: '個別定義を開き直して、内容を確かめてください。' }),
+      toast({ variant: 'destructive', title: '個別定義の最後の編集を保存できませんでした', description: '個別定義を再度開いて、内容を確認してください。' }),
   });
 
   if (loadError) return <p role="alert" className="py-10 text-center text-sm text-red-700">{loadError}</p>;
-  if (!def || !content) return <Loader2 className="mx-auto my-16 h-6 w-6 animate-spin text-blue-600" aria-label="読み込み中" />;
+  if (!def || !content) return <Loader2 className="mx-auto my-16 h-6 w-6 animate-spin text-blue-600" aria-label="読込中" />;
 
   /** 工程を直す。終わったら、この画面と図の両方を新しくする */
   const change = async (action: () => Promise<unknown>): Promise<boolean> => {
@@ -179,14 +179,14 @@ export function FlowDefinitionView(props: FlowDefinitionViewProps) {
 
   return (
     <div className="space-y-8">
-      <Section title="業務の全体">
+      <Section title="業務全体">
         <div className="rounded-lg border border-gray-200 bg-white">
           <div className="hidden border-b border-gray-200 bg-gray-50 px-4 py-1.5 text-xs font-medium text-gray-600 md:grid md:grid-cols-[7.5rem_minmax(0,1fr)_minmax(0,20rem)] md:gap-x-4">
             <span />
             <span>フロー図とマスタから</span>
             <span className="px-2">補足</span>
           </div>
-          <Fact label="目的">{own('目的', 'purpose', '何のための業務かを書く', '-ml-2')}</Fact>
+          <Fact label="目的">{own('目的', 'purpose', '業務の目的を入力', '-ml-2')}</Fact>
           <Fact label="きっかけ" extra={extra('きっかけ', 'trigger', [content.trigger ?? ''])}>{content.trigger ?? <None />}</Fact>
           <Fact label="担当" extra={extra('担当', 'owner', names(content.owners))}>{words(names(content.owners))}</Fact>
           <Fact label="関係者" extra={extra('関係者', 'stakeholders', content.people)}>{words(content.people)}</Fact>
@@ -199,22 +199,22 @@ export function FlowDefinitionView(props: FlowDefinitionViewProps) {
         </div>
       </Section>
 
-      <Section title="工程ごとの入出力" note={steps.length > 0 && canEdit ? 'ここで直すと、フロー図も変わります。' : undefined}>
+      <Section title="工程ごとの入出力" note={steps.length > 0 && canEdit ? 'ここで編集すると、フロー図にも反映されます。' : undefined}>
         {steps.length === 0 ? (
           <p className="rounded-lg border border-dashed border-gray-300 px-4 py-6 text-sm text-gray-600">
-            フロー図に工程がまだありません。図に工程を足すと、担当・INPUT・OUTPUT・画面がここに並びます。
+            フロー図に工程がまだありません。図に工程を追加すると、担当・INPUT・OUTPUT・画面がここに表示されます。
           </p>
         ) : (
           <StepTable {...props} steps={steps} canEdit={canEdit} change={change} onOpen={setOpened} />
         )}
       </Section>
 
-      <Section title="図に描けないこと">
+      <Section title="図に表せない内容">
         <div className="grid gap-4 md:grid-cols-2">
           {([
-            ['例外処理', 'exceptionHandling', 'いつもと違うときの対応'],
-            ['暗黙知メモ', 'tacitNotes', '口頭のルールや、慣れた人の勘どころ'],
-            ['INPUTの詳しい内容', 'inputDetail', '受け取るものの項目・形式・注意'],
+            ['例外処理', 'exceptionHandling', '通常と異なる場合の対応'],
+            ['暗黙知メモ', 'tacitNotes', '口頭のルールや、熟練者の勘所'],
+            ['INPUTの詳細', 'inputDetail', '受け取る情報の項目・形式・注意点'],
           ] as const).map(([label, key, placeholder]) => (
             <label key={key} className="space-y-1 text-sm font-medium text-gray-700">
               {label}
@@ -223,13 +223,13 @@ export function FlowDefinitionView(props: FlowDefinitionViewProps) {
           ))}
           {(leftSteps.length > 0 || steps.length === 0) && (
             <label className="space-y-1 text-sm font-medium text-gray-700">
-              {steps.length === 0 ? '手順' : '図に無い手順'}
+              {steps.length === 0 ? '手順' : '図にない手順'}
               <ExtraField
                 key={version}
-                aria-label={steps.length === 0 ? '手順' : '図に無い手順'}
+                aria-label={steps.length === 0 ? '手順' : '図にない手順'}
                 disabled={!canEdit}
                 initial={leftSteps.join('\n')}
-                placeholder="1行に1つずつ書く"
+                placeholder="1行に1つずつ入力"
                 onChange={(text) => setSteps(text.split('\n'))}
                 className={cn(BOXED, 'min-h-[5rem] font-normal')}
               />
@@ -249,8 +249,8 @@ export function FlowDefinitionView(props: FlowDefinitionViewProps) {
             className={cn('pointer-events-auto flex items-center gap-1.5 rounded-md border bg-white px-3 py-1.5 text-sm shadow-sm', error || saveError ? 'border-red-300 text-red-700' : 'border-gray-200 text-gray-600')}
           >
             {error || saveError ? <AlertCircle className="h-4 w-4" /> : busy || saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4 text-emerald-600" />}
-            <span>{error ?? saveError ?? (busy || saving ? '保存しています' : '保存しました')}</span>
-            {!error && saveError && <button type="button" onClick={() => void save()} className="font-medium underline">もう一度保存</button>}
+            <span>{error ?? saveError ?? (busy || saving ? '保存中' : '保存しました')}</span>
+            {!error && saveError && <button type="button" onClick={() => void save()} className="font-medium underline">再保存</button>}
           </p>
         </div>
       )}
@@ -281,7 +281,7 @@ function StepTable({
       for (const value of values) {
         const known = informationTypes.some((type) => type.id === value) || step[side].some((item) => item.id === value);
         const id = known ? value : (await onCreateInformationType(value))?.id;
-        if (!id) throw new Error(`「${value}」をマスタに足せませんでした`);
+        if (!id) throw new Error(`「${value}」をマスタに追加できませんでした`);
         ids.push(id);
       }
       const inputs = side === 'inputs' ? ids : step.inputs.map((item) => item.id);

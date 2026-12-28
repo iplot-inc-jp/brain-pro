@@ -83,7 +83,7 @@ describe('会社設定', () => {
     isSuperAdmin = superAdmin
     nav.query = 'tab=status'
     render(<CompanySettingsPage />)
-    expect(((await screen.findByRole('button', { name: '停止する' })) as HTMLButtonElement).disabled).toBe(disabled)
+    expect(((await screen.findByRole('button', { name: '停止' })) as HTMLButtonElement).disabled).toBe(disabled)
   })
 
   it('既存アカウントを追加したら、そのまま追加したことと、次にプロジェクトで選ぶことを伝える', async () => {
@@ -92,13 +92,13 @@ describe('会社設定', () => {
     render(<CompanySettingsPage />)
     fireEvent.change(await screen.findByPlaceholderText('user@example.com'), { target: { value: 'x@b.jp' } })
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
-    expect(await screen.findByText(/^既存のアカウントをそのまま会社に追加しました。まだどのプロジェクトも見えません。.*「メンバー権限」で/)).toBeInTheDocument()
+    expect(await screen.findByText(/^既存のアカウントをそのまま会社に追加しました。まだどのプロジェクトも閲覧できません。.*「メンバー権限」で/)).toBeInTheDocument()
   })
 
   it('ブラウザに保存したログイン情報が、招待する人の氏名と初期パスワードに入らないようにする', async () => {
     nav.query = 'tab=members'
     render(<CompanySettingsPage />)
-    expect(await screen.findByPlaceholderText('未入力なら招待')).toHaveAttribute('autocomplete', 'new-password')
+    expect(await screen.findByPlaceholderText('未入力の場合は招待')).toHaveAttribute('autocomplete', 'new-password')
     expect(screen.getByPlaceholderText('山田 太郎')).toHaveAttribute('autocomplete', 'off')
   })
 

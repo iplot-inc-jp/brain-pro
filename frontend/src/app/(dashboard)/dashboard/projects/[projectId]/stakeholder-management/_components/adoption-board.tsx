@@ -89,7 +89,7 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
       setDomains(dm);
       setAssignments(asg);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -301,7 +301,7 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
                   ? 'border-blue-400 bg-blue-50/40 ring-1 ring-blue-300'
                   : 'border-gray-200 bg-white hover:bg-gray-50'
               }`}
-              title={`${st.label}: ${count} 名（クリックでこの段階に絞り込み）`}
+              title={`${st.label}: ${count} 名（クリックでこの段階に絞込）`}
             >
               <span
                 className={`inline-block rounded-full border px-1.5 py-0.5 text-[10px] font-medium ${st.badge}`}
@@ -327,7 +327,7 @@ export function AdoptionBoard({ projectId }: { projectId: string }) {
           onClick={() => setStageFilter(null)}
           className="flex items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100"
         >
-          絞り込み中: {adoptionStageMeta[stageFilter].label}
+          絞込中: {adoptionStageMeta[stageFilter].label}
           <X className="h-3 w-3" />
         </button>
       )}

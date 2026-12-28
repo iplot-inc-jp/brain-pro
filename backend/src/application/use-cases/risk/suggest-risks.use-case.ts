@@ -112,7 +112,7 @@ export class SuggestRisksUseCase {
     ]);
     if (records.length === 0) {
       throw new ValidationError(
-        '洗い出しに使う記録がまだありません。背景・目的、制約条件、確認事項、タスクなどを先に登録するか、「質問に答えて見つける」をお使いください。',
+        '抽出に使用する記録がまだありません。背景・目的、制約条件、確認事項、タスクなどを先に登録するか、「質問から抽出」をお使いください。',
       );
     }
     // 件数や偏りは AI が数え間違えやすいので、点検の結果も渡す
@@ -137,7 +137,7 @@ export class SuggestRisksUseCase {
     if (!meeting) throw new EntityNotFoundError('MeetingOccurrence', id ?? '');
     const evidence = meetingEvidence(meeting);
     if (evidence.length === 0) {
-      throw new ValidationError('この会議の記録には、まだ文章がありません。議事録や決定事項を書いてから、お試しください。');
+      throw new ValidationError('この会議の記録には、まだ文章がありません。議事録や決定事項を入力してから、お試しください。');
     }
     return evidence;
   }

@@ -198,7 +198,7 @@ export function AttachmentPickerDialog({
             (loadingList ? (
               <ListLoading />
             ) : shots.length === 0 ? (
-              <Empty text="スクリーンショットがありません（GitHub取り込み/アップロードで追加）" />
+              <Empty text="スクリーンショットがありません（GitHub取込/アップロードで追加）" />
             ) : (
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {shots.map((s) => (

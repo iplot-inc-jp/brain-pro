@@ -54,7 +54,7 @@ describe('画面一覧の API', () => {
     return form;
   };
 
-  it('並び順で返し、ほかの案件の画面は入らない', async () => {
+  it('並び順で返し、他の案件の画面は入らない', async () => {
     const res = await api.call(VIEWER, 'GET', `projects/${PJ}/screens`);
     expect(res.status).toBe(200);
     expect(res.body.map((s: any) => s.code)).toEqual(['S-01', 'S-02']);
@@ -94,7 +94,7 @@ describe('画面一覧の API', () => {
     expect(dup.body.message).toContain('S-01');
     const ref = await api.call(EDITOR, 'PATCH', `screens/${S2}`, { externalRef: 'x1' });
     expect(ref.status).toBe(409);
-    expect(ref.body.message).toContain('取り込み元の番号');
+    expect(ref.body.message).toContain('取込元の番号');
   });
 
   it.each([
@@ -127,7 +127,7 @@ describe('画面一覧の API', () => {
     expect(db.rows('screenImage')).toHaveLength(1);
   });
 
-  it('ほかの会社の人は、読むことも書くこともできない', async () => {
+  it('他の会社の人は、読むことも書くこともできない', async () => {
     db.seed('screenImage', { id: uid(201), projectId: PJ, screenId: S1, blobUrl: 'https://x.example/a.png', filename: 'a.png', mimeType: 'image/png' });
     const calls: Array<[string, string, unknown?]> = [
       ['GET', `projects/${PJ}/screens`],
@@ -160,7 +160,7 @@ describe('画面一覧の API', () => {
     expect(detail.body.images.map((i: any) => i.filename)).toEqual(['S-02_登録.png', 'b.png']);
   });
 
-  it('画像でないもの・スクリプトを持てる SVG・ほかの案件の画面への登録は受け付けない', async () => {
+  it('画像でないもの・スクリプトを持てる SVG・他の案件の画面への登録は受け付けない', async () => {
     expect((await api.call(EDITOR, 'POST', `projects/${PJ}/screen-images`, image(S1, 'a.svg', 'image/svg+xml'))).status).toBe(400);
     expect((await api.call(EDITOR, 'POST', `projects/${PJ}/screen-images`, image(S1, 'a.txt', 'text/plain'))).status).toBe(400);
     expect((await api.call(EDITOR, 'POST', `projects/${PJ}/screen-images`, image(uid(103)))).status).toBe(404);

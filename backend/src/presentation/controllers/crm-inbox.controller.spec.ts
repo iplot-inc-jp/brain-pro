@@ -130,7 +130,7 @@ describe('受け口を作る・作り直す・止める', () => {
     const { db, connection, connections } = setup();
     const issued = await connection.create(owner, ORG);
     db.rows('crmConnection')[0].tokenEnc = null;
-    await expect(connection.keys(owner, ORG)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/作り直/) });
+    await expect(connection.keys(owner, ORG)).rejects.toMatchObject({ status: 409, message: expect.stringMatching(/再発行/) });
     await connections.findByToken(issued.receiverUrl.split('/').pop()!);
     expect(await connection.keys(owner, ORG)).toEqual({ receiverUrl: issued.receiverUrl, secret: issued.secret });
   });
@@ -201,7 +201,7 @@ describe('POST /webhooks/crm/:token', () => {
     await expect(send(chat(), { token: 'なし' })).rejects.toMatchObject({ status: 401 });
     expect((await status()).lastError).toBeNull();
     await expect(send(chat(), { secret: '別の鍵' })).rejects.toMatchObject({ status: 401 });
-    expect((await status()).lastError).toMatch(/署名の鍵/);
+    expect((await status()).lastError).toMatch(/署名キー/);
     await expect(send(chat(), { signature: '' })).rejects.toMatchObject({ status: 401 });
     await expect(send(chat(), { ts: String(Math.floor(Date.now() / 1000) - 301) })).rejects.toMatchObject({ status: 401 });
     expect((await status()).lastError).toMatch(/時刻/);

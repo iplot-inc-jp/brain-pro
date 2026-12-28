@@ -543,7 +543,7 @@ export function IoAttachmentsPanel({
         </div>
       ) : attachments.length === 0 ? (
         <p className="py-2 text-xs text-gray-400">
-          まだ具体データがありません。請求書のPDFや帳票のスクリーンショットを複数添付したり、Google Drive のファイル/フォルダのリンクを紐付けられます
+          まだ具体データがありません。複数のPDF・スクリーンショットの添付や、Google Drive のファイル/フォルダの紐付けができます
         </p>
       ) : (
         <div className="space-y-1.5">

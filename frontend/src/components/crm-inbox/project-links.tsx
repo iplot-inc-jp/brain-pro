@@ -14,7 +14,7 @@ import {
   type CrmCandidate, type CrmLinkResult, type CrmProjectLink, type CrmProjectStatus,
 } from '@/lib/crm-project'
 
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'うまくいきませんでした')
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : '処理に失敗しました')
 
 function KindTag({ kind }: { kind: CrmCandidate['kind'] }) {
   return <span className="shrink-0 rounded border border-gray-300 px-1.5 py-0.5 text-xs text-gray-700">{LINK_KINDS[kind]}</span>
@@ -43,14 +43,14 @@ function CrmPicker({ projectId, onPick, onClose }: { projectId: string; onPick: 
     <PickerShell
       open
       onOpenChange={(open) => !open && onClose()}
-      title="このプロジェクトに入れる、CRM のお客様・案件を選ぶ"
+      title="追加する CRM の顧客・案件を選択"
       query={query}
       onQuery={setQuery}
-      placeholder="会社か案件の名前で探す"
-      footer={searching ? <p className="mr-auto flex items-center gap-1.5 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />探しています…</p> : undefined}
+      placeholder="会社名・案件名で検索"
+      footer={searching ? <p className="mr-auto flex items-center gap-1.5 text-sm text-gray-500"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />検索中…</p> : undefined}
     >
       <p className="px-2 pb-2 text-xs text-gray-600">
-        お客様を選ぶと、その会社のもの（別のプロジェクトに入れた案件を除く）がすべて入ります。入れたものは、このプロジェクトのメンバー全員が見られます。
+        顧客を選択すると、その会社のデータ（別のプロジェクトに追加した案件を除く）がすべて追加されます。追加したデータは、このプロジェクトのメンバー全員が閲覧できます。
       </p>
       {(error ?? found?.notice) && <p className="mx-2 mb-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">{error ?? found?.notice}</p>}
       {found?.items.map((item) => (
@@ -73,13 +73,13 @@ function CrmPicker({ projectId, onPick, onClose }: { projectId: string; onPick: 
           </span>
           {item.place && (
             <span className="max-w-[40%] shrink-0 break-words text-right text-xs text-gray-600">
-              {item.place === 'here' ? '入っています' : item.project ? `「${item.project}」に入っています` : '別のプロジェクトに入っています'}
+              {item.place === 'here' ? '追加済み' : item.project ? `「${item.project}」に追加済み` : '別のプロジェクトに追加済み'}
             </span>
           )}
         </button>
       ))}
       {found && !searching && !error && found.items.length === 0 && !found.notice && (
-        <p className="px-2 py-6 text-center text-sm text-gray-500">{query.trim() ? '当てはまるものがありません' : '選べるものがありません'}</p>
+        <p className="px-2 py-6 text-center text-sm text-gray-500">{query.trim() ? '該当する項目がありません' : '選択できる項目がありません'}</p>
       )}
     </PickerShell>
   )
@@ -123,7 +123,7 @@ export function CrmProjectLinks({
     try {
       const result = await settleProject(projectId, action())
       setKept(result.kept)
-      setDone(`${success}${result.unfinished > 0 ? `（あと${result.unfinished}件は、画面を開き直すと続きます）` : ''}`)
+      setDone(`${success}${result.unfinished > 0 ? `（残り${result.unfinished}件は、画面を再読み込みすると続行されます）` : ''}`)
       return result
     } catch (err) {
       setError(messageOf(err))
@@ -137,14 +137,14 @@ export function CrmProjectLinks({
     listed?.onAct()
     try {
       await crmProjectApi.past(projectId, kind, id)
-      setDone(`${before}この1年の分を取り寄せています。しばらくすると、チャット履歴と実会議に出ます。`)
+      setDone(`${before}過去1年分を取得しています。しばらくすると、チャット履歴と実会議に表示されます。`)
     } catch (err) {
-      setError(`過去の分は取り寄せられませんでした：${messageOf(err)}`)
+      setError(`過去分を取得できませんでした：${messageOf(err)}`)
     }
   }
   const put = async (item: CrmCandidate) => {
-    const text = `「${item.name}」を入れました。`
-    const result = await run('入れています', () => crmProjectApi.link(projectId, item), text)
+    const text = `「${item.name}」を追加しました。`
+    const result = await run('追加中', () => crmProjectApi.link(projectId, item), text)
     if (result?.id) await past(item.kind, result.id, text)
   }
   const pick = (item: CrmCandidate) => {
@@ -156,7 +156,7 @@ export function CrmProjectLinks({
     const now = asking
     setAsking(null)
     if (now?.kind === 'move') void put(now.item)
-    if (now?.kind === 'remove') void run('外しています', () => crmProjectApi.unlink(projectId, now.link), `「${now.link.name}」を外しました。`)
+    if (now?.kind === 'remove') void run('解除中', () => crmProjectApi.unlink(projectId, now.link), `「${now.link.name}」の紐付けを解除しました。`)
   }
 
   // 前に途中で止まったものがあれば、開いたときに一度だけ続ける
@@ -169,7 +169,7 @@ export function CrmProjectLinks({
 
   const notice = listed && !listed.latest ? null : done
   return (
-    <section id={listed ? undefined : 'crm'} aria-label={listed ? `${listed.name} の CRM` : 'CRM の連携'} className="scroll-mt-20 rounded-lg border border-gray-200 bg-white px-5 py-4">
+    <section id={listed ? undefined : 'crm'} aria-label={listed ? `${listed.name} の CRM` : 'CRM 連携'} className="scroll-mt-20 rounded-lg border border-gray-200 bg-white px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-2xl">
           {listed ? (
@@ -183,7 +183,7 @@ export function CrmProjectLinks({
                 CRM
               </h2>
               <p className="mt-1 text-sm text-gray-600">
-                CRM のお客様か案件を入れると、これまでとこれからのチャットが「チャット履歴」に、議事録が「実会議」に出ます。
+                CRM の顧客・案件を追加すると、過去と今後のチャットが「チャット履歴」に、議事録が「実会議」に表示されます。
               </p>
             </>
           )}
@@ -197,13 +197,13 @@ export function CrmProjectLinks({
           {status?.connected && !status.blocked && (
             <Button size="sm" disabled={busy !== null} onClick={() => setPicking(true)}>
               <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-              お客様・案件を入れる
+              顧客・案件を追加
             </Button>
           )}
         </div>
       </div>
 
-      {status && !status.connected && <p className="mt-3 text-sm text-gray-700">CRM とまだつながっていません。会社の管理者が「CRM受信箱」でつなぎます。</p>}
+      {status && !status.connected && <p className="mt-3 text-sm text-gray-700">CRM と未連携です。会社の管理者が「CRM受信箱」で設定します。</p>}
       {status?.connected && status.blocked && <p className="mt-3 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">{status.blocked}</p>}
       {error && <p role="alert" className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
       {(busy || notice) && (
@@ -214,7 +214,7 @@ export function CrmProjectLinks({
       )}
       {kept.length > 0 && (
         <div className="mt-3 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <p>次の会議は、元のプロジェクトにも残しました。要らなければ、元のプロジェクトで消してください。</p>
+          <p>次の会議は、元のプロジェクトにも残しました。不要な場合は、元のプロジェクトで削除してください。</p>
           <ul className="mt-1 list-disc pl-5">
             {kept.map((meeting) => (
               <li key={meeting.threadId}>{meeting.title}（{meeting.project.name}：{meeting.reasons.map((reason) => KEPT_REASONS[reason]).join('・')}）</li>
@@ -223,7 +223,7 @@ export function CrmProjectLinks({
         </div>
       )}
 
-      {listed && listed.status.links.length === 0 && !busy && <p className="mt-2 text-sm text-gray-600">まだ何も入っていません。</p>}
+      {listed && listed.status.links.length === 0 && !busy && <p className="mt-2 text-sm text-gray-600">顧客・案件はまだありません。</p>}
       {status && status.links.length > 0 && (
         <ul className="mt-3 divide-y divide-gray-100 rounded-md border border-gray-200">
           {status.links.map((link) => (
@@ -234,7 +234,7 @@ export function CrmProjectLinks({
                 {link.kind === 'deal' && <span className="ml-1.5 text-xs text-gray-500">#{link.externalId}</span>}
                 {link.customer && <span className="mt-0.5 flex items-center gap-1 text-xs text-gray-600"><Building2 className="h-3 w-3" aria-hidden="true" />{link.customer}</span>}
               </span>
-              <span className="text-xs text-gray-600">{link.chats + link.meetings === 0 ? 'まだ届いていません' : `会議 ${link.meetings}件・部屋 ${link.chats}つ`}</span>
+              <span className="text-xs text-gray-600">{link.chats + link.meetings === 0 ? '未受信' : `会議 ${link.meetings}件・部屋 ${link.chats}件`}</span>
               <span className="flex flex-wrap gap-1">
                 {link.url && (
                   <Button variant="ghost" size="sm" asChild>
@@ -246,8 +246,8 @@ export function CrmProjectLinks({
                 )}
                 {!status.blocked && (
                   <>
-                    <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => { setError(null); void past(link.kind, link.id) }}>過去の分を取り寄せる</Button>
-                    <Button variant="ghost" size="sm" disabled={busy !== null} aria-label={`${link.name}を外す`} onClick={() => setAsking({ kind: 'remove', link })}>外す</Button>
+                    <Button variant="ghost" size="sm" disabled={busy !== null} onClick={() => { setError(null); void past(link.kind, link.id) }}>過去分を取得</Button>
+                    <Button variant="ghost" size="sm" disabled={busy !== null} aria-label={`${link.name}の紐付けを解除`} onClick={() => setAsking({ kind: 'remove', link })}>解除</Button>
                   </>
                 )}
               </span>
@@ -255,22 +255,22 @@ export function CrmProjectLinks({
           ))}
         </ul>
       )}
-      {!!status?.byHand && <p className="mt-2 text-xs text-gray-600">ほかに、会社の管理者が1つずつ選んで入れたものが {status.byHand}件あります。</p>}
+      {!!status?.byHand && <p className="mt-2 text-xs text-gray-600">他に、会社の管理者が個別に追加したデータが {status.byHand}件あります。</p>}
 
       {picking && <CrmPicker projectId={projectId} onPick={pick} onClose={() => setPicking(false)} />}
       <Dialog open={asking !== null} onOpenChange={(open) => !open && setAsking(null)}>
         <DialogContent size="sm">
           <DialogHeader>
-            <DialogTitle>{asking?.kind === 'move' ? `「${asking.item.name}」を、このプロジェクトに移しますか？` : asking && `「${asking.link.name}」を外しますか？`}</DialogTitle>
+            <DialogTitle>{asking?.kind === 'move' ? `「${asking.item.name}」を、このプロジェクトに移動しますか？` : asking && `「${asking.link.name}」の紐付けを解除しますか？`}</DialogTitle>
             <DialogDescription>
               {asking?.kind === 'move'
-                ? `いまは「${asking.item.project ?? '別のプロジェクト'}」に入っています。移すと、そちらからはチャットと議事録が外れます。`
-                : 'このプロジェクトに入っていたチャットと議事録も外れます。CRM のほうは変わりません。もう一度入れれば戻ります。'}
+                ? `現在は「${asking.item.project ?? '別のプロジェクト'}」に追加されています。移動すると、移動元からチャットと議事録が除外されます。`
+                : 'このプロジェクトのチャットと議事録も除外されます。CRM 側のデータは変わりません。再度追加すると元に戻ります。'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAsking(null)}>やめる</Button>
-            <Button onClick={confirmed}>{asking?.kind === 'move' ? '移す' : '外す'}</Button>
+            <Button variant="outline" onClick={() => setAsking(null)}>キャンセル</Button>
+            <Button onClick={confirmed}>{asking?.kind === 'move' ? '移動' : '解除'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

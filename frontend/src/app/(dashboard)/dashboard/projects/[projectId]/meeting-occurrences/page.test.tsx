@@ -56,38 +56,38 @@ afterEach(() => {
 it('会議がまだ無いときは、CRM とつなぐところへ行ける', async () => {
   held.none = true;
   render(<MeetingOccurrencesPage />);
-  expect((await screen.findByRole('link', { name: 'CRMのお客様・案件を入れる' })).getAttribute('href')).toBe('/dashboard/projects/p1/integrations#crm');
+  expect((await screen.findByRole('link', { name: 'CRMの顧客・案件を追加' })).getAttribute('href')).toBe('/dashboard/projects/p1/integrations#crm');
 });
 
 describe('実会議から決定の記録・タスクを作る', () => {
   it('決定事項とネクストアクションの文を、その会議の行として渡す', async () => {
     await openMeeting(true);
-    fireEvent.click(screen.getByRole('button', { name: '決定の記録にする' }));
+    fireEvent.click(screen.getByRole('button', { name: '決定の記録に登録' }));
     expect(screen.getByText('m1/decision/・締め時間は16時')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'タスクにする' }));
+    fireEvent.click(screen.getByRole('button', { name: 'タスク化' }));
     expect(screen.getByText('m1/task/・見本を送る')).toBeTruthy();
   });
 
   it('議事録からリスクを拾える。直した文は、保存してから使う', async () => {
     await openMeeting(true);
-    fireEvent.click(screen.getByRole('button', { name: 'リスクを拾う' }));
+    fireEvent.click(screen.getByRole('button', { name: 'リスクを抽出' }));
     expect(screen.getByText('リスク/m1/第3回 定例会')).toBeTruthy();
     fireEvent.change(screen.getByDisplayValue('担当が足りない'), { target: { value: '担当が足りない。急ぐ' } });
-    expect((screen.getByRole('button', { name: 'リスクを拾う' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'リスクを抽出' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('AI でタスクと日程を作れる。ネクストアクションが空でも、議事録があれば使える。直した文は、保存してから使う', async () => {
     await openMeeting(true);
-    fireEvent.click(screen.getByRole('button', { name: 'AIでタスクと日程を作る' }));
+    fireEvent.click(screen.getByRole('button', { name: 'AIでタスクと日程を作成' }));
     expect(screen.getByText('日程/m1/第3回 定例会')).toBeTruthy();
     fireEvent.change(screen.getByDisplayValue('・見本を送る'), { target: { value: '' } });
-    expect((screen.getByRole('button', { name: 'AIでタスクと日程を作る' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'AIでタスクと日程を作成' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('閲覧だけの人には、作るボタンを出さない', async () => {
     await openMeeting(false);
     expect(screen.getByDisplayValue('・締め時間は16時')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /決定の記録にする|タスクにする|リスクを拾う|日程を作る/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /決定の記録に登録|タスク化|リスクを抽出|日程を作る/ })).toBeNull();
   });
 
   it('開いた会議の中に、その回の資料を出す', async () => {
@@ -110,7 +110,7 @@ describe('実会議から決定の記録・タスクを作る', () => {
 });
 
 describe('出席者', () => {
-  const chips = () => screen.queryAllByRole('button', { name: /を外す$/ }).map((b) => b.getAttribute('aria-label')?.replace('を外す', ''));
+  const chips = () => screen.queryAllByRole('button', { name: /を解除$/ }).map((b) => b.getAttribute('aria-label')?.replace('を解除', ''));
   const openNew = async () => {
     render(
       <ReadOnlyProvider value={{ canEdit: true, level: 'EDIT', loading: false }}>
@@ -133,13 +133,13 @@ describe('出席者', () => {
     await openNew();
     await pick('会議帯', '定例');
     await waitFor(() => expect(chips()).toEqual(['佐藤', '田中']));
-    fireEvent.click(screen.getByRole('button', { name: '佐藤を外す' }));
+    fireEvent.click(screen.getByRole('button', { name: '佐藤を解除' }));
     await pick('会議帯', '分科会');
     expect(chips()).toEqual(['田中']);
   });
 });
 
-describe('ほかの画面とのつながり', () => {
+describe('他の画面とのつながり', () => {
   it('ミーティングドキュメントから来たら、その会議を開く。閉じたら、また開き直さない', async () => {
     nav.query = 'id=m1';
     render(

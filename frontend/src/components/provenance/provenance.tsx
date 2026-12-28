@@ -86,9 +86,9 @@ export function SourceFields({
   )
   return (
     <div className="grid gap-3 sm:grid-cols-3">
-      {field('title', '出どころの資料', '例: 現場ヒアリング')}
-      {field('date', 'その日付', '例: 2026-01-31')}
-      {field('place', '書いてある場所', '例: 3章 p.12')}
+      {field('title', '出典資料', '例: 現場ヒアリング')}
+      {field('date', '出典の日付', '例: 2026-01-31')}
+      {field('place', '記載箇所', '例: 3章 p.12')}
     </div>
   )
 }

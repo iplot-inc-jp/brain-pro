@@ -54,7 +54,7 @@ describe('OfficeViewer', () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole('button', { name: '1行' }));
     expect(wrapping()).toBe('nowrap');
-    await user.click(screen.getByRole('button', { name: '折り返す' }));
+    await user.click(screen.getByRole('button', { name: '折り返し' }));
     expect(wrapping()).toBe('pre-wrap');
     await user.click(screen.getByRole('button', { name: '元のまま' }));
     expect(wrapping()).toBe(asInFile);
@@ -69,7 +69,7 @@ describe('OfficeViewer', () => {
     await screen.findByRole('table', { name: '多い' });
     expect(screen.queryByText('行301')).toBeNull();
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /続きを出す（残り150行）/ }));
+    await user.click(screen.getByRole('button', { name: /続きを表示（残り150行）/ }));
     expect(screen.getByText('行450')).toBeTruthy();
     await user.click(screen.getByRole('tab', { name: '空' }));
     expect(screen.getByText('このシートには何もありません。')).toBeTruthy();
@@ -80,7 +80,7 @@ describe('OfficeViewer', () => {
     const load = vi.fn().mockRejectedValueOnce(new Error('共有されていません')).mockResolvedValue({ bytes, kind: 'sheet' });
     show(load);
     expect((await screen.findByRole('alert')).textContent).toContain('共有されていません');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'もう一度開く' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: '再度開く' }));
     expect(await screen.findByText('開けた')).toBeTruthy();
   });
 

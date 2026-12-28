@@ -48,7 +48,7 @@ describe('ページ別スクリーンショット', () => {
   it('画像を押すと全画面で開き、別の URL の画像へも送れる', async () => {
     render(<PageScreenshotsPage />);
     const orders = await groupOf('/orders');
-    fireEvent.click(orders.getAllByRole('button', { name: /全画面で見る/ })[0]);
+    fireEvent.click(orders.getAllByRole('button', { name: /全画面で表示/ })[0]);
     expect(screen.getByRole('dialog')).toHaveTextContent('2 / 3');
     fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(screen.getByRole('dialog')).toHaveAccessibleName('S-01 注文一覧');
@@ -56,17 +56,17 @@ describe('ページ別スクリーンショット', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('/login');
   });
 
-  it('URL の「画像を足す」から、複数の画像をまとめて登録する', async () => {
+  it('URL の「画像を足す」から、複数の画像を一括登録する', async () => {
     render(<PageScreenshotsPage />);
-    fireEvent.click((await groupOf('/stock')).getByRole('button', { name: '画像を足す' }));
+    fireEvent.click((await groupOf('/stock')).getByRole('button', { name: '画像を追加' }));
     expect(pickField('画面の URL')).toHaveTextContent('/stock');
-    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file('10_絞り込み.png'), file('2_一覧.png')] } });
+    fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file('10_絞込.png'), file('2_一覧.png')] } });
     fireEvent.change(screen.getByLabelText('2_一覧.png の説明'), { target: { value: '一覧（空）' } });
     fireEvent.click(screen.getByRole('button', { name: '2枚を登録' }));
     await waitFor(() => expect(api.upload).toHaveBeenCalledTimes(2));
     expect(api.upload.mock.calls.map(([, f, slug, caption]) => [f.name, slug, caption])).toEqual([
       ['2_一覧.png', '/stock', '一覧（空）'],
-      ['10_絞り込み.png', '/stock', '10_絞り込み'],
+      ['10_絞込.png', '/stock', '10_絞込'],
     ]);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(api.list).toHaveBeenCalledTimes(2);
@@ -75,7 +75,7 @@ describe('ページ別スクリーンショット', () => {
   it('途中で失敗した画像だけを残し、もう一度登録できる', async () => {
     api.upload.mockResolvedValueOnce({} as never).mockRejectedValueOnce(new Error('4MB を超えています'));
     render(<PageScreenshotsPage />);
-    fireEvent.click((await groupOf('/stock')).getByRole('button', { name: '画像を足す' }));
+    fireEvent.click((await groupOf('/stock')).getByRole('button', { name: '画像を追加' }));
     fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [file('1.png'), file('2.png')] } });
     fireEvent.click(screen.getByRole('button', { name: '2枚を登録' }));
     expect(await screen.findByText(/2.png：4MB を超えています/)).toBeInTheDocument();
@@ -86,7 +86,7 @@ describe('ページ別スクリーンショット', () => {
   it('画面の言葉に slug を出さない', async () => {
     const { container } = render(<PageScreenshotsPage />);
     await groupOf('/orders');
-    fireEvent.click(screen.getByRole('button', { name: /GitHub から取り込む方法/ }));
+    fireEvent.click(screen.getByRole('button', { name: /GitHub からの取込方法/ }));
     fireEvent.click(screen.getByRole('button', { name: '画像を登録' }));
     expect(container.textContent).not.toMatch(/slug/i);
     expect(screen.getByRole('dialog').textContent).not.toMatch(/slug/i);

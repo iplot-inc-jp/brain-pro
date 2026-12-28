@@ -19,9 +19,9 @@ export function RiskHeatmap({
   return (
     <section aria-label="大きさの分布" className="rounded-lg border border-gray-200 bg-white p-4">
       <h2 className="text-sm font-semibold text-[#050f3e]">大きさの分布</h2>
-      <p className="mt-0.5 text-xs text-gray-500">右上ほど大きいリスクです。数字を押すと、その分だけ表示します。</p>
+      <p className="mt-0.5 text-xs text-gray-500">右上ほど大きいリスクです。数字を押すと、該当分だけ表示します。</p>
       <div className="mt-3 flex gap-2">
-        <span className="flex items-center text-[11px] text-gray-500 [writing-mode:vertical-rl]">影響の大きさ →</span>
+        <span className="flex items-center text-[11px] text-gray-500 [writing-mode:vertical-rl]">影響度 →</span>
         <div className="min-w-0 flex-1">
           <div className="grid grid-cols-5 gap-1">
             {HIGH_TO_LOW.flatMap((i) =>
@@ -36,7 +36,7 @@ export function RiskHeatmap({
                     onClick={() => onSelect(p, i)}
                     disabled={count === 0 && !active}
                     aria-pressed={active}
-                    aria-label={`起きやすさ ${p}、影響 ${i}（${SIZE_LABELS[band]}）: ${count}件`}
+                    aria-label={`発生確率 ${p}、影響 ${i}（${SIZE_LABELS[band]}）: ${count}件`}
                     className={`h-8 rounded text-sm font-bold tabular-nums ${scoreBandCellClasses[band]} ${
                       active ? 'ring-2 ring-blue-500' : ''
                     }`}
@@ -47,7 +47,7 @@ export function RiskHeatmap({
               }),
             )}
           </div>
-          <p className="mt-1 text-right text-[11px] text-gray-500">起きやすさ →</p>
+          <p className="mt-1 text-right text-[11px] text-gray-500">発生確率 →</p>
         </div>
       </div>
     </section>

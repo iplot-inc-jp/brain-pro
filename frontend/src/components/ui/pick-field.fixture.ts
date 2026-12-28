@@ -9,7 +9,7 @@ export const pickField = (label: string, root: HTMLElement = document.body) =>
 /** 欄を押してモーダルを開く。 */
 export function openPicker(label: string, root?: HTMLElement) {
   fireEvent.click(pickField(label, root));
-  return within(screen.getByRole('dialog', { name: `${label}を選ぶ` }));
+  return within(screen.getByRole('dialog', { name: `${label}を選択` }));
 }
 
 /** 欄を開いて、1つ選ぶ。 */

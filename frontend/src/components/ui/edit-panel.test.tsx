@@ -37,7 +37,7 @@ describe('EditPanel', () => {
     render(
       <EditPanel label="表の設定" onClose={() => {}} sections={[{ key: 'rows', title: '行', content: <p>行の中身</p> }]} />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'すべて畳む' }));
+    await userEvent.click(screen.getByRole('button', { name: 'すべて折りたたむ' }));
     expect(screen.queryByText('行の中身')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'すべて開く' }));
     expect(screen.getByText('行の中身')).toBeInTheDocument();

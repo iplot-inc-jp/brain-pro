@@ -88,7 +88,7 @@ describe('背景・目的ページ', () => {
   it('小項目を書くと、その項目だけを保存し、昔の文章には触れない', async () => {
     saved = applyCharterPatch(null, { background: LONG });
     await open();
-    await userEvent.type(screen.getByLabelText('なぜ今やるのか'), '3月に退職');
+    await userEvent.type(screen.getByLabelText('今取り組む理由'), '3月に退職');
     await userEvent.tab();
     await waitFor(() => expect(puts).toEqual([{ details: { background: { whyNow: '3月に退職' } } }]));
     expect(saved?.background).toBe(LONG);
@@ -133,7 +133,7 @@ describe('背景・目的ページ', () => {
   it('箇条書きで書いてある行は、ボタンで行に分けられる', async () => {
     saved = applyCharterPatch(null, { details: { resources: { assets: { rows: [{ id: 'r1', asis: '・紙\n・Excel', tobe: '・画面\n・写さない' }, { id: 'r2', asis: '1つ' }] } } } });
     await open();
-    const buttons = within(screen.getByRole('grid', { name: 'もの' })).getAllByRole('button', { name: '箇条書きを行に分ける' });
+    const buttons = within(screen.getByRole('grid', { name: 'もの' })).getAllByRole('button', { name: '箇条書きを行に分割' });
     expect(buttons).toHaveLength(1);
     await userEvent.click(buttons[0]);
     await waitFor(() => expect(puts).toHaveLength(1));
@@ -151,13 +151,13 @@ describe('背景・目的ページ', () => {
     await waitFor(() => expect(normalizeDetails(saved?.details).resources.people[0].gapItemIds).toEqual(['gap-2']));
     expect(resourceCell('人', 1, 4)).toHaveTextContent('研修');
     // つないであるものは、足すボタンを出さない
-    expect(screen.queryByRole('button', { name: 'GAP一覧に足してつなぐ' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'GAP一覧に追加して紐付け' })).not.toBeInTheDocument();
   });
 
   it('「GAP一覧に足してつなぐ」は、行の中身で項目を作り、その行につなぐ', async () => {
     saved = applyCharterPatch(null, { details: { resources: { people: { rows: [{ id: 'r1', topic: '体制', asis: '3人', tobe: '5人', gap: '2人' }] } } } });
     await open();
-    await userEvent.click(screen.getByRole('button', { name: 'GAP一覧に足してつなぐ' }));
+    await userEvent.click(screen.getByRole('button', { name: 'GAP一覧に追加して紐付け' }));
     await waitFor(() => expect(normalizeDetails(saved?.details).resources.people[0].gapItemIds).toEqual(['gap-new']));
     expect(madeGaps).toEqual([{ businessArea: '体制', asisDescription: '3人', tobeDescription: '5人', gapDescription: '2人' }]);
     expect(resourceCell('人', 1, 4)).toHaveTextContent('体制');
@@ -166,7 +166,7 @@ describe('背景・目的ページ', () => {
   it('つないだGAPは、業務・項目が同じでも、差の文で見分けられる', async () => {
     saved = applyCharterPatch(null, { details: { resources: { people: { rows: [{ id: 'r1', asis: '3人', gap: '2人たりない' }] } } } });
     await open();
-    await userEvent.click(screen.getByRole('button', { name: 'GAP一覧に足してつなぐ' }));
+    await userEvent.click(screen.getByRole('button', { name: 'GAP一覧に追加して紐付け' }));
     await waitFor(() => expect(resourceCell('人', 1, 4)).toHaveTextContent('人：2人たりない'));
   });
 
@@ -174,7 +174,7 @@ describe('背景・目的ページ', () => {
   const cellIn = (row: number, col: number) =>
     within(within(criteria()).getAllByRole('row')[row]).getAllByRole('gridcell')[col];
 
-  it('成功基準の表に Excel から貼ると、判定する人は登録済みの人に紐づき、1回で保存される', async () => {
+  it('成功基準の表に Excel から貼ると、判定する人は登録済みの人に紐付き、1回で保存される', async () => {
     await open();
     await userEvent.click(cellIn(1, 0));
     fireEvent.paste(document.activeElement!, {
@@ -195,19 +195,19 @@ describe('背景・目的ページ', () => {
     });
     await open();
     await userEvent.click(cellIn(1, 2));
-    await userEvent.click(screen.getByRole('button', { name: '1行目の判定する人を選ぶ' }));
-    const dialog = within(await screen.findByRole('dialog', { name: '1行目の判定する人' }));
+    await userEvent.click(screen.getByRole('button', { name: '1行目の判定者を選択' }));
+    const dialog = within(await screen.findByRole('dialog', { name: '1行目の判定者' }));
     expect(dialog.getByRole('checkbox', { name: /佐藤/ })).toBeChecked();
-    expect(dialog.getByLabelText('登録していない相手')).toHaveValue('購買部長');
+    expect(dialog.getByLabelText('未登録の相手')).toHaveValue('購買部長');
     expect(dialog.getByRole('link', { name: /ステークホルダー管理/ })).toHaveAttribute(
       'href',
       '/dashboard/projects/p1/stakeholder-management',
     );
-    await userEvent.type(dialog.getByLabelText('名前・所属・役割で探す'), '購買');
+    await userEvent.type(dialog.getByLabelText('名前・所属・役割で検索'), '購買');
     expect(dialog.queryByRole('checkbox', { name: /佐藤/ })).toBeNull();
     await userEvent.click(dialog.getByRole('checkbox', { name: /田中/ }));
-    await userEvent.clear(dialog.getByLabelText('登録していない相手'));
-    await userEvent.click(dialog.getByRole('button', { name: '決める' }));
+    await userEvent.clear(dialog.getByLabelText('未登録の相手'));
+    await userEvent.click(dialog.getByRole('button', { name: '確定' }));
     await waitFor(() =>
       expect(puts).toEqual([
         { details: { success: { criteria: [{ id: 'c1', judge: '', judgeIds: ['s2', 's1'] }] } } },
@@ -240,7 +240,7 @@ describe('背景・目的ページ', () => {
 
   it('記入のようすが、書くたびに変わる', async () => {
     await open();
-    const nav = screen.getByRole('navigation', { name: '記入のようす' });
+    const nav = screen.getByRole('navigation', { name: '記入状況' });
     expect(within(nav).getByRole('link', { name: /人・もの・金/ })).toHaveTextContent('0/9');
     await userEvent.click(resourceCell('人', 1, 1));
     await userEvent.keyboard('2人{Enter}');
@@ -258,7 +258,7 @@ describe('背景・目的ページ', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('背景・目的の保存に失敗しました');
     expect(box).toHaveValue('消えては困る');
-    await userEvent.click(within(alert).getByRole('button', { name: 'もう一度保存' }));
+    await userEvent.click(within(alert).getByRole('button', { name: '再保存' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(saved?.purpose).toBe('消えては困る');
   });
@@ -266,11 +266,11 @@ describe('背景・目的ページ', () => {
   it('読み込めなかったときは、空の入力欄を出さない', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({}, 500)));
     render(<BackgroundPage />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('背景・目的の読み込みに失敗しました');
+    expect(await screen.findByRole('alert')).toHaveTextContent('背景・目的の読込に失敗しました');
     expect(screen.queryByLabelText('背景のまとめ')).toBeNull();
   });
 
-  it('ほかの画面で管理している項目は、件数とリンクだけを出す', async () => {
+  it('他の画面で管理している項目は、件数とリンクだけを出す', async () => {
     await open();
     const link = await screen.findByRole('link', { name: /主なリスク.*6件/ });
     expect(link).toHaveAttribute('href', '/dashboard/projects/p1/risk-management');

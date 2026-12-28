@@ -119,34 +119,34 @@ export default function KnowledgeDocumentsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="文書を読む"
-        description="取り込んだ文書を、全文で読みます。"
+        title="文書閲覧"
+        description="取り込んだ文書の全文を閲覧します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         toolbar={
           <form onSubmit={searchFullText} className="flex flex-wrap items-center gap-1.5">
             <BarSearch
-              label="文書を探す"
+              label="文書を検索"
               value={query}
               onChange={(next) => {
                 setQuery(next)
                 if (!next) setFound(null)
               }}
-              placeholder="題名・要約・出どころ"
+              placeholder="題名・要約・出典"
             />
             <Button type="submit" size="sm" variant="outline" className="h-8 text-xs" disabled={!query.trim() || searching}>
               {searching && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-              全文から探す
+              全文検索
             </Button>
             <BarFilter
-              label="確かさ"
+              label="確度"
               value={confidence}
               onChange={setConfidence}
               items={[{ value: '', label: 'すべて' }, ...CONFIDENCES.map((c) => ({ value: c as string, label: CONFIDENCE_LABEL[c] }))]}
             />
             <label className="inline-flex items-center gap-1.5 text-xs text-gray-600">
               <input type="checkbox" checked={latestOnly} onChange={(e) => setLatestOnly(e.target.checked)} />
-              旧版を隠す
+              旧版を非表示
             </label>
             {!found && <span className="text-xs text-gray-500">{sorted.length} 件</span>}
           </form>
@@ -155,10 +155,9 @@ export default function KnowledgeDocumentsPage() {
           <>
             <HowToPanel
               steps={[
-                '題名を押すと、文書の全文が開きます。',
-                '上の帯の欄に文字を入れると、題名・要約・出どころで絞り込めます。',
-                '「全文から探す」を押すと、文書の中まで探します。見つかった章を押すと、そこが開きます。',
-                '文書の追加は「ナレッジ取り込み」か、プロジェクトの取り込みから行います。',
+                '上部の検索欄に入力すると、題名・要約・出典で絞り込めます。',
+                '「全文検索」で、文書の本文まで検索します。該当した章を押すと、その箇所が開きます。',
+                '文書は「ナレッジ取込」か、プロジェクトの取込から追加します。',
               ]}
             />
             <ManualButton feature="knowledge-documents" />
@@ -177,14 +176,14 @@ export default function KnowledgeDocumentsPage() {
           <CardContent className="space-y-3 p-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">
-                「{found.q}」がある文書 {foundItems.length} 件
+                「{found.q}」を含む文書 {foundItems.length} 件
               </h2>
               <Button type="button" variant="ghost" size="sm" onClick={() => setFound(null)}>
                 一覧に戻る
               </Button>
             </div>
             {foundItems.length === 0 ? (
-              <p className="text-sm text-gray-500">見つかりませんでした。別の言葉でお試しください。</p>
+              <p className="text-sm text-gray-500">見つかりませんでした。別のキーワードでお試しください。</p>
             ) : (
               <ul className="divide-y divide-gray-100">
                 {foundItems.map(({ item, document }) => (
@@ -218,8 +217,8 @@ export default function KnowledgeDocumentsPage() {
                     {th('日付', 'docDate', 'min-w-[110px]')}
                     {th('版', 'version', 'min-w-[90px]')}
                     {th('最新', 'latest', 'min-w-[80px]')}
-                    {th('確かさ', 'confidence', 'min-w-[90px]')}
-                    {th('出どころ', 'source', 'min-w-[180px]')}
+                    {th('確度', 'confidence', 'min-w-[90px]')}
+                    {th('出典', 'source', 'min-w-[180px]')}
                   </tr>
                 </thead>
                 <tbody>
@@ -251,7 +250,7 @@ export default function KnowledgeDocumentsPage() {
                     <tr>
                       <td colSpan={6} className="px-4 py-10 text-center text-sm text-gray-400">
                         {documents.length === 0
-                          ? 'まだ文書がありません。「ナレッジ取り込み」から追加してください。'
+                          ? 'まだ文書がありません。「ナレッジ取込」から追加してください。'
                           : '条件に合う文書がありません。'}
                       </td>
                     </tr>

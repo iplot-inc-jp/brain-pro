@@ -97,7 +97,7 @@ export function AutosaveText({
         />
       </div>
       {isLong && (
-        <TextToggle onToggle={() => setExpanded((now) => !now)}>{expanded ? 'たたむ' : '全文を表示'}</TextToggle>
+        <TextToggle onToggle={() => setExpanded((now) => !now)}>{expanded ? '折りたたむ' : '全文を表示'}</TextToggle>
       )}
     </div>
   );

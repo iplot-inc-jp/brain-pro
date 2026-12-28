@@ -70,7 +70,7 @@ export function ImageAssignDialog({
         screenId: screen?.id ?? '',
         auto: !!screen,
         state: 'waiting',
-        error: file.size > MAX_BYTES ? '4MB を超えています。小さくしてから選んでください' : null,
+        error: file.size > MAX_BYTES ? '4MB を超えています。縮小してから選択してください' : null,
       }
     })
     setRows((all) => [...all, ...added])
@@ -108,22 +108,22 @@ export function ImageAssignDialog({
     <Dialog open onOpenChange={(open) => !open && !sending && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>画像をまとめて登録</DialogTitle>
+          <DialogTitle>画像を一括登録</DialogTitle>
           <DialogDescription>
-            ファイル名の頭に画面 ID を付けると、その画面に自動で入ります（例: S-01_一覧.png）。
+            ファイル名の先頭に画面 ID を付けると、その画面に自動で振り分けます（例: S-01_一覧.png）。
           </DialogDescription>
         </DialogHeader>
 
         <FileDropZone onFiles={addFiles} accept={ACCEPT} disabled={sending}>
-          <span>画像をここに置くか、押して選んでください（PNG・JPEG・WebP・GIF、1枚 4MB まで）</span>
+          <span>画像をここにドロップ、またはクリックして選択（PNG・JPEG・WebP・GIF、1枚 4MB まで）</span>
         </FileDropZone>
 
         {rows.length > 0 && (
           <>
             <p className="text-sm text-gray-600" role="status">
-              {rows.length} 枚のうち、振り分け済み {rows.length - unassigned.length} 枚
+              {rows.length} 枚のうち、振分済み {rows.length - unassigned.length} 枚
               {unassigned.length > 0 && (
-                <span className="font-semibold text-amber-700">・画面を選ぶもの {unassigned.length} 枚</span>
+                <span className="font-semibold text-amber-700">・画面未選択 {unassigned.length} 枚</span>
               )}
               {done.length > 0 && <span className="text-emerald-700">・登録済み {done.length} 枚</span>}
             </p>
@@ -147,7 +147,7 @@ export function ImageAssignDialog({
                       {row.error && <p role="alert" className="text-xs text-red-700">{row.error}</p>}
                       {same && (
                         <p className="text-xs text-gray-500">
-                          同じ名前の画像があります。{replaceSame ? '置きかえます。' : '追加します。'}
+                          同じ名前の画像があります。{replaceSame ? '置き換えます。' : '追加します。'}
                         </p>
                       )}
                     </div>
@@ -164,7 +164,7 @@ export function ImageAssignDialog({
                           options={screens.map((s) => ({ value: s.id, label: `${s.code} ${s.name}`, sub: s.path }))}
                           value={row.screenId}
                           onChange={(screenId) => patchRow(row.key, { screenId, auto: false })}
-                          emptyLabel="画面を選んでください"
+                          emptyLabel="画面を選択してください"
                           disabled={sending}
                           className="sm:w-56"
                         />
@@ -175,7 +175,7 @@ export function ImageAssignDialog({
                             type="button"
                             onClick={() => setRows((all) => all.filter((r) => r.key !== row.key))}
                             disabled={sending}
-                            aria-label={`${row.file.name} を外す`}
+                            aria-label={`${row.file.name} を除外`}
                             className="flex-shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
                           >
                             <X className="h-4 w-4" />
@@ -194,7 +194,7 @@ export function ImageAssignDialog({
                 onChange={(e) => setReplaceSame(e.target.checked)}
                 disabled={sending}
               />
-              同じ画面に同じ名前の画像があれば、置きかえる
+              同じ画面に同じ名前の画像があれば置き換え
             </label>
           </>
         )}

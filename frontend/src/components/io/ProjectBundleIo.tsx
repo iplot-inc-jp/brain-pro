@@ -39,7 +39,7 @@ export function ProjectBundleIo({
       size={size}
       canEdit={canEdit}
       onDone={onDone}
-      importHint="バンドル JSON をこのプロジェクトに取り込みます。ファイルに含まれない機能は変更しません。添付ファイルの本体・画面スクリーンショット・共有リンク・外部連携の設定・編集履歴はファイルに入らないため、別のプロジェクトへは引き継がれません（このプロジェクトにあるものは置換しても残ります）。"
+      importHint="バンドル JSON をこのプロジェクトに取り込みます。ファイルに含まれない機能は変更しません。添付ファイルの本体・画面スクリーンショット・共有リンク・外部連携の設定・編集履歴はファイルに含まれないため、別のプロジェクトへは引き継がれません（このプロジェクトにあるものは置換しても残ります）。"
       getExport={() => projectBundleIo.export(projectId)}
       onImport={(parsed, mode: ImportMode) =>
         projectBundleIo.import(projectId, parsed as ProjectBundle, mode)

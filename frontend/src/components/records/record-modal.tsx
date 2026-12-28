@@ -102,7 +102,7 @@ export function useGuardedClose(open: boolean, draft: unknown, close: () => void
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   return () => {
-    if (JSON.stringify(draft) !== first.current && !confirm('保存していない内容があります。閉じますか？')) return;
+    if (JSON.stringify(draft) !== first.current && !confirm('未保存の内容があります。閉じますか？')) return;
     close();
   };
 }
@@ -158,20 +158,20 @@ export function SharedFields({
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="関係する要求">
-          <PickManyField label="関係する要求" options={requirements} values={parseCodes(draft.requirementCodes)} onChange={(v) => set('requirementCodes', v.join('、'))} allowNew disabled={disabled} />
+        <Field label="関連する要求">
+          <PickManyField label="関連する要求" options={requirements} values={parseCodes(draft.requirementCodes)} onChange={(v) => set('requirementCodes', v.join('、'))} allowNew disabled={disabled} />
         </Field>
-        <Field label="関係する画面">
-          <PickManyField label="関係する画面" options={screens} values={parseCodes(draft.screenCodes)} onChange={(v) => set('screenCodes', v.join('、'))} allowNew disabled={disabled} />
+        <Field label="関連する画面">
+          <PickManyField label="関連する画面" options={screens} values={parseCodes(draft.screenCodes)} onChange={(v) => set('screenCodes', v.join('、'))} allowNew disabled={disabled} />
         </Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="出どころ（資料名）">{text('sourceTitle', '例：質問表')}</Field>
-        <Field label="出どころの日付">{text('sourceDate', '例：2026-04-01')}</Field>
-        <Field label="出どころの箇所">{text('sourcePlace', '例：3ページ')}</Field>
+        <Field label="出典（資料名）">{text('sourceTitle', '例：質問表')}</Field>
+        <Field label="出典の日付">{text('sourceDate', '例：2026-04-01')}</Field>
+        <Field label="出典の箇所">{text('sourcePlace', '例：3ページ')}</Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="確かさ">
+        <Field label="確度">
           <select value={draft.confidence} onChange={(e) => set('confidence', e.target.value)} className={inputClass}>
             <option value="">（未設定）</option>
             {Object.entries(CONFIDENCE_LABELS).map(([value, label]) => (
@@ -179,7 +179,7 @@ export function SharedFields({
             ))}
           </select>
         </Field>
-        <Field label="番号" hint="取り込みで同じ番号が来たら更新する">{text('externalRef', '例：Q-001')}</Field>
+        <Field label="番号" hint="取込時に同じ番号があれば更新">{text('externalRef', '例：Q-001')}</Field>
       </div>
     </>
   );

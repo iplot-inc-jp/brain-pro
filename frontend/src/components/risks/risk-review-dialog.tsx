@@ -9,9 +9,9 @@ import { ActionButton, DialogActions, DialogError } from './risk-dialog-parts';
 import { RiskSize } from './risk-size';
 
 const CHOICES: { result: RiskReviewResult; label: string; hint: string; Icon: typeof Equal }[] = [
-  { result: 'SAME', label: '変わらない', hint: 'このまま見守る', Icon: Equal },
-  { result: 'GREW', label: '大きくなった', hint: '大きさを1つ上げる', Icon: ArrowUp },
-  { result: 'CLOSED', label: '終わった', hint: 'もう起きない・片づいた', Icon: CheckCircle2 },
+  { result: 'SAME', label: '変化なし', hint: '監視を継続', Icon: Equal },
+  { result: 'GREW', label: '拡大', hint: '大きさを1つ上げる', Icon: ArrowUp },
+  { result: 'CLOSED', label: '終了', hint: '発生の見込みなし・解決済み', Icon: CheckCircle2 },
 ];
 
 /** 週1回の見直し。大きいものから1件ずつ、押すだけで進む。 */
@@ -47,7 +47,7 @@ export function RiskReviewDialog({
       setIndex(next);
       onReviewed();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '残せませんでした。もう一度お試しください。');
+      setError(e instanceof Error ? e.message : '記録できませんでした。再度お試しください。');
     }
     setBusy(false);
   };
@@ -58,7 +58,7 @@ export function RiskReviewDialog({
         <DialogHeader>
           <DialogTitle className="text-base">週1回の見直し</DialogTitle>
           <DialogDescription>
-            先週から変わったかを、1件ずつ選びます。押すとすぐに残り、次へ進みます。
+            先週からの変化を、1件ずつ選択します。押すとすぐに記録され、次へ進みます。
           </DialogDescription>
         </DialogHeader>
 
@@ -78,7 +78,7 @@ export function RiskReviewDialog({
                 {(
                   [
                     ['対応策', riskPlan(risk) || 'まだありません'],
-                    ['気づくサイン', risk.trigger],
+                    ['兆候', risk.trigger],
                     ['担当', ownerName(risk) || '未定'],
                     ['期限', risk.deadline],
                   ] as const
@@ -112,7 +112,7 @@ export function RiskReviewDialog({
         ) : (
           <p className="flex items-center gap-2 rounded-md bg-emerald-50 p-4 text-sm text-emerald-800">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
-            今週の見直しが終わりました。次は1週間後に、ここに出ます。
+            今週の見直しが完了しました。次回は1週間後に、ここに表示されます。
           </p>
         )}
 
@@ -135,12 +135,12 @@ export function RiskReviewDialog({
               }
             >
               <Undo2 className="h-4 w-4" />
-              1つ前を取り消す
+              1つ前を取消
             </ActionButton>
           )}
           {risk && (
             <ActionButton disabled={busy} onClick={() => setIndex(index + 1)}>
-              あとで見る
+              後で確認
             </ActionButton>
           )}
           <ActionButton onClick={onClose} disabled={busy} primary={!risk}>

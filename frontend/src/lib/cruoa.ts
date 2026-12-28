@@ -76,7 +76,7 @@ export const cruoaApi = {
       `${API_URL}/api/business-flows/${flowId}/cruoa`,
       { headers: getHeaders() },
     );
-    if (!res.ok) throw new Error('情報の地図の読み込みに失敗しました');
+    if (!res.ok) throw new Error('情報の地図の読込に失敗しました');
     return res.json();
   },
 
@@ -205,8 +205,8 @@ function checksOf(line: MapLine, columns: MapColumn[]): string[] {
   const checks: string[] = [];
   if (makers.length > 1) checks.push(`${makers.join('・')}が、それぞれ作成しています。同じ内容を2回入力していませんか。`);
   if (makers.length > 0 && othersMaking.length > 0) checks.push(`${othersMaking.join('')}でも作成しています。同じ内容を2回入力していませんか。`);
-  if (has(['C', 'U']) && !has(['R', 'O', 'A']) && elsewhere(['R', 'U']).length === 0) checks.push('作ったあとに使う工程が、どの業務フローにもありません。');
-  if (line.kind === 'INFORMATION' && has(['R']) && makers.length === 0 && elsewhere(['C']).length === 0) checks.push('どこで作るのかが、どの業務フローにもありません。');
+  if (has(['C', 'U']) && !has(['R', 'O', 'A']) && elsewhere(['R', 'U']).length === 0) checks.push('作成後に使用する工程が、どの業務フローにもありません。');
+  if (line.kind === 'INFORMATION' && has(['R']) && makers.length === 0 && elsewhere(['C']).length === 0) checks.push('作成する工程が、どの業務フローにもありません。');
   return checks;
 }
 

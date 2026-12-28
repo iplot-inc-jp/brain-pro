@@ -27,7 +27,7 @@ export function useExpanded(enabled: boolean) {
 
 export function ExpandButton({ on, toggle, className }: { on: boolean; toggle: () => void; className?: string }) {
   const Icon = on ? Minimize2 : Maximize2;
-  const label = on ? '元の大きさに戻す' : '画面いっぱいに広げる';
+  const label = on ? '元のサイズに戻す' : '全画面で表示';
   return (
     <button type="button" onClick={toggle} aria-label={label} title={label} className={cn('hidden rounded p-1 sm:block', className)}>
       <Icon className="h-4 w-4" aria-hidden="true" />

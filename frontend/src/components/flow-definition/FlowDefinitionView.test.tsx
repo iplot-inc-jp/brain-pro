@@ -69,9 +69,9 @@ describe('個別定義', () => {
     expect(first.getByText('商談記録')).toBeTruthy();
     expect(first.getByText('S-09 メモ')).toBeTruthy();
     expect(first.getByDisplayValue('スマホで録る')).toBeTruthy();
-    const whole = within(screen.getByRole('region', { name: '業務の全体' }));
+    const whole = within(screen.getByRole('region', { name: '業務全体' }));
     for (const text of ['商談', '営業', '本社 営業', '新SFA', '日報', '設計']) expect(whole.getByText(text)).toBeTruthy();
-    expect(screen.queryByText(/取り込む/)).toBeNull();
+    expect(screen.queryByText(/取込/)).toBeNull();
     expect(definition.upsert).not.toHaveBeenCalled();
   });
 
@@ -114,8 +114,8 @@ describe('個別定義', () => {
 
   it('INPUT を選び直しても、OUTPUT はそのまま残す。マスタに無い名前は、マスタに足してからつなぐ', async () => {
     const { onCreateInformationType } = show();
-    fireEvent.click(within(await rowOf('日報にする')).getByRole('button', { name: 'INPUTを選ぶ' }));
-    const dialog = within(screen.getByRole('dialog', { name: 'INPUTを選ぶ' }));
+    fireEvent.click(within(await rowOf('日報にする')).getByRole('button', { name: 'INPUTを選択' }));
+    const dialog = within(screen.getByRole('dialog', { name: 'INPUTを選択' }));
     fireEvent.click(dialog.getByRole('option', { name: /計画/ }));
     fireEvent.change(dialog.getByPlaceholderText(/検索/), { target: { value: '見込み' } });
     fireEvent.click(dialog.getByRole('option', { name: /「見込み」/ }));
@@ -141,7 +141,7 @@ describe('個別定義', () => {
 
   it('手で書いた手順は、図に工程が無いときと、図に無い手順が残っているときだけ出す', async () => {
     show({ doSteps: ['【営業】録音する', '上長へ電話する'] });
-    expect((await screen.findByLabelText('図に無い手順') as HTMLTextAreaElement).value).toBe('上長へ電話する');
+    expect((await screen.findByLabelText('図にない手順') as HTMLTextAreaElement).value).toBe('上長へ電話する');
   });
 
   it('図に工程が無ければ、手で書く欄だけになる', async () => {

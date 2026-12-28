@@ -20,7 +20,7 @@ export default function JobsPage() {
     <div className="space-y-6">
       <PageHeader
         title="処理状況"
-        description="バックグラウンド処理（AI生成・取り込み等）の進捗と履歴を確認できます。"
+        description="バックグラウンド処理（AI生成・取込等）の進捗と履歴を確認できます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
       />

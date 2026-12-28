@@ -63,7 +63,7 @@ export default function PageScreenshotsPage() {
     try {
       setData(await pageScreenshotApi.list(projectId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId]);
 
@@ -78,13 +78,13 @@ export default function PageScreenshotsPage() {
       const s = await pageScreenshotApi.importGithub(projectId);
       setMessage(
         s.total === 0
-          ? 'リポジトリの docs/screenshots/ に画像がありませんでした。下の置き方を見て、画像を入れてから、もう一度押してください。'
-          : `GitHub から取り込みました：新しく ${s.imported}枚、入れ替え ${s.updated}枚、変わらず ${s.skipped}枚、削除 ${s.removed}枚`,
+          ? 'リポジトリの docs/screenshots/ に画像がありませんでした。下の配置方法を確認し、画像を追加してから再度押してください。'
+          : `GitHub から取り込みました：新規 ${s.imported}枚、入替 ${s.updated}枚、変更なし ${s.skipped}枚、削除 ${s.removed}枚`,
       );
       if (s.total === 0) setGuideOpen(true);
       await load();
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : '取り込みに失敗しました');
+      setMessage(e instanceof Error ? e.message : '取込に失敗しました');
     } finally {
       setImporting(false);
     }
@@ -123,7 +123,7 @@ export default function PageScreenshotsPage() {
     <div className="space-y-6">
       <PageHeader
         title="ページ別スクリーンショット"
-        description="画面の URL ごとに、画像を何枚でも登録します。業務フローの工程につなぐと、図の中で画面を見られます。"
+        description="画面の URL ごとに、画像を何枚でも登録できます。業務フローの工程に紐付けると、図の中で画面を確認できます。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         actions={
@@ -131,9 +131,9 @@ export default function PageScreenshotsPage() {
             <HowToPanel
               title="ページ別スクリーンショットの使い方"
               steps={[
-                '「画像を登録」で画面の URL を入れ、画像を選びます。1つの URL に何枚でも、まとめて登録できます。',
-                '同じ URL の画面一覧の画像も、ここに並びます。',
-                '業務フローで工程を押し、「画面」→「画面を紐づける」で使う画面を選びます。続けて何枚でも選べます。',
+                '「画像を登録」で画面の URL を入力し、画像を選択します。1つの URL に何枚でも一括登録できます。',
+                '同じ URL の画面一覧の画像も、ここに表示されます。',
+                '業務フローの工程を押し、「画面」→「画面を紐付け」で使用する画面を選択します（何枚でも可）。',
                 '業務フローの「画面を表示」を押すと、工程の横に画像が並びます。',
                 '画像を押すと全画面で開きます。← → で前後の画像へ、Esc で閉じます。',
               ]}
@@ -147,7 +147,7 @@ export default function PageScreenshotsPage() {
                 title={`${data?.repoFullName ?? ''} の docs/screenshots/ から取り込みます`}
               >
                 {importing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Github className="mr-1.5 h-4 w-4" />}
-                GitHub から取り込む
+                GitHub から取込
               </Button>
             )}
             {canEdit && (
@@ -191,7 +191,7 @@ export default function PageScreenshotsPage() {
         <Card>
           <CardContent className="py-12 text-center">
             <p className="mb-1 font-medium text-gray-700">画像がまだありません</p>
-            <p className="text-sm text-gray-500">「画像を登録」で、画面の URL と画像を入れてください。</p>
+            <p className="text-sm text-gray-500">「画像を登録」で、画面の URL と画像を登録してください。</p>
           </CardContent>
         </Card>
       ) : (
@@ -200,7 +200,7 @@ export default function PageScreenshotsPage() {
             {withImages.map(section)}
             {withoutImages.length > 0 && (
               <div className="space-y-2">
-                <h2 className="text-sm font-semibold text-gray-700">画像がまだ無い URL（{withoutImages.length}件）</h2>
+                <h2 className="text-sm font-semibold text-gray-700">画像が未登録の URL（{withoutImages.length}件）</h2>
                 <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">
                   {withoutImages.map((g) => (
                     <div key={g.slug} className="px-3 py-2">
@@ -262,13 +262,13 @@ function UrlSection({
         {canEdit && (
           <Button variant="outline" size="sm" onClick={onAdd} className="ml-auto h-7 px-2 text-xs">
             <Plus className="mr-1 h-3.5 w-3.5" />
-            画像を足す
+            画像を追加
           </Button>
         )}
       </div>
       {g.usedIn.length > 0 && (
         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
-          <span>使っている工程</span>
+          <span>使用中の工程</span>
           {g.usedIn.map((u) => (
             <Link
               key={u.nodeId}
@@ -289,8 +289,8 @@ function UrlSection({
                 <button
                   type="button"
                   onClick={() => onOpen(image.id)}
-                  aria-label={`${image.title}を全画面で見る`}
-                  title="全画面で見る"
+                  aria-label={`${image.title}を全画面で表示`}
+                  title="全画面で表示"
                   className="block aspect-video w-full cursor-zoom-in bg-gray-50"
                 >
                   <ScreenImageView
@@ -395,9 +395,9 @@ function GithubGuide({
           className="flex w-full items-center gap-2 px-4 py-2.5 text-left font-medium text-gray-800"
         >
           <Chevron className="h-4 w-4 text-gray-400" />
-          GitHub から取り込む方法
+          GitHub からの取込方法
           <span className="text-xs font-normal text-gray-500">
-            {connectedRepo === null ? '（まだつないでいません）' : `（${connectedRepo} とつないでいます）`}
+            {connectedRepo === null ? '（未連携）' : `（${connectedRepo} と連携中）`}
           </span>
         </button>
         {open && (
@@ -406,10 +406,10 @@ function GithubGuide({
               <Link href={`/dashboard/projects/${projectId}/integrations`} className="text-blue-700 underline">
                 外部連携
               </Link>
-              でリポジトリをつなぎます。最初の1回だけです。
+              でリポジトリを連携します（初回のみ）。
             </li>
             <li>
-              リポジトリの docs/screenshots/ に画像を置きます。フォルダの名前が画面の URL、ファイルの名前が説明になります。
+              リポジトリの docs/screenshots/ に画像を配置します。フォルダ名が画面の URL、ファイル名が説明になります。
               <pre className="mt-1 overflow-x-auto rounded-md border border-gray-200 bg-gray-50 p-3 text-xs leading-relaxed text-gray-800">
                 {`docs/screenshots/
 ├─ login.png              →  /login
@@ -420,7 +420,7 @@ function GithubGuide({
               </pre>
             </li>
             <li>
-              この画面の右上に出る「GitHub から取り込む」を押します。2回目からは変わった画像だけを入れ替え、リポジトリから消した画像はここからも消します。
+              この画面の右上に表示される「GitHub から取込」を押します。2回目からは変更のあった画像だけを入れ替え、リポジトリから削除した画像はここからも削除します。
             </li>
           </ol>
         )}

@@ -11,10 +11,10 @@ describe('RelationListTable', () => {
   it('先のオブジェクトは選ぶとすぐ保存し、元と同じものは選べない', async () => {
     const onUpdate = vi.fn();
     render(<RelationListTable objects={objects} relations={[relation]} onCreate={vi.fn()} onUpdate={onUpdate} onDelete={vi.fn()} />);
-    expect(openPicker('先のオブジェクト').getByRole('option', { name: /顧客/ })).toBeDisabled();
+    expect(openPicker('接続先のオブジェクト').getByRole('option', { name: /顧客/ })).toBeDisabled();
     fireEvent.click(screen.getByRole('option', { name: /案件/ }));
     expect(onUpdate.mock.calls).toEqual([['r1', { targetObjectId: 'o3' }]]);
-    await pick('元のオブジェクト', /案件/);
+    await pick('接続元のオブジェクト', /案件/);
     expect(onUpdate).toHaveBeenLastCalledWith('r1', { sourceObjectId: 'o3' });
   });
 });

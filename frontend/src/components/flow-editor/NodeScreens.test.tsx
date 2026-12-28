@@ -51,7 +51,7 @@ describe('NodeScreensSection（工程に画面をつなぐ）', () => {
     );
   }
   const open = async () => {
-    fireEvent.click(screen.getByRole('button', { name: /画面を紐づける/ }));
+    fireEvent.click(screen.getByRole('button', { name: /画面を紐付け/ }));
     return screen.findByRole('checkbox', { name: /S-01 注文一覧/ });
   };
 
@@ -92,7 +92,7 @@ describe('NodeScreensSection（工程に画面をつなぐ）', () => {
     render(<Host onSave={onSave} />);
     await open();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'stock' } });
-    fireEvent.click(screen.getByRole('button', { name: /\/stock を紐づける/ }));
+    fireEvent.click(screen.getByRole('button', { name: /\/stock を紐付け/ }));
     await waitFor(() => expect(onSave).toHaveBeenCalledWith([{ slug: '/stock', label: null }]));
   });
 
@@ -106,7 +106,7 @@ describe('NodeScreensSection（工程に画面をつなぐ）', () => {
         ]}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: '/b の画像を全画面で見る' }));
+    fireEvent.click(screen.getByRole('button', { name: '/b の画像を全画面で表示' }));
     expect(screen.getByRole('dialog')).toHaveAccessibleName('登録');
     expect(screen.getByRole('dialog')).toHaveTextContent('2 / 2');
   });

@@ -41,7 +41,7 @@ export function JudgeDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="text-base">{label}</DialogTitle>
-          <DialogDescription>ステークホルダー管理に登録した人から選びます（何人でも）。</DialogDescription>
+          <DialogDescription>ステークホルダー管理の登録者から選択します（複数可）。</DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
@@ -52,8 +52,8 @@ export function JudgeDialog({
           }}
         >
           <input
-            aria-label="名前・所属・役割で探す"
-            placeholder="名前・所属・役割で探す"
+            aria-label="名前・所属・役割で検索"
+            placeholder="名前・所属・役割で検索"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             // 探している途中の Enter で、決めたことにしない。
@@ -63,7 +63,7 @@ export function JudgeDialog({
           <div className="max-h-[40vh] overflow-y-auto rounded-md border border-gray-200">
             {found.length === 0 && (
               <p className="p-4 text-center text-sm text-gray-500">
-                {people.length === 0 ? 'まだ誰も登録されていません。' : '見つかりませんでした。'}
+                {people.length === 0 ? '登録者がまだいません。' : '見つかりませんでした。'}
               </p>
             )}
             {found.map((person) => {
@@ -91,7 +91,7 @@ export function JudgeDialog({
             })}
           </div>
           <label className="block text-xs font-medium text-gray-600">
-            登録していない相手
+            未登録の相手
             <input
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -102,17 +102,17 @@ export function JudgeDialog({
           <div className="flex flex-wrap items-center gap-2">
             <Link href={stakeholderPage} className="mr-auto inline-flex items-center gap-1 text-xs text-primary hover:underline">
               <ExternalLink className="h-3 w-3" />
-              人の登録・編集はステークホルダー管理で
+              登録・編集はステークホルダー管理で
             </Link>
             <button
               type="button"
               onClick={onClose}
               className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
             >
-              やめる
+              キャンセル
             </button>
             <button type="submit" className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-white">
-              決める
+              確定
             </button>
           </div>
         </form>

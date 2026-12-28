@@ -49,8 +49,8 @@ export function DfdPicker({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          aria-label={`${current}（図を切り替える）`}
-          title="図を切り替える"
+          aria-label={`${current}（図を切替）`}
+          title="図を切替"
           className="inline-flex min-w-0 items-center gap-1 rounded-md px-1.5 py-1 hover:bg-gray-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400"
         >
           <span className="max-w-44 truncate 2xl:max-w-80">{current}</span>
@@ -124,9 +124,9 @@ export function DfdNameDialog({
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{create ? '新しいDFD' : '図の名前を変える'}</DialogTitle>
+          <DialogTitle>{create ? '新しいDFD' : '図の名前を変更'}</DialogTitle>
           <DialogDescription>
-            {create ? '業務の範囲やシステムごとに分けて、何枚でも作れます。' : '図の中身は変わりません。'}
+            {create ? '業務の範囲やシステムごとに分けて、何枚でも作成できます。' : '図の内容は変わりません。'}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -149,24 +149,24 @@ export function DfdNameDialog({
           </div>
           {create && (
             <fieldset className="space-y-1.5 text-sm text-gray-700">
-              <legend className="mb-1.5 font-medium">始め方</legend>
+              <legend className="mb-1.5 font-medium">作成方法</legend>
               <label className="flex items-center gap-2">
                 <input type="radio" name="dfd-start" checked={!copy} onChange={() => setCopy(false)} />
-                白紙から描く
+                白紙から作成
               </label>
               <label className={cn('flex items-center gap-2', !copyable && 'text-gray-400')}>
                 <input type="radio" name="dfd-start" checked={copy} disabled={!copyable} onChange={() => setCopy(true)} />
-                いま開いている図を写す
+                現在の図を複製
               </label>
             </fieldset>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              やめる
+              キャンセル
             </Button>
             <Button type="submit" disabled={busy || !title.trim()}>
               {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-              {create ? '作る' : '変える'}
+              {create ? '作成' : '変更'}
             </Button>
           </DialogFooter>
         </form>
@@ -193,16 +193,16 @@ export function DfdDeleteDialog({
         <DialogHeader>
           <DialogTitle>「{name}」を削除しますか？</DialogTitle>
           <DialogDescription>
-            図の中の{nodeCount}個の要素と矢印、付箋が消え、元に戻せません。オブジェクトの登録は残ります。
+            図の中の{nodeCount}個の要素と矢印、付箋が削除され、元に戻せません。オブジェクトの登録は残ります。
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>
-            やめる
+            キャンセル
           </Button>
           <Button type="button" variant="destructive" disabled={busy} onClick={() => void run(onSubmit)}>
             {busy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-            削除する
+            削除
           </Button>
         </DialogFooter>
       </DialogContent>

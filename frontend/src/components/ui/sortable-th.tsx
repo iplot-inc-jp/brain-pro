@@ -56,7 +56,7 @@ export function SortableTh({
           title={
             active
               ? dir === 'asc'
-                ? '降順に切り替え'
+                ? '降順に切替'
                 : 'ソート解除（手動順に戻す）'
               : `${label}で昇順ソート`
           }

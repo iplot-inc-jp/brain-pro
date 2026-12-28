@@ -506,7 +506,7 @@ export class IssueTreeController {
     );
     if (!apiKey) {
       // 500にせず、フロントが扱いやすい 400 + { error } で返す
-      throw new HttpException({ error: 'AI鍵未設定' }, HttpStatus.BAD_REQUEST);
+      throw new HttpException({ error: 'AIのAPIキー未設定' }, HttpStatus.BAD_REQUEST);
     }
 
     // 7. 生成AIで構造化候補を取得（永続化はしない）

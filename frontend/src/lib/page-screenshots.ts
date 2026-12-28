@@ -120,7 +120,7 @@ export const pageScreenshotApi = {
       const d = await res.json().catch(() => null);
       throw new Error(
         (d && (Array.isArray(d.message) ? d.message.join(' / ') : d.message)) ||
-          '取り込みに失敗しました',
+          '取込に失敗しました',
       );
     }
     return res.json();

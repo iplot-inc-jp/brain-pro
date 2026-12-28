@@ -96,14 +96,14 @@ export function RelatedFiles({ projectId }: { projectId: string }) {
         {/* ナレッジと共通の資料プールである旨の明示＋取り込みページ導線 */}
         <p className="flex flex-wrap items-center gap-1 text-xs text-gray-500">
           <Brain className="h-3.5 w-3.5 shrink-0 text-primary" />
-          ここの資料は<span className="font-medium text-[#050f3e]">ナレッジの取り込み元</span>と共通です。各資料の
+          ここの資料は<span className="font-medium text-[#050f3e]">ナレッジの取込元</span>と共通です。各資料の
           <Brain className="inline h-3 w-3" />
           ボタン、または
           <Link
             href={`/dashboard/projects/${projectId}/knowledge/ingestion`}
             className="text-primary underline-offset-2 hover:underline"
           >
-            ナレッジ取り込み
+            ナレッジ取込
           </Link>
           からナレッジ化できます。
         </p>
@@ -130,7 +130,7 @@ export function RelatedFiles({ projectId }: { projectId: string }) {
         {attachmentsLoading ? (
           <div className="flex items-center gap-2 py-2 text-xs text-gray-500">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            読み込み中…
+            読込中…
           </div>
         ) : attachments.length === 0 ? (
           <p className="py-1 text-xs text-gray-400">関連資料はまだありません。</p>
@@ -178,8 +178,8 @@ export function RelatedFiles({ projectId }: { projectId: string }) {
                     <Link
                       href={`/dashboard/projects/${projectId}/knowledge/ingestion?attach=${a.id}`}
                       className="shrink-0 rounded p-1 text-gray-400 hover:bg-blue-50 hover:text-primary"
-                      title="この資料をナレッジに取り込む"
-                      aria-label={`${a.filename} をナレッジに取り込む`}
+                      title="この資料をナレッジに取込"
+                      aria-label={`${a.filename} をナレッジに取込`}
                     >
                       <Brain className="h-3.5 w-3.5" />
                     </Link>

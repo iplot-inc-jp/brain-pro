@@ -111,11 +111,11 @@ export default function IngestionDashboardPage() {
         title={
           <span className="inline-flex items-center gap-2">
             <Brain className="h-5 w-5 text-primary" />
-            ナレッジ取り込み
+            ナレッジ取込
           </span>
         }
-        description="文書ファイル群（アップロード・ZIP・既存添付）をバッチで読み、AI でナレッジグラフへ取り込みます。"
-        help="各ファイル単位でステータス・試行回数・エラーを保存します。失敗は個別リトライ・バッチ再開できます。"
+        description="文書（アップロード・ZIP・既存添付）をバッチ処理し、AI でナレッジグラフへ取り込みます。"
+        help="ファイル単位でステータス・試行回数・エラーを保存します。失敗は個別リトライ・バッチ再開できます。"
         actions={
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={load}>
@@ -144,14 +144,14 @@ export default function IngestionDashboardPage() {
       {loading ? (
         <div className="flex items-center gap-2 text-sm text-muted-foreground py-12 justify-center">
           <Loader2 className="h-5 w-5 animate-spin" />
-          読み込み中…
+          読込中…
         </div>
       ) : batches.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center space-y-3">
             <FileStack className="h-10 w-10 mx-auto text-muted-foreground/50" />
             <div className="text-sm text-muted-foreground">
-              まだ取り込みバッチがありません。
+              まだ取込バッチがありません。
             </div>
             {canEdit && (
               <Button onClick={() => {
@@ -159,7 +159,7 @@ export default function IngestionDashboardPage() {
                   setDialogOpen(true)
                 }}>
                 <Plus className="h-4 w-4 mr-1.5" />
-                最初のバッチを作成
+                バッチを作成
               </Button>
             )}
           </CardContent>

@@ -24,9 +24,9 @@ beforeEach(() => {
 it('会議の対象に足すと、今の人を残して保存する。入っている人は候補に出ない', async () => {
   render(<MeetingReportBoard projectId="p1" />);
   await screen.findByDisplayValue('定例');
-  await pick('足す対象ステークホルダー', '鈴木');
+  await pick('追加する対象ステークホルダー', '鈴木');
   await waitFor(() => expect(api.setMeetingStakeholders.mock.calls).toEqual([['m1', ['s1', 's2']]]));
-  expect(openPicker('足す対象ステークホルダー').queryAllByRole('option')).toHaveLength(0);
+  expect(openPicker('追加する対象ステークホルダー').queryAllByRole('option')).toHaveLength(0);
 });
 
 it('議事録担当と意思決定者は、ステークホルダーから選ぶとすぐ保存する', async () => {

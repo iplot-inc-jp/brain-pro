@@ -34,7 +34,7 @@ export function InviteLinksPanel({ orgId }: { orgId: string }) {
     try {
       setInvites(await invitesApi.list(orgId));
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     } finally {
       setLoading(false);
     }

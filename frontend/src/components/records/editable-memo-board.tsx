@@ -180,7 +180,7 @@ export function EditableMemoBoard<T extends MemoRow, TInput>({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-gray-500">
-          1行ずつ管理します。行をクリックすると全項目を編集できます。
+          行をクリックすると、全項目を編集できます。
         </p>
         <button
           type="button"
@@ -278,7 +278,7 @@ export function EditableMemoBoard<T extends MemoRow, TInput>({
                       colSpan={columns.length + 2}
                       className="px-4 py-10 text-center text-sm text-gray-400"
                     >
-                      まだ{entityLabel}がありません。「行を追加」から登録を始めましょう。
+                      まだ{entityLabel}がありません。「行を追加」から登録してください。
                     </td>
                   </tr>
                 )}
@@ -366,7 +366,7 @@ function useMemoData<T extends MemoRow, TInput>(
       const list = await api.list(projectId);
       setRows(list);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '読み込みに失敗しました');
+      setError(e instanceof Error ? e.message : '読込に失敗しました');
     }
   }, [projectId, api]);
 

@@ -325,7 +325,7 @@ export default function MeetingDocumentsPage() {
           return newest ? { kind: 'occ', id: newest.id } : null;
         });
       } catch (e) {
-        setListError(e instanceof Error ? e.message : '読み込みに失敗しました');
+        setListError(e instanceof Error ? e.message : '読込に失敗しました');
       } finally {
         setLoadingList(false);
       }
@@ -442,7 +442,7 @@ export default function MeetingDocumentsPage() {
       if (created.length > 0) await handleAdded(created);
       setDropping(null);
       if (failed.length > 0) {
-        showError(`${failed.map((f) => f.filename).join('、')} を入れられませんでした（${failed[0].reason}）`);
+        showError(`${failed.map((f) => f.filename).join('、')} を追加できませんでした（${failed[0].reason}）`);
       }
     },
     [projectId, dropping, handleAdded, showError],
@@ -450,7 +450,7 @@ export default function MeetingDocumentsPage() {
 
   const handleDelete = useCallback(
     async (id: string) => {
-      if (!window.confirm('この資料を削除しますか？ファイルも消え、元に戻せません。')) return;
+      if (!window.confirm('この資料を削除しますか？ファイルも削除され、元に戻せません。')) return;
       try {
         const meetingOf = documents.find((d) => d.id === id)?.occurrenceId;
         await meetingDocumentApi.remove(id);
@@ -561,14 +561,14 @@ export default function MeetingDocumentsPage() {
           <HowToPanel
             title="ミーティングドキュメントの使い方"
             steps={[
-              '左に、会議体ごとに開いた会議が新しい順に並びます。押すと、その回の議事録と決定事項を読めます。',
-              '「全文」を押すと、話したことの全文（文字起こし）を読めます。言葉で探せます。まだないときは、貼り付けるかファイルを選んで入れます。',
-              '「資料を追加」で、PDF・PowerPoint・Excel などのファイル、Googleのファイル、メモを会議ごとに入れます。',
-              '左の会議にファイルを直接落としても、その回の資料になります。',
-              '「Googleドキュメントを作る」で、議事録を入れたドキュメントをあなたのGoogleドライブに作り、その回の資料にします。',
-              'PDF・画像・PowerPoint・Word・Excel は、この画面でそのまま読めます。',
-              'GoogleのファイルはURLを貼るだけで表示します。「本文を取り込む」を押すと、検索の対象になります。',
-              'メモは、何人かで同時に書けます。',
+              '左に、開催した会議が会議体ごとに新しい順で並びます。押すと、その回の議事録と決定事項を閲覧できます。',
+              '「全文」で、発言の全文（文字起こし）を閲覧・検索できます。未登録のときは、貼り付けかファイルの選択で登録します。',
+              '「資料を追加」で、PDF・PowerPoint・Excel などのファイル、Googleのファイル、メモを会議ごとに追加します。',
+              '左の会議へファイルを直接ドロップしても、その回の資料になります。',
+              '「Googleドキュメントを作成」で、議事録入りのドキュメントを自分のGoogleドライブに作成し、その回の資料に追加します。',
+              'PDF・画像・PowerPoint・Word・Excel は、この画面で閲覧できます。',
+              'GoogleのファイルはURLを貼り付けると表示されます。「本文を取込」を押すと、検索の対象になります。',
+              'メモは、複数人で同時に編集できます。',
             ]}
           />
         </>
@@ -590,13 +590,13 @@ export default function MeetingDocumentsPage() {
             <p className="px-2 py-4 text-sm text-red-700">{listError}</p>
           ) : tree.length === 0 ? (
             <div className="px-2 py-8 text-center text-sm text-gray-600">
-              <p>資料は会議ごとに置きます。先に会議を作ってください。</p>
+              <p>資料は会議ごとに管理します。先に会議を作成してください。</p>
               <Link
                 href={`/dashboard/projects/${projectId}/meetings`}
                 className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:underline"
               >
                 <CalendarClock className="h-4 w-4" />
-                会議を作る
+                会議を作成
               </Link>
             </div>
           ) : (
@@ -639,7 +639,7 @@ export default function MeetingDocumentsPage() {
                   {!isCollapsed && (
                     <div className="mb-2 ml-3 space-y-0.5 border-l border-gray-200 pl-2">
                       {held.length === 0 && loose.length === 0 && (
-                        <p className="px-2 py-1 text-xs text-gray-600">まだ開いていません</p>
+                        <p className="px-2 py-1 text-xs text-gray-600">未開催</p>
                       )}
                       {held.map(({ occurrence: o, docs }) => {
                         const active = record?.id === o.id;
@@ -686,7 +686,7 @@ export default function MeetingDocumentsPage() {
                 onClick={() => setReadingOnPhone(false)}
               >
                 <ChevronLeft className="h-4 w-4" />
-                会議の一覧へ
+                会議一覧へ
               </button>
               <div className="min-h-0 flex-1">
                 <MeetingRecordPane
@@ -710,14 +710,14 @@ export default function MeetingDocumentsPage() {
           ) : !selectedDoc ? (
             <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm text-gray-600">
               <FileText className="h-8 w-8 text-gray-400" aria-hidden="true" />
-              <p>{documents.length > 0 ? '左から会議か資料を選んでください。' : 'まだ資料がありません。'}</p>
+              <p>{documents.length > 0 ? '左から会議か資料を選択してください。' : 'まだ資料がありません。'}</p>
               {canEdit && hasMeetings && documents.length === 0 && (
-                <p>「資料を追加」か、左の会議にファイルを落とすと入ります。</p>
+                <p>「資料を追加」か、左の会議へのファイルのドロップで追加できます。</p>
               )}
               {canEdit && !hasMeetings && (
                 <p>
-                  会議は「実会議」で足すか、
-                  <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMのお客様・案件を入れる</Link>
+                  会議は「実会議」で追加するか、
+                  <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="text-blue-700 underline">CRMの顧客・案件を追加</Link>
                   と議事録と一緒に届きます。
                 </p>
               )}
@@ -729,7 +729,7 @@ export default function MeetingDocumentsPage() {
                   type="button"
                   className="rounded p-1 text-gray-500 hover:bg-gray-100 lg:hidden"
                   onClick={() => setReadingOnPhone(false)}
-                  aria-label="資料の一覧へ"
+                  aria-label="資料一覧へ"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -739,8 +739,8 @@ export default function MeetingDocumentsPage() {
                   onChange={(e) => setTitleDraft(e.target.value)}
                   onBlur={commitTitle}
                   disabled={!canEdit}
-                  aria-label="資料の名前"
-                  placeholder="資料の名前"
+                  aria-label="資料名"
+                  placeholder="資料名"
                   className="h-8 max-w-xl border-transparent bg-transparent text-sm font-semibold focus-visible:border-input"
                 />
                 {selectedOccurrence && (

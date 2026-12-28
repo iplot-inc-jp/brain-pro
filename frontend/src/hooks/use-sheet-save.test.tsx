@@ -75,7 +75,7 @@ describe('useSheetSave（表の変更を、1行ずつ順に送る）', () => {
     await user.click(cell(1, 1));
     paste('A2\tメモ\nB2');
     expect(texts()).toEqual([['A2', 'メモ'], ['B2', 'ビー']]);
-    expect(screen.getByRole('status')).toHaveTextContent('保存しています…（残り2行）');
+    expect(screen.getByRole('status')).toHaveTextContent('保存中…（残り2行）');
     expect(api.update).toHaveBeenCalledTimes(1);
     expect(api.update).toHaveBeenCalledWith('a', { name: 'A2', memo: 'メモ' });
     await answer();
@@ -105,7 +105,7 @@ describe('useSheetSave（表の変更を、1行ずつ順に送る）', () => {
     await user.click(cell(2, 2));
     await user.keyboard('先にメモ{Enter}');
     expect(api.create).not.toHaveBeenCalled();
-    expect(texts()[1]).toEqual(['入れると保存します', '先にメモ']);
+    expect(texts()[1]).toEqual(['入力すると保存されます', '先にメモ']);
     await user.click(cell(2, 1));
     await user.keyboard('新しい{Enter}');
     await waitFor(() => expect(screen.getByText('new1')).toBeTruthy());
@@ -136,14 +136,14 @@ describe('useSheetSave（表の変更を、1行ずつ順に送る）', () => {
     await user.keyboard('長い名前{Enter}');
     expect(await screen.findByRole('alert')).toHaveTextContent('1行を保存できませんでした。名前は200文字以内で入力してください');
     expect(texts()[0][0]).toBe('長い名前');
-    await user.click(screen.getByRole('button', { name: 'もう一度保存する' }));
+    await user.click(screen.getByRole('button', { name: '再保存' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(api.update).toHaveBeenCalledTimes(2);
 
     api.update.mockRejectedValueOnce(new Error('だめ'));
     await user.click(cell(1, 1));
     await user.keyboard('まちがい{Enter}');
-    await user.click(await screen.findByRole('button', { name: '入力を取り消す' }));
+    await user.click(await screen.findByRole('button', { name: '入力を取消' }));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(texts()[0][0]).toBe('長い名前');
   });

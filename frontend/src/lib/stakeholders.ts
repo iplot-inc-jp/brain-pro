@@ -73,7 +73,7 @@ export const sideMeta: Record<Side, { label: string; short: string; badge: strin
     chip: 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100',
   },
   EXTERNAL: {
-    label: '外部（お客様）',
+    label: '外部（顧客）',
     short: '外部',
     badge: 'border-blue-200 bg-blue-50 text-blue-700',
     chip: 'border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100',
@@ -437,7 +437,7 @@ export async function listStakeholders(
   const res = await fetch(`${API_URL}/api/projects/${projectId}/stakeholders`, {
     headers: getHeaders(),
   });
-  if (!res.ok) throw new Error('ステークホルダーの読み込みに失敗しました');
+  if (!res.ok) throw new Error('ステークホルダーの読込に失敗しました');
   return res.json();
 }
 
@@ -509,7 +509,7 @@ export async function listAssignments(
     `${API_URL}/api/projects/${projectId}/stakeholder-assignments`,
     { headers: getHeaders() },
   );
-  if (!res.ok) throw new Error('担当領域の読み込みに失敗しました');
+  if (!res.ok) throw new Error('担当領域の読込に失敗しました');
   return res.json();
 }
 
@@ -521,7 +521,7 @@ export async function listMeetings(projectId: string): Promise<Meeting[]> {
   const res = await fetch(`${API_URL}/api/projects/${projectId}/meetings`, {
     headers: getHeaders(),
   });
-  if (!res.ok) throw new Error('会議体の読み込みに失敗しました');
+  if (!res.ok) throw new Error('会議体の読込に失敗しました');
   return res.json();
 }
 
@@ -595,7 +595,7 @@ export async function listRoles(projectId: string): Promise<Role[]> {
   const res = await fetch(`${API_URL}/api/roles/project/${projectId}`, {
     headers: getHeaders(),
   });
-  if (!res.ok) throw new Error('ロールの読み込みに失敗しました');
+  if (!res.ok) throw new Error('ロールの読込に失敗しました');
   return res.json();
 }
 
@@ -632,7 +632,7 @@ export const reportCalendarsApi = {
       `${API_URL}/api/projects/${projectId}/report-calendars`,
       { headers: getHeaders() },
     );
-    if (!res.ok) throw new Error('報告・連絡カレンダーの読み込みに失敗しました');
+    if (!res.ok) throw new Error('報告・連絡カレンダーの読込に失敗しました');
     return res.json();
   },
 
@@ -684,7 +684,7 @@ export const interestRowsApi = {
       `${API_URL}/api/projects/${projectId}/interest-rows`,
       { headers: getHeaders() },
     );
-    if (!res.ok) throw new Error('関心ごとマトリクスの読み込みに失敗しました');
+    if (!res.ok) throw new Error('関心事マトリクスの読込に失敗しました');
     return res.json();
   },
 
@@ -700,7 +700,7 @@ export const interestRowsApi = {
         body: JSON.stringify(input),
       },
     );
-    if (!res.ok) throw new Error('関心ごとマトリクスの作成に失敗しました');
+    if (!res.ok) throw new Error('関心事マトリクスの作成に失敗しました');
     return res.json();
   },
 
@@ -713,7 +713,7 @@ export const interestRowsApi = {
       headers: getHeaders(),
       body: JSON.stringify(input),
     });
-    if (!res.ok) throw new Error('関心ごとマトリクスの更新に失敗しました');
+    if (!res.ok) throw new Error('関心事マトリクスの更新に失敗しました');
     return res.json();
   },
 
@@ -722,7 +722,7 @@ export const interestRowsApi = {
       method: 'DELETE',
       headers: getHeaders(),
     });
-    if (!res.ok) throw new Error('関心ごとマトリクスの削除に失敗しました');
+    if (!res.ok) throw new Error('関心事マトリクスの削除に失敗しました');
   },
 };
 
@@ -736,7 +736,7 @@ export const adoptionApi = {
       `${API_URL}/api/projects/${projectId}/adoption-statuses`,
       { headers: getHeaders() },
     );
-    if (!res.ok) throw new Error('導入状況の読み込みに失敗しました');
+    if (!res.ok) throw new Error('導入状況の読込に失敗しました');
     return res.json();
   },
 

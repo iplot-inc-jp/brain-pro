@@ -56,7 +56,7 @@ export function prismaErrorToResponse(error: PrismaRequestError): {
       return {
         status: HttpStatus.BAD_REQUEST,
         code: 'INVALID_REFERENCE',
-        message: `指定した関連データが見つからないか、ほかのデータから参照されているため処理できません${field ? `（項目: ${field}）` : ''}`,
+        message: `指定した関連データが見つからないか、他のデータから参照されているため処理できません${field ? `（項目: ${field}）` : ''}`,
       };
     }
     case 'P2025':

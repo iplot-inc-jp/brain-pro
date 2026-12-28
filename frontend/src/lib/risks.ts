@@ -99,7 +99,7 @@ export async function listRisks(projectId: string): Promise<Risk[]> {
   const res = await fetch(`${API_URL}/api/projects/${projectId}/risks`, {
     headers: getHeaders(),
   });
-  if (!res.ok) throw new Error('リスクの読み込みに失敗しました');
+  if (!res.ok) throw new Error('リスクの読込に失敗しました');
   return res.json();
 }
 
@@ -181,7 +181,7 @@ export async function suggestRisks(
     body: JSON.stringify(body),
     signal,
   });
-  if (!res.ok) throw new Error(await responseMessage(res, '洗い出しに失敗しました。もう一度お試しください。'));
+  if (!res.ok) throw new Error(await responseMessage(res, '抽出に失敗しました。再度お試しください。'));
   return res.json();
 }
 
@@ -201,7 +201,7 @@ export interface RiskSign {
 /** 自動の点検。開くたびに今の記録で見直す（AI は使わない）。 */
 export async function listRiskSigns(projectId: string): Promise<RiskSign[]> {
   const res = await fetch(`${API_URL}/api/projects/${projectId}/risks/signs`, { headers: getHeaders() });
-  if (!res.ok) throw new Error(await responseMessage(res, '自動の点検に失敗しました。'));
+  if (!res.ok) throw new Error(await responseMessage(res, '自動点検に失敗しました。'));
   return res.json();
 }
 
@@ -222,7 +222,7 @@ export async function fillRisks(
     headers: getHeaders(),
     signal,
   });
-  if (!res.ok) throw new Error(await responseMessage(res, '案を出せませんでした。もう一度お試しください。'));
+  if (!res.ok) throw new Error(await responseMessage(res, '案を作成できませんでした。再度お試しください。'));
   return res.json();
 }
 
@@ -235,7 +235,7 @@ export async function reviewRisk(id: string, result: RiskReviewResult): Promise<
     headers: getHeaders(),
     body: JSON.stringify({ result }),
   });
-  if (!res.ok) throw new Error(await responseMessage(res, '見直しを残せませんでした。もう一度お試しください。'));
+  if (!res.ok) throw new Error(await responseMessage(res, '見直しを記録できませんでした。再度お試しください。'));
   return res.json();
 }
 
@@ -342,12 +342,12 @@ export const riskLifecycleMeta: Record<
   RiskLifecycle,
   { label: string; chip: string }
 > = {
-  IDENTIFIED: { label: '見つけた', chip: 'bg-gray-100 text-gray-700 border-gray-200' },
-  ANALYZED: { label: '見積もった', chip: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  IDENTIFIED: { label: '特定済み', chip: 'bg-gray-100 text-gray-700 border-gray-200' },
+  ANALYZED: { label: '評価済み', chip: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
   RESPONDING: { label: '対応中', chip: 'bg-blue-50 text-blue-700 border-blue-200' },
-  MONITORING: { label: '見守り中', chip: 'bg-amber-50 text-amber-700 border-amber-200' },
-  OCCURRED: { label: '起きた', chip: 'bg-red-50 text-red-700 border-red-200' },
-  CLOSED: { label: '終わり', chip: 'bg-slate-100 text-slate-600 border-slate-200' },
+  MONITORING: { label: '監視中', chip: 'bg-amber-50 text-amber-700 border-amber-200' },
+  OCCURRED: { label: '発生済み', chip: 'bg-red-50 text-red-700 border-red-200' },
+  CLOSED: { label: '終了', chip: 'bg-slate-100 text-slate-600 border-slate-200' },
 };
 
 /** 未知のライフサイクル値でも落ちないようフォールバック付きで参照する。 */

@@ -135,7 +135,7 @@ export class DecisionService {
       if (input.supersedesId) await this.assertNoLoop(tx, id, input.supersedesId);
       if (input.status && input.status !== 'SUPERSEDED' && current.supersededBy.length > 0) {
         throw new ValidationError(
-          `次の決定「${current.supersededBy[0].title}」があるため、「置き換え済み」のままにします。戻すときは、次の決定の「前の決定」を外してください`,
+          `次の決定「${current.supersededBy[0].title}」があるため、「置き換え済み」のままにします。戻すときは、次の決定の「前の決定」を解除してください`,
         );
       }
       const data = this.columns(input);
@@ -221,7 +221,7 @@ export class DecisionService {
         select: { supersedesId: true },
       });
       at = row?.supersedesId ?? null;
-      if (at === id) throw new ValidationError('決定のつながりが輪になるため、この決定は選べません');
+      if (at === id) throw new ValidationError('決定の前後関係が循環するため、この決定は選択できません');
     }
   }
 

@@ -90,7 +90,7 @@ export function KnowledgeSearchResults({
         <div className="flex min-h-64 flex-col items-center justify-center border border-dashed border-slate-300 bg-white px-6 text-center">
           <FileSearch className="mb-4 h-8 w-8 text-slate-300" />
           <h2 className="font-semibold text-slate-800">該当する情報がありません</h2>
-          <p className="mt-2 text-sm text-slate-500">検索語や対象を変えてお試しください。</p>
+          <p className="mt-2 text-sm text-slate-500">検索語や対象を変更してお試しください。</p>
         </div>
       ) : (
         <div className="divide-y divide-slate-200 border-y border-slate-200 bg-white">

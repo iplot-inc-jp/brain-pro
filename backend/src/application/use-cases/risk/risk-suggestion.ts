@@ -50,7 +50,7 @@ const INQUIRY_STATUS_LABELS: Record<string, string> = {
   DRAFT: '未送付',
   WAITING: '回答待ち',
   IN_PROGRESS: '対応中',
-  PARTIAL: '一部だけ対応',
+  PARTIAL: '一部対応',
 };
 
 const TEXT_MAX = 200;
@@ -152,7 +152,7 @@ export async function collectRiskEvidence(
 ): Promise<RiskEvidence[]> {
   const today = parseJstDay(now.toISOString()) ?? now;
   const due = (date: Date | null) =>
-    date && `期限 ${ymd(date)}${date < today ? '・過ぎている' : ''}`;
+    date && `期限 ${ymd(date)}${date < today ? '・期限切れ' : ''}`;
 
   const [
     charter, constraints, gaps, requirements, inquiries, decisions, tasks, people, screens, documents, meetings,
@@ -266,8 +266,8 @@ export async function collectRiskEvidence(
       `${t.title}${notes([
         t.milestone && `節目: ${t.milestone}`,
         due(t.dueDate),
-        `進み ${t.progress}%`,
-        t.assigneeName ? `担当: ${t.assigneeName}` : '担当が未定',
+        `進捗 ${t.progress}%`,
+        t.assigneeName ? `担当: ${t.assigneeName}` : '担当者が未定',
       ])}`,
     ]),
     ...people

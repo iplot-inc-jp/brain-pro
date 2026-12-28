@@ -35,7 +35,7 @@ describe('ImageAssignDialog', () => {
     choose([png('S-02_登録.png'), png('メモ.png')])
 
     expect(pickField('S-02_登録.png の画面')).toHaveTextContent('S-02 画面S-02')
-    expect(pickField('メモ.png の画面')).toHaveTextContent('画面を選んでください')
+    expect(pickField('メモ.png の画面')).toHaveTextContent('画面を選択してください')
     expect(screen.getByRole('button', { name: '1 枚を登録' })).toBeEnabled()
 
     await pick('メモ.png の画面', /S-01/)
@@ -53,7 +53,7 @@ describe('ImageAssignDialog', () => {
     vi.spyOn(screenApi, 'removeImage').mockImplementation(async (id) => void order.push(`remove ${id}`))
     const { choose, onChanged } = open()
     choose([png('S-01_一覧.png')])
-    expect(screen.getByText(/置きかえます/)).toBeInTheDocument()
+    expect(screen.getByText(/置き換えます/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '1 枚を登録' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
     expect(order).toEqual(['upload', 'remove old'])

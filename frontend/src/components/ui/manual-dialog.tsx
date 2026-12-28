@@ -32,7 +32,7 @@ export interface ManualButtonProps {
  */
 export function ManualButton({
   feature,
-  label = 'マニュアルを見る',
+  label = 'マニュアルを表示',
   className,
 }: ManualButtonProps) {
   const entry = getManualEntry(feature)
@@ -102,7 +102,7 @@ export function ManualButton({
             </ol>
             {undoable && (
               <p className="mt-3 rounded-md bg-slate-50 px-3 py-2 text-sm leading-relaxed text-slate-700">
-                変えた内容は、右上の「戻す」か ⌘Z（Windows は Ctrl+Z）で戻せます。右上の「操作履歴」を開くと、だれが何をしたかを見て、何回分でもまとめて戻せます。
+                変更した内容は、右上の「元に戻す」か ⌘Z（Windows は Ctrl+Z）で元に戻せます。「操作履歴」では、誰が何をしたかを確認し、何回分でもまとめて戻せます。
               </p>
             )}
           </section>

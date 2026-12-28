@@ -129,7 +129,7 @@ describe('画面の画像を横に並べた工程', () => {
     expect(screen.getByRole('img')).toHaveAttribute('src', 'https://blob/a.png');
     expect(screen.getByText('S-01 注文一覧')).toBeInTheDocument();
     expect(screen.getByText('2枚')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /全画面で見る/ }));
+    fireEvent.click(screen.getByRole('button', { name: /全画面で表示/ }));
     expect(onOpenShots).toHaveBeenCalledWith('n1');
     expect(onClick).not.toHaveBeenCalled();
   });

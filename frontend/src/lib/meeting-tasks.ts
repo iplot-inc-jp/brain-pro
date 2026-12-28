@@ -72,13 +72,13 @@ export const suggestMeetingTasks = (
   post<MeetingTaskResult>(
     `${projectId}/tasks/suggest-from-meeting`,
     { meetingOccurrenceId, ...(focus?.trim() && { focus: focus.trim() }) },
-    '案を作れませんでした。もう一度お試しください。',
+    '案を作成できませんでした。再度お試しください。',
     signal,
   );
 
 /** 日付を、全体の日程・マイルストーン・休みと見比べる。渡した順に、1件ごとの問題が返る。 */
 export const checkTaskDates = async (projectId: string, tasks: PlannedDates[]) =>
-  (await post<{ warnings: string[][] }>(`${projectId}/tasks/check-dates`, { tasks }, '日程を確かめられませんでした。')).warnings;
+  (await post<{ warnings: string[][] }>(`${projectId}/tasks/check-dates`, { tasks }, '日程を確認できませんでした。')).warnings;
 
 /** 登録するときの中身。登録済みのタスクには、日程と、空いている項目だけを入れる。 */
 export function planToTask(plan: MeetingTaskPlan, meeting: { title: string; heldAt: string | null }): TaskInput {

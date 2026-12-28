@@ -13,8 +13,8 @@ export default function AiSettingsPage() {
     <div className="space-y-5">
       <PageHeader
         title="AIモデルとプロンプト"
-        description="AI を使う機能ごとに、モデルと指示を選びます。変えるたびに版が残り、前の版に戻せます。"
-        help="ここで変えると、このプロジェクトだけの設定になります。変えていないものは、会社の標準に合わせて動きます。"
+        description="AI を使用する機能ごとに、モデルと指示を選択します。変更のたびに版が残り、旧版に戻せます。"
+        help="ここで変更すると、このプロジェクトだけの設定になります。変更していないものは、会社の標準に従います。"
         actions={<CompanyStandardLink projectId={projectId} />}
       />
       <AiSettings owner={{ projectId }} canEdit={canEdit} />

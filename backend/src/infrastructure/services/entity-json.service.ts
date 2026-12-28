@@ -589,7 +589,7 @@ export class EntityJsonService {
       // になる。衝突時は childFlowId を null 化して取り込み自体は成功させ、warnings に積む。
       let childFlowId = n.childFlowId ?? null;
       const dropChild = (reason: string) => {
-        warnings.push(`ノード「${n.label || n.localId}」: ${reason}ため、詳細フローへのリンクを外しました`);
+        warnings.push(`ノード「${n.label || n.localId}」: ${reason}ため、詳細フローへのリンクを解除しました`);
         childFlowId = null;
       };
       if (childFlowId && !liveFlows.has(childFlowId)) {
@@ -601,7 +601,7 @@ export class EntityJsonService {
           where: { childFlowId, NOT: { flowId } },
           select: { id: true },
         });
-        if (owner) dropChild('詳細フローが別の業務フローのノードに紐づいている');
+        if (owner) dropChild('詳細フローが別の業務フローのノードに紐付いている');
         else usedChildFlows.add(childFlowId);
       }
       const data = {
@@ -1005,7 +1005,7 @@ export class EntityJsonService {
         }
         if (unlinked.length > 0) {
           warnings.push(
-            `元の業務フロー・ノードがこのプロジェクトに無いため、${unlinked.length} 件の自動生成リンクを外しました（${unlinked
+            `元の業務フロー・ノードがこのプロジェクトに無いため、${unlinked.length} 件の自動生成リンクを解除しました（${unlinked
               .slice(0, 5)
               .join('、')}${unlinked.length > 5 ? ' ほか' : ''}）`,
           );
@@ -1412,7 +1412,7 @@ export class EntityJsonService {
   private assertVersion(version: unknown, label: string): void {
     if (version !== ENTITY_JSON_VERSION) {
       throw new BadRequestException(
-        `${label}の JSON の版に対応していません（version: ${String(version)}。対応しているのは ${ENTITY_JSON_VERSION}）`,
+        `${label}の JSON のバージョンに対応していません（version: ${String(version)}。対応しているのは ${ENTITY_JSON_VERSION}）`,
       );
     }
   }

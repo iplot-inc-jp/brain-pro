@@ -26,9 +26,9 @@ import type { Meeting } from '@/lib/stakeholders';
 type Source = 'FILE' | 'GOOGLE_NEW' | 'GOOGLE_DOC' | 'INTERNAL';
 const SOURCES: { key: Source; label: string }[] = [
   { key: 'FILE', label: 'ファイル' },
-  ...(isGoogleEnabled ? [{ key: 'GOOGLE_NEW' as const, label: 'Googleで新規' }] : []),
+  ...(isGoogleEnabled ? [{ key: 'GOOGLE_NEW' as const, label: 'Googleで新規作成' }] : []),
   { key: 'GOOGLE_DOC', label: 'GoogleのURL' },
-  { key: 'INTERNAL', label: 'メモを書く' },
+  { key: 'INTERNAL', label: 'メモを作成' },
 ];
 
 export function AddMeetingDocumentsDialog({
@@ -102,7 +102,7 @@ export function AddMeetingDocumentsDialog({
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>資料を追加</DialogTitle>
-          <DialogDescription>どの会議の、いつの資料かを選んで入れます。</DialogDescription>
+          <DialogDescription className="sr-only">会議と開催回を選択して、資料を登録します。</DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
@@ -120,14 +120,14 @@ export function AddMeetingDocumentsDialog({
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="add-doc-occurrence">開催回（選ばなくても可）</Label>
+            <Label htmlFor="add-doc-occurrence">開催回（任意）</Label>
             <PickField
               id="add-doc-occurrence"
               label="開催回"
               options={occurrenceOptions(choices)}
               value={occurrenceId}
               onChange={setOccurrenceId}
-              emptyLabel={choices.length === 0 ? '開催回の記録はありません' : '選ばない'}
+              emptyLabel={choices.length === 0 ? '開催回の記録はありません' : '選択なし'}
               disabled={busy || choices.length === 0}
             />
           </div>
@@ -150,14 +150,14 @@ export function AddMeetingDocumentsDialog({
 
         {source === 'FILE' && (
           <div className="space-y-2">
-            <FileDropZone inputLabel="ファイルを選ぶ" onFiles={(files) => void addFiles(files)} disabled={busy} className="py-10 text-sm">
+            <FileDropZone inputLabel="ファイルを選択" onFiles={(files) => void addFiles(files)} disabled={busy} className="py-10 text-sm">
               <span className="inline-flex items-center gap-1.5 text-gray-700">
                 <Upload className="h-4 w-4" />
-                ここにファイルを置くか、押して選びます
+                ファイルをドラッグ＆ドロップ、またはクリックして選択
               </span>
-              <span className="text-xs text-gray-500">PDF・PowerPoint・Excel・Word・画像など。まとめて選べます</span>
+              <span className="text-xs text-gray-500">PDF・PowerPoint・Excel・Word・画像など。複数選択できます</span>
             </FileDropZone>
-            <p className="text-xs text-gray-500">入れたファイルは、URLを知っている人ならログインしなくても開けます。</p>
+            <p className="text-xs text-gray-500">登録したファイルは、URLを知っている人ならログインなしで開けます。</p>
           </div>
         )}
 
@@ -199,7 +199,7 @@ export function AddMeetingDocumentsDialog({
             )}
             <div className="flex justify-end">
               <Button type="submit" disabled={busy || links.length === 0 || badLinks.length > 0}>
-                {links.length > 0 ? `${links.length}件をつなぐ` : 'つなぐ'}
+                {links.length > 0 ? `${links.length}件を追加` : '追加'}
               </Button>
             </div>
           </form>
@@ -216,10 +216,10 @@ export function AddMeetingDocumentsDialog({
           >
             <Label htmlFor="add-doc-title">メモの名前</Label>
             <Input id="add-doc-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例: 議事メモ" className="bg-white" />
-            <p className="text-xs text-gray-500">何人かで同時に書けます。</p>
+            <p className="text-xs text-gray-500">複数人で同時に編集できます。</p>
             <div className="flex justify-end">
               <Button type="submit" disabled={busy}>
-                作って開く
+                作成して開く
               </Button>
             </div>
           </form>
@@ -228,12 +228,12 @@ export function AddMeetingDocumentsDialog({
         {progress && (
           <p role="status" className="flex items-center gap-1.5 text-sm text-gray-700">
             <Loader2 className="h-4 w-4 animate-spin text-blue-600" />
-            {progress.total}件中 {progress.done + 1}件目を入れています
+            {progress.total}件中 {progress.done + 1}件目を登録しています
           </p>
         )}
         {failed.length > 0 && (
           <div role="alert" className="space-y-1 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-            <p>次のものは入れられませんでした。</p>
+            <p>次の資料は登録できませんでした。</p>
             <ul className="list-disc space-y-0.5 pl-5">
               {failed.map((f) => (
                 <li key={f.filename} className="break-all">{`${f.filename}（${f.reason}）`}</li>

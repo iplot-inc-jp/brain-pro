@@ -33,7 +33,7 @@ type TabKey = 'stakeholders' | 'interests' | 'meetings' | 'adoption';
 
 const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
   { key: 'stakeholders', label: 'ステークホルダー', icon: Users },
-  { key: 'interests', label: '関心ごと', icon: Grid3x3 },
+  { key: 'interests', label: '関心事', icon: Grid3x3 },
   { key: 'meetings', label: '会議・報告', icon: CalendarClock },
   { key: 'adoption', label: '導入状況', icon: Rocket },
 ];
@@ -42,7 +42,7 @@ const TABS: { key: TabKey; label: string; icon: LucideIcon }[] = [
 // stakeholderTracking セクションは「導入状況＋報告連絡カレンダー＋関心ごと」の3モデルを束ねる。
 // 関心ごと/導入状況の両タブが同一セクションを指すため、replace 取込が相互にデータを消し得る。
 // ラベルで「3つ一括」であることを明示し、誤って片方のつもりで全消ししないようにする。
-const TRACKING_IO_LABEL = '追跡データ（導入状況・報告・関心ごと 一括）';
+const TRACKING_IO_LABEL = '追跡データ（導入状況・報告・関心事 一括）';
 const TAB_IO: Record<TabKey, { sectionKey: string; label: string }> = {
   stakeholders: { sectionKey: 'stakeholders', label: 'ステークホルダー' },
   interests: { sectionKey: 'stakeholderTracking', label: TRACKING_IO_LABEL },
@@ -63,8 +63,8 @@ export default function StakeholderManagementPage() {
     <div className="space-y-6">
       <PageHeader
         title="ステークホルダーマネジメント"
-        description="関係者・関心ごと・会議/報告・導入状況を一分野として構造的に管理します"
-        help="「ステークホルダー」タブで関係者を一覧・マトリクス・役割で管理し、「関心ごと」でフェーズ×ロールの関心を整理、「会議・報告」で会議体と報告連絡を設計、「導入状況」でシステムごとの定着度を追跡します。"
+        description="関係者・関心事・会議/報告・導入状況を管理します"
+        help="「ステークホルダー」で関係者の一覧・マトリクス・役割、「関心事」でフェーズ×ロールの関心、「会議・報告」で会議体と報告連絡、「導入状況」でシステムごとの定着度を管理します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"
         tabs={<BarTabs label="表示" value={active} onChange={setActive} items={TABS.map((t) => ({ value: t.key, label: t.label }))} />}
@@ -72,12 +72,11 @@ export default function StakeholderManagementPage() {
           <>
             <HowToPanel
               steps={[
-                'タブで管理したい領域（ステークホルダー／関心ごと／会議・報告）を選びます。',
-                'ステークホルダー：行をクリックして全項目を編集、影響度×支持度マトリクスでも配置できます。',
+                'ステークホルダー：行のクリックで全項目を編集できます。影響度×支持度マトリクスでも配置できます。',
                 '会議・報告：会議体を追加し、対象ステークホルダーを複数選択します。',
-                '役割と責任は「役割」ページのロールに責任・意思決定範囲・KPIを定義します。',
-                '導入状況：対象システムを選び、各関係者の段階（未着手→説明済→トレーニング済→試行中→本稼働→定着）を select で更新します。上のファネルカードをクリックすると、その段階に絞り込めます。',
-                '導入状況の最終接触日・阻害要因・次アクションは、入力してフォーカスを外すと自動保存されます。',
+                '役割と責任：「役割」ページのロールに、責任・意思決定範囲・KPIを定義します。',
+                '導入状況：対象システムを選択し、各関係者の段階（未着手→説明済→トレーニング済→試行中→本稼働→定着）を更新します。上のファネルカードをクリックすると、その段階に絞り込めます。',
+                '導入状況の最終接触日・阻害要因・次アクションは、入力欄を離れると自動保存されます。',
               ]}
             />
             <ManualButton feature="stakeholder-management" />

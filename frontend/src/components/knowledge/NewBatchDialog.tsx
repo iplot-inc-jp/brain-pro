@@ -253,7 +253,7 @@ export function NewBatchDialog({
     } catch (e) {
       setError(
         e instanceof DriveNotConfiguredError
-          ? '自分のアカウントの接続は、まだ使えません。フォルダを共有して、URL から開いてください。'
+          ? '自分のアカウントの接続は、まだ利用できません。フォルダを共有して、URL から開いてください。'
           : e instanceof Error
             ? e.message
             : 'Drive 認証に失敗しました',
@@ -417,9 +417,9 @@ export function NewBatchDialog({
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle>新規取り込みバッチ</DialogTitle>
+          <DialogTitle>新規取込バッチ</DialogTitle>
           <DialogDescription>
-            アップロード（ZIP・複数可）または既存添付から素材を選び、AI でナレッジグラフへ取り込みます。
+            アップロード（ZIP・複数可）または既存の添付から素材を選択し、AI でナレッジグラフへ取り込みます。
           </DialogDescription>
         </DialogHeader>
 
@@ -452,7 +452,7 @@ export function NewBatchDialog({
             <TabsContent value="materials" className="space-y-3 pt-2">
               <p className="flex items-center gap-1 text-xs text-muted-foreground">
                 取り込む資料を追加・選択します（プロジェクト共通）。
-                <HelpTooltip text="上のエリアにドロップ／クリックで新規アップロードできます（ZIP は自動展開）。アップロードしたファイルや、このプロジェクトの他の場所（背景・目的の関連資料、タスク添付、業務フロー添付、帳票の具体データ など）にある資料が下の一覧に出るので、取り込むものにチェックを入れてください。" />
+                <HelpTooltip text="上のエリアにドロップ／クリックで新規アップロードできます（ZIP は自動展開）。アップロードしたファイルや、このプロジェクトの他の場所（背景・目的の関連資料、タスク添付、業務フロー添付、帳票の具体データ など）にある資料が下の一覧に表示されるので、取り込むものにチェックを入れてください。" />
               </p>
 
               <FileDropZone
@@ -474,7 +474,7 @@ export function NewBatchDialog({
               {loadingAtt ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground py-6 justify-center">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  読み込み中…
+                  読込中…
                 </div>
               ) : attachments.length === 0 ? (
                 <div className="text-sm text-muted-foreground py-6 text-center space-y-1">
@@ -520,15 +520,15 @@ export function NewBatchDialog({
               {!driveEnabled ? (
                 <div className="space-y-2 py-6 text-center text-sm text-muted-foreground">
                   <HardDrive className="mx-auto h-6 w-6 opacity-50" />
-                  <p>Google のファイルを読むアカウントが、まだありません。</p>
+                  <p>Google のファイルを読み込むアカウントが、まだありません。</p>
                   <Link href={`/dashboard/projects/${projectId}/integrations#google`} className="text-blue-700 hover:underline">
-                    Google連携を設定する
+                    Google連携を設定
                   </Link>
                 </div>
               ) : driveLoading && !browsing ? (
                 <div className="flex items-center justify-center gap-2 py-6 text-sm text-muted-foreground">
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  読み込み中…
+                  読込中…
                 </div>
               ) : !browsing ? (
                 <div className="space-y-3 py-2 text-sm text-gray-700">
@@ -560,7 +560,7 @@ export function NewBatchDialog({
                   )}
                   <Button type="button" variant="outline" size="sm" onClick={connectDrive} disabled={driveAuthing}>
                     {driveAuthing ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <HardDrive className="mr-1.5 h-4 w-4" />}
-                    自分のGoogleアカウントをつなぐ
+                    自分のGoogleアカウントを接続
                   </Button>
                 </div>
               ) : (
@@ -620,7 +620,7 @@ export function NewBatchDialog({
                   {driveLoading ? (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground py-6 justify-center">
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      読み込み中…
+                      読込中…
                     </div>
                   ) : driveFiles.length === 0 ? (
                     <div className="text-sm text-muted-foreground py-6 text-center">
@@ -684,7 +684,7 @@ export function NewBatchDialog({
           <div className="rounded-md border border-border p-3 space-y-2.5">
             <div className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
               抽出オプション（このバッチのみ上書き）
-              <HelpTooltip text="プロジェクトの既定設定（設定 > AI使用量、またはナレッジ設定）を初期値とし、このバッチだけ一時的に上書きします。次回以降の既定は変わりません。" />
+              <HelpTooltip text="プロジェクトの既定設定（設定 > AI使用量、またはナレッジ設定）を初期値とし、このバッチだけ上書きします。次回以降の既定は変わりません。" />
             </div>
             <label className="flex items-start gap-2 text-sm cursor-pointer">
               <input
@@ -696,7 +696,7 @@ export function NewBatchDialog({
               <span>
                 AI 抽出（要約・タグ・実体・関係）
                 <span className="block text-xs text-muted-foreground">
-                  Claude を呼びます（料金が発生）。OFF なら原本テキストのみ保持。
+                  Claude を呼び出します（料金が発生）。OFF の場合は原本テキストのみ保持します。
                 </span>
               </span>
             </label>
@@ -710,25 +710,25 @@ export function NewBatchDialog({
               <span>
                 OCR / 画像解析
                 <span className="block text-xs text-muted-foreground">
-                  画像・スキャン PDF を vision/document で読みます（画像トークン分の料金）。
+                  画像・スキャン PDF を vision/document で読み取ります（画像トークン分の料金が発生）。
                 </span>
               </span>
             </label>
             <div className="space-y-1.5">
               <Label htmlFor="batch-model" className="flex items-center gap-1 text-xs">
-                この取り込みで使うモデル（任意）
-                <HelpTooltip text="抽出に使う Claude モデル。選ばなければ、「AIモデルとプロンプト」で決めたモデルを使います。ここで選ぶと、この取り込みだけに反映されます。金額は100万トークンあたりの概算（入力 / 出力）です。" />
+                この取込で使用するモデル（任意）
+                <HelpTooltip text="抽出に使用する Claude モデル。選択しない場合は、「AIモデルとプロンプト」で設定したモデルを使用します。ここでの選択は、この取込だけに反映されます。金額は100万トークンあたりの概算（入力 / 出力）です。" />
               </Label>
               <Select
                 value={model || '__default__'}
                 onValueChange={(v) => setModel(v === '__default__' ? '' : v)}
               >
                 <SelectTrigger id="batch-model" className="h-9">
-                  <SelectValue placeholder="いつものモデル" />
+                  <SelectValue placeholder="既定のモデル" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__default__">
-                    いつものモデル
+                    既定のモデル
                   </SelectItem>
                   {AI_MODELS.map((m) => (
                     <SelectItem key={m.id} value={m.id}>
@@ -759,7 +759,7 @@ export function NewBatchDialog({
             disabled={submitting || uploading || totalSelected === 0}
           >
             {submitting && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
-            取り込みを開始
+            取込
           </Button>
         </DialogFooter>
       </DialogContent>

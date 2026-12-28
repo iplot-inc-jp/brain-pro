@@ -46,8 +46,8 @@ describe('通信が切れたとき', () => {
   it('やり直してもだめなら、英語の「Failed to fetch」ではなく、起きたことと次にすることを伝える', async () => {
     server.mockImplementation(lost)
     const message = await failure('/projects')
-    expect(message).toMatch(/途中で切れました/)
-    expect(message).toMatch(/サーバーは動いています/)
+    expect(message).toMatch(/途中で切断されました/)
+    expect(message).toMatch(/サーバーは稼働しています/)
     expect(message).toMatch(/3回/)
     expect(message).not.toMatch(/Failed/)
     expect(server).toHaveBeenCalledTimes(3)
@@ -63,9 +63,9 @@ describe('通信が切れたとき', () => {
   it('インターネットにつながっていないとき、サーバーに届かないときは、そう伝える', async () => {
     server.mockImplementation(lost)
     reachable = false
-    expect(await failure('/projects')).toMatch(/サーバーにつながりません/)
+    expect(await failure('/projects')).toMatch(/サーバーに接続できません/)
     vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    expect(await failure('/projects')).toMatch(/インターネットにつながっていません/)
+    expect(await failure('/projects')).toMatch(/インターネットに接続されていません/)
   })
 
   it('大きすぎるもの、5分で打ち切られたものは、その理由を伝える', async () => {
@@ -100,9 +100,9 @@ describe('サーバーがエラーを返したとき', () => {
     [404, 'Cannot GET /api/x', /見つかりません/],
     [413, 'request entity too large', /大きすぎ/],
     [429, 'Too Many Requests', /待って/],
-    [500, 'Internal server error', /サーバーの中でエラー.*500/],
-    [504, 'Gateway Timeout', /時間内に終わりません.*504/],
-  ])('%i の英語は、理由と次にすることに言い換える', async (status, message, expected) => {
+    [500, 'Internal server error', /サーバー内でエラー.*500/],
+    [504, 'Gateway Timeout', /時間内に完了しません.*504/],
+  ])('%i の英語は、理由とネクストアクションに言い換える', async (status, message, expected) => {
     server.mockImplementation(async () => json(status, { message }))
     expect(await messageIn('/projects', { method: 'POST' })).toMatch(expected)
   })
@@ -122,10 +122,10 @@ describe('サーバーがエラーを返したとき', () => {
   it('画面が用意した文があれば、その後ろに理由を添える', async () => {
     server.mockImplementation(async () => json(500, { message: 'Internal server error' }))
     const res = (await outcome('/projects', { method: 'POST' })) as Response
-    expect(await responseMessage(res, '保存できませんでした')).toMatch(/^保存できませんでした。サーバーの中でエラー/)
+    expect(await responseMessage(res, '保存できませんでした')).toMatch(/^保存できませんでした。サーバー内でエラー/)
   })
 
-  it('ログインの「パスワード違い」と、ほかのサイトへの通信には手を加えない', async () => {
+  it('ログインの「パスワード違い」と、他のサイトへの通信には手を加えない', async () => {
     server.mockImplementation(async () => json(401, { message: 'Invalid credentials' }))
     expect(await messageIn('/auth/login', { method: 'POST' })).toBe('Invalid credentials')
     expect(await messageIn('https://example.com/x')).toBe('Invalid credentials')

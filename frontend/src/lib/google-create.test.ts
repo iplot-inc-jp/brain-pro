@@ -6,7 +6,7 @@ const meeting = {
   heldAt: '2026-12-10T01:00:00.000Z',
   attendees: '山田、佐藤',
   agenda: null,
-  minutes: '## 話したこと\n・在庫 <b>の</b>見方\n・**締め日**の扱い\n次回に続ける',
+  minutes: '## 話操作\n・在庫 <b>の</b>見方\n・**締め日**の扱い\n次回に続ける',
   decisions: '・来月から始める',
   nextActions: null,
 };
@@ -28,7 +28,7 @@ describe('meetingDocHtml', () => {
     const html = meetingDocHtml(meeting);
     expect(html).toContain('<h1>第3回 定例会</h1>');
     expect(html).toContain('2026/12/10');
-    expect(html).toContain('<h2>議事録</h2><h3>話したこと</h3><ul><li>在庫 &lt;b&gt;の&lt;/b&gt;見方</li><li><b>締め日</b>の扱い</li></ul><p>次回に続ける</p>');
+    expect(html).toContain('<h2>議事録</h2><h3>話操作</h3><ul><li>在庫 &lt;b&gt;の&lt;/b&gt;見方</li><li><b>締め日</b>の扱い</li></ul><p>次回に続ける</p>');
     expect(html).toContain('<h2>決定事項</h2><ul><li>来月から始める</li></ul>');
     expect(html).not.toContain('議題');
     expect(html).not.toContain('ネクストアクション');
@@ -54,7 +54,7 @@ describe('createGoogleDoc', () => {
     answer = google(403, 'storageQuotaExceeded');
     await expect(createGoogleDoc('tok', 'a', '')).rejects.toThrow(/空き/);
     answer = google(401, 'authError');
-    await expect(createGoogleDoc('tok', 'a', '')).rejects.toThrow(/もう一度/);
+    await expect(createGoogleDoc('tok', 'a', '')).rejects.toThrow(/再度/);
   });
 });
 

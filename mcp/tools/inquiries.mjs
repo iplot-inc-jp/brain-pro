@@ -18,14 +18,14 @@ const projectId = z.string().describe('プロジェクトID');
 export function registerTools(server, call) {
   server.tool(
     'inquiry_list',
-    '確認事項（質問・資料の依頼・決めてほしいこと）と、もらったご意見・要望の一覧。条件を付けて絞れる。' +
+    '確認事項（質問・資料の依頼・決定依頼）と、もらったご意見・要望の一覧。条件を付けて絞れる。' +
       '回答や状態を書くときは record_update の type=inquiry を使う（回答を書くと「回答あり」になる）。',
     {
       projectId,
       kind: z
         .array(z.enum(KINDS))
         .optional()
-        .describe('種類。QUESTION=質問 / DOCUMENT_REQUEST=資料の依頼 / DECISION_REQUEST=決めてほしいこと / FEEDBACK=ご意見・要望'),
+        .describe('種類。QUESTION=質問 / DOCUMENT_REQUEST=資料の依頼 / DECISION_REQUEST=決定依頼 / FEEDBACK=ご意見・要望'),
       status: z
         .array(z.enum(STATUSES))
         .optional()

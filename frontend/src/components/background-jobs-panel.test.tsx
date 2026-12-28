@@ -84,7 +84,7 @@ describe('BackgroundJobsPanel hierarchy', () => {
     render(<BackgroundJobsPanel projectId="project-1" />);
 
     const toggle = await screen.findByRole('button', {
-      name: '資料取り込み root-1 の子ジョブを表示',
+      name: '資料取込 root-1 の子ジョブを表示',
     });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle.className).toContain('min-h-11');
@@ -105,7 +105,7 @@ describe('BackgroundJobsPanel hierarchy', () => {
     expect(screen.getByText('4 / 4 回')).toBeInTheDocument();
     expect(screen.getByText('モデル応答が中断しました')).toBeInTheDocument();
     const childRetry = screen.getByRole('button', {
-      name: '資料取り込み root-1 のスライド 2を再試行',
+      name: '資料取込 root-1 のスライド 2を再試行',
     });
     expect(childRetry).toHaveClass('min-h-11', 'min-w-11');
   });
@@ -121,7 +121,7 @@ describe('BackgroundJobsPanel hierarchy', () => {
     render(<BackgroundJobsPanel projectId="project-1" />);
 
     const parentResume = await screen.findByRole('button', {
-      name: '資料取り込み root-1 の未完了ページを再開',
+      name: '資料取込 root-1 の未完了ページを再開',
     });
     expect(parentResume).toHaveClass('min-h-11', 'min-w-11');
     await user.click(parentResume);
@@ -133,12 +133,12 @@ describe('BackgroundJobsPanel hierarchy', () => {
     );
     await user.click(
       screen.getByRole('button', {
-        name: '資料取り込み root-1 の子ジョブを表示',
+        name: '資料取込 root-1 の子ジョブを表示',
       }),
     );
     await user.click(
       screen.getByRole('button', {
-        name: '資料取り込み root-1 のスライド 2を再試行',
+        name: '資料取込 root-1 のスライド 2を再試行',
       }),
     );
     await waitFor(() =>
@@ -159,7 +159,7 @@ describe('BackgroundJobsPanel hierarchy', () => {
       .mockRejectedValueOnce(new Error('更新に失敗しました'));
     render(<BackgroundJobsPanel projectId="project-1" />);
     const toggle = await screen.findByRole('button', {
-      name: '資料取り込み root-1 の子ジョブを表示',
+      name: '資料取込 root-1 の子ジョブを表示',
     });
     await user.click(toggle);
     await user.click(screen.getByRole('button', { name: '更新' }));
@@ -234,7 +234,7 @@ describe('BackgroundJobsPanel hierarchy', () => {
     await screen.findByTestId('root-job');
     await user.click(
       screen.getByRole('button', {
-        name: '資料取り込み root-1 の未完了ページを再開',
+        name: '資料取込 root-1 の未完了ページを再開',
       }),
     );
 

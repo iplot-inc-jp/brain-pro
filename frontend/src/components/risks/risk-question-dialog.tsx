@@ -39,18 +39,18 @@ export function RiskQuestionDialog({
     const { done, failed } = await save(({ input }, n) => createRisk(projectId, { ...input, order: risks.length + n }));
     if (done > 0) onRegistered(done);
     if (failed === 0) return onClose();
-    setError(`${failed}件を登録できませんでした。もう一度お試しください。`);
+    setError(`${failed}件を登録できませんでした。再度お試しください。`);
   };
 
   return (
     <Dialog open onOpenChange={(open) => !open && !saving && onClose()}>
       <DialogContent size="lg">
         <DialogHeader>
-          <DialogTitle className="text-base">質問に答えてリスクを見つける</DialogTitle>
+          <DialogTitle className="text-base">質問からリスクを抽出</DialogTitle>
           <DialogDescription>
             {step === 'ask'
-              ? `${RISK_QUESTIONS.length}個の質問に答えると、気をつけることが候補として出ます。迷ったら「わからない」を選んでください。`
-              : '「いいえ」「わからない」と答えたものから、候補を出しました。選んだものだけを登録します。'}
+              ? `${RISK_QUESTIONS.length}個の質問に回答すると、注意点が候補として表示されます。迷った場合は「わからない」を選択してください。`
+              : '「いいえ」「わからない」の回答から、候補を抽出しました。選択したものだけを登録します。'}
           </DialogDescription>
         </DialogHeader>
 
@@ -90,7 +90,7 @@ export function RiskQuestionDialog({
           </ol>
         ) : items.length === 0 ? (
           <p className="rounded-md bg-emerald-50 p-4 text-sm text-emerald-800">
-            新しく登録する候補はありません。準備ができているか、すでに登録してあります。
+            新規に登録する候補はありません。準備済みか、登録済みです。
           </p>
         ) : (
           <ul className="space-y-2">
@@ -105,8 +105,8 @@ export function RiskQuestionDialog({
                 onToggle={(on) => toggle(item, on)}
                 rows={[
                   ['対応策', planText(item.input.strategy, item.input.responsePlan)],
-                  ['気づくサイン', item.input.trigger],
-                  ['起きたときの動き', item.input.contingencyPlan],
+                  ['兆候', item.input.trigger],
+                  ['発生時の対応', item.input.contingencyPlan],
                 ]}
               />
             ))}
@@ -118,7 +118,7 @@ export function RiskQuestionDialog({
           {step === 'ask' ? (
             <>
               {left > 0 && <p className="mr-auto self-center text-xs text-gray-500">あと{left}問です</p>}
-              <ActionButton onClick={onClose}>やめる</ActionButton>
+              <ActionButton onClick={onClose}>キャンセル</ActionButton>
               <ActionButton
                 primary
                 disabled={left > 0}
@@ -127,13 +127,13 @@ export function RiskQuestionDialog({
                   setStep('choose');
                 }}
               >
-                候補を見る
+                候補を表示
               </ActionButton>
             </>
           ) : (
             <>
               <ActionButton onClick={() => setStep('ask')} disabled={saving}>
-                答えを直す
+                回答を修正
               </ActionButton>
               {items.length === 0 ? (
                 <ActionButton primary onClick={onClose}>
@@ -141,7 +141,7 @@ export function RiskQuestionDialog({
                 </ActionButton>
               ) : (
                 <ActionButton onClick={register} disabled={saving || chosen.size === 0} busy={saving} primary>
-                  選んだ{chosen.size}件を登録
+                  {chosen.size}件を登録
                 </ActionButton>
               )}
             </>

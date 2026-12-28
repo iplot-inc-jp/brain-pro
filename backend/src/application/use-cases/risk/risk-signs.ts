@@ -71,8 +71,8 @@ type Rule = Omit<RiskSign, 'count' | 'items'>;
 const RULES = {
   inquiryOverdue: {
     key: 'inquiry-overdue',
-    title: '確認事項の期限が過ぎている',
-    firstStep: '古いものから順に、相手へ「いつ答えられるか」を聞く。すぐに答えられないものは、仮の答えで進めてよいかも一緒に聞く。',
+    title: '期限切れの確認事項がある',
+    firstStep: '古いものから順に、相手へ「いつ回答できるか」を確認する。すぐに回答できないものは、仮の回答で進めてよいかも確認する。',
     risk: {
       event: '確認事項の回答が期限を過ぎているため、その答えを前提にした作業が遅れるおそれがある',
       probabilityScore: 4, impactScore: 3, strategy: '軽減', categoryName: 'スケジュール',
@@ -83,8 +83,8 @@ const RULES = {
   },
   inquiryUnsent: {
     key: 'inquiry-unsent',
-    title: '期限が近いのに、まだ送っていない確認事項がある',
-    firstStep: '今日のうちに送る。相手が考える時間がないときは、期限を相談する。',
+    title: '期限が近いのに、未送付の確認事項がある',
+    firstStep: '本日中に送付する。相手の検討時間が足りないときは、期限を相談する。',
     risk: {
       event: '確認事項をまだ送っていないため、期限までに答えがそろわないおそれがある',
       probabilityScore: 4, impactScore: 3, strategy: '回避', categoryName: 'スケジュール',
@@ -95,8 +95,8 @@ const RULES = {
   },
   inquiryNoDue: {
     key: 'inquiry-no-due',
-    title: '返事待ちなのに、期限を決めていない確認事項がある',
-    firstStep: '「その答えがないと止まる作業」がいつ始まるかを見て、その1週間前を期限にする。',
+    title: '回答待ちなのに、期限が未設定の確認事項がある',
+    firstStep: '「その回答がないと止まる作業」の開始日を確認し、その1週間前を期限にする。',
     risk: {
       event: '返事の期限を決めていないため、必要なときに答えがそろわないおそれがある',
       probabilityScore: 3, impactScore: 3, strategy: '軽減', categoryName: 'プロジェクト管理',
@@ -107,8 +107,8 @@ const RULES = {
   },
   taskOverdue: {
     key: 'task-overdue',
-    title: '期限を過ぎたタスクがある',
-    firstStep: '担当の人に「あと何日かかるか」「何に困っているか」を聞き、期限を決め直すか、手伝う人を付ける。',
+    title: '期限切れのタスクがある',
+    firstStep: '担当者に「あと何日かかるか」「何が課題か」を確認し、期限を再設定するか、支援者を付ける。',
     risk: {
       event: '期限を過ぎたタスクが残っているため、後ろの作業まで遅れるおそれがある',
       probabilityScore: 4, impactScore: 3, strategy: '軽減', categoryName: 'スケジュール',
@@ -119,8 +119,8 @@ const RULES = {
   },
   taskNoAssignee: {
     key: 'task-no-assignee',
-    title: '期限が1か月以内なのに、担当がいないタスクがある',
-    firstStep: '次の打ち合わせで1件ずつ読み上げ、その場で担当を1人決める。',
+    title: '期限が1か月以内なのに、担当者が未定のタスクがある',
+    firstStep: '次の打合せで1件ずつ読み上げ、その場で担当者を1人決める。',
     risk: {
       event: '担当が決まっていないため、だれも手を付けないまま期限が来るおそれがある',
       probabilityScore: 4, impactScore: 3, strategy: '回避', categoryName: '組織（体制・リソース）',
@@ -131,8 +131,8 @@ const RULES = {
   },
   taskBehind: {
     key: 'task-behind',
-    title: '残りの日数に対して、進みが少ないタスクがある',
-    firstStep: '進みの数字が古いだけかを、担当の人に確かめる。本当に遅れていれば、残りの作業を小さく分けて手伝う人を付ける。',
+    title: '残り日数に対して、進捗が遅れているタスクがある',
+    firstStep: '進捗の数値が古いだけかを、担当者に確認する。本当に遅れていれば、残りの作業を細かく分割し、支援者を付ける。',
     risk: {
       event: '予定より進みが遅れているタスクがあるため、期限に間に合わないおそれがある',
       probabilityScore: 4, impactScore: 3, strategy: '軽減', categoryName: 'スケジュール',
@@ -143,8 +143,8 @@ const RULES = {
   },
   personOverload: {
     key: 'person-overload',
-    title: '1人に作業が集まっている',
-    firstStep: '本人に「急がないもの」「ほかの人でもできるもの」を聞き、2〜3件をほかの人に渡す。',
+    title: '1人に作業が集中している',
+    firstStep: '本人に「急がないもの」「他の担当者でもできるもの」を確認し、2〜3件を他の担当者に引き継ぐ。',
     risk: {
       event: '1人に作業が集まっているため、その人が休むと全体が止まるおそれがある',
       probabilityScore: 3, impactScore: 4, strategy: '軽減', categoryName: '組織（体制・リソース）',
@@ -155,8 +155,8 @@ const RULES = {
   },
   dueCluster: {
     key: 'due-cluster',
-    title: '期限が同じ週に重なっている',
-    firstStep: '重なっている中から、前の週に終えられるものと、後ろにずらせるものを選ぶ。',
+    title: '期限が同じ週に集中している',
+    firstStep: '集中している中から、前の週に完了できるものと、延期できるものを選ぶ。',
     risk: {
       event: '期限が同じ時期に重なっているため、確かめる時間が足りず、まとめて遅れるおそれがある',
       probabilityScore: 3, impactScore: 3, strategy: '軽減', categoryName: 'スケジュール',
@@ -167,8 +167,8 @@ const RULES = {
   },
   newYear: {
     key: 'new-year',
-    title: '年末年始に期限があるタスクがある',
-    firstStep: '相手や関係者が休みに入る日を聞き、休みの前に終えるか、休み明けの1週間後にずらす。',
+    title: '年末年始が期限のタスクがある',
+    firstStep: '相手や関係者の休みの開始日を確認し、休みの前に完了するか、休み明けの1週間後に延期する。',
     risk: {
       event: '期限が年末年始に当たるため、確かめる相手が休みで間に合わないおそれがある',
       probabilityScore: 4, impactScore: 2, strategy: '回避', categoryName: 'スケジュール',
@@ -179,8 +179,8 @@ const RULES = {
   },
   dependency: {
     key: 'dependency',
-    title: '前の作業が終わる前に、次の作業が始まる予定になっている',
-    firstStep: '前の作業の担当の人に、本当に終わる日を聞き、次の作業の開始日を直す。',
+    title: '先行作業の完了前に、後続作業が始まる予定になっている',
+    firstStep: '先行作業の担当者に、実際の完了見込日を確認し、後続作業の開始日を修正する。',
     risk: {
       event: '前の作業が終わる前に次の作業が始まる予定のため、待ち時間や手戻りが出るおそれがある',
       probabilityScore: 4, impactScore: 3, strategy: '回避', categoryName: 'スケジュール',
@@ -192,7 +192,7 @@ const RULES = {
   decisionTentative: {
     key: 'decision-tentative',
     title: '2週間以上、仮のままの決定がある',
-    firstStep: 'だれが決めるのかを確かめ、次の会議の議題に入れる。',
+    firstStep: '決定者を確認し、次の会議の議題に追加する。',
     risk: {
       event: '仮の決定のまま作業が進んでいるため、あとで決め直しになり、作った分をやり直すおそれがある',
       probabilityScore: 3, impactScore: 4, strategy: '回避', categoryName: 'プロジェクト管理',
@@ -203,8 +203,8 @@ const RULES = {
   },
   successMissing: {
     key: 'success-missing',
-    title: '成功基準がまだない',
-    firstStep: '「何が、いくつになれば成功か」を1つだけ、背景・目的の画面に書く。決める人に見せて直してもらう。',
+    title: '成功基準が未設定',
+    firstStep: '「何が、いくつになれば成功か」を1つだけ、背景・目的の画面に記入する。決定者に見せて、修正してもらう。',
     risk: {
       event: '成功の基準が決まっていないため、何をもって終わりとするかで、あとでもめるおそれがある',
       probabilityScore: 3, impactScore: 4, strategy: '回避', categoryName: 'スコープ',
@@ -215,8 +215,8 @@ const RULES = {
   },
   successNoJudge: {
     key: 'success-no-judge',
-    title: '判定する人が決まっていない成功基準がある',
-    firstStep: '背景・目的の画面で、基準ごとに判定する人を選ぶ。本人にも伝える。',
+    title: '判定者が未定の成功基準がある',
+    firstStep: '背景・目的の画面で、基準ごとに判定者を選択する。本人にも伝える。',
     risk: {
       event: '成功基準を判定する人が決まっていないため、完成したかどうかを決められないおそれがある',
       probabilityScore: 3, impactScore: 3, strategy: '回避', categoryName: 'ステークホルダー',
@@ -227,8 +227,8 @@ const RULES = {
   },
   screenOpen: {
     key: 'screen-open',
-    title: '決まっていないことが残っている画面がある',
-    firstStep: '作り始める順に、残っていることを確認事項に移し、聞く相手と期限を付ける。',
+    title: '未決事項が残っている画面がある',
+    firstStep: '作成に着手する順に、未決事項を確認事項に移し、確認先と期限を設定する。',
     risk: {
       event: '画面の決まっていないことが残っているため、作ったあとで直しが増えるおそれがある',
       probabilityScore: 4, impactScore: 3, strategy: '軽減', categoryName: 'スコープ',
@@ -267,7 +267,7 @@ export function findRiskSigns(records: RiskSignRecords, today: Date): RiskSign[]
   add(
     RULES.taskOverdue,
     taskItems(tasks.filter((t) => t.dueDate && t.dueDate < today), (t) =>
-      `${t.title}（期限 ${ymd(t.dueDate!)}、進み ${t.progress}%）`,
+      `${t.title}（期限 ${ymd(t.dueDate!)}、進捗 ${t.progress}%）`,
     ),
   );
   const month = addDays(today, 30);
@@ -283,7 +283,7 @@ export function findRiskSigns(records: RiskSignRecords, today: Date): RiskSign[]
   add(
     RULES.taskBehind,
     taskItems(tasks.filter((t) => elapsed(t) >= 50 && elapsed(t) - t.progress >= 30), (t) =>
-      `${t.title}（予定の${elapsed(t)}%まで来ているが、進みは${t.progress}%）`,
+      `${t.title}（予定の${elapsed(t)}%が経過しているが、進捗は${t.progress}%）`,
     ),
   );
 
@@ -310,7 +310,7 @@ export function findRiskSigns(records: RiskSignRecords, today: Date): RiskSign[]
   if (busiest && busiest[1].length >= 5 && busiest[1].length / coming.length >= 0.3) {
     const monday = new Date(busiest[0]);
     add(RULES.dueCluster, taskItems(busiest[1], withDue), {
-      title: `${monday.getUTCMonth() + 1}/${monday.getUTCDate()}の週に、タスクの期限が重なっている`,
+      title: `${monday.getUTCMonth() + 1}/${monday.getUTCDate()}の週に、タスクの期限が集中している`,
     });
   }
   add(
@@ -327,7 +327,7 @@ export function findRiskSigns(records: RiskSignRecords, today: Date): RiskSign[]
       if (type !== 'FS' || !before?.dueDate || !after?.startDate) return [];
       if (after.startDate >= addDays(before.dueDate, lagDays)) return [];
       return [{
-        text: `「${after.title}」が ${ymd(after.startDate)} に始まるが、前の「${before.title}」は ${ymd(before.dueDate)} まで`,
+        text: `「${after.title}」が ${ymd(after.startDate)} に始まるが、先行の「${before.title}」は ${ymd(before.dueDate)} まで`,
         path: `tasks/${after.id}`,
       }];
     }),

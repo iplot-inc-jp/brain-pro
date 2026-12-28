@@ -321,7 +321,7 @@ export default function AccountSettingsPage() {
         setIssuedKey(data.key); // 平文キーはこのレスポンスでのみ返る
         setNewKeyName('');
         await fetchApiKeys();
-        setMessage({ type: 'success', text: 'APIキーを発行しました。下のキーを今すぐコピーしてください（再表示できません）。' });
+        setMessage({ type: 'success', text: 'APIキーを発行しました。再表示できないため、今すぐコピーしてください。' });
       } else {
         const err = await res.json().catch(() => null);
         setMessage({ type: 'error', text: err?.message || 'APIキーの発行に失敗しました（会社の管理者のみ発行できます）' });
@@ -381,7 +381,7 @@ export default function AccountSettingsPage() {
         setIssuedToken(data.token); // 平文JWTはこのレスポンスでのみ返る
         setNewTokenName('');
         await loadApiTokens();
-        setMessage({ type: 'success', text: 'APIトークンを発行しました。下のトークンを今すぐコピーしてください（再表示できません）。' });
+        setMessage({ type: 'success', text: 'APIトークンを発行しました。再表示できないため、今すぐコピーしてください。' });
       } else {
         const err = await res.json().catch(() => null);
         setMessage({ type: 'error', text: err?.message || 'APIトークンの発行に失敗しました' });
@@ -452,9 +452,6 @@ export default function AccountSettingsPage() {
           <Card className="bg-white border-gray-200">
             <CardHeader>
               <CardTitle className="text-gray-900">プロフィール設定</CardTitle>
-              <CardDescription className="text-gray-500">
-                アカウントの基本情報を更新します
-              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               {/* プロフィールアイコン（未設定=頭文字デフォルト） */}
@@ -549,9 +546,6 @@ export default function AccountSettingsPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-medium text-gray-900">Anthropic (Claude) APIキー</h3>
-                    <p className="text-sm text-gray-500">
-                      要求定義のAI変換に使用されます
-                    </p>
                   </div>
                   {hasAnthropicApiKey && (
                     <div className="flex items-center gap-2 text-green-600">
@@ -744,7 +738,7 @@ export default function AccountSettingsPage() {
                 {issuedKey && (
                   <div className="mt-4 p-3 rounded-lg border border-amber-300 bg-amber-50">
                     <p className="text-xs text-amber-800 mb-2">
-                      ⚠️ このキーは今だけ表示されます。今すぐコピーして安全な場所に保存してください（再表示できません）。
+                      ⚠️ このキーは再表示できません。今すぐコピーして安全な場所に保存してください。
                     </p>
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Input readOnly value={issuedKey} className="bg-white border-gray-300 text-gray-800 font-mono" />
@@ -757,9 +751,9 @@ export default function AccountSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-700">発行済みのキー</p>
+                <p className="text-sm font-medium text-gray-700">発行済みキー</p>
                 {apiKeys.length === 0 ? (
-                  <p className="text-sm text-gray-500">まだ発行されたキーはありません。</p>
+                  <p className="text-sm text-gray-500">発行済みのキーはまだありません。</p>
                 ) : (
                   apiKeys.map((k) => (
                     <div key={k.id} className="flex items-center justify-between p-3 rounded-lg border border-gray-200 bg-white">
@@ -794,7 +788,7 @@ export default function AccountSettingsPage() {
               </div>
 
               <p className="text-xs text-gray-500">
-                発行したキーを IPROくんの <span className="font-mono">agent.ipro.iplot.jp/agent/links</span> の「APIキー」欄に貼り、
+                発行したキーを IPROくんの <span className="font-mono">agent.ipro.iplot.jp/agent/links</span> の「APIキー」欄に貼り付け、
                 このBrain ProのURLと一緒に保存すると連携が有効になります。
               </p>
             </CardContent>
@@ -804,8 +798,8 @@ export default function AccountSettingsPage() {
             <CardHeader>
               <CardTitle className="text-gray-900">APIトークン（ユーザー追従・JWT）</CardTitle>
               <CardDescription className="text-gray-500">
-                あなたの権限で外部連携（IPROくん等）から brain-pro を操作するトークンです。触れる範囲はあなたの現在の権限に追従するため、
-                会社やロール、プロジェクトの選択は不要です。発行時だけ平文が表示され、失効するとそのトークンだけ即座に無効になります。
+                自分の権限で外部連携（IPROくん等）から brain-pro を操作するトークンです。操作範囲は現在の権限に追従するため、
+                会社やロール、プロジェクトの選択は不要です。平文は発行時だけ表示され、失効するとそのトークンだけ即座に無効になります。
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
@@ -824,7 +818,7 @@ export default function AccountSettingsPage() {
                 {issuedToken && (
                   <div className="mt-4 p-3 rounded-lg border border-amber-300 bg-amber-50">
                     <p className="text-xs text-amber-800 mb-2">
-                      ⚠️ このトークンは今だけ表示されます。今すぐコピーして安全な場所に保存してください（再表示できません）。
+                      ⚠️ このトークンは再表示できません。今すぐコピーして安全な場所に保存してください。
                     </p>
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Input readOnly value={issuedToken} className="bg-white border-gray-300 text-gray-800 font-mono" />
@@ -837,9 +831,9 @@ export default function AccountSettingsPage() {
               </div>
 
               <div className="space-y-2">
-                <p className="text-sm font-medium text-gray-700">発行済みのトークン</p>
+                <p className="text-sm font-medium text-gray-700">発行済みトークン</p>
                 {apiTokens.length === 0 ? (
-                  <p className="text-sm text-gray-500">まだ発行されたトークンはありません。</p>
+                  <p className="text-sm text-gray-500">発行済みのトークンはまだありません。</p>
                 ) : (
                   apiTokens.map((t) => (
                     <div key={t.id} className="flex items-center justify-between p-3 rounded-lg border border-gray-200 bg-white">

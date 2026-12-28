@@ -168,7 +168,7 @@ export class UserSettingsController {
       try {
         const Anthropic = require('@anthropic-ai/sdk');
         const apiKey = openUserSecret(this.cryptoService, settings.anthropicApiKey);
-        if (!apiKey) throw new Error('保存済みのAPIキーを読み出せませんでした。もう一度保存してください');
+        if (!apiKey) throw new Error('保存済みのAPIキーを取得できませんでした。再度保存してください');
         const client = new Anthropic({ apiKey });
 
         // モデル一覧の取得で確かめる（料金がかからず、特定モデルの廃止にも影響されない）
