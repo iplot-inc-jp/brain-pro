@@ -202,8 +202,8 @@ export class MeetingOccurrenceController {
     const rows = await this.prisma.meetingOccurrence.findMany({
       where,
       select: LIST_COLUMNS,
-      // 同じ日の会議も、直したあとで並びが変わらないようにする
-      orderBy: [{ heldAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+      // 新しい会議を上に、開催日の無いものは後ろに。同じ日の会議も、直したあとで並びが変わらないようにする
+      orderBy: [{ heldAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }],
     });
     const full = new Set(withTranscript.map((o) => o.id));
     return rows.map((r) => toResponse(r, full.has(r.id)));

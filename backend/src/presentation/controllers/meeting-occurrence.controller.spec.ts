@@ -87,7 +87,7 @@ describe('MeetingOccurrenceController.list（検索）', () => {
     const c = new MeetingOccurrenceController(prisma);
     await c.list('p1');
     const arg = prisma.meetingOccurrence.findMany.mock.calls.at(-1)[0];
-    expect(arg.orderBy).toEqual([{ heldAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }]);
+    expect(arg.orderBy).toEqual([{ heldAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }, { id: 'asc' }]);
   });
 });
 
