@@ -634,7 +634,7 @@ export default function IntegrationsPage() {
                 placeholder="github_pat_xxxxxxxxxxxx"
                 value={form.token}
                 onChange={(e) => setForm({ ...form, token: e.target.value })}
-                autoComplete="off"
+                autoComplete="new-password"
                 className="bg-white border-gray-300 font-mono"
               />
               <ol className="list-decimal space-y-0.5 pl-5 text-xs text-gray-600">

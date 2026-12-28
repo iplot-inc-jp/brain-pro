@@ -134,6 +134,9 @@ describe('CRM受信箱: 受け口', () => {
     expect(save).toBeDisabled()
     fireEvent.change(dialog.getByLabelText('CRM のアドレス'), { target: { value: 'https://crm.example.test' } })
     const key = dialog.getByLabelText('API キー')
+    // ブラウザに保存したログイン情報が、勝手に入らないようにする
+    expect(key).toHaveAttribute('autocomplete', 'new-password')
+    expect(dialog.getByLabelText('CRM のアドレス')).toHaveAttribute('autocomplete', 'url')
     expect(key).toHaveAttribute('type', 'password')
     fireEvent.change(key, { target: { value: 'crmk_mihon' } })
     fireEvent.click(save)

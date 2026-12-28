@@ -54,14 +54,14 @@ function ApiKeyDialog({ orgId, url: current, onClose, onChanged }: { orgId: stri
           </ol>
           <div>
             <Label htmlFor="crm-api-url">CRM のアドレス</Label>
-            <Input id="crm-api-url" type="url" inputMode="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" className="mt-1" />
+            <Input id="crm-api-url" type="url" inputMode="url" autoComplete="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://" className="mt-1" />
           </div>
           <div>
             <Label htmlFor="crm-api-key">API キー</Label>
             <Input
               id="crm-api-key"
               type="password"
-              autoComplete="off"
+              autoComplete="new-password"
               value={key}
               onChange={(event) => setKey(event.target.value)}
               onPaste={(event) => {
