@@ -147,9 +147,11 @@ export async function apply(db, blob, token, log, save, limit) {
       console.log(`読めないので飛ばします（HTTP ${res.status}）`);
       continue;
     }
-    const size = Number(res.headers.get('content-length'));
+    // 流しながら送ると、通信が途切れたときにやり直せない。先に読み切ってから送る
+    const bytes = Buffer.from(await res.arrayBuffer());
+    const size = Number(res.headers.get('content-length')) || bytes.length;
     // 写し先は同じ場所。やり直しても増えない
-    const stored = await blob.put(pathname, res.body, {
+    const stored = await blob.put(pathname, bytes, {
       access: 'private',
       token,
       addRandomSuffix: false,
