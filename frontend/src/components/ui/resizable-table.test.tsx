@@ -152,4 +152,23 @@ describe('列の幅を変えられる表', () => {
     fireEvent(at, paste);
     expect(paste.defaultPrevented).toBe(false);
   });
+
+  describe('枠の幅が分かるとき', () => {
+    beforeEach(() => void vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(500));
+
+    it('前に保存した幅の合計が枠より狭くても、右に空白を作らない', () => {
+      saveTableWidths('t1', { 名前: 60, 内容: 200, 担当: 60 });
+      render(show());
+      expect(widths()).toEqual(['60px', '380px', '60px']);
+      expect(kept()).toEqual({ 名前: 60, 内容: 200, 担当: 60 });
+    });
+
+    it('狭めた分は右どなりの列が受け取り、表は枠いっぱいのまま', () => {
+      saveTableWidths('t1', { 名前: 200, 内容: 200, 担当: 100 });
+      render(show());
+      drag('名前', 98, 48);
+      expect(widths()).toEqual(['150px', '250px', '100px']);
+      expect(kept()).toEqual({ 名前: 150, 内容: 250, 担当: 100 });
+    });
+  });
 });

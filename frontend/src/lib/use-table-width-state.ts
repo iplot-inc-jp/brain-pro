@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { onBeforeRestore } from '@/lib/operation-history';
 import { getTableWidths, noTableWidths, saveTableWidths, subscribeTableWidths, type TableWidths } from '@/lib/table-widths';
 
 type Sizing = Record<string, number>;
@@ -22,21 +23,27 @@ export function useTableWidthState(tableId: string) {
       latest.current = typeof update === 'function' ? update({ ...latest.current }) : update;
       setDraft(latest.current);
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => {
-        timer.current = undefined;
-        saveTableWidths(tableId, latest.current);
-        setDraft(null);
-      }, 400);
+      timer.current = setTimeout(() => saveNow.current(), 400);
     },
-    [tableId],
+    [],
   );
+  const saveNow = useRef(() => {});
+  saveNow.current = () => {
+    if (timer.current === undefined) return;
+    clearTimeout(timer.current);
+    timer.current = undefined;
+    saveTableWidths(tableId, latest.current);
+    setDraft(null);
+  };
   useEffect(() => {
-    // 動かしてすぐに読み込み直しても、変えた幅を残す
-    const saveNow = () => {
-      if (timer.current !== undefined) saveTableWidths(tableId, latest.current);
+    // 動かしてすぐに読み込み直しても、⌘Z を押しても、変えた幅を先に残す
+    const flush = () => saveNow.current();
+    window.addEventListener('pagehide', flush);
+    const off = onBeforeRestore(flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      off();
     };
-    window.addEventListener('pagehide', saveNow);
-    return () => window.removeEventListener('pagehide', saveNow);
-  }, [tableId]);
+  }, []);
   return [draft ?? saved, change] as const;
 }

@@ -3,8 +3,10 @@
 import { BarFilter, BarSearch } from '@/components/ui/page-bar-tools';
 import { useCellText } from '@/components/ui/cell-text';
 import { dragColumn } from '@/lib/column-drag';
+import { dragWidths, fillWidths } from '@/lib/column-fit';
+import { useRoomWidth } from '@/lib/use-room-width';
 import { useTableWidthState } from '@/lib/use-table-width-state';
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
 import Link from 'next/link';
@@ -431,6 +433,11 @@ export default function TasksPage() {
     state: { columnSizing: taskColumnSizing },
     onColumnSizingChange: setTaskColumnSizing,
   });
+  const taskTable = useRef<HTMLTableElement>(null);
+  const taskRoom = useRoomWidth(taskTable);
+  const taskColumns = taskGrid.getVisibleLeafColumns();
+  const taskWidths = fillWidths(taskColumns.map((column) => column.getSize()), taskRoom);
+  const taskWidthOf = (id: string) => taskWidths[taskColumns.findIndex((column) => column.id === id)];
 
   // ボード用：表示中タスク（フィルタ後）を状態ごとにグルーピング。
   // サブタスクも含めフラットに、それぞれの状態カラムへ並べる。
@@ -842,9 +849,10 @@ export default function TasksPage() {
           <div className="max-w-full overflow-x-auto">
             <table
               {...cellText.tableProps}
+              ref={taskTable}
               data-sized=""
               className="table-fixed text-sm"
-              style={{ width: taskGrid.getTotalSize() }}
+              style={{ width: taskWidths.reduce((total, width) => total + width, 0) }}
             >
               <thead className="sticky top-0 z-10">
                 {taskGrid.getHeaderGroups().map((headerGroup) => (
@@ -861,7 +869,7 @@ export default function TasksPage() {
                         <th
                           key={header.id}
                           className="group/header relative h-9 border-r border-gray-200 px-3 last:border-r-0"
-                          style={{ width: header.getSize() }}
+                          style={{ width: taskWidthOf(columnId) }}
                           aria-sort={
                             sortable
                               ? taskGridAriaSort(key, sortKey, sortDir)
@@ -910,12 +918,15 @@ export default function TasksPage() {
                               title="ドラッグで列幅変更・ダブルクリックで初期幅に戻す"
                               onPointerDown={(e) => {
                                 e.preventDefault();
+                                const at = taskColumns.findIndex((column) => column.id === columnId);
                                 const resize = (width: number) =>
-                                  setTaskColumnSizing((now) => ({ ...now, [columnId]: width }));
+                                  setTaskColumnSizing(
+                                    Object.fromEntries(dragWidths(taskWidths, at, width, taskRoom).map((size, i) => [taskColumns[i].id, size])),
+                                  );
                                 dragColumn({
                                   within: e.currentTarget,
                                   startX: e.clientX,
-                                  from: header.getSize(),
+                                  from: taskWidthOf(columnId),
                                   min: header.column.columnDef.minSize ?? 48,
                                   onWidth: resize,
                                   onEnd: resize,

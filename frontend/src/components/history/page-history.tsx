@@ -7,6 +7,7 @@ import { History, Loader2, Redo2, Undo2, X } from 'lucide-react';
 import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
+import { putTableWidths, watchWidthChanges, type WidthChange } from '@/lib/table-widths';
 import {
   addTargets,
   clearSeenOperations,
@@ -45,6 +46,15 @@ interface PageHistory {
   kept: Map<string, unknown>;
 }
 const Context = createContext<PageHistory | null>(null);
+
+/**
+ * 列の幅の変更。このブラウザの中だけのことなので、サーバーの操作履歴には入らない。
+ * head は、そのとき次に戻せたサーバーの操作。戻す順番を、起きた順の逆にそろえるために見る
+ */
+interface WidthStep {
+  change: WidthChange;
+  head: Promise<string | null>;
+}
 
 /** 図のページなどが、範囲（どの図か）と、画面を開き直さない読み直し方を伝える。返り値は「戻す」 */
 export function usePageHistory({ on, refresh }: PageOwn) {
@@ -116,6 +126,50 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
     return fixed && addTargets(chosen.at(-1) ?? fixed, seenOperations());
   }, [fixed]);
 
+  const widths = useRef<{ undo: WidthStep[]; redo: WidthStep[] }>({ undo: [], redo: [] });
+  useEffect(() => {
+    widths.current = { undo: [], redo: [] };
+  }, [pathname]);
+  const headOf = useCallback(async () => {
+    const on = targets();
+    if (!on) return null;
+    return operationHistoryApi.list(projectId, on).then((state) => state.undo?.id ?? null, () => null);
+  }, [projectId, targets]);
+  useEffect(
+    () =>
+      watchWidthChanges((change) => {
+        const head = whenWritesSettle(SETTLE_MS).then(headOf);
+        widths.current = { undo: [...widths.current.undo, { change, head }].slice(-100), redo: [] };
+      }),
+    [headOf],
+  );
+  /** 次に戻す（やり直す）のが列の幅なら、それをして true。anyway は、サーバーに戻すものが残っていないとき */
+  const stepWidth = useCallback(
+    async (type: 'undo' | 'redo', anyway = false) => {
+      const step = widths.current[type].at(-1);
+      if (!step) return false;
+      const now = await headOf();
+      if (!anyway && now !== (await step.head)) return false;
+      const opposite = type === 'undo' ? 'redo' : 'undo';
+      widths.current = {
+        ...widths.current,
+        [type]: widths.current[type].slice(0, -1),
+        [opposite]: [...widths.current[opposite], { ...step, head: Promise.resolve(now) }],
+      };
+      putTableWidths(step.change.tableId, type === 'undo' ? step.change.before : step.change.after);
+      toast({
+        title: type === 'undo' ? '列幅の変更を元に戻しました' : '列幅の変更をやり直しました',
+        action: (
+          <ToastAction altText={type === 'undo' ? 'やり直し' : '元に戻す'} onClick={() => void restoreRef.current({ type: opposite })}>
+            {type === 'undo' ? 'やり直し' : '元に戻す'}
+          </ToastAction>
+        ),
+      });
+      return true;
+    },
+    [headOf],
+  );
+
   const restore = useCallback(
     async (action: RestoreAction): Promise<HistoryState | null> => {
       if (running.current) return null;
@@ -130,9 +184,10 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
         await whenWritesSettle(SETTLE_MS);
         const on = targets();
         if (!on) return null;
+        if (action.type !== 'go-to' && (await stepWidth(action.type))) return null;
         const { restored, ...state } = await operationHistoryApi.restore(projectId, on, action);
         if (!restored) {
-          if (action.type !== 'go-to') toast({ title: action.type === 'undo' ? '元に戻せる操作はありません' : 'やり直せる操作はありません' });
+          if (action.type !== 'go-to' && !(await stepWidth(action.type, true))) toast({ title: action.type === 'undo' ? '元に戻せる操作はありません' : 'やり直せる操作はありません' });
           return state;
         }
         // ページと、その中の部品が、それぞれ読み直し方を伝えていることがある
@@ -171,7 +226,7 @@ export function PageHistoryProvider({ projectId, canEdit, children }: { projectI
         if (active?.isConnected && document.activeElement === document.body) active.focus({ preventScroll: true });
       }
     },
-    [projectId, targets],
+    [projectId, targets, stepWidth],
   );
   const restoreRef = useRef(restore);
   restoreRef.current = restore;

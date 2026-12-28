@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { onBeforeRestore } from '@/lib/operation-history';
+import { getTableWidths, resetTableWidths, saveTableWidths } from '@/lib/table-widths';
 import { PageHistoryBody, PageHistoryControls, PageHistoryProvider, useKeptState, usePageHistory, useRestored } from './page-history';
 
 const path = vi.hoisted(() => ({ now: '/dashboard/projects/p1/tasks' }));
@@ -75,6 +76,64 @@ describe('⌘Z', () => {
     await waitFor(() => expect(toast).toHaveBeenCalled());
     expect(toast.mock.calls[0][0].title).toBe('元に戻せる操作はありません');
     expect(opened).toBe(1);
+  });
+
+  describe('列の幅', () => {
+    let last: { id: string; label: string } | null;
+    beforeEach(() => {
+      localStorage.clear();
+      resetTableWidths();
+      last = { id: '1', label: '「見積」を追加' };
+      const send = window.fetch;
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        if (!url.includes('?on=')) return send(url, init);
+        return new Response(JSON.stringify({ ...state, undo: last }), { status: 200 });
+      });
+    });
+    const settle = () => new Promise((done) => setTimeout(done, 120));
+
+    it('変えた幅を戻し、⌘⇧Z でやり直せる。サーバーの操作は戻さない', async () => {
+      show();
+      saveTableWidths('t1', { 名前: 200 });
+      saveTableWidths('t1', { 名前: 300 });
+      await settle();
+      key(document.body);
+      await waitFor(() => expect(getTableWidths('t1')).toEqual({ 名前: 200 }));
+      expect(toast.mock.calls[0][0].title).toBe('列幅の変更を元に戻しました');
+      await settle();
+      key(document.body);
+      await waitFor(() => expect(getTableWidths('t1')).toEqual({}));
+      await settle();
+      key(document.body, { shiftKey: true });
+      await waitFor(() => expect(getTableWidths('t1')).toEqual({ 名前: 200 }));
+      expect(calls).toEqual([]);
+      expect(opened).toBe(1);
+    });
+
+    it('幅を変えたあとに内容を変えたら、内容 → 幅 の順に戻す', async () => {
+      show();
+      saveTableWidths('t1', { 名前: 200 });
+      await settle();
+      last = { id: '9', label: '「検収」を追加' };
+      key(document.body);
+      await waitFor(() => expect(calls.map(([url]) => url)).toEqual(['/undo']));
+      expect(getTableWidths('t1')).toEqual({ 名前: 200 });
+      last = { id: '1', label: '「見積」を追加' };
+      await settle();
+      key(document.body);
+      await waitFor(() => expect(getTableWidths('t1')).toEqual({}));
+    });
+
+    it('ページを移ったら、前のページの幅は戻さない', async () => {
+      const { rerender } = show();
+      saveTableWidths('t1', { 名前: 200 });
+      await settle();
+      path.now = '/dashboard/projects/p1/risk-management';
+      rerender(<PageHistoryProvider projectId="p1" canEdit><PageHistoryControls /></PageHistoryProvider>);
+      key(document.body);
+      await waitFor(() => expect(calls.map(([url]) => url)).toEqual(['/undo']));
+      expect(getTableWidths('t1')).toEqual({ 名前: 200 });
+    });
   });
 
   it('書いている途中の欄では、その欄の文字を戻すのを優先する', async () => {

@@ -37,8 +37,28 @@ export function subscribeTableWidths(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
-/** 幅を保存する。空を渡すと、もとの幅に戻る。 */
+export interface WidthChange {
+  tableId: string;
+  before: TableWidths;
+  after: TableWidths;
+}
+const watchers = new Set<(change: WidthChange) => void>();
+/** 人が幅を変えたことを知る（⌘Z で戻すため）。返り値で外す */
+export function watchWidthChanges(watcher: (change: WidthChange) => void): () => void {
+  watchers.add(watcher);
+  return () => void watchers.delete(watcher);
+}
+
+/** 人が変えた幅を保存する。空を渡すと、もとの幅に戻る。 */
 export function saveTableWidths(tableId: string, widths: TableWidths) {
+  const before = getTableWidths(tableId);
+  putTableWidths(tableId, widths);
+  const after = getTableWidths(tableId);
+  if (JSON.stringify(before) !== JSON.stringify(after)) watchers.forEach((watch) => watch({ tableId, before, after }));
+}
+
+/** 幅を入れるだけで、戻せる操作には数えない（⌘Z で戻すとき） */
+export function putTableWidths(tableId: string, widths: TableWidths) {
   const next = clean(widths);
   cache.set(tableId, next);
   try {

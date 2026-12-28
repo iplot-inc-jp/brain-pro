@@ -16,8 +16,10 @@ import {
 } from 'react';
 import { useCellText } from '@/components/ui/cell-text';
 import { dragColumn } from '@/lib/column-drag';
+import { dragWidths, fillWidths } from '@/lib/column-fit';
 import { parseTsv } from '@/lib/sheet';
 import { getTableWidths, noTableWidths, saveTableWidths, subscribeTableWidths } from '@/lib/table-widths';
+import { useRoomWidth } from '@/lib/use-room-width';
 import { cn } from '@/lib/utils';
 
 const MIN_WIDTH = 48;
@@ -72,7 +74,8 @@ const TEXT_FIELD = 'textarea:not([disabled]):not([readonly]), input:not([disable
  * 列の幅を変えられる表。`<table>` の代わりに置く（中身はそのまま）。
  *
  *  - 列の境目（見出しでも、下の行でも）をドラッグすると幅が変わる。端まで引くと、表が横へ流れながら広がる。
- *    見出しの境目をダブルクリックすると、その列がもとの幅に戻る。幅はこのブラウザが `tableId` で覚える。
+ *    狭めた分は右どなりの列が受け取り、右に空白を作らない。見出しの境目をダブルクリックすると、その列がもとの幅に戻る。
+ *    幅はこのブラウザが `tableId` で覚え、⌘Z で戻せる（components/history/page-history.tsx）。
  *  - 長い文字は、1行で切る（マウスを乗せると全文）か、折り返すかを、表の上で選べる。これもこのブラウザが覚える。
  *  - 書き込める表では、Excel で選んだ範囲を貼ると、右と下のセルの欄に入る。
  */
@@ -95,6 +98,11 @@ export function ResizableTable({
   const dragging = useRef(false);
   const [wide, setWide] = useState(true);
   const text = useCellText(tableId);
+  const room = useRoomWidth(ref);
+  const filled = (list: Column[]) => {
+    const widths = fillWidths(list.map((c) => c.width), room);
+    return list.map((c, i) => ({ ...c, width: widths[i] }));
+  };
 
   // スマホでは縦に積む表がある。そのときは幅を当てない。
   useEffect(() => {
@@ -164,9 +172,12 @@ export function ResizableTable({
     const at = edgeAt(e, touch ? GRAB_TOUCH : GRAB);
     if (at === null) return;
     e.preventDefault();
-    const start = columns ?? measure();
+    const start = columns ? filled(columns) : measure();
     if (!columns) start.forEach((c) => natural.current.set(c.key, c.width));
-    const sized = (width: number) => start.map((c, i) => (i === at ? { ...c, width } : c));
+    const sized = (width: number) => {
+      const widths = dragWidths(start.map((c) => c.width), at, width, room);
+      return start.map((c, i) => ({ ...c, width: widths[i] }));
+    };
     dragging.current = true;
     dragColumn({
       within: table,
@@ -227,7 +238,7 @@ export function ResizableTable({
     })();
   };
 
-  const sized = wide ? columns : null;
+  const sized = wide && columns ? (dragging.current ? columns : filled(columns)) : null;
   const table = (
     <table
       {...props}
