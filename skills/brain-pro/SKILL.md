@@ -105,10 +105,10 @@ Authorization: Bearer <JWT>
 
 ```bash
 # 1) ログインして JWT を得る（レスポンスの accessToken）
-#    認証情報は環境に依存（下の注記を参照）。例は既定シードの開発ユーザー。
+#    認証情報は環境に依存（下の注記を参照）。
 curl -s -X POST https://brain-pro-api.vercel.app/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"dev@example.com","password":"password123"}'
+  -d '{"email":"<メールアドレス>","password":"<パスワード>"}'
 # → { "accessToken": "<JWT>", "user": {...} }
 
 # 2) 会社IDを調べる
@@ -127,9 +127,9 @@ curl -s -X POST https://brain-pro-api.vercel.app/api/api-keys \
 - `COMPANY_ADMIN` — 会社の全プロジェクトの読み書きと、メンバー権限の設定。
 - `GENERAL_USER` — 発行時に `projectIds`（または `projectId`）で指定したプロジェクトだけの読み書き。指定は必須。
 
-> 認証情報（パスワードはいずれも `password123`）:
-> - **本番（https://brain-pro.iplot.jp / API https://brain-pro-api.vercel.app）には全機能サンプル「発注業務DX」と `demo@iplot.local` / `password123` が投入済み**。すぐログインして全機能（業務フロー/DFD/オブジェクト関係性マップ/課題ツリー/GAP/タスク/リスク/ステークホルダー/KPI 等）を体験できる。
-> - ローカル: 既定シード（`prisma db seed` = `prisma/seed.ts`）は `admin@example.com` と `dev@example.com`。`demo@iplot.local` は `npm run seed:demo`（`prisma/seed-demo.ts`）で作成。
+> 認証情報:
+> - 本番（https://brain-pro.iplot.jp / API https://brain-pro-api.vercel.app）: 会社の管理者から招待された、ユーザー自身のアカウントを使う。
+> - ローカル: `prisma db seed`（`prisma/seed.ts`）が `admin@example.com` と `dev@example.com` を、`npm run seed:demo`（`prisma/seed-demo.ts`）が全機能サンプル「発注業務DX」とデモ用ユーザーを作る。パスワードはシードのファイルを参照。シードは本番に投入しない。
 > - API/MCP を機械的に使うときは、上記でログイン → `POST /api/api-keys` で自分用の `sk_` キーを発行して使うのが推奨。
 
 ---

@@ -17,10 +17,10 @@ H=(-H "x-api-key: $KEY" -H "Content-Type: application/json")
 # 疎通確認
 curl -s "${H[@]}" $BASE/auth/me        # MCP: whoami
 
-# ログイン → JWT（accessToken）。認証情報は環境依存（既定シードは dev@example.com /
-# admin@example.com、demo@iplot.local は npm run seed:demo を実行した場合のみ。本番はシード無し）
+# ログイン → JWT（accessToken）。本番は、招待された自分のアカウントを使う。
+# ローカルは、シードが作るユーザー（prisma/seed.ts・seed-demo.ts を参照）
 curl -s -X POST $BASE/auth/login -H "Content-Type: application/json" \
-  -d '{"email":"dev@example.com","password":"password123"}'
+  -d '{"email":"<メールアドレス>","password":"<パスワード>"}'
 
 # APIキー発行（会社の管理者の JWT が必要。返る "key" が平文 sk_...）
 # organizationId は GET $BASE/organizations（同じ JWT）で調べる

@@ -73,7 +73,7 @@ JWT はログインしたユーザーの権限で、APIキーは発行時の `ro
 # 1) ログインして JWT（accessToken）を得る
 curl -s -X POST https://brain-pro-api.vercel.app/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"demo@iplot.local","password":"password123"}'
+  -d '{"email":"<メールアドレス>","password":"<パスワード>"}'
 # → { "accessToken": "<JWT>", "user": {...} }
 
 # 2) 会社IDを調べる
@@ -88,9 +88,8 @@ curl -s -X POST https://brain-pro-api.vercel.app/api/api-keys \
 
 一覧: `GET /api/api-keys` ／ 失効: `DELETE /api/api-keys/:id`。
 
-> **デモ**: 本番（UI `https://brain-pro.iplot.jp` / API `https://brain-pro-api.vercel.app`）には
-> 全機能サンプル「発注業務DX」と `demo@iplot.local` / `password123` が投入済み。
-> ローカル既定シードは `admin@example.com` / `dev@example.com`、`demo@iplot.local` は `npm run seed:demo` で作成。
+> **ログイン情報**: 本番（UI `https://brain-pro.iplot.jp`）では、会社の管理者から招待された自分のアカウントを使います。
+> 手元の環境では、`prisma db seed` が `admin@example.com` / `dev@example.com` を、`npm run seed:demo` が全機能サンプル「発注業務DX」とデモ用ユーザーを作ります。シードは本番に投入しないでください。
 
 ---
 
