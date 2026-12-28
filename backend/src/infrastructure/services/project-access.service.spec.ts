@@ -9,12 +9,11 @@ describe('ProjectAccessService.resolveForPrincipal (scopeOrgId)', () => {
       user: { findUnique: jest.fn().mockResolvedValue({ isSuperAdmin: false }) },
       organizationMember: { findUnique: jest.fn().mockResolvedValue({ role: 'MEMBER' }) },
       projectMember: {
-        count: jest.fn().mockResolvedValue(0),
-        findUnique: jest.fn().mockResolvedValue(null),
+        findUnique: jest.fn().mockResolvedValue({ accessLevel: 'EDIT' }),
       },
     }) as any;
 
-  it('scopeOrgId 一致: 本人の live RBAC で解決（org メンバー→EDIT）', async () => {
+  it('scopeOrgId 一致: 本人の live RBAC で解決（登録されているメンバー→EDIT）', async () => {
     const svc = new ProjectAccessService(makePrisma('org-9'));
     const level = await svc.resolveForPrincipal({ id: 'member-1', scopeOrgId: 'org-9' }, 'proj-1');
     expect(level).toBe('EDIT');

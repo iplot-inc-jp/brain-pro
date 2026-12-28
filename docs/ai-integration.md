@@ -109,19 +109,20 @@ curl -s -X POST https://brain-pro-api.vercel.app/api/api-keys \
 ### (2) プロジェクト単位のメンバー権限
 
 各ユーザーにプロジェクトごとの明示権限 `VIEW`（閲覧専用）/ `EDIT`（編集可）を付与できます。
-明示が無ければ会社ロール由来の既定にフォールバックします。
+明示が無い `MEMBER` / `VIEWER` には見えません（一覧にも出ず、開くと `403`）。だれも登録していないプロジェクトは、会社管理者だけが開けます。
+プロジェクトを作った人は、自動で `EDIT` のメンバーになります。会社から外れた人は、登録が残っていても開けません。
 
 | 操作 | REST | MCP | 権限 |
 |---|---|---|---|
 | 自分の実効権限を確認 | `GET /projects/:projectId/my-access` | `project_my_access` | **最低 VIEW**（後述） |
 | メンバー一覧＋実効権限 | `GET /projects/:projectId/members` | `project_member_list` | 管理者限定 |
 | 明示権限を upsert | `PUT /projects/:projectId/members/:userId` body `{accessLevel:"VIEW"｜"EDIT"}` | `project_member_set` | 管理者限定 |
-| 明示権限を削除して既定へ | `DELETE /projects/:projectId/members/:userId` | `project_member_remove` | 管理者限定 |
+| 明示権限を削除（管理者以外は見えなくなる） | `DELETE /projects/:projectId/members/:userId` | `project_member_remove` | 管理者限定 |
 
 ### 挙動の要点（AIが踏みやすい落とし穴）
 
 - **閲覧専用（VIEW）で書き込むと `403 Forbidden`**。読み取り（GET）は通る。書き込みで 403 が出たら、まず `my-access` で自分の権限を確認する。
-- **`my-access` 自体も最低 VIEW を要する**（GET なので ProjectAccessGuard が `view` を要求する）。VIEW も EDIT も無いユーザー（=実効 `null` 相当）が呼ぶと、`{accessLevel:null}` ではなく **`403`** が返る。つまり「権限が全く無い project に対し my-access で安全確認する」ことはできず、返り値 `null` は実質「明示メンバー制の project に未掲載」など VIEW 以上を別経路で持つケースでのみ観測される。アクセスできない project かどうかの切り分けは、403 が返ること自体で判断する。
+- **`my-access` 自体も最低 VIEW を要する**（GET なので ProjectAccessGuard が `view` を要求する）。VIEW も EDIT も無いユーザー（=実効 `null` 相当）が呼ぶと、`{accessLevel:null}` ではなく **`403`** が返る。つまり「権限が全く無い project に対し my-access で安全確認する」ことはできず、アクセスできない project かどうかの切り分けは、403 が返ること自体で判断する。
 - **メンバー管理 API（members 系）・操作履歴（`change-logs`）は管理者以外 `403`**。APIキーで members 系を使うには `COMPANY_ADMIN` ロールのキーが必要。
 - **画面ログイン専用の操作は、APIキーとトークンでは `403`**。キーやトークンの発行・失効、招待リンク、会社の設定とメンバー、プロフィールとパスワードの変更、AIのAPIキーの保存、プロジェクトの削除が該当する。
 - **別のプロジェクトの ID を渡すと `404`**。ID は必ず同じプロジェクトの一覧から取る。

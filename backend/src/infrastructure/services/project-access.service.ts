@@ -43,11 +43,8 @@ export type RequiredAccess = 'view' | 'edit';
  *   1. project が無ければ null。
  *   2. user.isSuperAdmin が true なら EDIT。
  *   3. その org の OrganizationMember.role が OWNER か ADMIN なら EDIT。
- *   4. ProjectMember 行数(projectId) を数える:
- *      - 0件 → 後方互換: その user が org メンバーなら EDIT、でなければ null。
- *      - 1件以上 → (projectId,userId) の ProjectMember があれば accessLevel、無ければ null。
- *
- * 重要・後方互換: ProjectMember 行が無いプロジェクトでは全 org メンバーが EDIT。
+ *   4. org のメンバーで、(projectId,userId) の ProjectMember があれば accessLevel。
+ *   5. それ以外は null。会社のメンバーであるだけでは見えない（だれも登録していないプロジェクトは、管理者だけが開ける）。
  */
 @Injectable()
 export class ProjectAccessService {
@@ -88,17 +85,8 @@ export class ProjectAccessService {
       return 'EDIT';
     }
 
-    // 4. ProjectMember 行数で分岐
-    const memberCount = await this.prisma.projectMember.count({
-      where: { projectId },
-    });
-
-    if (memberCount === 0) {
-      // 後方互換: org メンバーなら EDIT、でなければ null
-      return orgMember ? 'EDIT' : null;
-    }
-
-    // 1件以上: 明示掲載があればその accessLevel、無ければ権限なし
+    // 4. ほかの人は、登録されているプロジェクトだけ。会社から外れた人は、登録が残っていても開けない
+    if (!orgMember) return null;
     const projectMember = await this.prisma.projectMember.findUnique({
       where: {
         projectId_userId: { projectId, userId },
@@ -129,15 +117,7 @@ export class ProjectAccessService {
       return null; // 会社が違う（またはキーに会社が無い）
     }
     if (scope.apiKeyRole === ApiKeyRole.COMPANY_ADMIN) return 'EDIT';
-    // GENERAL_USER: 紐付いたプロジェクトだけ（複数可）。結合が空なら旧来の単一 projectId にフォールバック。
-    const linked =
-      scope.projectIds && scope.projectIds.length > 0
-        ? scope.projectIds
-        : scope.projectId
-          ? [scope.projectId]
-          : [];
-    if (linked.includes(targetProjectId)) return 'EDIT';
-    return null;
+    return this.linkedProjectIds(scope).includes(targetProjectId) ? 'EDIT' : null;
   }
 
   /**
@@ -178,6 +158,36 @@ export class ProjectAccessService {
     }
     // 通常ユーザー、または organization 未設定の旧APIキー（発行者権限にフォールバック）。
     return this.resolveProjectAccess(targetProjectId, principal.id);
+  }
+
+  /**
+   * 会社のプロジェクトのうち、この主体が開けるものの ID。null = すべて。
+   * 一覧で名前を出してよいかの判定に使う（resolveForPrincipal と同じ範囲になる）。
+   */
+  async visibleProjectIds(principal: AccessPrincipal, organizationId: string): Promise<Set<string> | null> {
+    if (principal.apiKeyRole && principal.organizationId) {
+      if (principal.organizationId !== organizationId) return new Set();
+      return principal.apiKeyRole === ApiKeyRole.COMPANY_ADMIN ? null : new Set(this.linkedProjectIds(principal));
+    }
+    if (await this.isPrincipalOrganizationAdmin(principal, organizationId)) return null;
+    if (principal.scopeOrgId && principal.scopeOrgId !== organizationId) return new Set();
+    const [orgMember, rows] = await Promise.all([
+      this.prisma.organizationMember.findUnique({
+        where: { organizationId_userId: { organizationId, userId: principal.id } },
+        select: { role: true },
+      }),
+      this.prisma.projectMember.findMany({
+        where: { userId: principal.id, project: { organizationId } },
+        select: { projectId: true },
+      }),
+    ]);
+    return new Set(orgMember ? rows.map((row) => row.projectId) : []);
+  }
+
+  /** GENERAL_USER キーに紐付いたプロジェクト（複数可）。結合が空なら旧来の単一 projectId にフォールバック。 */
+  private linkedProjectIds({ projectIds, projectId }: Pick<AccessPrincipal, 'projectId' | 'projectIds'>): string[] {
+    if (projectIds && projectIds.length > 0) return projectIds;
+    return projectId ? [projectId] : [];
   }
 
   /**

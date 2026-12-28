@@ -186,6 +186,8 @@ export class OrganizationProjectImportController {
         name,
         slug,
         description: dto.bundle?.project?.description ?? null,
+        // 作った人は、そのままメンバーにする（会社の API キーは人ではないので登録しない）
+        ...(user.apiKeyRole && user.organizationId ? {} : { members: { create: { userId: user.id, accessLevel: 'EDIT' as const } } }),
       },
       select: {
         id: true,

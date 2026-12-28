@@ -81,8 +81,10 @@ export class CreateProjectUseCase {
       id,
     );
 
-    // 5. 永続化
-    await this.projectRepository.save(project);
+    // 5. 永続化。作った人は、そのままメンバーにする（登録しないと、管理者でない本人が開けない）。
+    //    会社の API キーは人ではないので、発行した人を登録しない。
+    const byCompanyKey = !!input.principal.apiKeyRole && !!input.principal.organizationId;
+    await this.projectRepository.create(project, byCompanyKey ? null : input.userId);
 
     // 6. 出力返却
     return {

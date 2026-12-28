@@ -393,7 +393,9 @@ export default function ProjectsPage() {
               <Folder className="h-8 w-8 text-gray-400" />
             </div>
             <p className="text-gray-500 mb-2">プロジェクトがありません</p>
-            <p className="text-sm text-gray-400 mb-4">新しいプロジェクトを作成してください</p>
+            <p className="mb-4 max-w-md text-center text-sm text-gray-500">
+              新しく作成できます。すでにあるプロジェクトに入るときは、会社の管理者に「メンバー権限」で加えてもらってください。
+            </p>
             <Button className="bg-blue-600 hover:bg-blue-700" onClick={() => setIsCreateDialogOpen(true)}>
               <Plus className="h-4 w-4 mr-2" />
               プロジェクト作成

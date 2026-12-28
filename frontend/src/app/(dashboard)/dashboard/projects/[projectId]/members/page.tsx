@@ -148,7 +148,7 @@ export default function ProjectMembersPage() {
       }
       // 自分自身の権限が変わる可能性があるためキャッシュを破棄。
       invalidateProjectAccess(projectId)
-      // 実効権限の再計算（メンバー0件→1件の境界等）のため再取得。
+      // 実効権限をサーバーの値に合わせる。
       await fetchMembers()
     } catch (e) {
       // ロールバック
@@ -198,7 +198,7 @@ export default function ProjectMembersPage() {
     <div className="space-y-6">
       <PageHeader
         title="メンバー権限"
-        description="1人も設定しなければ、会社のメンバー全員が編集できます。設定すると、選んだ人だけが指定の権限になります。"
+        description="ここで「閲覧」か「編集」にした人と、会社の管理者だけが見られます。「なし」の人には、一覧に名前も出ません。"
         help="このプロジェクトに対する会社メンバーごとの権限（閲覧／編集）を設定します。"
         backHref={`/dashboard/projects/${projectId}`}
         backLabel="プロジェクトへ戻る"

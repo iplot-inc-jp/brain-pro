@@ -506,7 +506,7 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 |---|---|
 | `project_member_list` | GET /projects/:projectId/members（org 全ユーザー＋実効権限。userId はここから） |
 | `project_member_set` | PUT /projects/:projectId/members/:userId（accessLevel: VIEW\|EDIT、upsert） |
-| `project_member_remove` | DELETE /projects/:projectId/members/:userId（既定に戻す） |
+| `project_member_remove` | DELETE /projects/:projectId/members/:userId（管理者以外は見えなくなる） |
 | `project_my_access` | GET /projects/:projectId/my-access（使っているキー/トークンの実効権限。**最低 VIEW が必要**。アクセス権なしは accessLevel:null でなく 403） |
 
 ### AI設定・AI使用量（tools/ai_settings.mjs）

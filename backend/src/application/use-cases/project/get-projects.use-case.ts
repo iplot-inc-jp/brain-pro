@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { ApiKeyRole } from '@prisma/client';
 import {
   ProjectRepository,
   PROJECT_REPOSITORY,
@@ -7,7 +6,7 @@ import {
   ORGANIZATION_REPOSITORY,
   ForbiddenError,
 } from '../../../domain';
-import { AccessPrincipal } from '../../../infrastructure/services/project-access.service';
+import { AccessPrincipal, ProjectAccessService } from '../../../infrastructure/services/project-access.service';
 
 export interface GetProjectsInput {
   userId: string;
@@ -37,6 +36,7 @@ export class GetProjectsUseCase {
     private readonly projectRepository: ProjectRepository,
     @Inject(ORGANIZATION_REPOSITORY)
     private readonly organizationRepository: OrganizationRepository,
+    private readonly projectAccess: ProjectAccessService,
   ) {}
 
   async execute(input: GetProjectsInput): Promise<ProjectDto[]> {
@@ -58,8 +58,9 @@ export class GetProjectsUseCase {
       input.organizationId,
     );
 
-    // 3. GENERAL_USER キー（紐付けプロジェクトのみ操作可）は結果を紐付け分だけに絞る。
-    const visible = this.filterForPrincipal(input.principal, projects);
+    // 3. 参画していないプロジェクトは、名前も返さない（管理者にはすべて）。
+    const ids = await this.projectAccess.visibleProjectIds(input.principal, input.organizationId);
+    const visible = ids ? projects.filter((project) => ids.has(project.id)) : projects;
 
     // 4. DTOに変換して返却
     return visible.map((project) => ({
@@ -99,30 +100,4 @@ export class GetProjectsUseCase {
       );
     }
   }
-
-  /**
-   * GENERAL_USER サービスアカウントキー（会社紐付けありの新スコープキー）は、
-   * 紐付いたプロジェクト（projectIds、空なら単一 projectId にフォールバック）だけを返す。
-   * それ以外の主体は絞り込みなし。
-   */
-  private filterForPrincipal<T extends { id: string }>(
-    principal: AccessPrincipal,
-    projects: T[],
-  ): T[] {
-    if (
-      principal.apiKeyRole === ApiKeyRole.GENERAL_USER &&
-      principal.organizationId
-    ) {
-      const linkedIds = new Set(
-        principal.projectIds && principal.projectIds.length > 0
-          ? principal.projectIds
-          : principal.projectId
-            ? [principal.projectId]
-            : [],
-      );
-      return projects.filter((project) => linkedIds.has(project.id));
-    }
-    return projects;
-  }
 }
-

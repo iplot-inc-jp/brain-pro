@@ -25,7 +25,7 @@ export function registerTools(server, call) {
 
   server.tool(
     'project_member_set',
-    'プロジェクトメンバーの明示アクセスレベルを設定する（upsert）。' +
+    'プロジェクトメンバーの明示アクセスレベルを設定する（upsert）。会社の管理者でない人は、ここで設定したプロジェクトだけを見られる。' +
       'userId は project_member_list の userId。対象は同一組織のメンバーである必要がある。' +
       '会社の管理者だけが使える（APIキーなら COMPANY_ADMIN ロールのキー。それ以外は 403）。',
     {
@@ -42,7 +42,7 @@ export function registerTools(server, call) {
 
   server.tool(
     'project_member_remove',
-    'プロジェクトメンバーの明示権限を削除して既定（組織ロール由来の権限）に戻す。' +
+    'プロジェクトメンバーの明示権限を削除する。会社の管理者でない人は、このプロジェクトを見られなくなる。' +
       '会社の管理者だけが使える（APIキーなら COMPANY_ADMIN ロールのキー。それ以外は 403）。',
     {
       projectId: z.string().describe('プロジェクトID'),

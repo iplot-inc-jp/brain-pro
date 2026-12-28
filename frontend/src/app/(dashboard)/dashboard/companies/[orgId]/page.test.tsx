@@ -86,13 +86,13 @@ describe('会社設定', () => {
     expect(((await screen.findByRole('button', { name: '停止する' })) as HTMLButtonElement).disabled).toBe(disabled)
   })
 
-  it('既存アカウントを追加したら、そのまま追加したことを伝える', async () => {
+  it('既存アカウントを追加したら、そのまま追加したことと、次にプロジェクトで選ぶことを伝える', async () => {
     nav.query = 'tab=members'
     written.body = { invited: false, existingAccount: true, message: '既存のアカウントをそのまま会社に追加しました' }
     render(<CompanySettingsPage />)
     fireEvent.change(await screen.findByPlaceholderText('user@example.com'), { target: { value: 'x@b.jp' } })
     fireEvent.click(screen.getByRole('button', { name: '追加' }))
-    expect(await screen.findByText('既存のアカウントをそのまま会社に追加しました')).toBeInTheDocument()
+    expect(await screen.findByText(/^既存のアカウントをそのまま会社に追加しました。まだどのプロジェクトも見えません。.*「メンバー権限」で/)).toBeInTheDocument()
   })
 
   it('削除を断られたら、サーバーの説明を見せる', async () => {

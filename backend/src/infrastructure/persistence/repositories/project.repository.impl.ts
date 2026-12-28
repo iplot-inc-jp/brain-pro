@@ -83,6 +83,21 @@ export class ProjectRepositoryImpl implements ProjectRepository {
     return count > 0;
   }
 
+  async create(project: Project, creatorId: string | null): Promise<void> {
+    await this.prisma.project.create({
+      data: {
+        id: project.id,
+        organizationId: project.organizationId,
+        name: project.name,
+        slug: project.slug,
+        description: project.description,
+        createdAt: project.createdAt,
+        updatedAt: project.updatedAt,
+        ...(creatorId ? { members: { create: { userId: creatorId, accessLevel: 'EDIT' as const } } } : {}),
+      },
+    });
+  }
+
   async save(project: Project): Promise<void> {
     await this.prisma.project.upsert({
       where: { id: project.id },

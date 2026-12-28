@@ -251,7 +251,7 @@ export class CrmProjectService {
 
   /**
    * この人が、このプロジェクトに CRM のものを入れられるか。
-   * メンバーをだれも登録していないプロジェクトは会社の全員が編集できるが、CRM の中身まで全員に見せないよう、管理者だけにする。
+   * だれも登録していないプロジェクトは、管理者だけ。
    */
   private async standing(user: AccessPrincipal, projectId: string, organizationId: string, searchable = true): Promise<Standing> {
     if (await this.access.isPrincipalOrganizationAdmin(user, organizationId)) return { role: 'admin' };

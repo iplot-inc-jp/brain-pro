@@ -109,6 +109,7 @@ const list = (query = '', user = VIEWER) => api.call(user, 'GET', `projects/${PJ
 beforeEach(() => {
   db = new FakePrisma();
   seedPeople(db);
+  db.seed('projectMember', { projectId: OTHER_PJ, userId: OUTSIDER, accessLevel: 'EDIT' });
   db.seed('user', { id: ADMIN, email: 'admin@example.com', password: 'x' });
   db.seed('user', { id: SUPER, email: 'super@example.com', password: 'x', isSuperAdmin: true });
   db.seed('organizationMember', { organizationId: ORG, userId: ADMIN, role: 'ADMIN' });

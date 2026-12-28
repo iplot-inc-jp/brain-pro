@@ -7,7 +7,7 @@ const person = (nth) => t(people[nth][0], { exact: true, tag: 'main td div' })
 /** 佐藤・高橋・山本の「このプロジェクトの権限」。管理者の行には欄が無い。 */
 const access = (nth) => c('main select', { nth })
 const head = (text) => t(text, { exact: true, tag: 'main th' })
-const rule = t('メンバーを1人も設定しない')
+const rule = t('会社の管理者だけが見られます')
 const always = t('常に編集')
 const company = async (s, ctx) => {
   const { organizationId } = await ctx.get(`/projects/${ctx.id}`)
@@ -50,9 +50,9 @@ export default {
       title: '初めの決まりを知る',
       video: [
         ['権限を選ぶ前に、知っておきたい決まりがあります。', go('/members')],
-        ['初めは、全員が「なし」です。このときは、会社の全員が直せます。', async (s) => { await s.ring(rule); await pause(1500)(s); await s.trace([access(0), access(1), access(2)], { ms: 450, stay: 200 }) }],
-        ['ところが、1人でも選ぶと、決まりが変わります。', async (s) => { await s.point(access(0), { ms: 800 }); await s.ring(access(0)) }],
-        ['選んだ人だけが使え、「なし」のままの人は、使えなくなります。', async (s) => { await s.trace([access(1), access(2)], { ms: 800, stay: 700 }) }],
+        ['初めは、全員が「なし」です。このときは、会社の管理者だけが見られます。', async (s) => { await s.ring(rule); await pause(1500)(s); await s.trace([access(0), access(1), access(2)], { ms: 450, stay: 200 }) }],
+        ['見せたい人を、1人ずつ選びます。', async (s) => { await s.point(access(0), { ms: 800 }); await s.ring(access(0)) }],
+        ['「なし」のままの人には、プロジェクトの名前も出ません。', async (s) => { await s.trace([access(1), access(2)], { ms: 800, stay: 700 }) }],
         ['始める前に、使う人を全員書き出しておくと安心です。', async (s) => { await s.trace([person(0), person(1), person(2)], { ms: 500, stay: 250 }) }],
       ],
     },
@@ -65,7 +65,7 @@ export default {
         ['山本さんは、このプロジェクトに関わらないので、「なし」のままです。', async (s) => { await s.point(access(2), { ms: 800 }); await s.ring(access(2)) }],
         ['選んだその場で保存されます。保存のボタンはありません。', async (s) => { await s.trace([access(0), access(1)], { ms: 800, stay: 500 }) }],
         ['担当が変わったら、この画面で選び直してください。', async (s) => { await s.ring(head('このプロジェクトの権限')) }],
-        ['全員を「なし」に戻すと、また会社の全員が直せます。気をつけてください。', async (s) => { await s.ring(rule) }],
+        ['「なし」に戻すと、その人からは見えなくなります。', async (s) => { await s.ring(rule) }],
       ],
     },
     {

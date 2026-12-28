@@ -302,11 +302,12 @@ export default function CompanySettingsPage() {
         setNewMemberPassword('');
         setNewMemberRole('general');
         const body = await res.json().catch(() => null);
+        const done = body?.invited
+          ? 'メンバーを招待しました（本人が登録するか、パスワードを設定するとログインできます）'
+          : body?.message || 'メンバーを追加しました';
         setMessage({
           type: 'success',
-          text: body?.invited
-            ? 'メンバーを招待しました（本人が登録するか、パスワードを設定するとログインできます）'
-            : body?.message || 'メンバーを追加しました',
+          text: role === 'MEMBER' ? `${done}。まだどのプロジェクトも見えません。見せたいプロジェクトの「メンバー権限」で、この人を選んでください` : done,
         });
       } else {
         setMessage({
@@ -506,6 +507,7 @@ export default function CompanySettingsPage() {
               '「CRM受信箱」タブで、CRM から届いたチャットと議事録をプロジェクトへ振り分けます。',
               '「ステータス」タブで、会社の稼働 / 停止の記録を確認できます（切り替えはすべての管理者のみ。停止中でも利用は制限されません）。',
               '「メンバー」タブで、メールアドレスと権限（会社管理者 / 会社メンバー）を指定してメンバーを追加します。',
+              '会社管理者は、すべてのプロジェクトを見られます。会社メンバーが見られるのは、プロジェクトの「メンバー権限」で選ばれたものだけです。',
               '既存メンバーは権限の変更や削除ができます。会社管理者(OWNER)は最低1人必要です。本登録済みの人の氏名・パスワードは、本人だけが変更できます。',
             ]}
             shortcuts={[{ keys: '?', desc: 'この操作方法を開く' }]}

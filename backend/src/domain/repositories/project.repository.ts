@@ -25,6 +25,11 @@ export interface ProjectRepository {
   existsByOrganizationIdAndSlug(organizationId: string, slug: string): Promise<boolean>;
 
   /**
+   * 新しく作る。creatorId の人を、編集できるメンバーとして一緒に登録する（null なら登録しない）。
+   */
+  create(project: Project, creatorId: string | null): Promise<void>;
+
+  /**
    * 保存
    */
   save(project: Project): Promise<void>;

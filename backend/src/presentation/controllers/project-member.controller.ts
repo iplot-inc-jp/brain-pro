@@ -183,7 +183,7 @@ export class ProjectMemberController {
 
   @Delete(':userId')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'プロジェクトメンバーの明示権限を削除（既定に戻す）' })
+  @ApiOperation({ summary: 'プロジェクトメンバーの明示権限を削除（会社の管理者でない人は見られなくなる）' })
   @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
   @ApiParam({ name: 'userId', description: 'ユーザーID' })
   @ApiResponse({ status: 403, description: '管理者権限がありません' })
