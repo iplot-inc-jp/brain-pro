@@ -1,6 +1,6 @@
 'use client'
 
-/** 外部連携ページの CRM の欄。参画している人が、CRM のお客様・案件をこのプロジェクトに入れる。 */
+/** 1つのプロジェクトの CRM の欄（外部連携ページと、メンバーの CRM受信箱）。参画している人が、CRM のお客様・案件をこのプロジェクトに入れる。 */
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -87,8 +87,22 @@ function CrmPicker({ projectId, onPick, onClose }: { projectId: string; onPick: 
 
 type Asking = { kind: 'move'; item: CrmCandidate } | { kind: 'remove'; link: CrmProjectLink }
 
-export function CrmProjectLinks({ projectId }: { projectId: string }) {
-  const [status, setStatus] = useState<CrmProjectStatus | null>(null)
+export function CrmProjectLinks({
+  projectId, listed,
+}: {
+  projectId: string
+  /** いくつものプロジェクトを並べるとき。1つを動かすとほかの欄も変わるので、読むのは並べる側がまとめて行う。 */
+  listed?: {
+    name: string
+    status: CrmProjectStatus
+    reload: () => Promise<void>
+    /** 最後に操作した欄か。ほかの欄の操作で中身が変わると前の知らせは合わなくなるので、終わった知らせはこの欄だけに出す。 */
+    latest: boolean
+    onAct: () => void
+  }
+}) {
+  const [own, setOwn] = useState<CrmProjectStatus | null>(null)
+  const status = listed?.status ?? own
   const [picking, setPicking] = useState(false)
   const [asking, setAsking] = useState<Asking | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
@@ -96,10 +110,13 @@ export function CrmProjectLinks({ projectId }: { projectId: string }) {
   const [error, setError] = useState<string | null>(null)
   const [kept, setKept] = useState<CrmLinkResult['kept']>([])
 
-  const load = useCallback(() => crmProjectApi.status(projectId).then(setStatus, (err) => setError(messageOf(err))), [projectId])
-  useEffect(() => { void load() }, [load])
+  const readOwn = useCallback(() => crmProjectApi.status(projectId).then(setOwn, (err) => setError(messageOf(err))), [projectId])
+  const load = listed?.reload ?? readOwn
+  const alone = !listed
+  useEffect(() => { if (alone) void readOwn() }, [alone, readOwn])
 
   const run = async (label: string, action: () => Promise<CrmLinkResult>, success: string): Promise<CrmLinkResult | null> => {
+    listed?.onAct()
     setBusy(label)
     setError(null)
     setDone(null)
@@ -117,6 +134,7 @@ export function CrmProjectLinks({ projectId }: { projectId: string }) {
     }
   }
   const past = async (kind: CrmCandidate['kind'], id: string, before = '') => {
+    listed?.onAct()
     try {
       await crmProjectApi.past(projectId, kind, id)
       setDone(`${before}この1年の分を取り寄せています。しばらくすると、チャット履歴と実会議に出ます。`)
@@ -149,20 +167,29 @@ export function CrmProjectLinks({ projectId }: { projectId: string }) {
     settleProject(projectId, crmProjectApi.resume(projectId)).then(load, () => {})
   }, [status, busy, projectId, load])
 
+  const notice = listed && !listed.latest ? null : done
   return (
-    <section id="crm" aria-label="CRM の連携" className="scroll-mt-20 rounded-lg border border-gray-200 bg-white px-5 py-4">
+    <section id={listed ? undefined : 'crm'} aria-label={listed ? `${listed.name} の CRM` : 'CRM の連携'} className="scroll-mt-20 rounded-lg border border-gray-200 bg-white px-5 py-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-2xl">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
-            <Inbox className="h-4 w-4 text-gray-600" aria-hidden="true" />
-            CRM
-          </h2>
-          <p className="mt-1 text-sm text-gray-600">
-            CRM のお客様か案件を入れると、これまでとこれからのチャットが「チャット履歴」に、議事録が「実会議」に出ます。
-          </p>
+          {listed ? (
+            <h2 className="break-words text-sm font-semibold text-gray-900">
+              <Link href={`/dashboard/projects/${projectId}/integrations#crm`} className="hover:underline">{listed.name}</Link>
+            </h2>
+          ) : (
+            <>
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900">
+                <Inbox className="h-4 w-4 text-gray-600" aria-hidden="true" />
+                CRM
+              </h2>
+              <p className="mt-1 text-sm text-gray-600">
+                CRM のお客様か案件を入れると、これまでとこれからのチャットが「チャット履歴」に、議事録が「実会議」に出ます。
+              </p>
+            </>
+          )}
         </div>
         <div className="flex flex-wrap gap-2">
-          {status?.admin && (
+          {!listed && status && (status.admin || (status.connected && !status.blocked)) && (
             <Button variant="outline" size="sm" asChild>
               <Link href={`/dashboard/companies/${status.organizationId}/crm-inbox`}>CRM受信箱を開く</Link>
             </Button>
@@ -179,10 +206,10 @@ export function CrmProjectLinks({ projectId }: { projectId: string }) {
       {status && !status.connected && <p className="mt-3 text-sm text-gray-700">CRM とまだつながっていません。会社の管理者が「CRM受信箱」でつなぎます。</p>}
       {status?.connected && status.blocked && <p className="mt-3 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">{status.blocked}</p>}
       {error && <p role="alert" className="mt-3 rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-      {(busy || done) && (
+      {(busy || notice) && (
         <p role="status" className="mt-3 flex items-center gap-2 text-sm text-gray-800">
           {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {busy ? `${busy}…` : done}
+          {busy ? `${busy}…` : notice}
         </p>
       )}
       {kept.length > 0 && (
@@ -196,6 +223,7 @@ export function CrmProjectLinks({ projectId }: { projectId: string }) {
         </div>
       )}
 
+      {listed && listed.status.links.length === 0 && !busy && <p className="mt-2 text-sm text-gray-600">まだ何も入っていません。</p>}
       {status && status.links.length > 0 && (
         <ul className="mt-3 divide-y divide-gray-100 rounded-md border border-gray-200">
           {status.links.map((link) => (

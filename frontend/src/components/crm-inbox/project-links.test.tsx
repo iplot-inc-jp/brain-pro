@@ -87,8 +87,8 @@ describe('プロジェクトに CRM のお客様・案件を入れる', () => {
     expect(screen.queryByRole('link', { name: 'CRM受信箱を開く' })).not.toBeInTheDocument()
   })
 
-  it('外すときは確かめる。会社の管理者には、受信箱への入口も出す', async () => {
-    mocks.status.mockResolvedValue(status({ admin: true, links: [deal], byHand: 2 }))
+  it('外すときは確かめる。入れられる人には、受信箱への入口も出す', async () => {
+    mocks.status.mockResolvedValue(status({ links: [deal], byHand: 2 }))
     render(<CrmProjectLinks projectId="p1" />)
     expect(await screen.findByRole('link', { name: 'CRM受信箱を開く' })).toHaveAttribute('href', '/dashboard/companies/o1/crm-inbox')
     expect(screen.getByText(/1つずつ選んで入れたものが 2件/)).toBeInTheDocument()

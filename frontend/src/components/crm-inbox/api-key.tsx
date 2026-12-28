@@ -37,7 +37,7 @@ function ApiKeyDialog({ orgId, url: current, onClose, onChanged }: { orgId: stri
         <DialogHeader>
           <DialogTitle>CRM を読む鍵</DialogTitle>
           <DialogDescription>
-            1つ入れておくと、プロジェクトのメンバーが「外部連携」のページで、お客様と案件を自分で選んで入れられます。
+            1つ入れておくと、プロジェクトのメンバーが、この画面かプロジェクトの「外部連携」で、お客様と案件を自分で選んで入れられます。
           </DialogDescription>
         </DialogHeader>
         <form
@@ -101,7 +101,7 @@ export function ApiKeyLine({ orgId, status, onChanged }: { orgId: string; status
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <p className="text-gray-600">
           {current
-            ? 'メンバーは、プロジェクトの「外部連携」でお客様・案件を自分で入れられます。'
+            ? 'メンバーは、この画面かプロジェクトの「外部連携」で、お客様・案件を自分で入れられます。'
             : 'メンバーは、まだ自分で入れられません。CRM を読む鍵を1つ入れると、使えるようになります。'}
         </p>
         <Button variant="outline" size="sm" onClick={() => setOpen(true)}>

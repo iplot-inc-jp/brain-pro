@@ -1,6 +1,9 @@
 'use client'
 
-/** CRM受信箱。CRM から届いたチャットの部屋と会議を、案件ごとにプロジェクトへ振り分ける（会社の管理者だけ）。 */
+/**
+ * CRM受信箱。CRM から届いたチャットの部屋と会議を、案件ごとにプロジェクトへ振り分ける。
+ * 受け口・鍵と全体の振り分けは会社の管理者、メンバーは参画しているプロジェクトへの割り振りだけ（MemberView）。
+ */
 
 import { BarSearch, BarTabs, BarTools } from '@/components/ui/page-bar-tools';
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -10,6 +13,7 @@ import { Loader2, Pause, Play, Trash2, X } from 'lucide-react'
 import { CompanyHeader } from '@/components/company/company-header'
 import { ApiKeyLine } from '@/components/crm-inbox/api-key'
 import { KeysDialog, SetupPanel, StatusLine } from '@/components/crm-inbox/connection'
+import { MemberView } from '@/components/crm-inbox/member-view'
 import { PreviewDialog } from '@/components/crm-inbox/preview-dialog'
 import { ProjectColumn } from '@/components/crm-inbox/project-column'
 import { sameItem, SortTree } from '@/components/crm-inbox/sort-tree'
@@ -58,12 +62,22 @@ interface Done {
   text: string
   back?: CrmChange[]
 }
+const MEMBER_STEPS = [
+  '参画しているプロジェクトが並びます。入れたいプロジェクトの「お客様・案件を入れる」を押して、CRM のお客様か案件を選びます。',
+  '選べるのは、あなたが CRM で見られるものだけです。CRM と同じメールアドレスの Google アカウントでログインしてください。',
+  '入れると、これまでとこれからのチャットが「チャット履歴」に、議事録が「実会議」に出ます。そのプロジェクトのメンバー全員が見られます。',
+  '別のプロジェクトに入っているものは、そちらのメンバーでもあるときだけ移せます。',
+  '間違えたときは「外す」を押します。CRM のほうは変わりません。',
+  'CRM とつなぐ設定（URL と鍵）は会社に1つで、会社の管理者が行います。',
+]
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : 'うまくいきませんでした')
 
 export default function CrmInboxPageView() {
   const orgId = useParams()?.orgId as string
   const [status, setStatus] = useState<CrmConnectionStatus | null>(null)
   const [denied, setDenied] = useState<string | null>(null)
+  /** 会社の管理者ではない人。 */
+  const [member, setMember] = useState(false)
   const [tree, setTree] = useState<CrmInboxTree | null>(null)
   const [version, setVersion] = useState(0)
   const [projects, setProjects] = useState<PickOption[]>([])
@@ -109,10 +123,12 @@ export default function CrmInboxPageView() {
   const loadStatus = useCallback(() => crmInboxApi.status(orgId).then(setStatus), [orgId])
 
   useEffect(() => {
-    loadStatus().catch((err) => setDenied(messageOf(err)))
-    crmInboxApi.projects(orgId).then(
-      (list) => setProjects(list.map(({ id, name }) => ({ value: id, label: name }))),
-      () => setError('プロジェクトの一覧を読み込めませんでした。画面を開き直してください。'),
+    loadStatus().then(
+      () => crmInboxApi.projects(orgId).then(
+        (list) => setProjects(list.map(({ id, name }) => ({ value: id, label: name }))),
+        () => setError('プロジェクトの一覧を読み込めませんでした。画面を開き直してください。'),
+      ),
+      (err) => (err instanceof ApiError && err.status === 403 ? setMember(true) : setDenied(messageOf(err))),
     )
   }, [orgId, loadStatus])
 
@@ -232,6 +248,19 @@ export default function CrmInboxPageView() {
     update()
   }
 
+  if (member) {
+    return (
+      <div className="space-y-4 pb-16">
+        <CompanyHeader
+          orgId={orgId}
+          current="crm"
+          help="CRM のお客様・案件を、参画しているプロジェクトに割り振ります。"
+          actions={<HowToPanel steps={MEMBER_STEPS} />}
+        />
+        <MemberView key={orgId} orgId={orgId} />
+      </div>
+    )
+  }
   return (
     <div className="space-y-4 pb-16">
       <CompanyHeader
@@ -248,7 +277,7 @@ export default function CrmInboxPageView() {
                 '細かく決めたものが勝ちます。部屋や会議を個別に選んだもの → 案件のプロジェクト → お客様の既定、の順です。',
                 '入れたチャットは「チャット履歴」、議事録は「実会議」に出ます。名前を押すと中身を確かめられます。',
                 '要らないものは「取り込まない」にします。あとで戻せます。',
-                '「CRM を読む鍵」を1つ入れると、プロジェクトのメンバーも、プロジェクトの「外部連携」で自分の案件を入れられます。',
+                '「CRM を読む鍵」を1つ入れると、プロジェクトのメンバーも、この画面かプロジェクトの「外部連携」で、自分の案件を入れられます。',
               ]}
             />
             {connected && (

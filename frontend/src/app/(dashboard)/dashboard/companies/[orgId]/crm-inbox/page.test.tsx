@@ -15,6 +15,13 @@ vi.mock('@/lib/crm-inbox', async (original) => {
   return actual
 })
 
+const projectStatus = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/crm-project', async (original) => {
+  const actual = await original<typeof import('@/lib/crm-project')>()
+  Object.assign(actual.crmProjectApi, { status: projectStatus })
+  return actual
+})
+
 import { ApiError } from '@/lib/api'
 import CrmInboxPageView from './page'
 
@@ -183,10 +190,23 @@ describe('CRM受信箱: 受け口', () => {
     await waitFor(() => expect(mocks.setActive).toHaveBeenCalledWith('o1', true))
   })
 
-  it('会社の管理者でなければ、理由だけを出す', async () => {
-    mocks.status.mockRejectedValue(new Error('CRM の受け口を扱えるのは、この会社の管理者だけです'))
+  it('会社の管理者でなければ、受け口や鍵は出さず、参画しているプロジェクトに割り振れる', async () => {
+    mocks.status.mockRejectedValue(new ApiError('CRM の受け口を扱えるのは、この会社の管理者だけです', 403))
+    projectStatus.mockResolvedValue({ organizationId: 'o1', connected: true, blocked: null, admin: false, links: [], byHand: 0, unfinished: 0 })
     render(<CrmInboxPageView />)
-    expect(await screen.findByText(/この会社の管理者だけです/)).toBeInTheDocument()
+    const card = within(await area('発注の見直し の CRM'))
+    expect(card.getByRole('button', { name: 'お客様・案件を入れる' })).toBeInTheDocument()
+    expect(screen.queryByText(/管理者だけです/)).not.toBeInTheDocument()
+    for (const name of ['受け口を作る', 'URL と鍵を表示', 'CRM を読む鍵を入れる', '受け口を消す']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(mocks.tree).not.toHaveBeenCalled()
+  })
+
+  it('読み込めなかったときは、理由だけを出す', async () => {
+    mocks.status.mockRejectedValue(new Error('サーバーにつながりません'))
+    render(<CrmInboxPageView />)
+    expect(await screen.findByText('サーバーにつながりません')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: '受け口を作る' })).not.toBeInTheDocument()
   })
 })
