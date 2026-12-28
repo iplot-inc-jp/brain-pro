@@ -13,7 +13,12 @@ function setup(options: { constraints?: unknown[]; apiKey?: string | null; repli
     gapItem: none, requirement: none, inquiry: none, decision: none, task: none, screen: none, knowledgeDocument: none, taskDependency: none,
     meetingOccurrence: { findMany: jest.fn().mockResolvedValue([]), findFirst: jest.fn().mockResolvedValue(options.meeting ?? null) },
     stakeholder: { findMany: jest.fn().mockResolvedValue([{ id: 's1', name: '田中', affiliation: null, role: '部長', concern: null }]) },
-    risk: { findMany: jest.fn().mockResolvedValue([{ event: '登録済み' }, { event: null }]) },
+    risk: {
+      findMany: jest.fn(async ({ where }: { where: { isDeleted?: boolean } }) =>
+        where.isDeleted
+          ? [{ id: 'r2~deleted', event: '担当が辞めるおそれがある', isDeleted: true, deletedAt: new Date('2026-12-20T01:00:00Z'), deletedById: 'u9' }]
+          : [{ id: 'r1', event: '登録済み', lifecycle: 'RESPONDING' }, { id: 'r0', event: null }]),
+    },
   };
   const claude = { suggestRisks: jest.fn() };
   for (const reply of options.replies ?? [[RAW]]) {
@@ -36,7 +41,7 @@ describe('SuggestRisksUseCase', () => {
           { ref: 'E1', source: 'CONSTRAINT', label: '制約条件', text: '制約: 1月まで' },
           { ref: 'E2', source: 'SIGN', label: '自動の点検', text: '成功基準が未設定' },
         ],
-        existing: ['登録済み'],
+        known: expect.arrayContaining(['K1 [対応中] 登録済み', 'K2 [2026-12-20に人が削除] 担当が辞めるおそれがある']),
         categories: ['技術'],
         people: ['P1 田中（部長）'],
         focus: '移行',
@@ -47,6 +52,16 @@ describe('SuggestRisksUseCase', () => {
     );
     expect(result.suggestions).toHaveLength(1);
     expect(result.sources).toEqual([{ label: '制約条件', count: 1 }, { label: '自動の点検', count: 1 }]);
+  });
+
+  it('もう登録されて進んでいるものと、人が削除したものは、新しい候補と分けて返す', async () => {
+    const { run } = setup({ replies: [[{ sameAs: 'K2', reason: '議事録で再び出ている' }, RAW, { ...RAW, event: '登録済み' }]] });
+    const result = await run();
+    expect(result.suggestions.map((s) => s.event)).toEqual([RAW.event]);
+    expect(result.known).toEqual([
+      { model: 'risk', id: 'r1', name: '登録済み', state: 'ACTIVE', status: '対応中', reason: null },
+      { model: 'risk', id: 'r2', name: '担当が辞めるおそれがある', state: 'DELETED', status: '2026-12-20に人が削除', reason: '議事録で再び出ている' },
+    ]);
   });
 
   it('会議を指定すると、その議事録だけを読む', async () => {

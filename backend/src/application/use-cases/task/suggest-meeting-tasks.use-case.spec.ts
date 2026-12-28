@@ -30,6 +30,11 @@ function setup(options: { replies?: unknown[]; meeting?: unknown; apiKey?: strin
     stakeholder: { findMany: jest.fn().mockResolvedValue([{ name: '田中', affiliation: '情報システム部', role: '部長' }]) },
     constraint: { findMany: jest.fn().mockResolvedValue([{ kind: 'CONSTRAINT', title: '3月に試験を始める', description: null }]) },
     projectCharter: { findUnique: jest.fn().mockResolvedValue(null) },
+    task: {
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'z~deleted', title: '紙の帳票を作り直す', status: 'OPEN', isDeleted: true, deletedAt: new Date('2026-12-20T01:00:00Z'), deletedById: 'u9' },
+      ]),
+    },
   };
   const getTasks = { execute: jest.fn().mockResolvedValue({ tasks: TASKS, dependencies: [{ predecessorId: 'b', successorId: 'c' }] }) };
   const claude = { suggestMeetingTasks: jest.fn() };
@@ -67,6 +72,7 @@ describe('SuggestMeetingTasksUseCase', () => {
         people: ['P1 田中（情報システム部・部長）'],
         daysOff: expect.arrayContaining(['2026-12-29〜2027-01-03 年末年始', '2027-01-11 成人の日']),
         focus: '年内は動けない',
+        known: expect.arrayContaining(['K1 [2026-12-20に人が削除] 紙の帳票を作り直す']),
       },
       'key',
       expect.objectContaining({ projectId: 'p1', userId: 'u1' }),
@@ -83,6 +89,12 @@ describe('SuggestMeetingTasksUseCase', () => {
       reason: '「項目の一覧を受け取る」が終わってから始め、「要件の確定」の1週間前に終える',
       evidence: [{ label: '議事録', text: '夜間に取り込む案が出た。' }], warnings: [],
     }]);
+  });
+
+  it('人が前に削除したタスクは、新しい案にせず、削除済みとして返す', async () => {
+    const { tasks, known } = await setup({ replies: [[{ sameAs: 'K1', reason: '再び依頼があった' }, { ...RAW, title: '紙の帳票を、作り直す' }, RAW]] }).run();
+    expect(tasks.map((t) => t.title)).toEqual([RAW.title]);
+    expect(known).toEqual([{ model: 'task', id: 'z', name: '紙の帳票を作り直す', state: 'DELETED', status: '2026-12-20に人が削除', reason: '再び依頼があった' }]);
   });
 
   it('登録済みのタスクには、足りない日程だけを案にする', async () => {

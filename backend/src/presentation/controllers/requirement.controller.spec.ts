@@ -13,7 +13,9 @@ function make(initial: Row[] = [], parsed: Row[] = []) {
   const match = (r: Row, where: Row = {}) =>
     Object.entries(where).every(([k, v]) => r[k] === v);
   const requirement = {
-    findMany: jest.fn(async ({ where }: any = {}) => rows.filter((r) => match(r, where)).map((r) => ({ ...r }))),
+    findMany: jest.fn(async ({ where }: any = {}) =>
+      rows.filter((r) => !!r.isDeleted === !!where?.isDeleted && match(r, where)).map((r) => ({ ...r })),
+    ),
     findUnique: jest.fn(async ({ where }: any) => rows.find((r) => r.id === where.id) ?? null),
     create: jest.fn(async ({ data }: any) => {
       rows.push(data);
@@ -111,6 +113,20 @@ describe('RequirementController', () => {
       },
       { code: 'REQ-009', depth: 2, order: 5, children: [] },
     ]);
+  });
+
+  it('AI 変換で、登録済み・削除済みと同じ要求は作らず、何と同じかを返す', async () => {
+    const { controller, rows } = make(
+      [
+        { id: 'r1', code: 'REQ-001', title: '在庫を毎日見たい', status: 'APPROVED' },
+        { id: 'r2~deleted', code: 'REQ-002', title: '紙で印刷したい', status: 'DRAFT', isDeleted: true, deletedAt: new Date('2026-12-20T01:00:00Z'), deletedById: 'u9' },
+      ],
+      [{ title: '在庫を毎日見たい。', children: [{ title: '拠点ごとに見たい' }] }, { sameAs: 'K2' }, { title: '新しい要求' }],
+    );
+    const { saved, known } = await controller.parseRequirements(user, { projectId: 'p1', text: '原文' });
+    expect(saved.map((r: Row) => r.title)).toEqual(['新しい要求', '拠点ごとに見たい']);
+    expect(rows.find((r) => r.title === '拠点ごとに見たい')).toMatchObject({ parentId: 'r1', depth: 1 });
+    expect(known.map((k) => [k.id, k.status])).toEqual([['r1', '承認済'], ['r2', '2026-12-20に人が削除']]);
   });
 
   it.each([

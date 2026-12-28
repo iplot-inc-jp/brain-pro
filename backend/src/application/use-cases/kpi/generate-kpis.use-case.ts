@@ -20,6 +20,8 @@ import {
   ClaudeService,
   GeneratedKpiItem,
 } from '../../../infrastructure/services/claude.service';
+import { knownSection, readKnown, splitKnown, type KnownMatch } from '../../../infrastructure/known-items/known-items';
+import { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 import { CompanyKeyService } from '../../../infrastructure/services/company-key.service';
 import { authorizeProject } from './kpi-authz';
 import {
@@ -39,6 +41,13 @@ export interface GenerateKpisInput {
   instructions?: string | null;
   /** 生成件数（既定 5） */
   count?: number;
+}
+
+export interface GenerateKpisOutput {
+  /** 新しく登録した KPI（下書き） */
+  kpis: KpiOutput[];
+  /** 登録済み・削除済みと同じだったので、登録しなかったもの */
+  known: KnownMatch[];
 }
 
 /** 情報種別 category → プロンプト用日本語ラベル */
@@ -93,9 +102,10 @@ export class GenerateKpisUseCase {
     private readonly claudeService: ClaudeService,
     private readonly companyKeyService: CompanyKeyService,
     private readonly projectAccess: ProjectAccessService,
+    private readonly prisma: PrismaService,
   ) {}
 
-  async execute(input: GenerateKpisInput): Promise<KpiOutput[]> {
+  async execute(input: GenerateKpisInput): Promise<GenerateKpisOutput> {
     await authorizeProject(
       this.projectRepo,
       this.orgRepo,
@@ -155,7 +165,9 @@ export class GenerateKpisUseCase {
       throw new ValidationError('AIのAPIキー未設定');
     }
 
+    const registered = await readKnown(this.prisma, 'kpi', { projectId: input.projectId });
     const context = {
+      known: knownSection('KPI', registered),
       category: input.category,
       flowName,
       flowKind,
@@ -191,10 +203,11 @@ export class GenerateKpisUseCase {
       }
     }
 
-    const validItems = (Array.isArray(items) ? items : []).filter(
+    const { fresh, known } = splitKnown(Array.isArray(items) ? items : [], registered, (item) => item?.name);
+    const validItems = fresh.filter(
       (item) => typeof item?.name === 'string' && item.name.trim().length > 0,
     );
-    if (validItems.length === 0) {
+    if (validItems.length === 0 && known.length === 0) {
       throw new ValidationError('AI応答の解析に失敗しました');
     }
 
@@ -238,9 +251,9 @@ export class GenerateKpisUseCase {
     );
 
     // KPI群＋情報種別リンクを単一トランザクションで保存（部分コミットを残さない）
-    await this.repo.createManyWithLinks(kpis, uniqueInfoIds);
+    if (kpis.length > 0) await this.repo.createManyWithLinks(kpis, uniqueInfoIds);
 
-    return kpis.map((kpi) =>
+    const outputs = kpis.map((kpi) =>
       toKpiOutput({
         kpi,
         informationTypes: infoTypeRefs,
@@ -251,5 +264,6 @@ export class GenerateKpisUseCase {
         ownerRoleName: null,
       }),
     );
+    return { kpis: outputs, known };
   }
 }

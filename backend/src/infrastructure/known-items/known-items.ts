@@ -23,6 +23,10 @@ export interface KnownItem {
 /** 候補を探して見つかった、登録済み・削除済みの項目 */
 export type KnownMatch = Omit<KnownItem, 'ref'> & { reason: string | null };
 
+/** API の説明に使う文 */
+export const KNOWN_DESCRIPTION =
+  '登録済み・削除済みと同じだったので、新しい候補に入れなかったもの。state は ACTIVE（進行中）/ DONE（終わった）/ DELETED（前に削除）、status は画面に出す状態、reason は AI の判断の根拠';
+
 interface Spec {
   /** 名前を作る列。並べた順に、間へ glue を入れてつなぐ */
   name: string[];
@@ -107,6 +111,10 @@ export async function readKnown(prisma: PrismaService, model: KnownModel, where:
   ]);
   return toKnownItems(model, [...live, ...deleted]);
 }
+
+/** 削除した行だけを読む。いまある行は、別の形で AI に渡しているとき */
+export const readGone = async (prisma: PrismaService, model: KnownModel, where: object): Promise<KnownItem[]> =>
+  toKnownItems(model, await deletedRows(prisma, model, where));
 
 export type DeletedItem = Pick<KnownItem, 'model' | 'id' | 'name' | 'status'> & { deletedAt: Date; byPerson: boolean };
 

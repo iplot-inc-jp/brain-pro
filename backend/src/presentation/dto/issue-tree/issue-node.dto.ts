@@ -1,3 +1,4 @@
+import { KNOWN_DESCRIPTION, type KnownMatch } from '../../../infrastructure/known-items/known-items';
 import {
   IsString,
   MinLength,
@@ -292,6 +293,9 @@ export class IssueNodeSuggestionDto {
 export class SuggestIssueNodesResponseDto {
   @ApiProperty({ type: [IssueNodeSuggestionDto] })
   suggestions: IssueNodeSuggestionDto[];
+
+  @ApiProperty({ type: 'array', items: { type: 'object' }, description: KNOWN_DESCRIPTION })
+  known: KnownMatch[];
 }
 
 /**

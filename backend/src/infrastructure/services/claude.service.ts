@@ -65,6 +65,8 @@ export interface MermaidObjectMapParseResult {
  * イシューツリー用「生成AI候補」の入力コンテキスト
  */
 export interface IssueNodeSuggestContext {
+  /** ツリーにある項目・削除済みの項目と、その扱い（known-items の knownSection） */
+  known?: string[];
   /** ツリーのパターン（ISSUE_POINT / WHY / WHAT / HOW / MECE_ACTION / KPI） */
   pattern: string;
   /** ツリー名 */
@@ -99,12 +101,17 @@ export interface IssueNodeSuggestContext {
 export interface IssueNodeSuggestion {
   label: string;
   kind: string;
+  /** 登録済み・削除済みの項目と同じときの、その番号と理由 */
+  sameAs?: string;
+  reason?: string;
 }
 
 /**
  * KPI生成（GenerateKpisUseCase）の入力コンテキスト
  */
 export interface GenerateKpisContext {
+  /** 登録済み・削除済みの KPI と、その扱い（known-items の knownSection） */
+  known?: string[];
   /** KPI区分: 業務KPI（BUSINESS）/ AI精度KPI（AI_QUALITY） */
   category: 'BUSINESS' | 'AI_QUALITY';
   /** 対象業務フロー名（任意） */
@@ -205,7 +212,8 @@ const todayLines = () => [
 /** リスク洗い出しの入力。evidence は番号付きの記録。 */
 export interface RiskSuggestContext {
   evidence: Array<{ ref: string; label: string; text: string }>;
-  existing: string[];
+  /** 登録済み・削除済みの項目と、その扱い（known-items の knownSection） */
+  known: string[];
   categories: string[];
   people: string[];
   focus: string | null;
@@ -225,6 +233,8 @@ export interface MeetingTaskContext {
   people: string[];
   daysOff: string[];
   focus: string | null;
+  /** 削除済みのタスクと、その扱い（known-items の knownSection） */
+  known: string[];
 }
 
 /**
@@ -363,6 +373,7 @@ export class ClaudeService {
     naturalLanguageText: string,
     apiKey: string,
     usage?: LlmUsageContext,
+    known: string[] = [],
   ): Promise<RequirementParseResult> {
     const prompt = await this.resolvePrompt('requirement-parse', usage);
     const usageCtx = this.withPromptVersion(usage, prompt);
@@ -375,9 +386,7 @@ export class ClaudeService {
       messages: [
         {
           role: 'user',
-          content: `以下のテキストを要求定義に変換してください：
-
-${naturalLanguageText}`,
+          content: ['以下のテキストを要求定義に変換してください：', '', naturalLanguageText, ...known].join('\n'),
         },
       ],
       usage: usageCtx,
@@ -1082,6 +1091,7 @@ ${description}`,
         `上記の対象ノードの子として、kind="${context.expectedKind}"（${context.expectedKindLabel}）の候補を 3〜6 件提案してください。`,
       );
     }
+    lines.push(...(context.known ?? []));
 
     const run = await this.runLlm({
       apiKey,
@@ -1119,8 +1129,9 @@ ${description}`,
           label: typeof item?.label === 'string' ? item.label.trim() : '',
           // kind は呼び出し側が決めた expectedKind に統一（モデルのブレを吸収）
           kind: context.expectedKind,
+          ...(typeof item?.sameAs === 'string' ? { sameAs: item.sameAs, reason: String(item.reason ?? '') } : {}),
         }))
-        .filter((s) => s.label.length > 0);
+        .filter((s) => s.label.length > 0 || 'sameAs' in s);
       return suggestions;
     } catch (err) {
       console.error('JSON parse error:', run.text);
@@ -1188,6 +1199,7 @@ ${description}`,
     }
     lines.push('');
     lines.push(`上記のコンテキストに対するKPI候補を ${context.count} 件、JSON配列で提案してください。`);
+    lines.push(...(context.known ?? []));
 
     const run = await this.runLlm({
       apiKey,
@@ -1311,15 +1323,13 @@ ${description}`,
             '# 記録',
             ...context.evidence.map((e) => `${e.ref} [${e.label}] ${e.text}`),
             '',
-            '# 登録済みのリスク',
-            list(context.existing),
-            '',
             '# 種別',
             list(context.categories),
             '',
             '# 関係者',
             list(context.people),
             ...(context.focus ? ['', '# 特に見てほしいこと', context.focus] : []),
+            ...context.known,
           ].join('\n'),
         },
       ],
@@ -1366,6 +1376,7 @@ ${description}`,
             ...section('関係者', context.people),
             ...section('休み（このほかに土曜と日曜）', context.daysOff),
             ...(context.focus ? section('日程で考えてほしいこと', [context.focus]) : []),
+            ...context.known,
           ].join('\n'),
         },
       ],

@@ -28,6 +28,7 @@ import {
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { ClaudeService, RequirementParseResult } from '../../infrastructure/services/claude.service';
 import { CompanyKeyService } from '../../infrastructure/services/company-key.service';
+import { knownSection, readKnown } from '../../infrastructure/known-items/known-items';
 import { v4 as uuid } from 'uuid';
 import { CurrentUser, CurrentUserPayload } from '../decorators';
 import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorator';
@@ -37,6 +38,7 @@ import {
   buildRequirementTree,
   formatRequirementCode,
   nextRequirementNumber,
+  sortRequirements,
 } from './requirement-tree.util';
 
 /** 要求に付ける業務フロー・CRUD の紐付け（一覧・詳細で共通） */
@@ -340,29 +342,40 @@ export class RequirementController {
     }
 
     // Claude APIで要求を解析
-    const result = await this.claudeService.parseRequirements(dto.text, apiKey, {
-      projectId: dto.projectId,
-      area: 'REQUIREMENT',
-      userId: user.id,
-    });
+    const registered = await readKnown(this.prisma, 'requirement', { projectId: dto.projectId });
+    const result = await this.claudeService.parseRequirements(
+      dto.text,
+      apiKey,
+      { projectId: dto.projectId, area: 'REQUIREMENT', userId: user.id },
+      knownSection('要求', registered),
+    );
+    const { groups, known } = sortRequirements(result.requirements, registered, dto.parentId ?? null);
 
     // 解析結果をDBに保存（途中で失敗したら全件取り消す）
     const savedRequirements = await this.withNumbering(
       dto.projectId,
       dto.parentId ?? null,
-      (tx, numbering) =>
-        this.saveRequirements(tx, result.requirements, {
-          projectId: dto.projectId,
-          parentId: dto.parentId || null,
-          originalText: dto.text,
-          depth,
-          numbering,
-        }),
+      async (tx, numbering, orderUnder) => {
+        const saved: any[] = [];
+        for (const { parentId, requirements } of groups) {
+          const under = parentId === (dto.parentId ?? null) ? depth : await this.resolveChildDepth(dto.projectId, parentId ?? undefined);
+          const own = { number: numbering.number, order: orderUnder(parentId) };
+          saved.push(
+            ...(await this.saveRequirements(tx, requirements, {
+              projectId: dto.projectId, parentId, originalText: dto.text, depth: under, numbering: own,
+            })),
+          );
+          numbering.number = own.number;
+        }
+        return saved;
+      },
     );
 
     return {
       parsed: result,
       saved: savedRequirements,
+      /** 登録済み・削除済みと同じだったので、登録しなかったもの */
+      known,
     };
   }
 
@@ -577,6 +590,8 @@ export class RequirementController {
     save: (
       tx: Prisma.TransactionClient,
       numbering: { number: number; order: number },
+      /** その親の下の、次の表示順 */
+      orderUnder: (parentId: string | null) => number,
     ) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(
@@ -589,12 +604,9 @@ export class RequirementController {
           where: { projectId },
           select: { code: true, parentId: true, order: true },
         });
-        return save(tx, {
-          number: nextRequirementNumber(rows.map((r) => r.code)),
-          order: rows
-            .filter((r) => r.parentId === (parentId || null))
-            .reduce((max, r) => Math.max(max, r.order + 1), 0),
-        });
+        const orderUnder = (under: string | null) =>
+          rows.filter((r) => r.parentId === under).reduce((max, r) => Math.max(max, r.order + 1), 0);
+        return save(tx, { number: nextRequirementNumber(rows.map((r) => r.code)), order: orderUnder(parentId || null) }, orderUnder);
       },
       { timeout: 30_000 },
     );

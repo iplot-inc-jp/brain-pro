@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { EntityNotFoundError, ValidationError } from '../../../domain';
 import { ClaudeService } from '../../../infrastructure/services/claude.service';
 import { CompanyKeyService } from '../../../infrastructure/services/company-key.service';
+import { knownSection, readKnown, splitKnown, type KnownMatch } from '../../../infrastructure/known-items/known-items';
 import { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 import { GetRiskCategoriesUseCase } from '../risk-category/get-risk-categories.use-case';
 import { askTwice, requireApiKey } from './ask-ai';
@@ -34,12 +35,14 @@ export interface SuggestRisksInput {
 
 export interface SuggestRisksOutput {
   suggestions: RiskSuggestion[];
+  /** 記録から見つかったが、もう登録されて進んでいるもの・人が前に削除したもの */
+  known: KnownMatch[];
   /** 読んだ記録の件数（画面ごと） */
   sources: Array<{ label: string; count: number }>;
 }
 
 /**
- * プロジェクトの記録を AI に読ませ、まだ登録されていないリスクの候補を返す。
+ * プロジェクトの記録を AI に読ませ、まだ登録されていないリスクの候補を返す。登録済み・削除済みと同じものは分けて返す。
  * 登録はしない（人が選んだものだけを、リスクの作成 API で登録する）。
  */
 @Injectable()
@@ -59,16 +62,11 @@ export class SuggestRisksUseCase {
     // 会社の参加者かどうかも、ここで確かめる
     const categories = await this.riskCategories.execute({ userId, projectId });
 
-    const [evidence, risks, stakeholders] = await Promise.all([
+    const [evidence, registered, stakeholders] = await Promise.all([
       meetingOccurrenceId || meetingText?.trim()
         ? this.readMeeting(projectId, meetingOccurrenceId, meetingText)
         : this.readProject(projectId),
-      this.prisma.risk.findMany({
-        where: { projectId },
-        select: { event: true },
-        orderBy: { order: 'asc' },
-        take: 200,
-      }),
+      readKnown(this.prisma, 'risk', { projectId }),
       this.prisma.stakeholder.findMany({
         where: { projectId },
         select: { id: true, name: true, affiliation: true, role: true },
@@ -78,29 +76,28 @@ export class SuggestRisksUseCase {
     ]);
     const apiKey = await requireApiKey(this.companyKeys, projectId, userId);
     const limit = Math.max(1, Math.min(MAX_COUNT, Math.trunc(count ?? DEFAULT_COUNT)));
-    const existingEvents = risks.flatMap((risk) => risk.event?.trim() || []);
     const people = stakeholders.map((person, i) => ({ ...person, ref: `P${i + 1}` }));
-    const ask = async () =>
-      toRiskSuggestions(
-        await this.claude.suggestRisks(
-          {
-            evidence,
-            existing: existingEvents,
-            categories: categories.map((c) => c.name),
-            people: people.map((p) => `${p.ref} ${personLabel(p)}`),
-            focus: focus?.trim() || null,
-            count: limit,
-          },
-          apiKey,
-          { projectId, area: 'OTHER', userId },
-        ),
-        { evidence, categories, people, existingEvents, count: limit },
+    const ask = async () => {
+      const raw = await this.claude.suggestRisks(
+        {
+          evidence,
+          known: knownSection('リスク', registered),
+          categories: categories.map((c) => c.name),
+          people: people.map((p) => `${p.ref} ${personLabel(p)}`),
+          focus: focus?.trim() || null,
+          count: limit,
+        },
+        apiKey,
+        { projectId, area: 'OTHER', userId },
       );
+      const { fresh, known } = splitKnown(raw, registered, (item) => (item as { event?: unknown } | null)?.event);
+      return { suggestions: toRiskSuggestions(fresh, { evidence, categories, people, count: limit }), known };
+    };
 
     const sources = new Map<string, number>();
     for (const { label } of evidence) sources.set(label, (sources.get(label) ?? 0) + 1);
     return {
-      suggestions: await askTwice(ask, this.logger),
+      ...(await askTwice(ask, this.logger)),
       sources: Array.from(sources, ([label, n]) => ({ label, count: n })),
     };
   }

@@ -59,6 +59,7 @@ import {
   CurrentUser,
   CurrentUserPayload,
 } from '../decorators/current-user.decorator';
+import { knownSection, readKnown, splitKnown } from '../../infrastructure/known-items/known-items';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { ClaudeService } from '../../infrastructure/services/claude.service';
 import { CompanyKeyService } from '../../infrastructure/services/company-key.service';
@@ -510,6 +511,7 @@ export class IssueTreeController {
     }
 
     // 7. 生成AIで構造化候補を取得（永続化はしない）
+    const registered = await readKnown(this.prisma, 'issueNode', { treeId });
     const suggestions = await this.claudeService.suggestIssueNodes(
       {
         pattern: tree.pattern,
@@ -525,16 +527,19 @@ export class IssueTreeController {
         userContext: dto.context ?? null,
         ideationMethodName: dto.ideationMethodName ?? null,
         ideationLenses: dto.ideationLenses ?? null,
+        known: knownSection('項目', registered),
       },
       apiKey,
       { projectId: tree.projectId, area: 'ISSUE_SUGGEST', userId: user.id },
     );
 
+    const { fresh, known } = splitKnown(suggestions, registered, (s) => s.label);
     return {
-      suggestions: suggestions.map((s) => ({
+      suggestions: fresh.map((s) => ({
         label: s.label,
         kind: expectedKind as IssueNodeKindDto,
       })),
+      known,
     };
   }
 

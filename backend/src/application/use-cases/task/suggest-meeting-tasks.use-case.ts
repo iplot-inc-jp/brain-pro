@@ -3,6 +3,7 @@ import { charterContextLines, daysOffBetween, EntityNotFoundError, parseJstDay, 
 import type { TaskPriority } from '../../../domain';
 import { ClaudeService } from '../../../infrastructure/services/claude.service';
 import { CompanyKeyService } from '../../../infrastructure/services/company-key.service';
+import { knownSection, readGone, splitKnown, type KnownMatch } from '../../../infrastructure/known-items/known-items';
 import { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
 import { askTwice, requireApiKey } from '../risk/ask-ai';
 import { spokenText } from '../../../domain/services/transcript';
@@ -57,6 +58,8 @@ export interface MeetingTaskPlan {
 
 export interface SuggestMeetingTasksOutput {
   tasks: MeetingTaskPlan[];
+  /** 会議の記録に出てくるが、人が前に削除したタスク */
+  known: KnownMatch[];
   milestones: Milestone[];
   /** 記録が長く、途中までしか読めなかった */
   cut: boolean;
@@ -99,7 +102,7 @@ export class SuggestMeetingTasksUseCase {
 
     const now = new Date();
     const today = parseJstDay(now.toISOString())!;
-    const [stakeholders, constraints, charter, upcoming, series] = await Promise.all([
+    const [stakeholders, constraints, charter, upcoming, series, gone] = await Promise.all([
       this.prisma.stakeholder.findMany({
         where: { projectId },
         select: { name: true, affiliation: true, role: true },
@@ -128,7 +131,9 @@ export class SuggestMeetingTasksUseCase {
         orderBy: { order: 'asc' },
         take: 30,
       }),
+      readGone(this.prisma, 'task', { projectId }),
     ]);
+    const deleted = gone.filter((item) => !all.some((task) => same(task.title) === same(item.name)));
     const apiKey = await requireApiKey(this.companyKeys, projectId, userId);
 
     const tasks = numbered(
@@ -162,20 +167,25 @@ export class SuggestMeetingTasksUseCase {
       people: people.map((p) => `${p.ref} ${personLabel(p)}`),
       daysOff: daysOffBetween(today, new Date(today.getTime() + DAYS_AHEAD * DAY_MS)),
       focus: input.focus?.trim() || null,
+      known: knownSection('タスク', deleted),
     };
 
-    const plans = await askTwice(
-      async () =>
-        toPlans(await this.claude.suggestMeetingTasks(context, apiKey, { projectId, area: 'OTHER', userId }), {
-          lines,
-          tasks,
-          milestones,
-          people,
-          parents: new Set(all.map((t) => t.parentId)),
-          names: `${meeting.name}\n${lines.map((l) => l.text).join('\n')}\n${all.map((t) => t.assigneeName ?? '').join('\n')}`,
-        }),
-      this.logger,
-    );
+    const { plans, known } = await askTwice(async () => {
+      const raw = await this.claude.suggestMeetingTasks(context, apiKey, { projectId, area: 'OTHER', userId });
+      const made = raw.filter((item) => !(item as { existing?: unknown } | null)?.existing);
+      const { fresh, known } = splitKnown(made, deleted, (item) => (item as { title?: unknown } | null)?.title);
+      const dropped = new Set(made.filter((item) => !fresh.includes(item)));
+      // 案どうしの前後は番号（N1 など）で書かれているので、除いた案の場所は空けておく
+      const plans = toPlans(raw.map((item) => (dropped.has(item) ? null : item)), {
+        lines,
+        tasks,
+        milestones,
+        people,
+        parents: new Set(all.map((t) => t.parentId)),
+        names: `${meeting.name}\n${lines.map((l) => l.text).join('\n')}\n${all.map((t) => t.assigneeName ?? '').join('\n')}`,
+      });
+      return { plans, known };
+    }, this.logger);
     const warnings = checkTaskDates(
       plans.map((plan) => ({
         ...plan,
@@ -187,6 +197,7 @@ export class SuggestMeetingTasksUseCase {
     );
     return {
       tasks: plans.map((plan, i) => ({ ...plan, warnings: warnings[i] })),
+      known,
       milestones: milestones.map(({ name, date }) => ({ name, date })),
       cut,
     };

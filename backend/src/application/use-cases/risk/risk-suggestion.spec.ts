@@ -167,7 +167,6 @@ describe('toRiskSuggestions', () => {
     evidence,
     categories: [{ id: 'c1', name: 'スケジュール' }],
     people: [{ ref: 'P1', id: 's1', name: '田中' }],
-    existingEvents: ['すでに ある リスク'],
     count: 2,
   };
   const raw = {
@@ -223,7 +222,6 @@ describe('toRiskSuggestions', () => {
       [
         { ...raw, evidence: ['E99'] },
         { ...raw, event: ' ' },
-        { ...raw, event: 'すでにあるリスク' },
         raw,
         { ...raw },
         null,

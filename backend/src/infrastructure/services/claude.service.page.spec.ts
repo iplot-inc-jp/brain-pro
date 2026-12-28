@@ -261,7 +261,7 @@ describe('ClaudeService.suggestRisks', () => {
 
   const context = {
     evidence: [{ ref: 'E1', label: 'タスク', text: '移行（期限 2026-12-20・過ぎている）' }],
-    existing: ['登録済みのこと'],
+    known: ['# 登録済み・削除済みのリスク', 'K1 [対応中] 登録済みのこと'],
     categories: ['スケジュール'],
     people: ['P1 田中'],
     focus: '移行',
@@ -277,7 +277,7 @@ describe('ClaudeService.suggestRisks', () => {
     await expect(service.suggestRisks(context, 'sk')).resolves.toEqual([{ event: 'x' }]);
     const sent = runLlm.mock.calls[0][0] as unknown as { system: string; messages: { content: string }[] };
     expect(sent.system).toContain('最大 5 件');
-    for (const part of ['# 今日の日付\n2026-12-27', 'E1 [タスク] 移行', '- 登録済みのこと', '- スケジュール', '- P1 田中', '# 特に見てほしいこと\n移行']) {
+    for (const part of ['# 今日の日付\n2026-12-27', 'E1 [タスク] 移行', 'K1 [対応中] 登録済みのこと', '- スケジュール', '- P1 田中', '# 特に見てほしいこと\n移行']) {
       expect(sent.messages[0].content).toContain(part);
     }
   });
@@ -304,6 +304,7 @@ describe('ClaudeService.suggestMeetingTasks', () => {
     people: ['P1 田中'],
     daysOff: ['2027-01-11 成人の日'],
     focus: '年内は動けない',
+    known: ['# 登録済み・削除済みのタスク', 'K1 [2026-12-20に人が削除] 紙の帳票'],
   };
   const reply = (text: string) => ({ text, model: 'm', usage: null }) as never;
 
@@ -315,7 +316,7 @@ describe('ClaudeService.suggestMeetingTasks', () => {
     expect(sent.system).toContain('そのマイルストーンの日付から逆に数えて');
     for (const part of [
       '# 会議\n連携の打合せ（2026-12-14）', '# 会議の記録\nE1 [議事録]', '# いまの全体の日程\nT1', '# マイルストーン\nM1 要件の確定 2027-01-29',
-      '# これからの会議と、会議の頻度\n（なし）', '# 休み（このほかに土曜と日曜）\n2027-01-11 成人の日', '# 日程で考えてほしいこと\n年内は動けない',
+      '# これからの会議と、会議の頻度\n（なし）', '# 休み（このほかに土曜と日曜）\n2027-01-11 成人の日', '# 日程で考えてほしいこと\n年内は動けない', 'K1 [2026-12-20に人が削除] 紙の帳票',
     ]) expect(sent.messages[0].content).toContain(part);
   });
 
@@ -324,5 +325,34 @@ describe('ClaudeService.suggestMeetingTasks', () => {
     jest.spyOn(service as never, 'runLlm' as never).mockResolvedValueOnce(reply('{"tasks":[]}')).mockResolvedValueOnce(reply('{"items":[]}'));
     await expect(service.suggestMeetingTasks(context, 'sk')).resolves.toEqual([]);
     await expect(service.suggestMeetingTasks(context, 'sk')).rejects.toThrow('解析に失敗');
+  });
+});
+
+describe('ClaudeService 登録済み・削除済みの項目', () => {
+  const known = ['# 登録済み・削除済みの項目', 'K1 [登録済] 在庫が多い'];
+  const reply = (text: string) => ({ text, model: 'm', usage: null }) as never;
+  const sentBy = (runLlm: jest.SpyInstance) => (runLlm.mock.calls[0][0] as { messages: { content: string }[] }).messages[0].content;
+
+  it('課題ツリーの候補: 項目を渡し、同じだという返事（番号だけ）も捨てずに返す', async () => {
+    const { service } = makeService();
+    const runLlm = jest
+      .spyOn(service as never, 'runLlm' as never)
+      .mockResolvedValueOnce(reply('[{"label":"発注が早い"},{"sameAs":"K1","reason":"同じ"},{"label":" "}]'));
+    const context = { pattern: 'WHY', treeName: 't', targetLabel: 'x', targetKind: 'CAUSE', parentLabels: [], expectedKind: 'CAUSE', expectedKindLabel: '原因', known };
+    await expect(service.suggestIssueNodes(context, 'sk')).resolves.toEqual([
+      { label: '発注が早い', kind: 'CAUSE' },
+      { label: '', kind: 'CAUSE', sameAs: 'K1', reason: '同じ' },
+    ]);
+    expect(sentBy(runLlm)).toContain('K1 [登録済] 在庫が多い');
+  });
+
+  it('KPI と要求の変換にも渡す', async () => {
+    const { service } = makeService();
+    const runLlm = jest.spyOn(service as never, 'runLlm' as never).mockResolvedValueOnce(reply('[{"sameAs":"K1"}]'));
+    await expect(service.generateKpis({ category: 'BUSINESS', informationTypes: [], count: 3, known }, 'sk')).resolves.toEqual([{ sameAs: 'K1' }]);
+    expect(sentBy(runLlm)).toContain('K1 [登録済] 在庫が多い');
+    runLlm.mockReset().mockResolvedValueOnce(reply('{"requirements":[]}'));
+    await service.parseRequirements('在庫を見たい', 'sk', undefined, known);
+    expect(sentBy(runLlm)).toBe(`以下のテキストを要求定義に変換してください：\n\n在庫を見たい\n${known.join('\n')}`);
   });
 });

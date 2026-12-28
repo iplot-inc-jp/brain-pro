@@ -381,11 +381,10 @@ export function toRiskSuggestions(
     evidence: readonly RiskEvidence[];
     categories: ReadonlyArray<{ id: string; name: string }>;
     people: ReadonlyArray<{ ref: string; id: string; name: string }>;
-    existingEvents: readonly string[];
     count: number;
   },
 ): RiskSuggestion[] {
-  const seen = new Set(ctx.existingEvents.map(sameEvent));
+  const seen = new Set<string>();
   const suggestions: RiskSuggestion[] = [];
   const readable = (value: unknown) => withoutRefs(asText(value), ctx.evidence, ctx.people);
   for (const value of raw) {
