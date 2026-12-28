@@ -165,7 +165,7 @@ AIDATAFLOW_API_KEY=sk_... node index.mjs
 | `api_endpoint` | システムのAPI | 一覧・更新・削除 |  |
 | `tobe_vision` | TOBEビジョン | 更新・削除 |  |
 | `tobe_roadmap` | TOBEロードマップの行 | 更新・削除 |  |
-| `roadmap_phase` | ロードマップのフェーズ | 一覧・作成・更新・削除 |  |
+| `roadmap_phase` | ロードマップのフェーズ（時期・予算を含む） | 一覧・作成・更新・削除 |  |
 | `requirement` | 要求 | 削除 |  |
 | `task_comment` | タスクのコメント（更新・削除は投稿者だけ） | 一覧・作成・更新・削除 | タスクID |
 | `risk_category` | リスクカテゴリ | 作成・更新・削除 |  |
@@ -490,7 +490,7 @@ Chat/メール/Drive更新などの生ログを、その日の要約として1�
 | ツール | エンドポイント |
 |---|---|
 | `charter_get` | GET /projects/:projectId/charter |
-| `charter_upsert` | PUT /projects/:projectId/charter（文章・範囲・予算・スポンサー・承認者に加え、`details` に背景と目的の小項目 / 測れる目標 / 成功基準の表 / 人・もの・金の行（ASIS → TOBE → GAP と、つながる GAP 一覧の項目）。渡した項目だけ変わる） |
+| `charter_upsert` | PUT /projects/:projectId/charter（文章・予算の補足・スポンサー・承認者に加え、`details` に背景と目的の小項目 / 測れる目標 / 成功基準の表 / スコープの表（実施・対象外の行と、つながる要求・GAP） / 人・もの・金の行（ASIS → TOBE → GAP と、つながる GAP 一覧の項目）。渡した項目だけ変わる） |
 | `kpi_list` | GET /projects/:projectId/kpis（category/flowId/systemId フィルタ可） |
 | `kpi_create` | POST /projects/:projectId/kpis（category: BUSINESS\|AI_QUALITY） |
 | `kpi_update` | PATCH /kpis/:id |

@@ -6,6 +6,10 @@ export interface RoadmapPhaseOutput {
   name: string;
   legacyKey: string | null;
   order: number;
+  period: string | null;
+  /** 円 */
+  budget: number | null;
+  budgetNote: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -17,6 +21,9 @@ export function toRoadmapPhaseOutput(roadmapPhase: RoadmapPhase): RoadmapPhaseOu
     name: roadmapPhase.name,
     legacyKey: roadmapPhase.legacyKey,
     order: roadmapPhase.order,
+    period: roadmapPhase.period,
+    budget: roadmapPhase.budget,
+    budgetNote: roadmapPhase.budgetNote,
     createdAt: roadmapPhase.createdAt,
     updatedAt: roadmapPhase.updatedAt,
   };

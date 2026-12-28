@@ -13,7 +13,8 @@ const rows = (label, cells) =>
       z
         .object({
           id: z.string().optional().describe('行のID。charter_get で得た値を渡すとその行を直す。省略すると新しい行を足す'),
-          deleted: z.boolean().optional().describe('true でこの行を消す（id が必要）'),
+          deleted: z.boolean().optional().describe('true でこの行を削除する（id が必要）。削除した行は charter_get の details.deleted に残り、false を渡すと元に戻る'),
+          after: z.string().optional().describe('新しい行を、この ID の行のすぐ下に入れる。省略すると末尾'),
           ...cells,
         })
         .strict(),
@@ -60,7 +61,7 @@ const charterDetails = z
           metric: text('指標'),
           current: text('いまの値'),
           target: text('目指す値'),
-          due: text('期限'),
+          due: text('時期。月なら 2026/04〜2026/06、日なら 2026/04/01〜2026/04/30。1つだけでも、文章でもよい'),
         }),
       })
       .strict()
@@ -77,7 +78,7 @@ const charterDetails = z
             .optional()
             .describe('判定する人（stakeholder_list の id）。渡すと並びごと入れ替わる。[] か null で外す'),
           judge: text('判定する人のうち、ステークホルダーに登録していない相手'),
-          timing: text('時期'),
+          timing: text('時期。月なら 2026/04〜2026/06、日なら 2026/04/01〜2026/04/30。1つだけでも、文章でもよい'),
         }),
       })
       .strict()
@@ -92,6 +93,27 @@ const charterDetails = z
       .strict()
       .optional()
       .describe('会社としての 人・もの・金。1つの行に詰め込まず、項目ごとに行を分ける'),
+    scope: z
+      .object({
+        items: rows('スコープの表。1行に1つの項目', {
+          kind: z.enum(['IN', 'OUT']).optional().describe('IN=実施すること / OUT=対象外。省略すると IN'),
+          item: text('項目（例: 在庫の業務、販売管理）'),
+          note: text('内容・理由'),
+          requirementIds: z
+            .array(z.string())
+            .nullable()
+            .optional()
+            .describe('つながる要求（requirement_list の id）。渡すと並びごと入れ替わる。[] か null で外す'),
+          gapItemIds: z
+            .array(z.string())
+            .nullable()
+            .optional()
+            .describe('つながる GAP 一覧の項目（gap の id）。渡すと並びごと入れ替わる。[] か null で外す'),
+        }),
+      })
+      .strict()
+      .optional()
+      .describe('スコープ（実施することと対象外）'),
   })
   .strict();
 
@@ -149,9 +171,9 @@ export function registerTools(server, call) {
       background: z.string().nullable().optional().describe('背景のまとめ'),
       purpose: z.string().nullable().optional().describe('目的のまとめ'),
       successCriteria: z.string().nullable().optional().describe('成功基準のまとめ'),
-      scopeIn: z.string().nullable().optional().describe('範囲（やること）'),
-      scopeOut: z.string().nullable().optional().describe('対象外（やらないこと）'),
-      budgetNote: z.string().nullable().optional().describe('予算'),
+      scopeIn: z.string().nullable().optional().describe('範囲の文章。1件ずつ書くときは details.scope.items を使う'),
+      scopeOut: z.string().nullable().optional().describe('対象外の文章。1件ずつ書くときは details.scope.items を使う'),
+      budgetNote: z.string().nullable().optional().describe('予算の補足。金額は、ロードマップのフェーズごとに持つ（record_update の roadmap_phase に budget を渡す）'),
       approverStakeholderId: z.string().nullable().optional().describe('承認者ステークホルダーID'),
       sponsorStakeholderId: z.string().nullable().optional().describe('スポンサーステークホルダーID'),
       details: charterDetails

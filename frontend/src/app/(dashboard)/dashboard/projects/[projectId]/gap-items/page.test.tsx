@@ -177,3 +177,19 @@ it('対象業務のフローを選ぶと、領域も入る', async () => {
   fireEvent.click(screen.getByRole('button', { name: '追加' }));
   await waitFor(() => expect(sent.at(-1)).toMatchObject({ method: 'POST', body: { businessArea: '出荷の流れ', subProjectId: 'd2' } }));
 });
+
+it('1行にまとめて書いた内容を、行に分ける。続きは、元の行のすぐ下に、同じ領域・業務・優先度で入る', async () => {
+  stored = [{ ...gap, priority: 'HIGH', ownerName: '佐藤', asisDescription: '・紙で受ける\n・手で写す', tobeDescription: '・画面で受ける\n・写さない', gapDescription: '30分' }, other];
+  const user = await open();
+  // 分けるものが無い行には出さない
+  const buttons = screen.getAllByRole('button', { name: '行に分割' });
+  expect(buttons).toHaveLength(1);
+  await user.click(buttons[0]);
+  await waitFor(() => expect(sent).toHaveLength(2));
+  expect(sent).toEqual([
+    { method: 'PUT', url: '/gap-items/g1', body: { asisDescription: '紙で受ける', tobeDescription: '画面で受ける' } },
+    { method: 'POST', url: '/projects/p1/gap-items', body: { after: 'g1', businessArea: '転記', subProjectId: 'd1', asisFlowId: 'f1', priority: 'HIGH', ownerName: '佐藤', asisDescription: '手で写す', tobeDescription: '写さない' } },
+  ]);
+  await waitFor(() => expect(cell(2, 'ASIS')).toHaveTextContent('手で写す'));
+  expect(areas()).toEqual(['転記', '転記', '照合']);
+});

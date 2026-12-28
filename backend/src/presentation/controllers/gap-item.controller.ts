@@ -107,6 +107,7 @@ export class GapItemController {
       priority: dto.priority,
       ownerName: dto.ownerName,
       order: dto.order,
+      after: dto.after,
       asisFlowId: dto.asisFlowId,
       asisNodeId: dto.asisNodeId,
       tobeFlowId: dto.tobeFlowId,

@@ -47,6 +47,7 @@ const without = <V,>(record: Record<string, V>, ids: string[]) =>
  *  - 画面は先に変え、送るのは操作した順に1件ずつ。続けて送るので、貼り付け1回は「戻す」でも1回になる。
  *  - 新しい行は、必ず入れる列が入ったところで足す。番号はサーバーが付けるが、
  *    表の中では同じ行として扱う（書いている途中で行が動かないように）。
+ *  - 新しい行に after（行の番号）を付けると、その行のすぐ下に入る。
  *  - 送れなかった入力は消さずに残し、もう一度送るか取り消すかを選べるようにする。
  */
 export function useSheetSave<T extends { id: string }>(options: Options<T>) {
@@ -91,7 +92,8 @@ export function useSheetSave<T extends { id: string }>(options: Options<T>) {
     }
     const isNew = id in freshNow.current;
     if (isNew) {
-      const item = await create(written(freshNow.current[id]));
+      const { after, ...values } = written(freshNow.current[id]);
+      const item = await create(after ? { after: realId.current.get(String(after)) ?? after, ...values } : values);
       realId.current.set(id, item.id);
       sheetId.current.set(item.id, id);
       onSaved(item);
@@ -150,7 +152,7 @@ export function useSheetSave<T extends { id: string }>(options: Options<T>) {
     for (const { id, ...cells } of changes) {
       if (isFresh(id)) {
         next[id] = { ...next[id], ...cells };
-        if (Object.keys(written(next[id])).length === 0) delete next[id];
+        if (Object.keys(written({ ...next[id], after: null })).length === 0) delete next[id];
         if (!String(next[id]?.[required] ?? '').trim()) continue;
       } else {
         values[id] = cells;
@@ -207,10 +209,10 @@ export function useSheetSave<T extends { id: string }>(options: Options<T>) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, []);
 
-  const rows: SheetRow[] = [
-    ...Array.from(inItems, ([id, item]) => ({ ...toRow(item), ...local[id], id })),
-    ...Object.entries(fresh).filter(([id]) => !inItems.has(id)).map(([id, cells]) => ({ ...cells, id })),
-  ].filter((row) => !gone.includes(row.id));
+  const rows: SheetRow[] = Array.from(inItems, ([id, item]) => ({ ...toRow(item), ...local[id], id }));
+  Object.entries(fresh).filter(([id]) => !inItems.has(id)).forEach(([id, { after, ...cells }]) => {
+    rows.splice(rows.findIndex((row) => row.id === after) + 1 || rows.length, 0, { ...cells, id });
+  });
 
   const note: ReactNode = left > 0 && (
     <p role="status" className="ml-auto text-xs text-gray-500">
@@ -233,7 +235,7 @@ export function useSheetSave<T extends { id: string }>(options: Options<T>) {
   );
 
   return {
-    sheet: { rows, onChange, onDelete, onUndo, note },
+    sheet: { rows: rows.filter((row) => !gone.includes(row.id)), onChange, onDelete, onUndo, note },
     alert,
     /** 表の行 → もとの行。まだサーバーに無い行は undefined */
     itemOf: (row: SheetRow): T | undefined => inItems.get(row.id),

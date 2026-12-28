@@ -180,6 +180,7 @@ export function registerTools(server, call) {
       priority: z.enum(['HIGH', 'MEDIUM', 'LOW']).optional().describe('優先度'),
       ownerName: z.string().optional().describe('担当者名'),
       order: z.number().optional().describe('表示順'),
+      after: z.string().optional().describe('この GAP のすぐ下に入れる（1件を分けるときなど）。省略すると末尾'),
       phaseId: z.string().optional().describe('フェーズID'),
       asisFlowId: z.string().optional().describe('ASISフローID'),
       asisNodeId: z.string().optional().describe('ASISノードID'),

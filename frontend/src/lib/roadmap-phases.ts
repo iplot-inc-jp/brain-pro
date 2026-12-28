@@ -22,6 +22,11 @@ export interface RoadmapPhase {
   /** 旧固定フェーズ互換キー（'Q' | 'P2' | 'P3'）。カスタムフェーズは null。 */
   legacyKey: string | null;
   order: number;
+  /** 時期（lib/period.ts の形か、文章） */
+  period: string | null;
+  /** 円 */
+  budget: number | null;
+  budgetNote: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -86,7 +91,7 @@ export const roadmapPhaseApi = {
   },
   async update(
     id: string,
-    patch: { name?: string; order?: number },
+    patch: Partial<Pick<RoadmapPhase, 'name' | 'order' | 'period' | 'budget' | 'budgetNote'>>,
   ): Promise<RoadmapPhase> {
     const res = await fetch(`${API_URL}/api/roadmap-phases/${id}`, { method: 'PATCH', headers: headers(), body: JSON.stringify(patch) });
     if (!res.ok) throw new Error('ロードマップフェーズの更新に失敗しました');

@@ -2,6 +2,7 @@
 
 import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { BarAdd, BarTabs } from '@/components/ui/page-bar-tools';
+import { PhasePlan, phasePlanText } from '@/components/roadmap/phase-plan-table';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams } from 'next/navigation';
 import { useKeptState } from '@/components/history/page-history';
@@ -1221,6 +1222,9 @@ export default function RoadmapPage() {
             <span className="ml-1 text-xs font-medium opacity-80">{cards.length}件</span>
           </span>
         </div>
+        {col.phase && phasePlanText(col.phase) && (
+          <p className="border-x border-gray-200 bg-white px-3 py-1 text-xs tabular-nums text-gray-600">{phasePlanText(col.phase)}</p>
+        )}
         {/* 列ボディ（ドロップ先） */}
         <Droppable droppableId={col.id}>
           {(provided, snapshot) => (
@@ -1297,6 +1301,7 @@ export default function RoadmapPage() {
                 'TOBE起点でロードマップを作成します。「表示」で TOBE打ち手 / GAP / 両方 を切り替えられます（選択は保存されます）。',
                 'TOBE打ち手カードは TOBE設計（段階設計）の1行。あるべき姿 ⊃ 打ち手の階層、ROI・コスト・回収期間、領域パス、紐付くGAP件数を表示します。',
                 'カードを別の列へドラッグ＆ドロップすると、そのフェーズ（初期値: 3ヶ月以内(Quick Win)／1年以内(Phase2)／3年以内(Phase3)）に振り分けられます。',
+                '「時期・予算」を押すと、フェーズごとの時期と予算を入力できます。背景・目的の「予算」と同じ内容です。',
                 'フェーズ列は、列名クリック（または鉛筆）で改名、「＋フェーズ追加」で追加、←/→ で並べ替え、ゴミ箱で削除できます（カードは未分類へ）。',
                 '領域フィルタで領域（親子）を絞り込み、「領域ごとに集約」で列内を領域見出しごとに集約できます。',
                 'GAPカードでは期日/目標（target）とメモを入力できます。各列で 優先度（高→中→低）→ 並び順 でソートされます。',
@@ -1330,6 +1335,10 @@ export default function RoadmapPage() {
           <Check className="h-3.5 w-3.5" />
           保存しました
         </div>
+      )}
+
+      {!loading && !error && (
+        <PhasePlan phases={sortedPhases} onSaved={(phase) => setPhases((prev) => prev.map((p) => (p.id === phase.id ? phase : p)))} />
       )}
 
       {loading ? (

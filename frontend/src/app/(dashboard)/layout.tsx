@@ -70,8 +70,10 @@ import { FavoriteStar } from '@/components/sidebar/favorite-star'
 import { backToLogin, watchSessionExpiry } from '@/lib/session'
 import {
   buildKnowledgeNavigation,
+  type ProjectNavigationChild,
   type ProjectNavigationItem,
 } from '@/lib/knowledge-navigation'
+import { useSectionInView } from '@/lib/use-section-in-view'
 import {
   SidebarFavoritesContext,
   useSidebarFavorites,
@@ -825,6 +827,7 @@ function ProjectNavItem({
   useEffect(() => {
     if (isActive) setOpen(true)
   }, [isActive])
+  const [inView, chooseSection] = useSectionInView(isActive ? (item.children ?? []).flatMap((child) => child.hash ?? []) : [])
 
   if (!hasChildren) {
     return (
@@ -847,10 +850,11 @@ function ProjectNavItem({
   // 既定（先頭）タブ。?tab= 未指定で親がアクティブなときは先頭タブを選択中とみなす。
   const defaultTab = item.children![0].tab
   const activeTab = isActive ? (currentTab ?? defaultTab) : null
+  const isChildActive = (child: ProjectNavigationChild) => (child.hash ? inView === child.hash : !!activeTab && activeTab === child.tab)
 
   return (
     <div>
-      {/* 親行: ページ名はリンク（既定タブへ）、右端シェブロンで子（タブ）の開閉 */}
+      {/* 親行: ページ名はリンク（既定タブへ）、右端シェブロンで子（タブか、ページの中の場所）の開閉 */}
       <div className={cn('sidebar-link ml-2 pr-1.5 group', isActive && 'active')}>
         <Link
           href={item.href}
@@ -865,7 +869,8 @@ function ProjectNavItem({
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          title={open ? 'タブを閉じる' : 'タブを開く'}
+          title={open ? '折りたたむ' : '展開'}
+          aria-label={`${item.name}を${open ? '折りたたむ' : '展開'}`}
           aria-expanded={open}
           className="p-0.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors flex-shrink-0"
         >
@@ -875,12 +880,16 @@ function ProjectNavItem({
       {open && (
         <div className="ml-6 pl-2 mt-0.5 space-y-0.5 border-l border-border/60">
           {item.children!.map((child) => {
-            const childActive = activeTab === child.tab
+            const childActive = isChildActive(child)
             return (
               <Link
-                key={child.tab}
-                href={`${item.href}?tab=${child.tab}`}
-                onClick={onNavigate}
+                key={child.tab ?? child.hash}
+                href={child.hash ? `${item.href}#${child.hash}` : `${item.href}?tab=${child.tab}`}
+                aria-current={childActive ? 'true' : undefined}
+                onClick={() => {
+                  if (child.hash) chooseSection(child.hash)
+                  onNavigate()
+                }}
                 title={child.name}
                 className={cn(
                   'flex items-center gap-2 px-3 py-1.5 rounded-md text-xs transition-colors',
@@ -1431,7 +1440,9 @@ export default function DashboardLayout({
       {/* Main content（モバイルはヘッダー高 3.5rem + ノッチ分だけ下げる） */}
       <main className={cn(
         "min-h-screen pt-[calc(3.5rem+var(--safe-top))] lg:pt-0 transition-all duration-200",
-        sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
+        sidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64',
+        // 右側のパネル（SidePanel）を開いている間は、その分だけ狭める
+        'lg:pr-[var(--side-panel,0px)]'
       )}>
         {/* 図のページ（CanvasPage）は余白なしで画面いっぱいに出す */}
         {/* 閲覧専用の印と、右上の小物は、上の帯（data-page-bar / data-canvas-page）と同じ高さに並べる */}

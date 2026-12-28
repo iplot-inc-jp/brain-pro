@@ -222,6 +222,12 @@ describe('SheetTable（Excel 風の表）', () => {
     expect(table()).toEqual([['1行目', ''], ['2行目', '']]);
   });
 
+  it('あとから間に入った行は、その場所に出る', () => {
+    const { rerender } = render(<SheetTable title="測れる目標" columns={COLUMNS} rows={[A, B]} onChange={() => {}} />);
+    rerender(<SheetTable title="測れる目標" columns={COLUMNS} rows={[A, { id: 'x', goal: '間' }, { id: 'y', goal: '続き' }, B]} onChange={() => {}} />);
+    expect(table().slice(0, 4).map(([goal]) => goal)).toEqual([A.goal, '間', '続き', B.goal]);
+  });
+
   it('文字でない列は、専用の画面を開いて選ぶ', async () => {
     const columns: SheetColumn[] = [
       COLUMNS[0],
@@ -247,6 +253,36 @@ describe('SheetTable（Excel 風の表）', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(input()).toHaveAccessibleName('1行目の期限');
     expect(copy()).toBe('[選んだ月]');
+  });
+
+  it('右側のパネルで選ぶ列は、開いたまま、別の行のセルへ移れる。ほかの列を押すと閉じる', async () => {
+    const columns: SheetColumn[] = [
+      COLUMNS[0],
+      {
+        ...COLUMNS[1],
+        custom: {
+          panel: true,
+          text: (row) => String(row.due ?? ''),
+          fromText: (text) => ({ due: text }),
+          render: (row) => String(row.due ?? ''),
+          editor: ({ label, typed, onSave }) => (
+            <div role="dialog" data-side-panel aria-label={label}>
+              <span>打った文字：{typed}</span>
+              <button onClick={() => onSave({ due: '4月' })}>4月</button>
+            </div>
+          ),
+        },
+      },
+    ];
+    const { user, onChange } = setup([A, B], { columns });
+    await user.click(cell(1, 2));
+    await user.keyboard('5');
+    expect(screen.getByRole('dialog', { name: '1行目の期限' })).toHaveTextContent('打った文字：5');
+    await user.click(cell(2, 2));
+    await user.click(within(screen.getByRole('dialog', { name: '2行目の期限' })).getByRole('button'));
+    expect(onChange).toHaveBeenLastCalledWith([{ id: 'b', due: '4月' }]);
+    await user.click(cell(1, 1));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('閲覧だけの権限では、書かれた行だけを見せ、入力も削除もできない', () => {

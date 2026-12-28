@@ -136,10 +136,16 @@ export function SheetTable({
   const saved = new Map(rows.map((row) => [row.id, row]));
   const blankIds = canAdd ? blanks : [];
   const before = order.current.key === orderKey ? order.current.ids : [];
+  const seen = new Set(before);
+  const lastSeen = rows.findLastIndex((row) => seen.has(row.id));
   // ほかの方法で足された行は、書いてある行のすぐ下（空いている行の上）に入れる。
   const end = before.findLastIndex((id) => saved.has(id)) + 1;
-  const added = rows.map((row) => row.id).filter((id) => !before.includes(id));
-  order.current = { key: orderKey, ids: Array.from(new Set([...before.slice(0, end), ...added, ...before.slice(end), ...blankIds])) };
+  const placed = [...before.slice(0, end), ...rows.slice(lastSeen + 1).map((row) => row.id), ...before.slice(end), ...blankIds];
+  // 間に足された行は、rows での1つ上の行のすぐ下に入れる。
+  rows.slice(0, lastSeen + 1).forEach(({ id }, i) => {
+    if (!seen.has(id)) placed.splice(i === 0 ? 0 : placed.indexOf(rows[i - 1].id) + 1, 0, id);
+  });
+  order.current = { key: orderKey, ids: Array.from(new Set(placed)) };
   const shown: SheetRow[] = order.current.ids
     .filter((id) => saved.has(id) || blankIds.includes(id))
     .map((id) => saved.get(id) ?? { id });
@@ -526,8 +532,10 @@ export function SheetTable({
         extend(r, c);
         return;
       }
+      const panelOpen = picking !== null && !!sel && !!columns[sel.col].custom?.panel;
       select(r, c);
-      if (touch.current && !(e.target as Element).closest(CONTROLS)) edit(r, c);
+      if (panelOpen && columns[c].custom?.panel) setPicking('');
+      else if (touch.current && !(e.target as Element).closest(CONTROLS)) edit(r, c);
     },
     drag: (r, c) => {
       if (dragging.current === 'fill') setFillTo(range && r > range.bottom ? r : null);
@@ -673,6 +681,7 @@ export function SheetTable({
       {target?.column.custom?.editor({
         row: target.row,
         label: target.label,
+        typed: picking ?? '',
         onSave: (change) => apply([{ id: target.row.id, ...change }]),
         onClose: () => setPicking(null),
       })}

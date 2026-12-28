@@ -17,6 +17,7 @@ const prisma = {
     n2: { flowId: 'f2', flow: { projectId: 'p1' } },
     nx: { flowId: 'fx', flow: { projectId: 'p2' } },
   }),
+  gapItem: { updateMany: jest.fn(async () => ({})) },
   issueTree: table({ t1: { projectId: 'p1' }, tx: { projectId: 'p2' } }),
   projectPhase: table({ ph1: { projectId: 'p1' }, phx: { projectId: 'p2' } }),
   subProject: table({ s1: { projectId: 'p1' }, sx: { projectId: 'p2' } }),
@@ -64,6 +65,17 @@ describe('GAP の紐付け', () => {
   it('同じフローを送り直してもノードは残る', async () => {
     const { update } = make([gap({ asisFlowId: 'f1', asisNodeId: 'n1' })]);
     expect(await update.execute({ ...who, asisFlowId: 'f1' })).toMatchObject({ asisNodeId: 'n1' });
+  });
+
+  it('after を渡すと、その行のすぐ下に入る。下の行は、順番を保ったまま後ろへずれる', async () => {
+    const rows = [['g1', 0], ['g2', 0], ['g3', 5]].map(([id, order]) => GapItem.create({ projectId: 'p1', businessArea: 'x', order: order as number }, id as string));
+    const { create } = make(rows);
+    const who = { userId: 'u1', projectId: 'p1', businessArea: 'x' };
+    expect(await create.execute({ ...who, after: 'g1' })).toMatchObject({ order: 1 });
+    expect(prisma.gapItem.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['g2', 'g3'] } }, data: { order: { increment: 2 } } });
+    // 無い行を指したら、末尾
+    expect(await create.execute({ ...who, after: 'none' })).toMatchObject({ order: 6 });
+    expect(prisma.gapItem.updateMany).toHaveBeenCalledTimes(1);
   });
 
   it('領域を選べて、外せる', async () => {

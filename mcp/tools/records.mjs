@@ -118,7 +118,7 @@ export const RECORD_TYPES = {
   // TOBE・要求・ロードマップ
   tobe_vision: resource('TOBEビジョン', 'tobe-visions', EDIT),
   tobe_roadmap: resource('TOBEロードマップの行', 'tobe-roadmaps', EDIT),
-  roadmap_phase: resource('ロードマップのフェーズ', 'roadmap-phases', LIST_CREATE_EDIT),
+  roadmap_phase: resource('ロードマップのフェーズ（name・order のほか、period=時期「2026/04〜2027/03」、budget=予算（円の数値）、budgetNote=内訳）', 'roadmap-phases', LIST_CREATE_EDIT),
   requirement: resource('要求', 'requirements', ['delete']),
 
   // 推進

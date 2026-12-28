@@ -19,6 +19,8 @@ export interface DeletedItems {
   items: DeletedItem[] | null;
   error: string | null;
   onRestored: () => void;
+  /** 専用の戻し方があるとき（背景・目的の表など） */
+  restore?: (item: DeletedItem) => Promise<unknown>;
 }
 
 interface Options {
@@ -61,7 +63,7 @@ export function useDeletedItems(projectId: string, models: readonly string[], { 
 }
 
 /** ページの上の帯に出る絞込。印を外すと、削除済みも出る */
-export function DeletedToggle({ deleted: { shown, setShown } }: { deleted: DeletedItems }) {
+export function DeletedToggle({ deleted: { shown, setShown } }: { deleted: Pick<DeletedItems, 'shown' | 'setShown'> }) {
   return (
     <BarTools>
       <label className={cn(BAR_FIELD, 'inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap hover:bg-gray-50', shown && 'border-blue-400 bg-blue-50 text-blue-800')}>
@@ -76,14 +78,14 @@ const matches = (item: DeletedItem, query: string) =>
   [item.name, ...(item.details ?? []).map(({ value }) => value)].join('\n').toLowerCase().includes(query.trim().toLowerCase());
 
 /** 出す行。1件も無いときの文と、読めなかった理由も */
-function contentOf({ projectId, items, error, onRestored }: DeletedItems, query: string): { key: string; node: React.ReactNode }[] {
+function contentOf({ projectId, items, error, onRestored, restore }: DeletedItems, query: string): { key: string; node: React.ReactNode }[] {
   if (error) return [{ key: 'error', node: <p role="alert" className="text-sm text-red-700">{error}</p> }];
   if (!items) return [{ key: 'loading', node: <p role="status" className="text-sm text-gray-500">削除済みの項目を読込中…</p> }];
   const found = items.filter((item) => matches(item, query));
   if (found.length === 0) {
     return [{ key: 'none', node: <p className="text-sm text-gray-500">{items.length > 0 ? '条件に合う削除済みの項目はありません。' : '削除済みの項目はありません。'}</p> }];
   }
-  return found.map((item) => ({ key: `${item.model}:${item.id}`, node: <DeletedRow projectId={projectId} item={item} onRestored={onRestored} /> }));
+  return found.map((item) => ({ key: `${item.model}:${item.id}`, node: <DeletedRow projectId={projectId} item={item} onRestored={onRestored} restoreItem={restore} /> }));
 }
 
 /** 表の本体（tbody）の最後に置く。stacked は、狭い画面で行を縦に積む表のとき */

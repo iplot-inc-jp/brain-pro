@@ -93,6 +93,20 @@ describe('案件まるごとの出し入れ（背景・目的）', () => {
     },
   );
 
+  it('別の案件へ入れても、スコープの行は、取込先の同じ要求と GAP につながる', async () => {
+    const { db, svc } = setup();
+    db.seed('gapItem', { id: uid(30), projectId: SRC, businessArea: '在庫の画面' });
+    db.seed('requirement', { id: uid(31), projectId: SRC, title: '在庫を1画面で見る' });
+    const bundle = viaJson(await svc.export(SRC));
+    const row = { id: 's1', kind: 'OUT', item: '販売管理', note: '' };
+    bundle.entities.charter[0].details.scope = { items: [{ ...row, requirementIds: [uid(31), uid(99)], gapItemIds: [uid(30)] }] };
+    await svc.import(DST, bundle, 'replace', 'u');
+    const inDst = (model: string) => (db.rows(model).find((r: any) => r.projectId === DST) as any).id;
+    expect(inTarget(db)[0].details.scope.items).toEqual([
+      { ...row, requirementIds: [inDst('requirement')], gapItemIds: [inDst('gapItem')] },
+    ]);
+  });
+
   it('details を知らない古いファイルと、details が null のファイルを読める', async () => {
     for (const change of [
       (r: any) => delete r.details,

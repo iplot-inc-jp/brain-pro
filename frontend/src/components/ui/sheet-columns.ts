@@ -45,10 +45,13 @@ export interface SheetColumn {
     /** 貼り付けた文字を、この列の値にする。'' は空にするとき */
     fromText: (text: string) => Record<string, unknown>;
     render: (row: SheetRow) => React.ReactNode;
-    /** 値を選ぶ画面 */
+    /** 右側のパネル（SidePanel）で選ぶ列。開いたまま同じ列の別のセルを押すと、そのセルに移る */
+    panel?: boolean;
+    /** 値を選ぶ画面。typed は、セルで打ち始めた文字 */
     editor: (props: {
       row: SheetRow;
       label: string;
+      typed: string;
       onSave: (change: Record<string, unknown>) => void;
       onClose: () => void;
     }) => React.ReactNode;

@@ -11,8 +11,10 @@ import {
   Settings,
   type LucideIcon,
 } from 'lucide-react'
+import { BACKGROUND_SECTIONS } from '@/components/background/sections'
 
-export type ProjectNavigationChild = { name: string; tab: string }
+/** tab: ページ内のタブ（?tab=） / hash: 長いページの中の場所（#id） */
+export type ProjectNavigationChild = { name: string; tab: string; hash?: undefined } | { name: string; hash: string; tab?: undefined }
 
 export type ProjectNavigationItem = {
   name: string
@@ -35,7 +37,12 @@ export function buildKnowledgeNavigation(projectId: string): {
     background: {
       label: '背景・目的',
       items: [
-        { name: '背景・目的', href: `${base}/background`, icon: Landmark },
+        {
+          name: '背景・目的',
+          href: `${base}/background`,
+          icon: Landmark,
+          children: BACKGROUND_SECTIONS.map(({ id, label }) => ({ name: label, hash: id })),
+        },
       ],
     },
     knowledge: {

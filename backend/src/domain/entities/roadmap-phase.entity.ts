@@ -1,7 +1,14 @@
 import { BaseEntity } from './base.entity';
 import { ValidationError } from '../errors';
 
-export interface CreateRoadmapPhaseProps {
+/** 時期・予算（円）・内訳。省略=変えない、null・空文字=空にする。 */
+export interface RoadmapPhasePlan {
+  period?: string | null;
+  budget?: number | null;
+  budgetNote?: string | null;
+}
+
+export interface CreateRoadmapPhaseProps extends RoadmapPhasePlan {
   projectId: string;
   name: string;
   legacyKey?: string | null;
@@ -14,6 +21,9 @@ export interface ReconstructRoadmapPhaseProps {
   name: string;
   legacyKey: string | null;
   order: number;
+  period: string | null;
+  budget: number | null;
+  budgetNote: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,6 +38,9 @@ export class RoadmapPhase extends BaseEntity {
   private _name: string;
   private readonly _legacyKey: string | null;
   private _order: number;
+  private _period: string | null = null;
+  private _budget: number | null = null;
+  private _budgetNote: string | null = null;
 
   private constructor(
     id: string,
@@ -57,7 +70,7 @@ export class RoadmapPhase extends BaseEntity {
       throw new ValidationError('Roadmap phase name must be at most 200 characters');
     }
     const now = new Date();
-    return new RoadmapPhase(
+    const phase = new RoadmapPhase(
       id,
       props.projectId,
       name,
@@ -66,10 +79,12 @@ export class RoadmapPhase extends BaseEntity {
       now,
       now,
     );
+    phase.plan(props);
+    return phase;
   }
 
   static reconstruct(props: ReconstructRoadmapPhaseProps): RoadmapPhase {
-    return new RoadmapPhase(
+    const phase = new RoadmapPhase(
       props.id,
       props.projectId,
       props.name,
@@ -78,11 +93,22 @@ export class RoadmapPhase extends BaseEntity {
       props.createdAt,
       props.updatedAt,
     );
+    phase.plan(props);
+    return phase;
   }
 
   // ========== ビジネスロジック ==========
 
-  update(props: { name?: string; order?: number }): void {
+  private plan({ period, budget, budgetNote }: RoadmapPhasePlan): void {
+    if (budget != null && !(Number.isFinite(budget) && budget >= 0)) {
+      throw new ValidationError('予算は、0以上の金額（円）で入力してください');
+    }
+    if (period !== undefined) this._period = period?.trim() || null;
+    if (budget !== undefined) this._budget = budget;
+    if (budgetNote !== undefined) this._budgetNote = budgetNote?.trim() || null;
+  }
+
+  update(props: { name?: string; order?: number } & RoadmapPhasePlan): void {
     if (props.name !== undefined) {
       const trimmed = props.name?.trim();
       if (!trimmed || trimmed.length < 1) {
@@ -96,6 +122,7 @@ export class RoadmapPhase extends BaseEntity {
     if (props.order !== undefined) {
       this._order = props.order;
     }
+    this.plan(props);
     this.touch();
   }
 
@@ -115,5 +142,17 @@ export class RoadmapPhase extends BaseEntity {
 
   get order(): number {
     return this._order;
+  }
+
+  get period(): string | null {
+    return this._period;
+  }
+
+  get budget(): number | null {
+    return this._budget;
+  }
+
+  get budgetNote(): string | null {
+    return this._budgetNote;
   }
 }

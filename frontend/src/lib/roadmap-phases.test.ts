@@ -11,6 +11,9 @@ const phase = (id: string, name: string, legacyKey: string | null = null): Roadm
   name,
   legacyKey,
   order: 0,
+  period: null,
+  budget: null,
+  budgetNote: null,
   createdAt: '',
   updatedAt: '',
 });

@@ -128,6 +128,9 @@ describe('details の形の検証', () => {
           assets: { tobe: 'g' },
           money: { gap: null },
         },
+        scope: { items: [{ kind: 'OUT', item: 'h', requirementIds: ['req-1'], gapItemIds: null }, { id: 's2', deleted: false }, { id: 's3', after: 's1' }] },
+        // 読んだ形のまま送り返しても通る（保存には使わない）
+        deleted: [{ table: 'goals', at: 0, deletedAt: '', row: { id: 'x' } }],
       },
     };
     await expect(validate(body)).resolves.toMatchObject(body);
@@ -145,6 +148,7 @@ describe('details の形の検証', () => {
     ['判定する人が文字の並びでない', { success: { criteria: [{ judgeIds: [1] }] } }],
     ['表の行が知らない列を持つ', { purpose: { goals: [{ owner: 'x' }] } }],
     ['つなぐ GAP が文字の並びでない', { resources: { people: { rows: [{ gapItemIds: 'gap-1' }] } } }],
+    ['スコープの区分が知らない値', { scope: { items: [{ kind: 'MAYBE' }] } }],
     ['人・もの・金 以外', { resources: { time: { asis: 'x' } } }],
   ])('%s は受け付けない', async (_name, details) => {
     await expect(validate({ details })).rejects.toThrow();

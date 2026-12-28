@@ -7,10 +7,13 @@
  *   その下に小項目と表を置く。小項目・表・人もの金の行は ProjectCharter.details（JSON）。
  * - 人はステークホルダー管理のマスタだけで持つ。ここでは、スポンサー・承認者・判定する人を
  *   その中から選ぶだけにし、登録と編集はしない。
+ * - スコープは details の表。予算は、ロードマップのフェーズ（RoadmapPhase）に持つ。
  * - 要求・制約・リスクなどは、それぞれの画面への案内と件数だけを出す。
  * - 保存は入力欄から離れたときに、変えた項目だけを送る（useBackgroundData）。
  */
 
+import { useEffect } from 'react';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Landmark, Loader2 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
@@ -24,45 +27,58 @@ import { Card, CardContent } from '@/components/ui/card';
 import { SheetTable, type SheetColumn, type SheetRow } from '@/components/ui/sheet-table';
 import { AutosaveText } from '@/components/background/autosave-text';
 import { DeciderSection } from '@/components/background/decider-section';
-import { JudgeDialog } from '@/components/background/judge-dialog';
+import { useCharterDeleted } from '@/components/background/charter-deleted';
+import { JudgePanel } from '@/components/background/judge-panel';
+import { useLinkItems } from '@/components/background/link-column';
 import { RelatedFiles } from '@/components/background/related-files';
 import { RelatedLinks } from '@/components/background/related-links';
 import { ResourceTables } from '@/components/background/resource-tables';
+import { BACKGROUND_SECTIONS } from '@/components/background/sections';
+import { ScopeTable } from '@/components/background/scope-table';
 import { useBackgroundData } from '@/components/background/use-background-data';
+import { DeletedList, DeletedRows, DeletedToggle } from '@/components/known/deleted-filter';
+import { PhasePlanTable, useRoadmapPhases } from '@/components/roadmap/phase-plan-table';
+import { periodColumn, type PeriodPreset } from '@/components/ui/period-panel';
 import {
   BACKGROUND_FIELDS,
+  BUDGET_NOTE,
   CRITERION_FIELDS,
   GOAL_FIELDS,
   PURPOSE_FIELDS,
-  SCOPE_FIELDS,
   SUMMARY_FIELDS,
   charterProgress,
   judgeNames,
   judgeText,
   normalizeDetails,
   parseJudges,
+  scopeRowsFromText,
   type CharterCriterion,
   type CharterDetailsPatch,
   type CharterField,
+  type CharterTable,
   type Progress,
 } from '@/lib/charter-details';
 import type { Stakeholder } from '@/lib/stakeholders';
 
 const GOAL_WIDTHS = { goal: '30%', metric: '20%', current: '16%', target: '18%', due: '16%' };
-const GOAL_COLUMNS: SheetColumn[] = GOAL_FIELDS.map((f) => ({ ...f, width: GOAL_WIDTHS[f.key] }));
+/** phases: 時期として選べる、ロードマップのフェーズ */
+const goalColumns = (phases: readonly PeriodPreset[]): SheetColumn[] =>
+  GOAL_FIELDS.map((f) => (f.key === 'due' ? periodColumn({ ...f, width: GOAL_WIDTHS[f.key] }, phases) : { ...f, width: GOAL_WIDTHS[f.key] }));
 
 const CRITERION_WIDTHS = { criterion: '36%', method: '26%', judge: '22%', timing: '16%' };
 
 /** 成功基準の列。判定する人は、ステークホルダー管理に登録した人（people）から選ぶ。 */
-function criterionColumns(people: Stakeholder[] | null, stakeholderPage: string): SheetColumn[] {
+function criterionColumns(people: Stakeholder[] | null, stakeholderPage: string, phases: readonly PeriodPreset[]): SheetColumn[] {
   return CRITERION_FIELDS.map((f) => {
     const column = { ...f, width: CRITERION_WIDTHS[f.key] };
+    if (f.key === 'timing') return periodColumn(column, phases);
     // 人の一覧が読めないときに選び直すと、選んであった人を消してしまう。文字の欄だけを扱う。
     if (f.key !== 'judge' || !people) return column;
     const judges = ({ judgeIds = [], judge = '' }: SheetRow & Partial<CharterCriterion>) => ({ judgeIds, judge });
     return {
       ...column,
       custom: {
+        panel: true,
         text: (row) => judgeText(judges(row), people),
         fromText: (text) => ({ ...parseJudges(text, people) }),
         render: (row) => {
@@ -79,7 +95,7 @@ function criterionColumns(people: Stakeholder[] | null, stakeholderPage: string)
           );
         },
         editor: ({ row, ...props }) => (
-          <JudgeDialog {...props} value={judges(row)} people={people} stakeholderPage={stakeholderPage} />
+          <JudgePanel {...props} value={judges(row)} people={people} stakeholderPage={stakeholderPage} />
         ),
       },
     };
@@ -99,8 +115,18 @@ function BackgroundContent({ projectId }: { projectId: string }) {
   const { charter, saveCharter } = data;
   const stakeholderPage = `/dashboard/projects/${projectId}/stakeholder-management`;
 
+  const links = useLinkItems(projectId);
+  const roadmap = useRoadmapPhases(projectId);
+  const phases = roadmap.phases ?? [];
+
   const details = normalizeDetails(charter?.details);
-  const progress = charterProgress(charter);
+  const progress = charterProgress(charter, phases);
+  const deleted = useCharterDeleted(projectId, details.deleted, (table, id) => data.saveRows(table, [{ id, deleted: false }]));
+  // どの表にも無いときは、表ごとに「ありません」と並べず、上に1つだけ出す
+  const deletedRows = (table: CharterTable) => (columns: number) => {
+    const rows = deleted.of(table);
+    return rows.items?.length ? <DeletedRows deleted={rows} colSpan={columns} /> : null;
+  };
   const saveDetails = (key: string, patch: CharterDetailsPatch) => saveCharter(key, { details: patch });
 
   const summary = (key: keyof typeof SUMMARY_FIELDS) => (
@@ -115,14 +141,11 @@ function BackgroundContent({ projectId }: { projectId: string }) {
     </Field>
   );
 
-  const sections = [
-    { id: 'background', label: '背景', progress: progress.background },
-    { id: 'purpose', label: '目的', progress: progress.purpose },
-    { id: 'success', label: '成功基準', progress: progress.success },
-    { id: 'resources', label: '人・もの・金', progress: progress.resources },
-    { id: 'deciders', label: 'スポンサー・承認者', progress: progress.deciders },
-    { id: 'scope', label: '範囲・予算', progress: progress.scope },
-  ];
+  // 左のメニューから場所を選んで開いたとき。上の表まで出そろってから動かす（途中だと、場所がずれる）
+  const ready = !data.loading && !data.loadError && !!(links.settled && (roadmap.phases || roadmap.error));
+  useEffect(() => {
+    if (ready && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.();
+  }, [ready]);
 
   return (
     <div className="space-y-6">
@@ -141,9 +164,10 @@ function BackgroundContent({ projectId }: { projectId: string }) {
           !data.loading &&
           !data.loadError && (
             <nav aria-label="記入状況" className="flex flex-wrap items-center gap-1">
-              {sections.map((s) => (
-                <ProgressLink key={s.id} {...s} />
+              {BACKGROUND_SECTIONS.map(({ id, label }) => id in progress && (
+                <ProgressLink key={id} id={id} label={label} progress={progress[id as keyof typeof progress]} />
               ))}
+              <DeletedToggle deleted={deleted} />
               <SaveStatus saving={data.saving} />
             </nav>
           )
@@ -154,11 +178,13 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               steps={[
                 '「背景」「目的」「成功基準」は、上の「まとめ」に全体の文章を、下の小さな欄に内容を分けて記入します。入力欄から離れると自動保存されます。',
                 '「数値目標」と「成功基準の表」は、Excel と同様に操作できます。セルを選択して入力すると上書きされ、Enter で下、Tab で右へ移動します。Excel から一括で貼り付けでき、Ctrl（Mac は ⌘）＋ Z で元に戻せます。',
-                '「判定者」は、セルの右の「▼」を押して、ステークホルダー管理に登録した人から選択します。',
-                '「人・もの・金」は、会社の現状（ASIS）・目指す状態（TOBE）・差分（GAP）を、1項目につき1行で記入します。箇条書きで書いた行は、右端のボタンで行に分割できます。',
+                '「時期」と「判定者」は、セルの右の「▼」を押すと、右側のパネルで選択できます。時期は月・日のどちらでも、いつからいつまでかを指定できます。判定者は、ステークホルダー管理に登録した人から選択します。',
+                '「人・もの・金」は、会社の現状（ASIS）・目指す状態（TOBE）・差分（GAP）を、1項目につき1行で記入します。1行にまとめて書いた内容は、右端のボタンか「まとめて分割」で行に分割できます。',
                 '人・もの・金の行は、GAP一覧の項目に紐付けできます。該当する項目がない場合は、行の右端のボタンで追加できます。',
                 '「スポンサー・承認者」も、登録した人から選択します。人の追加と編集は、ステークホルダー管理の画面で行います。',
-                '「範囲・予算」に、やること・やらないこと・予算を記入します。1件ずつの管理は、下の「他の画面で管理している項目」から開きます。',
+                '「スコープ」に、実施することと対象外を1行ずつ記入します。要求とGAP一覧の項目に紐付けできます。',
+                '「予算」は、ロードマップのフェーズごとに、時期と金額を入力します。フェーズの追加・改名はロードマップの画面で行います。',
+                '削除した行は、上部の「削除済みを除く」を外すと表の下に表示され、「復元」で元に戻せます。',
                 '「関連資料」に企画書・現状資料などのファイルをドラッグ＆ドロップで添付します（全形式・複数可）。',
               ]}
             />
@@ -194,6 +220,9 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               />
             )}
 
+          {links.error && <Alert message={links.error} />}
+          {deleted.shown && deleted.count === 0 && <DeletedList deleted={deleted.of()} />}
+
           <EditGate dim={false} className="space-y-6">
             <Section id="background" title="背景" help="このプロジェクトを始める理由を記入します。">
               {summary('background')}
@@ -226,11 +255,12 @@ function BackgroundContent({ projectId }: { projectId: string }) {
                 ))}
               </div>
               <SheetTable
-                title="測れる目標"
-                columns={GOAL_COLUMNS}
+                title="数値目標"
+                columns={goalColumns(phases)}
                 rows={details.purpose.goals}
                 onChange={(changes) => data.saveRows('goals', changes)}
                 onDelete={(ids) => data.deleteRows('goals', ids)}
+                footer={deletedRows('goals')}
               />
             </Section>
 
@@ -242,10 +272,11 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               {summary('successCriteria')}
               <SheetTable
                 title="成功基準の表"
-                columns={criterionColumns(data.stakeholderError ? null : data.stakeholders, stakeholderPage)}
+                columns={criterionColumns(data.stakeholderError ? null : data.stakeholders, stakeholderPage, phases)}
                 rows={details.success.criteria}
                 onChange={(changes) => data.saveRows('criteria', changes)}
                 onDelete={(ids) => data.deleteRows('criteria', ids)}
+                footer={deletedRows('criteria')}
               />
             </Section>
 
@@ -255,7 +286,7 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               hint="会社の現状と目指す状態"
               help="会社の人・もの・金について、現状（ASIS）、目指す状態（TOBE）、差分（GAP）を、1項目につき1行で記入します。GAP一覧の項目にも紐付けできます。業務の流れの ASIS / TOBE は業務フローの画面で作成します。"
             >
-              <ResourceTables projectId={projectId} value={details.resources} onChange={data.saveRows} onDelete={data.deleteRows} />
+              <ResourceTables projectId={projectId} value={details.resources} links={links} onChange={data.saveRows} onDelete={data.deleteRows} footer={deletedRows} />
             </Section>
 
             <Section
@@ -275,24 +306,49 @@ function BackgroundContent({ projectId }: { projectId: string }) {
 
             <Section
               id="scope"
-              title="範囲・予算"
-              help="このプロジェクトの対象範囲と、使える予算の上限を文章で記入します。"
+              title="スコープ"
+              hint="実施することと対象外"
+              help="このプロジェクトで実施することと、実施しないことを1行ずつ記入します。対象外も書いておくと、後で認識のずれが起きません。"
             >
-              <div className="grid gap-4 md:grid-cols-3">
-                {SCOPE_FIELDS.map((f) => (
-                  <DetailField
-                    key={f.key}
-                    field={f}
-                    value={charter?.[f.key] ?? ''}
-                    rows={3}
-                    onSave={(value) => saveCharter(f.key, { [f.key]: value || null })}
-                  />
-                ))}
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-xs font-semibold text-gray-700">他の画面で管理している項目</h3>
-                <RelatedLinks projectId={projectId} />
-              </div>
+              <ScopeTable
+                rows={details.scope}
+                links={links}
+                former={{ scopeIn: charter?.scopeIn ?? null, scopeOut: charter?.scopeOut ?? null }}
+                onChange={(changes) => data.saveRows('scope', changes)}
+                onDelete={(ids) => data.deleteRows('scope', ids)}
+                onMoveText={() => {
+                  if (!charter) return;
+                  const items = scopeRowsFromText(charter, () => crypto.randomUUID());
+                  saveCharter('scope:text', { scopeIn: null, scopeOut: null, details: { scope: { items } } });
+                }}
+                footer={deletedRows('scope')}
+              />
+            </Section>
+
+            <Section
+              id="budget"
+              title="予算"
+              hint="ロードマップのフェーズごと"
+              help="ロードマップのフェーズごとに、時期と予算を入力します。ロードマップの画面にも同じ内容が表示されます。"
+            >
+              {roadmap.error && <Alert message={roadmap.error} />}
+              {roadmap.phases && <PhasePlanTable title="予算" phases={roadmap.phases} onSaved={roadmap.onSaved} />}
+              <Field label={BUDGET_NOTE.label}>
+                <AutosaveText
+                  label={BUDGET_NOTE.label}
+                  value={charter?.budgetNote ?? ''}
+                  placeholder={BUDGET_NOTE.example}
+                  rows={2}
+                  onSave={(value) => saveCharter('budgetNote', { budgetNote: value || null })}
+                />
+              </Field>
+              <Link href={`/dashboard/projects/${projectId}/roadmap`} className="inline-block text-sm text-primary hover:underline">
+                ロードマップを開く
+              </Link>
+            </Section>
+
+            <Section id="related" title="関連項目" hint="他の画面で管理している項目" help="要求・GAP・制約・リスクなどの件数です。選択すると、それぞれの画面が開きます。">
+              <RelatedLinks projectId={projectId} />
             </Section>
 
             <RelatedFiles projectId={projectId} />
@@ -307,7 +363,7 @@ function BackgroundContent({ projectId }: { projectId: string }) {
 // 小さな部品
 // ---------------------------------------------------------------------------
 
-function Alert({ message, action, onAction }: { message: string; action?: string; onAction: () => void }) {
+function Alert({ message, action, onAction }: { message: string; action?: string; onAction?: () => void }) {
   return (
     <div
       role="alert"

@@ -14,6 +14,9 @@ export class RoadmapPhaseRepositoryImpl implements IRoadmapPhaseRepository {
     name: string;
     legacyKey: string | null;
     order: number;
+    period: string | null;
+    budget: number | null;
+    budgetNote: string | null;
     createdAt: Date;
     updatedAt: Date;
   }): RoadmapPhase {
@@ -23,6 +26,9 @@ export class RoadmapPhaseRepositoryImpl implements IRoadmapPhaseRepository {
       name: record.name,
       legacyKey: record.legacyKey,
       order: record.order,
+      period: record.period,
+      budget: record.budget,
+      budgetNote: record.budgetNote,
       createdAt: record.createdAt,
       updatedAt: record.updatedAt,
     });
@@ -50,6 +56,9 @@ export class RoadmapPhaseRepositoryImpl implements IRoadmapPhaseRepository {
         name: roadmapPhase.name,
         legacyKey: roadmapPhase.legacyKey,
         order: roadmapPhase.order,
+        period: roadmapPhase.period,
+        budget: roadmapPhase.budget,
+        budgetNote: roadmapPhase.budgetNote,
         createdAt: roadmapPhase.createdAt,
         updatedAt: roadmapPhase.updatedAt,
       },
@@ -62,6 +71,9 @@ export class RoadmapPhaseRepositoryImpl implements IRoadmapPhaseRepository {
       data: {
         name: roadmapPhase.name,
         order: roadmapPhase.order,
+        period: roadmapPhase.period,
+        budget: roadmapPhase.budget,
+        budgetNote: roadmapPhase.budgetNote,
         updatedAt: roadmapPhase.updatedAt,
       },
     });

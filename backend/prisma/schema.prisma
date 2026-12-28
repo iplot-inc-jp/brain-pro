@@ -3314,6 +3314,11 @@ model RoadmapPhase {
   // 旧固定3フェーズとの互換キー（'Q'|'P2'|'P3'）。GapLedger.phase は legacyKey ?? name を保存する。
   legacyKey String?  @map("legacy_key")
   order     Int      @default(0)
+  // 時期。2026/04〜2027/03・2026/04/01〜2026/04/30 の形か、「稼働の3か月後」のような文
+  period    String?
+  // このフェーズに割り当てた予算（円）と、その内訳・条件
+  budget    Float?
+  budgetNote String? @db.Text @map("budget_note")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 

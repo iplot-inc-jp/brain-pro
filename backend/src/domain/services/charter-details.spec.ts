@@ -1,12 +1,16 @@
 import {
   charterContextLines,
+  charterGapItemIds,
   charterPersonIds,
+  charterRequirementIds,
   countCharterBlocks,
   countResourceCells,
   fillEmptyCharterDetails,
   mergeCharterDetails,
   normalizeCharterDetails,
+  replaceCharterGapItemIds,
   replaceCharterPersonIds,
+  replaceCharterRequirementIds,
 } from './charter-details';
 
 let seq = 0;
@@ -113,6 +117,13 @@ describe('mergeCharterDetails', () => {
     ]);
   });
 
+  it('after を付けた新しい行は、その行のすぐ下に入る。無い行を指したら末尾に足す', () => {
+    const goals = [{ id: 'a', after: 'g1', goal: 'A' }, { id: 'b', after: 'a', goal: 'B' }, { id: 'c', after: 'none', goal: 'C' }];
+    const next = mergeCharterDetails(current, { purpose: { goals } }, newId);
+    expect(next?.purpose?.goals?.map((g) => g.id)).toEqual(['g1', 'a', 'b', 'g2', 'c']);
+    expect(next?.purpose?.goals?.[1]).not.toHaveProperty('after');
+  });
+
   it('deleted を付けた行だけを消す。無い行の削除は何もしない', () => {
     const next = mergeCharterDetails(
       current,
@@ -135,6 +146,82 @@ describe('mergeCharterDetails', () => {
     expect(
       mergeCharterDetails({ background: { trigger: 'x' } }, { background: { trigger: null } }, newId),
     ).toBeNull();
+  });
+});
+
+describe('削除した行は、消さずに残す', () => {
+  const now = new Date('2026-12-28T03:00:00Z');
+  const goal = (id: string, text: string) => ({ id, goal: text, metric: '', current: '', target: '', due: '' });
+  const current = { purpose: { goals: [goal('g1', '早くする'), goal('g2', '減らす'), goal('g3', '')] } };
+  const save = (details: unknown, goals: object[]) => mergeCharterDetails(details, { purpose: { goals } }, newId, () => now);
+
+  it('表からは外れ、どの表の・いつ・どこにあった行かと一緒に残る。何も書いていない行は残さない', () => {
+    const next = save(current, [{ id: 'g1', deleted: true }, { id: 'g3', deleted: true }]);
+    expect(next?.purpose?.goals).toEqual([goal('g2', '減らす')]);
+    expect(next?.deleted).toEqual([{ table: 'goals', at: 0, deletedAt: now.toISOString(), row: goal('g1', '早くする') }]);
+    // ほかの項目を保存しても残る
+    expect(mergeCharterDetails(next, { background: { trigger: 'x' } }, newId)?.deleted).toEqual(next?.deleted);
+    expect(normalizeCharterDetails(next)).toEqual(next);
+  });
+
+  it('deleted: false で、元の場所に戻る。無い行には何もしない', () => {
+    const gone = save(current, [{ id: 'g1', deleted: true }]);
+    const back = save(gone, [{ id: 'g1', deleted: false }, { id: 'none', deleted: false }]);
+    expect(back?.purpose?.goals).toEqual(current.purpose.goals);
+    expect(back).not.toHaveProperty('deleted');
+  });
+
+  it('同じ番号の行をもう一度消したら、新しいほうだけが残る', () => {
+    const twice = save(save(save(current, [{ id: 'g1', deleted: true }]), [{ id: 'g1', goal: '書き直し' }]), [{ id: 'g1', deleted: true }]);
+    expect(twice?.deleted?.map(({ row }) => row.goal)).toEqual(['書き直し']);
+  });
+
+  it('壊れた記録は落とす', () => {
+    expect(normalizeCharterDetails({ deleted: [{ table: 'pets', row: { id: 'x', goal: 'y' } }, { table: 'goals', row: {} }, 'x'] })).toBeNull();
+  });
+
+  it('取り込みで、削除した行を戻さない', () => {
+    const gone = save(current, [{ id: 'g1', deleted: true }]);
+    const next = fillEmptyCharterDetails(gone, { purpose: { goals: [goal('g1', '早くする'), goal('g9', '新しい')] } });
+    expect(next?.purpose?.goals?.map(({ id }) => id)).toEqual(['g2', 'g3', 'g9']);
+    expect(next?.deleted).toEqual(gone?.deleted);
+  });
+});
+
+describe('スコープ', () => {
+  const items = [
+    { id: 's1', kind: 'IN', item: '在庫の業務', note: '倉庫2か所', requirementIds: ['req-1'], gapItemIds: ['gap-1'] },
+    { id: 's2', kind: 'OUT', item: '販売管理', note: '' },
+  ];
+
+  it('実施することと対象外を、行で持つ。区分が無い・知らない行は、実施することとして読む', () => {
+    expect(normalizeCharterDetails({ scope: { items } })).toEqual({ scope: { items } });
+    const read = normalizeCharterDetails({ scope: { items: [{ id: 'a', item: 'x' }, { id: 'b', kind: 'maybe', item: 'y' }] } });
+    expect(read?.scope?.items?.map(({ kind }) => kind)).toEqual(['IN', 'IN']);
+  });
+
+  it('行ごとに足す・直す・消す', () => {
+    const next = mergeCharterDetails({ scope: { items } }, { scope: { items: [{ id: 's1', kind: 'OUT', requirementIds: null }, { item: '研修' }, { id: 's2', deleted: true }] } }, newId);
+    expect(next?.scope?.items).toEqual([
+      { id: 's1', kind: 'OUT', item: '在庫の業務', note: '倉庫2か所', gapItemIds: ['gap-1'] },
+      { id: 'new-1', kind: 'IN', item: '研修', note: '' },
+    ]);
+    expect(next?.deleted?.[0]).toMatchObject({ table: 'scope', at: 1, row: { id: 's2', item: '販売管理' } });
+  });
+
+  it('つながる要求と GAP の id を集め、取り込み先の id に読み替える', () => {
+    const details = { scope: { items }, resources: { people: { rows: [resource('r1', { topic: '体制' }, ['gap-2'])] } } };
+    expect(charterRequirementIds(details)).toEqual(['req-1']);
+    expect(charterGapItemIds(details)).toEqual(['gap-1', 'gap-2']);
+    const moved = replaceCharterGapItemIds(replaceCharterRequirementIds(details, new Map([['req-1', 'R1']])), new Map([['gap-2', 'G2']]));
+    expect(moved?.scope?.items?.[0]).toEqual({ id: 's1', kind: 'IN', item: '在庫の業務', note: '倉庫2か所', requirementIds: ['R1'] });
+    expect(moved?.resources?.people?.rows[0].gapItemIds).toEqual(['G2']);
+  });
+
+  it('AI に渡す文に、範囲と対象外を入れる', () => {
+    expect(charterContextLines({ scopeIn: '調達', scopeOut: '会計', details: { scope: { items } } })).toEqual([
+      '範囲: 調達', '対象外: 会計', '範囲: 在庫の業務（倉庫2か所）', '対象外: 販売管理',
+    ]);
   });
 });
 

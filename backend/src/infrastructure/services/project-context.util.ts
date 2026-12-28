@@ -36,6 +36,8 @@ export async function buildProjectContextText(
         background: true,
         purpose: true,
         successCriteria: true,
+        scopeIn: true,
+        scopeOut: true,
         details: true,
       },
     }),

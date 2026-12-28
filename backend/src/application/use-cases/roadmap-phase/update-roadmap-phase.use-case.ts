@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  RoadmapPhasePlan,
   IRoadmapPhaseRepository,
   ROADMAP_PHASE_REPOSITORY,
   ProjectRepository,
@@ -19,7 +20,7 @@ import {
   toRoadmapPhaseOutput,
 } from './roadmap-phase.output';
 
-export interface UpdateRoadmapPhaseInput {
+export interface UpdateRoadmapPhaseInput extends RoadmapPhasePlan {
   userId: string;
   principal: AccessPrincipal;
   roadmapPhaseId: string;
@@ -28,7 +29,7 @@ export interface UpdateRoadmapPhaseInput {
 }
 
 /**
- * ロードマップフェーズ更新ユースケース（改名・並べ替え）
+ * ロードマップフェーズ更新ユースケース（改名・並べ替え・時期・予算）
  * legacyKey は互換キーのため変更不可。
  */
 @Injectable()
@@ -82,6 +83,9 @@ export class UpdateRoadmapPhaseUseCase {
     phase.update({
       name: input.name,
       order: input.order,
+      period: input.period,
+      budget: input.budget,
+      budgetNote: input.budgetNote,
     });
     await this.roadmapPhaseRepository.update(phase);
 

@@ -189,3 +189,39 @@ describe('useSheetSave（表の変更を、1行ずつ順に送る）', () => {
     expect(leave()).toBe(true);
   });
 });
+
+describe('ほかの行のすぐ下に足す', () => {
+  function Splitter() {
+    const [items, setItems] = useState([A, B]);
+    const { sheet } = useSheetSave<Item>({
+      name: 'items',
+      items,
+      toRow: ({ name, memo }) => ({ name, memo }),
+      required: 'name',
+      create: api.create,
+      update: api.update,
+      remove: api.remove,
+      onSaved: (item) => setItems((now) => [...now, item]),
+      onRemoved: () => {},
+    });
+    return (
+      <>
+        <button onClick={() => sheet.onChange([{ id: 'x', after: 'a', name: 'A2' }, { id: 'y', after: 'x', name: 'A3' }])}>分割</button>
+        <SheetTable title="一覧" columns={COLUMNS} {...sheet} />
+      </>
+    );
+  }
+  it('画面ではすぐ下に出て、サーバーには、向こうで付いた番号で場所を伝える', async () => {
+    render(
+      <ReadOnlyProvider value={{ canEdit: true, level: 'EDIT', loading: false }}>
+        <Splitter />
+      </ReadOnlyProvider>,
+    );
+    await userEvent.setup().click(screen.getByRole('button', { name: '分割' }));
+    expect(texts().map(([name]) => name)).toEqual(['A', 'A2', 'A3', 'B']);
+    await waitFor(() => expect(api.create).toHaveBeenCalledTimes(2));
+    const first = await api.create.mock.results[0].value;
+    expect(api.create.mock.calls.map(([cells]) => cells)).toEqual([{ after: 'a', name: 'A2' }, { after: first.id, name: 'A3' }]);
+    expect(texts().map(([name]) => name)).toEqual(['A', 'A2', 'A3', 'B']);
+  });
+});

@@ -18,6 +18,8 @@ let failNext: boolean;
 let peopleFail: boolean;
 let gaps: object[];
 let madeGaps: object[];
+let phases: Record<string, unknown>[];
+let phaseSaves: [string, unknown][];
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -27,6 +29,11 @@ beforeEach(() => {
   peopleFail = false;
   gaps = [];
   madeGaps = [];
+  phases = [
+    { id: 'ph1', name: '1年以内', legacyKey: 'Q', order: 0, period: '2026/04〜2027/03', budget: 18_000_000, budgetNote: null },
+    { id: 'ph2', name: '3年以内', legacyKey: 'P2', order: 1, period: null, budget: null, budgetNote: null },
+  ];
+  phaseSaves = [];
   saved = null;
   vi.stubGlobal(
     'fetch',
@@ -57,6 +64,15 @@ beforeEach(() => {
         madeGaps.push(body);
         return json({ id: 'gap-new', ...body });
       }
+      if (url.endsWith('/roadmap-phases')) return json(phases);
+      if (url.includes('/roadmap-phases/') && init?.method === 'PATCH') {
+        const id = url.split('/').at(-1)!;
+        const patch = JSON.parse(String(init.body));
+        phaseSaves.push([id, patch]);
+        phases = phases.map((phase) => (phase.id === id ? { ...phase, ...patch } : phase));
+        return json(phases.find((phase) => phase.id === id));
+      }
+      if (url.includes('/requirements')) return json([{ id: 'req-1', code: 'R-001', title: '在庫を1画面で見る' }]);
       return json([]);
     }),
   );
@@ -82,7 +98,7 @@ describe('背景・目的ページ', () => {
     await userEvent.tab();
     expect(puts).toEqual([]);
     expect(screen.getByLabelText('きっかけ・経緯')).toHaveValue('');
-    expect(screen.getByLabelText('範囲')).toHaveValue('調達');
+    expect(screen.getByRole('region', { name: '記入済みの文章' })).toHaveTextContent('範囲調達');
   });
 
   it('小項目を書くと、その項目だけを保存し、昔の文章には触れない', async () => {
@@ -94,23 +110,90 @@ describe('背景・目的ページ', () => {
     expect(saved?.background).toBe(LONG);
   });
 
-  it('範囲・対象外・予算・スポンサー・承認者を編集できる。空にすると null を送る', async () => {
-    saved = applyCharterPatch(null, { scopeOut: '販売管理' });
+  it('予算の補足・スポンサー・承認者を編集できる。空にすると null を送る', async () => {
+    saved = applyCharterPatch(null, { budgetNote: '来期' });
     await open();
-    await userEvent.clear(screen.getByLabelText('対象外'));
-    await userEvent.tab();
-    await userEvent.type(screen.getByLabelText('予算'), '1,800万円');
+    await userEvent.clear(screen.getByLabelText('予算の補足'));
     await userEvent.tab();
     await pick('スポンサー', /田中/);
     await pick('承認者', /田中/);
-    await waitFor(() =>
-      expect(puts).toEqual([
-        { scopeOut: null },
-        { budgetNote: '1,800万円' },
-        { sponsorStakeholderId: 's1' },
-        { approverStakeholderId: 's1' },
-      ]),
-    );
+    await waitFor(() => expect(puts).toEqual([{ budgetNote: null }, { sponsorStakeholderId: 's1' }, { approverStakeholderId: 's1' }]));
+  });
+
+  const cellOf = (name: string, row: number, col: number) =>
+    within(within(screen.getByRole('grid', { name })).getAllByRole('row')[row]).getAllByRole('gridcell')[col];
+
+  it('スコープは、実施することと対象外を行で書く表', async () => {
+    await open();
+    await userEvent.click(cellOf('スコープ', 1, 0));
+    fireEvent.paste(document.activeElement!, { clipboardData: { getData: () => '実施\t在庫の業務\t倉庫2か所\n対象外\t販売管理\t来期に検討' } });
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(normalizeDetails(saved?.details).scope).toMatchObject([
+      { kind: 'IN', item: '在庫の業務', note: '倉庫2か所' },
+      { kind: 'OUT', item: '販売管理', note: '来期に検討' },
+    ]);
+    expect(cellOf('スコープ', 2, 0)).toHaveTextContent('対象外');
+    expect(within(screen.getByRole('navigation', { name: '記入状況' })).getByRole('link', { name: /スコープ/ })).toHaveTextContent('2/2');
+  });
+
+  it('スコープの行を、要求につなげる', async () => {
+    saved = applyCharterPatch(null, { details: { scope: { items: [{ id: 's1', item: '在庫' }] } } });
+    await open();
+    await userEvent.dblClick(cellOf('スコープ', 1, 3));
+    const dialog = within(await screen.findByRole('dialog'));
+    await userEvent.click(dialog.getByRole('option', { name: /在庫を1画面で見る/ }));
+    await userEvent.click(dialog.getByRole('button', { name: '決定（1件）' }));
+    await waitFor(() => expect(puts).toEqual([{ details: { scope: { items: [{ id: 's1', requirementIds: ['req-1'] }] } } }]));
+    expect(cellOf('スコープ', 1, 3)).toHaveTextContent('R-001');
+  });
+
+  it('前から書いてある範囲・対象外の文章は、1回で表に移せる', async () => {
+    saved = applyCharterPatch(null, { scopeIn: '・調達\n・在庫', scopeOut: '会計' });
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: '表に移動' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).toMatchObject({ scopeIn: null, scopeOut: null });
+    expect(normalizeDetails(saved?.details).scope.map(({ kind, item }) => [kind, item])).toEqual([['IN', '調達'], ['IN', '在庫'], ['OUT', '会計']]);
+    expect(screen.queryByRole('region', { name: '記入済みの文章' })).toBeNull();
+  });
+
+  it('予算は、ロードマップのフェーズごとに入れる。合計も出す', async () => {
+    await open();
+    await waitFor(() => expect(cellOf('予算', 1, 2)).toHaveTextContent('1,800万円'));
+    await userEvent.click(cellOf('予算', 2, 2));
+    await userEvent.keyboard('240万{Enter}');
+    await waitFor(() => expect(phaseSaves).toEqual([['ph2', { budget: 2_400_000 }]]));
+    expect(cellOf('予算', 2, 2)).toHaveTextContent('240万円');
+    expect(screen.getByRole('grid', { name: '予算' })).toHaveTextContent('合計2,040万円');
+    // 金額として読めない文字は、送らずに知らせる
+    await userEvent.click(cellOf('予算', 2, 2));
+    await userEvent.keyboard('未定{Enter}');
+    expect(await screen.findByRole('alert')).toHaveTextContent('「未定」は、金額として読み取れません');
+    expect(phaseSaves).toHaveLength(1);
+  });
+
+  it('時期は、右側のパネルで選ぶ。ロードマップのフェーズの時期も選べる', async () => {
+    saved = applyCharterPatch(null, { details: { success: { criteria: [{ id: 'c1', criterion: 'ミス2件以下' }] } } });
+    await open();
+    await userEvent.dblClick(cellOf('成功基準の表', 1, 3));
+    const panel = within(screen.getByRole('dialog', { name: '1行目の時期' }));
+    await userEvent.click(await panel.findByRole('button', { name: /1年以内/ }));
+    await waitFor(() => expect(puts).toEqual([{ details: { success: { criteria: [{ id: 'c1', timing: '2026/04〜2027/03' }] } } }]));
+    expect(cellOf('成功基準の表', 1, 3)).toHaveTextContent('2026/04〜2027/03');
+  });
+
+  it('削除した行は、「削除済みを除く」を外すと見え、元に戻せる', async () => {
+    saved = applyCharterPatch(null, { details: { purpose: { goals: [{ id: 'g1', goal: 'ミスを減らす', target: '2件' }, { id: 'g2', goal: '早くする' }] } } });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await open();
+    await userEvent.click(within(screen.getByRole('grid', { name: '数値目標' })).getByRole('button', { name: '1行目を削除' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(screen.queryByText('ミスを減らす')).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: '削除済みを除く' }));
+    expect(screen.getByRole('grid', { name: '数値目標' })).toHaveTextContent('目標値: 2件');
+    await userEvent.click(screen.getByRole('button', { name: '「ミスを減らす」を復元' }));
+    await waitFor(() => expect(puts.at(-1)).toEqual({ details: { purpose: { goals: [{ id: 'g1', deleted: false }] } } }));
+    expect(cellOf('数値目標', 1, 0)).toHaveTextContent('ミスを減らす');
   });
 
   const resourceCell = (name: string, row: number, col: number) =>
@@ -119,7 +202,7 @@ describe('背景・目的ページ', () => {
   it('人・もの・金は、それぞれ何行でも書ける表。前に書いた文章は1行目に出る', async () => {
     saved = { ...applyCharterPatch(null, {}), details: { resources: { people: { asis: '3人' } } } };
     await open();
-    for (const name of ['人', 'もの', '金', '測れる目標', '成功基準の表']) expect(screen.getByRole('grid', { name })).toBeInTheDocument();
+    for (const name of ['人', 'もの', '金', '数値目標', '成功基準の表']) expect(screen.getByRole('grid', { name })).toBeInTheDocument();
     expect(resourceCell('人', 1, 1)).toHaveTextContent('3人');
     await userEvent.click(resourceCell('金', 1, 0));
     fireEvent.paste(document.activeElement!, { clipboardData: { getData: () => '初期費用\t1,100万円\t1,800万円\t700万円\n保守\t0円\t240万円\t240万円' } });
@@ -133,11 +216,19 @@ describe('背景・目的ページ', () => {
   it('箇条書きで書いてある行は、ボタンで行に分けられる', async () => {
     saved = applyCharterPatch(null, { details: { resources: { assets: { rows: [{ id: 'r1', asis: '・紙\n・Excel', tobe: '・画面\n・写さない' }, { id: 'r2', asis: '1つ' }] } } } });
     await open();
-    const buttons = within(screen.getByRole('grid', { name: 'もの' })).getAllByRole('button', { name: '箇条書きを行に分割' });
+    const buttons = within(screen.getByRole('grid', { name: 'もの' })).getAllByRole('button', { name: '行に分割' });
     expect(buttons).toHaveLength(1);
     await userEvent.click(buttons[0]);
     await waitFor(() => expect(puts).toHaveLength(1));
-    expect(normalizeDetails(saved?.details).resources.assets.map(({ asis, tobe }) => [asis, tobe])).toEqual([['紙', '画面'], ['1つ', ''], ['Excel', '写さない']]);
+    expect(normalizeDetails(saved?.details).resources.assets.map(({ asis, tobe }) => [asis, tobe])).toEqual([['紙', '画面'], ['Excel', '写さない'], ['1つ', '']]);
+  });
+
+  it('分けられる行がいくつかあれば、まとめて分けられる', async () => {
+    saved = applyCharterPatch(null, { details: { resources: { people: { rows: [{ id: 'r1', topic: '体制', asis: '3人。残業が多い。' }, { id: 'r2', asis: '・A\n・B' }, { id: 'r3', asis: '1つ' }] } } } });
+    await open();
+    await userEvent.click(screen.getByRole('button', { name: '2行をまとめて分割' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(normalizeDetails(saved?.details).resources.people.map(({ topic, asis }) => [topic, asis])).toEqual([['体制', '3人。'], ['体制', '残業が多い。'], ['', 'A'], ['', 'B'], ['', '1つ']]);
   });
 
   it('行を GAP 一覧の項目につなげる。新しく足すこともできる', async () => {
@@ -196,23 +287,22 @@ describe('背景・目的ページ', () => {
     await open();
     await userEvent.click(cellIn(1, 2));
     await userEvent.click(screen.getByRole('button', { name: '1行目の判定者を選択' }));
-    const dialog = within(await screen.findByRole('dialog', { name: '1行目の判定者' }));
-    expect(dialog.getByRole('checkbox', { name: /佐藤/ })).toBeChecked();
-    expect(dialog.getByLabelText('未登録の相手')).toHaveValue('購買部長');
-    expect(dialog.getByRole('link', { name: /ステークホルダー管理/ })).toHaveAttribute(
-      'href',
-      '/dashboard/projects/p1/stakeholder-management',
-    );
-    await userEvent.type(dialog.getByLabelText('名前・所属・役割で検索'), '購買');
-    expect(dialog.queryByRole('checkbox', { name: /佐藤/ })).toBeNull();
-    await userEvent.click(dialog.getByRole('checkbox', { name: /田中/ }));
-    await userEvent.clear(dialog.getByLabelText('未登録の相手'));
-    await userEvent.click(dialog.getByRole('button', { name: '確定' }));
-    await waitFor(() =>
-      expect(puts).toEqual([
-        { details: { success: { criteria: [{ id: 'c1', judge: '', judgeIds: ['s2', 's1'] }] } } },
-      ]),
-    );
+    const panel = within(await screen.findByRole('dialog', { name: '1行目の判定者' }));
+    expect(panel.getByRole('checkbox', { name: /佐藤/ })).toBeChecked();
+    expect(panel.getByLabelText('未登録の相手')).toHaveValue('購買部長');
+    expect(panel.getByRole('link', { name: /ステークホルダー管理/ })).toHaveAttribute('href', '/dashboard/projects/p1/stakeholder-management');
+    await userEvent.type(panel.getByLabelText('名前・所属・役割で検索'), '購買');
+    expect(panel.queryByRole('checkbox', { name: /佐藤/ })).toBeNull();
+    // 選んだら、その場で保存する
+    await userEvent.click(panel.getByRole('checkbox', { name: /田中/ }));
+    await userEvent.clear(panel.getByLabelText('未登録の相手'));
+    await userEvent.tab();
+    const change = (over: object) => ({ details: { success: { criteria: [{ id: 'c1', ...over }] } } });
+    await waitFor(() => expect(puts).toEqual([change({ judgeIds: ['s2', 's1'] }), change({ judge: '' })]));
+    // 開いたまま、次の行へ移れる
+    await userEvent.click(cellIn(2, 2));
+    expect(screen.getByRole('dialog', { name: '2行目の判定者' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -283,6 +373,8 @@ describe('背景・目的ページ', () => {
     expect(screen.getByLabelText('背景のまとめ')).toBeDisabled();
     expect(screen.getByLabelText('背景のまとめ')).toHaveValue(LONG);
     expect(pickField('スポンサー')).toBeDisabled();
-    expect(screen.queryByRole('grid')).toBeNull();
+    expect(screen.queryByRole('grid', { name: 'スコープ' })).toBeNull();
+    // 予算は、フェーズの表を読めるだけ
+    expect(within(await screen.findByRole('grid', { name: '予算' })).queryByRole('textbox')).toBeNull();
   });
 });

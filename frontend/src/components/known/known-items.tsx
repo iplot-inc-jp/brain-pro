@@ -70,11 +70,13 @@ export function DeletedRow({
   item,
   reason,
   onRestored,
+  restoreItem = (target) => deletedItemsApi.restore(projectId, target),
 }: {
   projectId: string;
   item: DeletedItem;
   reason?: string | null;
   onRestored?: () => unknown;
+  restoreItem?: (item: DeletedItem) => Promise<unknown>;
 }) {
   const { canEdit } = useReadOnly();
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
@@ -83,7 +85,7 @@ export function DeletedRow({
     setState('busy');
     setError(null);
     try {
-      await deletedItemsApi.restore(projectId, item);
+      await restoreItem(item);
       setState('done');
       onRestored?.();
     } catch (e) {

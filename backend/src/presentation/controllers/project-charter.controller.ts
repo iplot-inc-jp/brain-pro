@@ -12,6 +12,7 @@ import {
 import {
   IsArray,
   IsBoolean,
+  IsIn,
   IsObject,
   IsOptional,
   IsString,
@@ -25,6 +26,7 @@ import {
   EntityNotFoundError,
   ForbiddenError,
   ValidationError,
+  CHARTER_SCOPE_KINDS,
   mergeCharterDetails,
 } from '../../domain';
 import {
@@ -85,10 +87,22 @@ class CharterRowDto {
   @IsString()
   id?: string;
 
-  @ApiProperty({ description: 'true でこの行を消す', required: false })
+  @ApiProperty({
+    description:
+      'true でこの行を削除する（details.deleted に残る）。false で、削除した行を元に戻す',
+    required: false,
+  })
   @IsOptional()
   @IsBoolean()
   deleted?: boolean;
+
+  @ApiProperty({
+    description: '新しい行を、この ID の行のすぐ下に入れる。省略すると末尾',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  after?: string;
 }
 
 class CharterGoalDto extends CharterRowDto {
@@ -215,6 +229,50 @@ class CharterResourcesDto {
   money?: CharterResourceDto;
 }
 
+class CharterScopeItemDto extends CharterRowDto {
+  @ApiProperty({
+    description: 'IN=実施すること / OUT=対象外。省略すると IN',
+    required: false,
+    enum: CHARTER_SCOPE_KINDS,
+  })
+  @IsOptional()
+  @IsIn(CHARTER_SCOPE_KINDS)
+  kind?: (typeof CHARTER_SCOPE_KINDS)[number];
+
+  @DetailText('項目（例: 在庫の業務、販売管理）')
+  item?: string | null;
+
+  @DetailText('内容・理由')
+  note?: string | null;
+
+  @ApiProperty({
+    description: 'つながる要求の ID。渡すと並びごと入れ替わる。空の配列か null で外す',
+    required: false,
+    nullable: true,
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  requirementIds?: string[] | null;
+
+  @ApiProperty({
+    description: 'つながる GAP 一覧の項目の ID。渡すと並びごと入れ替わる。空の配列か null で外す',
+    required: false,
+    nullable: true,
+    type: [String],
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  gapItemIds?: string[] | null;
+}
+
+class CharterScopeDto {
+  @DetailRows('スコープの表。1行に1つの項目', () => CharterScopeItemDto)
+  items?: CharterScopeItemDto[];
+}
+
 class CharterDetailsDto {
   @DetailBlock('背景の小項目', () => CharterBackgroundDto)
   background?: CharterBackgroundDto;
@@ -227,6 +285,20 @@ class CharterDetailsDto {
 
   @DetailBlock('会社としての 人・もの・金（それぞれ何行でも。1行に ASIS → TOBE → GAP）', () => CharterResourcesDto)
   resources?: CharterResourcesDto;
+
+  @DetailBlock('スコープ（実施することと対象外）', () => CharterScopeDto)
+  scope?: CharterScopeDto;
+
+  @ApiProperty({
+    description:
+      '人が表から削除した行。読み取り専用で、送っても変わらない。元に戻すときは、その行を deleted: false で送る',
+    required: false,
+    type: 'array',
+    items: { type: 'object' },
+  })
+  @IsOptional()
+  @IsArray()
+  deleted?: unknown[];
 }
 
 export class UpsertProjectCharterDto {
@@ -245,17 +317,17 @@ export class UpsertProjectCharterDto {
   @IsString()
   successCriteria?: string | null;
 
-  @ApiProperty({ description: 'スコープ内', required: false, nullable: true })
+  @ApiProperty({ description: '範囲の文章。1件ずつ書くときは details.scope.items を使う', required: false, nullable: true })
   @IsOptional()
   @IsString()
   scopeIn?: string | null;
 
-  @ApiProperty({ description: 'スコープ外', required: false, nullable: true })
+  @ApiProperty({ description: '対象外の文章。1件ずつ書くときは details.scope.items を使う', required: false, nullable: true })
   @IsOptional()
   @IsString()
   scopeOut?: string | null;
 
-  @ApiProperty({ description: '予算メモ', required: false, nullable: true })
+  @ApiProperty({ description: '予算の補足。金額は、ロードマップのフェーズごとに持つ（roadmap-phases の budget）', required: false, nullable: true })
   @IsOptional()
   @IsString()
   budgetNote?: string | null;

@@ -117,7 +117,7 @@ export class SuggestMeetingTasksUseCase {
       }),
       this.prisma.projectCharter.findUnique({
         where: { projectId },
-        select: { background: true, purpose: true, successCriteria: true, details: true },
+        select: { background: true, purpose: true, successCriteria: true, scopeIn: true, scopeOut: true, details: true },
       }),
       this.prisma.meetingOccurrence.findMany({
         where: { projectId, heldAt: { gt: now } },

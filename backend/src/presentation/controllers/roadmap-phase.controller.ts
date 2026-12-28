@@ -18,7 +18,7 @@ import {
   ApiParam,
   ApiProperty,
 } from '@nestjs/swagger';
-import { IsString, IsOptional, IsInt } from 'class-validator';
+import { IsString, IsOptional, IsInt, IsNumber, Min } from 'class-validator';
 import {
   CreateRoadmapPhaseUseCase,
   GetRoadmapPhasesUseCase,
@@ -35,7 +35,31 @@ import { ProjectAccessGuard } from '../guards/project-access.guard';
 
 // ========== DTOs ==========
 
-class CreateRoadmapPhaseDto {
+/** 時期と予算。省略=変えない、null=空にする。 */
+class RoadmapPhasePlanDto {
+  @ApiProperty({
+    description:
+      '時期。月なら 2026/04〜2027/03、日なら 2026/04/01〜2026/04/30。文章でもよい',
+    required: false,
+    nullable: true,
+  })
+  @IsOptional()
+  @IsString()
+  period?: string | null;
+
+  @ApiProperty({ description: '予算（円）', required: false, nullable: true, example: 18000000 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  budget?: number | null;
+
+  @ApiProperty({ description: '予算の内訳・条件', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  budgetNote?: string | null;
+}
+
+class CreateRoadmapPhaseDto extends RoadmapPhasePlanDto {
   @ApiProperty({ description: 'フェーズ名', example: '5年以内 (Phase4)' })
   @IsString()
   name: string;
@@ -46,7 +70,7 @@ class CreateRoadmapPhaseDto {
   order?: number;
 }
 
-class UpdateRoadmapPhaseDto {
+class UpdateRoadmapPhaseDto extends RoadmapPhasePlanDto {
   @ApiProperty({ description: 'フェーズ名', required: false })
   @IsOptional()
   @IsString()
@@ -101,8 +125,7 @@ export class RoadmapPhaseController {
     return this.createRoadmapPhaseUseCase.execute({
       userId: user.id,
       projectId,
-      name: dto.name,
-      order: dto.order,
+      ...dto,
     });
   }
 }
@@ -119,7 +142,7 @@ export class RoadmapPhaseByIdController {
   ) {}
 
   @Patch(':id')
-  @ApiOperation({ summary: 'ロードマップフェーズ更新（改名・並べ替え）' })
+  @ApiOperation({ summary: 'ロードマップフェーズ更新（改名・並べ替え・時期・予算）' })
   @ApiParam({ name: 'id', description: 'ロードマップフェーズID' })
   @ApiResponse({ status: 403, description: '権限がありません' })
   @ApiResponse({ status: 404, description: 'ロードマップフェーズが見つかりません' })
@@ -132,8 +155,7 @@ export class RoadmapPhaseByIdController {
       userId: user.id,
       principal: user,
       roadmapPhaseId: id,
-      name: dto.name,
-      order: dto.order,
+      ...dto,
     });
   }
 

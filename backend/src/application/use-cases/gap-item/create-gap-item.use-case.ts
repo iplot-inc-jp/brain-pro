@@ -26,6 +26,8 @@ export interface CreateGapItemInput {
   priority?: GapPriority;
   ownerName?: string | null;
   order?: number;
+  /** この GAP のすぐ下に入れる */
+  after?: string;
   asisFlowId?: string | null;
   asisNodeId?: string | null;
   tobeFlowId?: string | null;
@@ -118,11 +120,7 @@ export class CreateGapItemUseCase {
 
     // 表示順の省略時は末尾に置く（全件 0 だと並びが安定しない）
     const order =
-      input.order ??
-      (await this.gapItemRepository.findByProjectId(input.projectId)).reduce(
-        (max, g) => Math.max(max, g.order + 1),
-        0,
-      );
+      input.order ?? (await this.placeOf(input.projectId, input.after));
 
     // 3. ID生成
     const id = this.gapItemRepository.generateId();
@@ -154,5 +152,20 @@ export class CreateGapItemUseCase {
 
     // 6. 出力返却
     return toGapItemOutput(gapItem);
+  }
+
+  /** after の行のすぐ下の表示順。下の行は、互いの順を保ったまま後ろへずらす。無ければ末尾 */
+  private async placeOf(projectId: string, after?: string): Promise<number> {
+    const items = await this.gapItemRepository.findByProjectId(projectId);
+    const at = items.findIndex((g) => g.id === after);
+    if (at < 0) return items.reduce((max, g) => Math.max(max, g.order + 1), 0);
+    const below = items.slice(at + 1).map((g) => g.id);
+    if (below.length > 0) {
+      await this.prisma.gapItem.updateMany({
+        where: { id: { in: below } },
+        data: { order: { increment: 2 } },
+      });
+    }
+    return items[at].order + 1;
   }
 }

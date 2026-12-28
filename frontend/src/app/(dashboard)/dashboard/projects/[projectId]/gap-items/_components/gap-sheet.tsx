@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Ban, Check, ExternalLink, GitBranch, Loader2, RotateCcw } from 'lucide-react';
-import { SheetTable, type SheetColumn, type SheetRow, type SheetTableProps } from '@/components/ui/sheet-table';
+import { Ban, Check, ExternalLink, GitBranch, Loader2, RotateCcw, Rows3 } from 'lucide-react';
+import { SheetTable, type SheetChange, type SheetColumn, type SheetRow, type SheetTableProps } from '@/components/ui/sheet-table';
 import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 import { subProjectOptions } from '@/components/ui/sub-project-picker';
 import { useReadOnly } from '@/components/read-only-context';
@@ -12,6 +12,7 @@ import { emptyToNull, useSheetSave } from '@/hooks/use-sheet-save';
 import { api } from '@/lib/api';
 import type { SubProjectMaster } from '@/lib/masters';
 import { flowOptions, NAME_SOURCES } from '@/lib/pick-options';
+import { splitStates } from '@/lib/split-states';
 import { cn } from '@/lib/utils';
 
 export type Priority = 'HIGH' | 'MEDIUM' | 'LOW';
@@ -65,6 +66,23 @@ const toRow = (item: GapItem) => ({ ...item, scope: item.outOfScope ? 'OUT' : 'I
 
 const send = <T,>(path: string, method: string, body?: unknown) =>
   api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+/** まとめて書いた ASIS・TOBE・GAP を分ける。1つ目は元の行に残し、続きは、同じ領域・業務などの新しい行にする。分けるものが無ければ null */
+function splitGap(row: SheetRow): SheetChange[] | null {
+  const text = (key: string) => String(row[key] ?? '');
+  const { id, subProjectId, businessArea, asisFlowId, tobeFlowId, priority, ownerName, scope } = row;
+  const parts = splitStates({ asis: text('asisDescription'), tobe: text('tobeDescription'), gap: text('gapDescription') });
+  let after = id;
+  return (
+    parts?.map(({ asis, tobe, gap }, i) => {
+      const cells = { asisDescription: asis, tobeDescription: tobe, gapDescription: gap };
+      if (i === 0) return { id, ...Object.fromEntries(Object.entries(cells).filter(([key, value]) => value !== text(key))) };
+      const added = { id: crypto.randomUUID(), after, subProjectId, businessArea, asisFlowId, tobeFlowId, priority, ownerName, scope, ...cells };
+      after = added.id;
+      return added;
+    }) ?? null
+  );
+}
 
 /** 変わった列だけを保存する。状態だけは、解決・再オープンの専用の入り口を使う */
 async function updateGap(id: string, { status, scope, ...cells }: Record<string, unknown>): Promise<GapItem> {
@@ -247,23 +265,37 @@ export function GapSheet({
     },
   ];
 
-  const statusButton = (row: SheetRow) => {
+  const rowButtons = (row: SheetRow) => {
     if (!itemOf(row)) return null;
     const resolved = row.status === 'RESOLVED';
     const label = resolved ? '再オープン（OPENに戻す）' : '解決済みにする';
+    const parts = splitGap(row);
     return (
-      <button
-        type="button"
-        title={label}
-        aria-label={label}
-        onClick={() => {
-          setStatusPressed(true);
-          change([{ id: row.id, status: resolved ? 'OPEN' : 'RESOLVED' }]);
-        }}
-        className={cn(iconButton, resolved ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50')}
-      >
-        {resolved ? <RotateCcw className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
-      </button>
+      <>
+        {parts && (
+          <button
+            type="button"
+            title="行に分割（箇条書き・改行・文ごとに分け、ASIS・TOBE・GAPを上から順に対応付けます）"
+            aria-label="行に分割"
+            onClick={() => change(parts)}
+            className={cn(iconButton, 'text-gray-500 hover:bg-gray-100 hover:text-gray-900')}
+          >
+            <Rows3 className="h-3.5 w-3.5" />
+          </button>
+        )}
+        <button
+          type="button"
+          title={label}
+          aria-label={label}
+          onClick={() => {
+            setStatusPressed(true);
+            change([{ id: row.id, status: resolved ? 'OPEN' : 'RESOLVED' }]);
+          }}
+          className={cn(iconButton, resolved ? 'text-amber-600 hover:bg-amber-50' : 'text-emerald-600 hover:bg-emerald-50')}
+        >
+          {resolved ? <RotateCcw className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
+        </button>
+      </>
     );
   };
 
@@ -286,7 +318,7 @@ export function GapSheet({
         sort={sort}
         orderKey={orderKey}
         emptyText={emptyText}
-        rowActions={statusButton}
+        rowActions={rowButtons}
         footer={(span) => <DeletedRows deleted={deleted} colSpan={span} />}
         confirmDelete={(row) => `このGAP（課題）を削除してもよろしいですか？\n${row.businessArea ?? ''}`}
         rowClass={(row) =>

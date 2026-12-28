@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   RoadmapPhase,
+  RoadmapPhasePlan,
   IRoadmapPhaseRepository,
   ROADMAP_PHASE_REPOSITORY,
   ProjectRepository,
@@ -16,7 +17,7 @@ import {
   toRoadmapPhaseOutput,
 } from './roadmap-phase.output';
 
-export interface CreateRoadmapPhaseInput {
+export interface CreateRoadmapPhaseInput extends RoadmapPhasePlan {
   userId: string;
   projectId: string;
   name: string;
@@ -64,6 +65,9 @@ export class CreateRoadmapPhaseUseCase {
         name: input.name,
         legacyKey: null,
         order: input.order,
+        period: input.period,
+        budget: input.budget,
+        budgetNote: input.budgetNote,
       },
       id,
     );

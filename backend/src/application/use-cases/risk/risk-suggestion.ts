@@ -159,7 +159,7 @@ export async function collectRiskEvidence(
   ] = await Promise.all([
     prisma.projectCharter.findUnique({
       where: { projectId },
-      select: { background: true, purpose: true, successCriteria: true, details: true },
+      select: { background: true, purpose: true, successCriteria: true, scopeIn: true, scopeOut: true, details: true },
     }),
     prisma.constraint.findMany({
       where: { projectId },

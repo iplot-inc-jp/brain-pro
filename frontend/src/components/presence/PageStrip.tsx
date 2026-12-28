@@ -24,7 +24,7 @@ export function PageStrip({ children }: { children: ReactNode }) {
     <div
       ref={ref}
       data-page-strip
-      className="fixed right-14 top-[calc(var(--safe-top)+0.875rem)] z-40 flex items-center gap-1.5 lg:right-2 lg:top-0.5"
+      className="fixed right-14 top-[calc(var(--safe-top)+0.875rem)] z-40 flex items-center gap-1.5 lg:right-[calc(0.5rem+var(--side-panel,0px))] lg:top-0.5"
     >
       {children}
     </div>

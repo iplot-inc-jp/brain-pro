@@ -22,10 +22,12 @@ import {
   CHARTER_DETAILS_JSON_SCHEMA,
   charterGapItemIds,
   charterPersonIds,
+  charterRequirementIds,
   fillEmptyCharterDetails,
   normalizeCharterDetails,
   replaceCharterGapItemIds,
   replaceCharterPersonIds,
+  replaceCharterRequirementIds,
 } from '../../domain';
 import {
   KNOWLEDGE_DOCUMENT_RECORD,
@@ -760,6 +762,11 @@ export const SECTIONS: SectionSpec[] = [
                 target: 'gapItem',
                 collect: charterGapItemIds,
                 replace: replaceCharterGapItemIds,
+              },
+              {
+                target: 'requirement',
+                collect: charterRequirementIds,
+                replace: replaceCharterRequirementIds,
               },
             ],
           },

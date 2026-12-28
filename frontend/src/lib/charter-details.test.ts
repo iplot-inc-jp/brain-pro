@@ -6,6 +6,7 @@ import {
   charterProgress,
   describeCharterChange,
   normalizeDetails,
+  scopeRowsFromText,
   splitResourceRow,
 } from './charter-details';
 import type { ProjectCharter } from './pmbok';
@@ -136,13 +137,52 @@ describe('人・もの・金の行', () => {
     const split = (over: object) => splitResourceRow(row(over), () => `n${++n}`);
     expect(split({ topic: '在庫', asis: '・紙で数える\n  月末だけ\n・Excelに写す', tobe: '1. 画面で見る\n2. 写さない\n3. 毎日数える', gap: '新しい画面', gapItemIds: ['gap-1'] })).toEqual([
       { id: 'r1', topic: '在庫', asis: '紙で数える\n月末だけ', tobe: '画面で見る', gap: '新しい画面' },
-      { id: 'n1', topic: '在庫', asis: 'Excelに写す', tobe: '写さない', gap: '' },
-      { id: 'n2', topic: '在庫', asis: '', tobe: '毎日数える', gap: '' },
+      { id: 'n1', after: 'r1', topic: '在庫', asis: 'Excelに写す', tobe: '写さない', gap: '' },
+      { id: 'n2', after: 'n1', topic: '在庫', asis: '', tobe: '毎日数える', gap: '' },
     ]);
     // 印が無ければ、1行を1つとみなす。1つしかなければ分けない
     expect(split({ asis: 'A\n\nB' })?.map((r) => r.asis)).toEqual(['A', 'B']);
     expect(split({ asis: '・1つだけ', tobe: '1つ' })).toBeNull();
   });
+});
+
+describe('スコープ', () => {
+  it('行の形をそろえる。区分が無い行は、実施することとして読む', () => {
+    expect(normalizeDetails({ scope: { items: [{ id: 's1', item: '在庫' }, { id: 's2', kind: 'OUT', note: '来期', gapItemIds: ['g'], requirementIds: ['r', 1] }, 'x'] } }).scope).toEqual([
+      { id: 's1', kind: 'IN', item: '在庫', note: '', requirementIds: [], gapItemIds: [] },
+      { id: 's2', kind: 'OUT', item: '', note: '来期', requirementIds: ['r'], gapItemIds: ['g'] },
+    ]);
+  });
+
+  it('前からの文章を、範囲と対象外の行にする', () => {
+    let n = 0;
+    expect(scopeRowsFromText({ scopeIn: '・調達\n・在庫', scopeOut: '会計' }, () => `n${++n}`)).toEqual([
+      { id: 'n1', kind: 'IN', item: '調達' },
+      { id: 'n2', kind: 'IN', item: '在庫' },
+      { id: 'n3', kind: 'OUT', item: '会計' },
+    ]);
+    expect(scopeRowsFromText({ scopeIn: null, scopeOut: ' ' }, () => 'x')).toEqual([]);
+  });
+});
+
+describe('表から削除した行', () => {
+  it('表からは外れて「削除済み」に残り、元の場所に戻せる。何も書いていない行は残さない', () => {
+    const rows = [{ id: 'a', goal: 'A' }, { id: 'b', goal: 'B' }, { id: 'c' }];
+    const before = applyCharterPatch(null, { details: { purpose: { goals: rows } } });
+    const gone = applyCharterPatch(before, { details: { purpose: { goals: [{ id: 'a', deleted: true }, { id: 'c', deleted: true }] } } });
+    const read = normalizeDetails(gone.details);
+    expect(read.purpose.goals.map(({ id }) => id)).toEqual(['b']);
+    expect(read.deleted).toMatchObject([{ table: 'goals', row: { id: 'a', goal: 'A' } }]);
+    const back = normalizeDetails(applyCharterPatch(gone, { details: { purpose: { goals: [{ id: 'a', deleted: false }] } } }).details);
+    expect(back.purpose.goals.map(({ id }) => id)).toEqual(['a', 'b']);
+    expect(back.deleted).toEqual([]);
+  });
+});
+
+it('新しい行は、after で決めた行のすぐ下に入る', () => {
+  const before = applyCharterPatch(null, { details: { purpose: { goals: [{ id: 'a' }, { id: 'b' }] } } });
+  const after = applyCharterPatch(before, { details: { purpose: { goals: [{ id: 'x', after: 'a', goal: 'X' }, { id: 'y', after: 'none' }] } } });
+  expect(normalizeDetails(after.details).purpose.goals.map(({ id }) => id)).toEqual(['a', 'x', 'b', 'y']);
 });
 
 describe('charterProgress（記入のようす）', () => {
@@ -153,7 +193,8 @@ describe('charterProgress（記入のようす）', () => {
       success: { filled: 0, total: 2 },
       resources: { filled: 0, total: 9 },
       deciders: { filled: 0, total: 2 },
-      scope: { filled: 0, total: 3 },
+      scope: { filled: 0, total: 2 },
+      budget: { filled: 0, total: 2 },
     });
   });
 
@@ -175,7 +216,15 @@ describe('charterProgress（記入のようす）', () => {
     expect(p.purpose.filled).toBe(0);
     expect(p.success.filled).toBe(1);
     expect(p.resources.filled).toBe(2);
-    expect(p.scope.filled).toBe(1);
+    expect(p.scope.filled).toBe(0);
+    expect(p.budget.filled).toBe(1);
+  });
+
+  it('スコープは表と前からの文章の両方を、予算はフェーズの金額も数える', () => {
+    const c = charter({ scopeOut: '会計', details: { scope: { items: [{ id: 's', kind: 'IN', item: '在庫' }] } } });
+    expect(charterProgress(c, [{ budget: 0 }]).scope.filled).toBe(2);
+    expect(charterProgress(c, [{ budget: 0 }, { budget: null }]).budget.filled).toBe(1);
+    expect(charterProgress(c, [{ budget: null }]).budget.filled).toBe(0);
   });
 });
 
@@ -185,8 +234,9 @@ describe('describeCharterChange（変更履歴に出す、変えた項目の名�
     [{ scopeOut: 'x', budgetNote: null }, '対象外、予算'],
     [{ sponsorStakeholderId: 'x' }, 'スポンサー'],
     [{ details: { background: { whyNow: 'x' } } }, '今取り組む理由'],
-    [{ details: { purpose: { goals: [{ id: 'g', goal: 'x' }] } } }, '測れる目標'],
+    [{ details: { purpose: { goals: [{ id: 'g', goal: 'x' }] } } }, '数値目標'],
     [{ details: { success: { criteria: [{ id: 'g', deleted: true }] } } }, '成功基準の表'],
+    [{ details: { scope: { items: [{ id: 's', item: 'x' }] } } }, 'スコープの表'],
     [{ details: { resources: { money: { gap: 'x' } } } }, '金のGAP'],
     [{ details: { resources: { people: { rows: [{ id: 'r', asis: 'x' }] }, money: { rows: [] } } } }, '人の表、金の表'],
   ])('%j → %s', (body, expected) => {

@@ -41,4 +41,16 @@ describe('ロードマップフェーズの名前', () => {
     await update.execute({ ...who, roadmapPhaseId: 'b', name: '1年以内' });
     await update.execute({ ...who, roadmapPhaseId: 'b', order: 5 });
   });
+
+  it('時期・予算・内訳を持てる。渡した項目だけが変わり、null で空に戻る', async () => {
+    const { create, update } = make();
+    const made = await create.execute({ userId: 'u1', projectId: 'p1', name: '2年以内', period: '2026/04〜2027/03', budget: 18000000, budgetNote: '開発と移行' });
+    expect(made).toMatchObject({ name: '2年以内', period: '2026/04〜2027/03', budget: 18000000, budgetNote: '開発と移行' });
+    expect(await update.execute({ ...who, roadmapPhaseId: 'b', budget: 2400000, period: ' 2026/04 ' })).toMatchObject({ name: '1年以内', budget: 2400000, period: '2026/04', budgetNote: null });
+    expect(await update.execute({ ...who, roadmapPhaseId: 'b', budget: null, period: '' })).toMatchObject({ budget: null, period: null });
+  });
+
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('予算に %s は入れられない', async (budget) => {
+    await expect(make().update.execute({ ...who, roadmapPhaseId: 'b', budget })).rejects.toThrow(/予算/);
+  });
 });

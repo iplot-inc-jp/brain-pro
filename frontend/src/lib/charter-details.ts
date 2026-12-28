@@ -7,6 +7,7 @@
  */
 
 import type { ProjectCharter, ProjectCharterInput } from './pmbok';
+import { splitItems, splitStates } from './split-states';
 
 // ---------------------------------------------------------------------------
 // 項目の定義（画面の並び順）
@@ -22,7 +23,6 @@ export interface CharterField<K extends string> {
 }
 
 type SummaryKey = 'background' | 'purpose' | 'successCriteria';
-type ScopeKey = 'scopeIn' | 'scopeOut' | 'budgetNote';
 
 export const SUMMARY_FIELDS: Record<SummaryKey, { label: string; example: string }> = {
   background: {
@@ -135,11 +135,18 @@ export const RESOURCE_FIELDS = [
   },
 ] as const;
 
+/** スコープの表の列。区分は、実施することか対象外か。 */
 export const SCOPE_FIELDS = [
-  { key: 'scopeIn', label: '範囲', hint: '実施すること', example: '例：調達と在庫の業務・システム' },
-  { key: 'scopeOut', label: '対象外', hint: '実施しないこと', example: '例：販売管理、生産計画との連携' },
-  { key: 'budgetNote', label: '予算', example: '例：初期 1,800万円、年間の保守 240万円' },
-] as const satisfies readonly CharterField<ScopeKey>[];
+  { key: 'kind', label: '区分', example: '実施' },
+  { key: 'item', label: '項目', example: '例：在庫の業務' },
+  { key: 'note', label: '内容・理由', example: '例：倉庫2か所。店舗の在庫は来期に検討' },
+] as const satisfies readonly CharterField<string>[];
+export const SCOPE_KINDS = [
+  { value: 'IN', label: '実施' },
+  { value: 'OUT', label: '対象外' },
+] as const;
+
+export const BUDGET_NOTE = { label: '予算の補足', example: '例：年間の保守費用は、来期の予算に計上する' };
 
 // ---------------------------------------------------------------------------
 // 形
@@ -157,17 +164,37 @@ export type CharterCriterion = Row<KeyOf<typeof CRITERION_FIELDS>> & { judgeIds:
 export type CharterResourceRow = Row<'topic' | KeyOf<typeof RESOURCE_STATES>> & { gapItemIds: string[] };
 export type ResourceKind = KeyOf<typeof RESOURCE_FIELDS>;
 
+/** スコープの1行。requirementIds・gapItemIds: つながる要求と、GAP 一覧の項目の id */
+export type CharterScopeItem = Row<KeyOf<typeof SCOPE_FIELDS>> & {
+  kind: (typeof SCOPE_KINDS)[number]['value'];
+  requirementIds: string[];
+  gapItemIds: string[];
+};
+
+/** 行で持つ表 */
+export type CharterTable = 'goals' | 'criteria' | 'scope' | ResourceKind;
+
+/** 人が表から削除した行。at は、表の何番目にあったか */
+export interface CharterDeletedRow {
+  table: CharterTable;
+  at: number;
+  deletedAt: string;
+  row: { id: string } & Record<string, unknown>;
+}
+
 /** 画面で使う形。書かれていない項目は '' でそろえてある。 */
 export interface CharterDetails {
   background: Texts<KeyOf<typeof BACKGROUND_FIELDS>>;
   purpose: Texts<KeyOf<typeof PURPOSE_FIELDS>> & { goals: CharterGoal[] };
   success: { criteria: CharterCriterion[] };
   resources: Record<ResourceKind, CharterResourceRow[]>;
+  scope: CharterScopeItem[];
+  deleted: CharterDeletedRow[];
 }
 
 type TextsPatch<T> = { [K in keyof T]?: string | null };
-/** 表の行の変更。id で突き合わせ、渡した列だけ変わる。deleted で行ごと消す。 */
-type RowPatch<T extends { id: string }> = { id: string; deleted?: boolean } & {
+/** 表の行の変更。id で突き合わせ、渡した列だけ変わる。deleted: true で削除し、false で元に戻す。after は、新しい行を入れる場所（この id の行のすぐ下）。 */
+type RowPatch<T extends { id: string }> = { id: string; deleted?: boolean; after?: string } & {
   [K in keyof Omit<T, 'id'>]?: T[K] | null;
 };
 
@@ -177,6 +204,7 @@ export interface CharterDetailsPatch {
   purpose?: TextsPatch<Omit<CharterDetails['purpose'], 'goals'>> & { goals?: RowPatch<CharterGoal>[] };
   success?: { criteria?: RowPatch<CharterCriterion>[] };
   resources?: { [K in ResourceKind]?: { rows: RowPatch<CharterResourceRow>[] } };
+  scope?: { items?: RowPatch<CharterScopeItem>[] };
 }
 
 type Rec = Record<string, unknown>;
@@ -212,6 +240,29 @@ const readCriteria = (source: unknown): CharterCriterion[] => {
   return readRows(source, CRITERION_FIELDS).map((row) => ({ ...row, judgeIds: ids.get(row.id) ?? [] }));
 };
 
+const readScope = (source: unknown): CharterScopeItem[] =>
+  (Array.isArray(source) ? source : []).flatMap((raw) => {
+    const [row] = readRows([raw], SCOPE_FIELDS);
+    const { requirementIds, gapItemIds } = asRecord(raw);
+    return row ? [{ ...row, kind: row.kind === 'OUT' ? 'OUT' : 'IN', requirementIds: asIds(requirementIds), gapItemIds: asIds(gapItemIds) } as const] : [];
+  });
+
+const readTable = (table: CharterTable, rows: unknown): CharterDeletedRow['row'][] => {
+  if (table === 'goals') return readRows(rows, GOAL_FIELDS);
+  if (table === 'criteria') return readCriteria(rows);
+  if (table === 'scope') return readScope(rows);
+  return readResources({ rows }, table);
+};
+export const CHARTER_TABLES: readonly CharterTable[] = ['goals', 'criteria', 'scope', 'people', 'assets', 'money'];
+
+const readDeleted = (source: unknown): CharterDeletedRow[] =>
+  (Array.isArray(source) ? source : []).flatMap((raw) => {
+    const { table, at, deletedAt, row } = asRecord(raw);
+    const name = CHARTER_TABLES.find((key) => key === table);
+    const [kept] = name ? readTable(name, [row]) : [];
+    return name && kept ? [{ table: name, at: Number(at) || 0, deletedAt: asText(deletedAt), row: kept }] : [];
+  });
+
 const readRows = <K extends string>(source: unknown, fields: readonly { key: K }[]) =>
   (Array.isArray(source) ? source : []).flatMap((raw) => {
     const id = asText(asRecord(raw).id);
@@ -234,6 +285,8 @@ export function normalizeDetails(raw: unknown): CharterDetails {
       assets: readResources(resources.assets, 'assets'),
       money: readResources(resources.money, 'money'),
     },
+    scope: readScope(asRecord(d.scope).items),
+    deleted: readDeleted(d.deleted),
   };
 }
 
@@ -246,15 +299,29 @@ function applyTexts<T extends object>(now: T, patch: object | undefined): T {
   return { ...now, ...Object.fromEntries(changed.map(([key, value]) => [key, value ?? ''])) };
 }
 
+/** 区分は、いつも値があるので数えない。 */
+const isWritten = ({ id: _id, kind: _kind, ...cells }: CharterDeletedRow['row']): boolean => Object.values(cells).some(isFilled);
+
+/** 表の変更を重ねる。削除した行は deleted に移し、deleted: false で元の場所に戻す（保存側と同じ）。 */
 function applyRows<T extends { id: string }>(
+  table: CharterTable,
   now: T[],
-  patches: { id: string; deleted?: boolean }[] | undefined,
-  empty: Omit<T, 'id'>,
+  patches: { id: string; deleted?: boolean; after?: string }[] | undefined,
+  gone: { deleted: CharterDeletedRow[] },
 ): T[] {
-  return (patches ?? []).reduce((rows, { deleted, ...patch }) => {
-    if (deleted) return rows.filter((row) => row.id !== patch.id);
-    const found = rows.some((row) => row.id === patch.id);
-    const next = found ? rows : [...rows, { ...empty, id: patch.id } as T];
+  return (patches ?? []).reduce((rows, { deleted, after, ...patch }) => {
+    const at = rows.findIndex((row) => row.id === patch.id);
+    const isIt = (d: CharterDeletedRow) => d.table === table && d.row.id === patch.id;
+    const kept = gone.deleted.find(isIt);
+    if (deleted !== undefined) gone.deleted = gone.deleted.filter((d) => !isIt(d));
+    if (deleted) {
+      const row = rows[at] as CharterDeletedRow['row'] | undefined;
+      if (row && isWritten(row)) gone.deleted = [...gone.deleted, { table, at, deletedAt: new Date().toISOString(), row }];
+      return rows.filter(({ id }) => id !== patch.id);
+    }
+    if (deleted === false) return kept && at < 0 ? [...rows.slice(0, kept.at), kept.row as unknown as T, ...rows.slice(kept.at)] : rows;
+    const place = rows.findIndex((row) => row.id === after) + 1 || rows.length;
+    const next = at >= 0 ? rows : [...rows.slice(0, place), readTable(table, [{ id: patch.id }])[0] as unknown as T, ...rows.slice(place)];
     return next.map((row) => (row.id === patch.id ? applyTexts(row, patch) : row));
   }, now);
 }
@@ -283,26 +350,17 @@ export function applyCharterPatch(
   if (!patch) return next;
   const now = normalizeDetails(next.details);
   const { goals, ...purposeTexts } = patch.purpose ?? {};
-  const resources = (kind: ResourceKind) =>
-    applyRows(now.resources[kind], patch.resources?.[kind]?.rows, { ...readTexts({}, RESOURCE_COLUMNS), gapItemIds: [] });
+  const gone = { deleted: now.deleted };
+  const resources = (kind: ResourceKind) => ({ rows: applyRows(kind, now.resources[kind], patch.resources?.[kind]?.rows, gone) });
   // 画面で使う形は行の並び、保存の形は { rows }。どちらの読み込みも normalizeDetails が受ける
   const details = {
     background: applyTexts(now.background, patch.background),
-    purpose: {
-      ...applyTexts(now.purpose, purposeTexts),
-      goals: applyRows(now.purpose.goals, goals, readTexts({}, GOAL_FIELDS)),
-    },
-    success: {
-      criteria: applyRows(now.success.criteria, patch.success?.criteria, {
-        ...readTexts({}, CRITERION_FIELDS),
-        judgeIds: [],
-      }),
-    },
-    resources: {
-      people: { rows: resources('people') },
-      assets: { rows: resources('assets') },
-      money: { rows: resources('money') },
-    },
+    purpose: { ...applyTexts(now.purpose, purposeTexts), goals: applyRows('goals', now.purpose.goals, goals, gone) },
+    success: { criteria: applyRows('criteria', now.success.criteria, patch.success?.criteria, gone) },
+    resources: { people: resources('people'), assets: resources('assets'), money: resources('money') },
+    scope: { items: applyRows('scope', now.scope, patch.scope?.items, gone) },
+    // 表を重ねるときに書き換わるので、最後に読む
+    deleted: gone.deleted,
   };
   return { ...next, details };
 }
@@ -335,39 +393,34 @@ export function parseJudges(text: string, people: readonly Person[]): Pick<Chart
 }
 
 // ---------------------------------------------------------------------------
-// 人・もの・金の行を分ける
+// まとめて書いた文章を、行に分ける
 // ---------------------------------------------------------------------------
 
-const BULLET = /^\s*(?:[・･•●○◯■□▪◆◇▶*-]|[0-9０-９]+[.．)）、]|[①-⑳])\s*/;
+type ResourceSplit = Pick<CharterResourceRow, 'id' | 'topic'> & Texts<KeyOf<typeof RESOURCE_STATES>> & { after?: string };
 
-/** 1マスの文章を、箇条書きの1つずつに分ける。印の無い行は、印のある行の続きとみなす。 */
-function itemsOf(text: string): string[] {
-  const lines = text.split('\n').filter((line) => line.trim());
-  if (!lines.some((line) => BULLET.test(line))) return lines.map((line) => line.trim());
-  return lines.reduce<string[]>((items, line) => {
-    if (BULLET.test(line) || items.length === 0) return [...items, line.replace(BULLET, '').trim()];
-    return [...items.slice(0, -1), `${items[items.length - 1]}\n${line.trim()}`];
-  }, []);
+/** 人・もの・金の1行を、いま・めざす姿・差 の組に分ける。1つ目は元の行に残し、続きはそのすぐ下に入れる。分けるものが無ければ null。 */
+export function splitResourceRow(
+  { id, topic, asis, tobe, gap }: CharterResourceRow,
+  newId: () => string,
+): ResourceSplit[] | null {
+  let after = id;
+  return (
+    splitStates({ asis, tobe, gap })?.map((cells, i) => {
+      if (i === 0) return { id, topic, ...cells };
+      const row = { id: newId(), after, topic, ...cells };
+      after = row.id;
+      return row;
+    }) ?? null
+  );
 }
 
-/**
- * 箇条書きで書いてある行を、いま・めざす姿・差 を上から順に組にして分ける。
- * 1つ目は元の行に残す。分けるものが無ければ null。
- */
-export function splitResourceRow(
-  { id, topic, ...cells }: CharterResourceRow,
+/** 前からある「範囲」「対象外」の文章を、スコープの表の行にする。 */
+export function scopeRowsFromText(
+  { scopeIn, scopeOut }: Pick<ProjectCharter, 'scopeIn' | 'scopeOut'>,
   newId: () => string,
-): (Pick<CharterResourceRow, 'id' | 'topic'> & Texts<KeyOf<typeof RESOURCE_STATES>>)[] | null {
-  const [asis, tobe, gap] = RESOURCE_STATES.map(({ key }) => itemsOf(cells[key]));
-  const count = Math.max(asis.length, tobe.length, gap.length);
-  if (count < 2) return null;
-  return Array.from({ length: count }, (_, i) => ({
-    id: i === 0 ? id : newId(),
-    topic,
-    asis: asis[i] ?? '',
-    tobe: tobe[i] ?? '',
-    gap: gap[i] ?? '',
-  }));
+): Pick<CharterScopeItem, 'id' | 'kind' | 'item'>[] {
+  const rows = (kind: CharterScopeItem['kind'], text: string | null) => splitItems(text ?? '').map((item) => ({ id: newId(), kind, item }));
+  return [...rows('IN', scopeIn), ...rows('OUT', scopeOut)];
 }
 
 // ---------------------------------------------------------------------------
@@ -385,10 +438,10 @@ const count = (values: unknown[]): Progress => ({
 });
 
 /** 表は、何か書かれている行が1つでもあれば記入済みとみなす。 */
-const hasRows = (rows: { id: string }[]): boolean =>
-  rows.some(({ id: _id, ...cells }) => Object.values(cells).some(isFilled));
+const hasRows = (rows: { id: string }[]): boolean => rows.some(isWritten);
 
-export function charterProgress(charter: ProjectCharter | null) {
+/** phases: ロードマップのフェーズ（予算を、フェーズごとに持つ） */
+export function charterProgress(charter: ProjectCharter | null, phases: readonly { budget: number | null }[] = []) {
   const c = charter ?? EMPTY_CHARTER;
   const d = normalizeDetails(c.details);
   const { goals, ...purposeTexts } = d.purpose;
@@ -400,7 +453,8 @@ export function charterProgress(charter: ProjectCharter | null) {
       Object.values(d.resources).flatMap((rows) => RESOURCE_STATES.map(({ key }) => rows.some((row) => isFilled(row[key])))),
     ),
     deciders: count([c.sponsorStakeholderId, c.approverStakeholderId]),
-    scope: count(SCOPE_FIELDS.map(({ key }) => c[key])),
+    scope: count(([['IN', c.scopeIn], ['OUT', c.scopeOut]] as const).map(([kind, text]) => isFilled(text) || hasRows(d.scope.filter((row) => row.kind === kind)))),
+    budget: count([phases.some(({ budget }) => budget !== null), c.budgetNote]),
   };
 }
 
@@ -410,7 +464,9 @@ export function charterProgress(charter: ProjectCharter | null) {
 
 const COLUMN_LABELS: Record<string, string> = {
   ...Object.fromEntries(Object.entries(SUMMARY_FIELDS).map(([key, f]) => [key, f.label])),
-  ...Object.fromEntries(SCOPE_FIELDS.map((f) => [f.key, f.label])),
+  scopeIn: '範囲',
+  scopeOut: '対象外',
+  budgetNote: '予算',
   sponsorStakeholderId: 'スポンサー',
   approverStakeholderId: '承認者',
 };
@@ -434,8 +490,9 @@ export function describeCharterChange(body: string | null): string {
     ...Object.keys(raw).flatMap((key) => COLUMN_LABELS[key] ?? []),
     ...labelsIn(d.background, BACKGROUND_FIELDS),
     ...labelsIn(purpose, PURPOSE_FIELDS),
-    ...('goals' in purpose ? ['測れる目標'] : []),
+    ...('goals' in purpose ? ['数値目標'] : []),
     ...('criteria' in asRecord(d.success) ? ['成功基準の表'] : []),
+    ...('items' in asRecord(d.scope) ? ['スコープの表'] : []),
     ...RESOURCE_FIELDS.flatMap(({ key, label }) => {
       const change = asRecord(asRecord(d.resources)[key]);
       return [...labelsIn(change, RESOURCE_STATES).map((state) => `${label}の${state}`), ...('rows' in change ? [`${label}の表`] : [])];

@@ -70,6 +70,11 @@ export class CreateGapItemRequestDto {
   @IsInt()
   order?: number;
 
+  @ApiPropertyOptional({ example: 'uuid-gap-xxxx', description: 'このGAPのすぐ下に入れる（order を省略したとき）' })
+  @IsOptional()
+  @IsString()
+  after?: string;
+
   @ApiPropertyOptional({ example: 'uuid-flow-xxxx', description: 'ASISフローID' })
   @IsOptional()
   @IsUUID()
