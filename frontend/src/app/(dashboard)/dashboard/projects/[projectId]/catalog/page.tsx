@@ -883,6 +883,7 @@ users,email,メールアドレス,STRING,メールアドレス,false,false,false
                     <Input
                       id="db-connstring"
                       type="password"
+                      autoComplete="new-password"
                       placeholder="postgresql://user:pass@host:5432/db"
                       value={newDbConn.connString}
                       onChange={(e) => setNewDbConn({ ...newDbConn, connString: e.target.value })}

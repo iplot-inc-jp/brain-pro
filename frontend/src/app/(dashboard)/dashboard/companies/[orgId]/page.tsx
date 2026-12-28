@@ -753,6 +753,7 @@ export default function CompanySettingsPage() {
                       value={newMemberName}
                       onChange={(e) => setNewMemberName(e.target.value)}
                       placeholder="山田 太郎"
+                      autoComplete="off"
                       className="bg-white border-gray-300 text-gray-900"
                     />
                   </div>
@@ -766,6 +767,7 @@ export default function CompanySettingsPage() {
                       value={newMemberPassword}
                       onChange={(e) => setNewMemberPassword(e.target.value)}
                       placeholder="未入力なら招待"
+                      autoComplete="new-password"
                       minLength={MIN_PASSWORD_LENGTH}
                       className="bg-white border-gray-300 text-gray-900"
                     />

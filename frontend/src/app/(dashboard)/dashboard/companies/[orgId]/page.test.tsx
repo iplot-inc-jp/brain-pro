@@ -95,6 +95,13 @@ describe('会社設定', () => {
     expect(await screen.findByText(/^既存のアカウントをそのまま会社に追加しました。まだどのプロジェクトも見えません。.*「メンバー権限」で/)).toBeInTheDocument()
   })
 
+  it('ブラウザに保存したログイン情報が、招待する人の氏名と初期パスワードに入らないようにする', async () => {
+    nav.query = 'tab=members'
+    render(<CompanySettingsPage />)
+    expect(await screen.findByPlaceholderText('未入力なら招待')).toHaveAttribute('autocomplete', 'new-password')
+    expect(screen.getByPlaceholderText('山田 太郎')).toHaveAttribute('autocomplete', 'off')
+  })
+
   it('削除を断られたら、サーバーの説明を見せる', async () => {
     nav.query = 'tab=members'
     vi.stubGlobal('confirm', () => true)
