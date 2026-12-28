@@ -64,6 +64,14 @@ export async function dropMissingReferences(db: Db, plan: RestorePlan): Promise<
 /** 同じ番号を2つ持てないもの。先に消すと付いているものまで消えるので、番号だけを空けておき、最後に消す */
 const NUMBERED: Record<string, string> = { overviewMatrixAxis: 'axisIndex' };
 
+/** 指される側から順に、行を作る */
+export async function createRows(db: Db, rows: RestorePlan['create']): Promise<void> {
+  for (const model of writeOrder(rows.map((row) => row.model))) {
+    const data = rows.filter((row) => row.model === model).map((row) => toColumns(model, row.data));
+    await table(db, model).createMany({ data });
+  }
+}
+
 const updatable = (db: Db, model: string) => table(db, model) as unknown as { updateMany(args: object): Promise<unknown> };
 
 /** 足す前に消すのは、ほかから指されない行（同じ組み合わせを2つ持てない紐付けなど）だけ。ほかは、つながりを移してから最後に消す */
@@ -81,10 +89,7 @@ export async function writePlan(db: Db, plan: RestorePlan): Promise<void> {
     const number = NUMBERED[row.model];
     if (number) await updatable(db, row.model).updateMany({ where: { id: row.id }, data: { [number]: -1 - index } });
   }
-  for (const model of order) {
-    const data = plan.create.filter((row) => row.model === model).map((row) => toColumns(model, row.data));
-    if (data.length > 0) await table(db, model).createMany({ data });
-  }
+  await createRows(db, plan.create);
   for (const row of plan.update) {
     // 記録したあとに消えた行は、直せないのでそのままにする
     await updatable(db, row.model).updateMany({ where: { id: row.id }, data: toColumns(row.model, row.data) });

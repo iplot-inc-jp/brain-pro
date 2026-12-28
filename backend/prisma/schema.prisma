@@ -955,6 +955,10 @@ model Role {
   statusRolePermissions StatusRolePermission[]
   assignedTasks         Task[]                 @relation("RoleAssignedTasks")
   ownedKpis             Kpi[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, name])
   @@map("roles")
@@ -992,6 +996,10 @@ model Table {
   dataObject DataObject? @relation(fields: [dataObjectId], references: [id], onDelete: SetNull)
   columns  Column[]
   statuses TableStatus[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, name])
   @@map("tables")
@@ -1018,6 +1026,10 @@ model Column {
   table            Table             @relation(fields: [tableId], references: [id], onDelete: Cascade)
   crudMappings     CrudMapping[]
   interfaceColumns InterfaceColumn[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([tableId, name])
   @@map("columns")
@@ -1101,6 +1113,10 @@ model BusinessFlow {
   // この業務フローを TOBE として紐づける KPI
   kpisTobe            Kpi[]                    @relation("KpiTobeFlow")
   assignees           FlowStakeholder[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("business_flows")
 }
@@ -1349,6 +1365,10 @@ model Kpi {
   ownerRole Role?         @relation(fields: [ownerRoleId], references: [id], onDelete: SetNull)
   // 測定対象の INPUT/OUTPUT（情報種別。複数）
   informationLinks KpiInformationLink[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("kpis")
 }
@@ -1607,6 +1627,10 @@ model Requirement {
   // 業務フロー・CRUDとの紐付け
   flowMappings RequirementFlowMapping[]
   crudMappings RequirementCrudMapping[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("requirements")
 }
@@ -1726,6 +1750,10 @@ model IssueTree {
   nodes    IssueNode[]
   // この打ち手ツリーが改善対象とする GAP（SOLUTION型 ⇔ GapItem）
   gapItems GapItem[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("issue_trees")
 }
@@ -1765,6 +1793,10 @@ model IssueNode {
   parent   IssueNode?  @relation("IssueNodeHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
   children IssueNode[] @relation("IssueNodeHierarchy")
   tasks    Task[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("issue_nodes")
 }
@@ -1823,6 +1855,10 @@ model GapItem {
   ledger    GapLedger?
   // このGAPに紐づくタスク（打ち手の実行）
   tasks     Task[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("gap_items")
 }
@@ -2034,6 +2070,10 @@ model ApiEndpoint {
   project         Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
   rolePermissions ApiRolePermission[]
   flowEdgeLinks   FlowEdgeApiLink[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, method, path])
   @@map("api_endpoints")
@@ -2119,6 +2159,10 @@ model SubProject {
   dataObjects            DataObject[]
   dataObjectAnnotations  DataObjectAnnotation[]
   imageBoards            ImageBoard[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("sub_projects")
 }
@@ -2149,6 +2193,10 @@ model System {
   roles            Role[]
   adoptionStatuses AdoptionStatus[]
   kpis             Kpi[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("systems")
 }
@@ -2167,6 +2215,10 @@ model Constraint {
 
   project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   subProject SubProject? @relation(fields: [subProjectId], references: [id], onDelete: SetNull)
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("constraints")
 }
@@ -2190,6 +2242,10 @@ model DataSourceLocation {
 
   project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   subProject SubProject? @relation(fields: [subProjectId], references: [id], onDelete: SetNull)
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("data_source_locations")
 }
@@ -2388,6 +2444,11 @@ model Task {
   attachments  Attachment[]
 
   // 外部トラッカー由来キーでの冪等 upsert 用（同一プロジェクト内で一意）。
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
+
   @@unique([projectId, sourceKey], name: "projectId_sourceKey")
   @@map("tasks")
 }
@@ -2575,6 +2636,10 @@ model DataObject {
   tables       Table[]
   outRelations DataObjectRelation[] @relation("DataObjectRelSource")
   inRelations  DataObjectRelation[] @relation("DataObjectRelTarget")
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, name])
   @@map("data_objects")
@@ -2664,6 +2729,10 @@ model InformationType {
   kpiLinks    KpiInformationLink[]
   // この情報種別に、情報の地図で手で足した印
   cruoaRows   CruoaRow[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("information_types")
 }
@@ -2707,6 +2776,10 @@ model Stakeholder {
   adoptionStatuses      AdoptionStatus[]
   flowAssignments       FlowStakeholder[]
   inquiries             Inquiry[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("stakeholders")
 }
@@ -2765,6 +2838,10 @@ model Meeting {
   subProjects     MeetingSubProject[]
   documents       MeetingDocument[]
   occurrences     MeetingOccurrence[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("meetings")
 }
@@ -2799,6 +2876,10 @@ model MeetingOccurrence {
   documents       MeetingDocument[]
   crmRecord       CrmMeetingRecord?
   crmThreads      CrmInboxThread[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@index([projectId])
   @@index([meetingId])
@@ -2856,6 +2937,11 @@ model RiskCategory {
   risks   Risk[]
 
   // 初期カテゴリの冪等シード（同時GET競合時の重複挿入防止）に必須
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
+
   @@unique([projectId, name])
   @@map("risk_categories")
 }
@@ -2903,6 +2989,10 @@ model Risk {
   ownerStakeholder Stakeholder?  @relation("RiskOwner", fields: [ownerStakeholderId], references: [id], onDelete: SetNull)
   reviewMeeting    Meeting?      @relation(fields: [reviewMeetingId], references: [id], onDelete: SetNull)
   tasks            Task[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("risks")
 }
@@ -3045,6 +3135,10 @@ model AsisMemo {
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("asis_memos")
 }
@@ -3074,6 +3168,10 @@ model TobeVision {
   asisFlow   BusinessFlow? @relation("TobeVisionAsisFlow", fields: [asisFlowId], references: [id], onDelete: SetNull)
   // このビジョンに紐づくロードマップ施策
   roadmaps   TobeRoadmap[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("tobe_visions")
 }
@@ -3102,6 +3200,10 @@ model TobeRoadmap {
   project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   subProject SubProject? @relation(fields: [subProjectId], references: [id], onDelete: SetNull)
   tobeVision TobeVision? @relation(fields: [tobeVisionId], references: [id], onDelete: SetNull)
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("tobe_roadmaps")
 }
@@ -3216,6 +3318,10 @@ model RoadmapPhase {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@map("roadmap_phases")
 }
@@ -3618,6 +3724,10 @@ model KnowledgeDocument {
   mentions  KnowledgeMention[]
   relations KnowledgeRelation[] @relation("RelationSourceDoc")
   pages     KnowledgeDocumentPage[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([id, projectId])
   @@index([projectId])
@@ -3675,6 +3785,10 @@ model KnowledgeNode {
   outRelations KnowledgeRelation[] @relation("RelationFrom")
   inRelations  KnowledgeRelation[] @relation("RelationTo")
   diagramLinks KnowledgeNodeLink[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, type, normalizedLabel]) // 文書横断マージ
   @@index([projectId])
@@ -3714,6 +3828,10 @@ model KnowledgeRelation {
   fromNode       KnowledgeNode      @relation("RelationFrom", fields: [fromNodeId], references: [id], onDelete: Cascade)
   toNode         KnowledgeNode      @relation("RelationTo", fields: [toNodeId], references: [id], onDelete: Cascade)
   sourceDocument KnowledgeDocument? @relation("RelationSourceDoc", fields: [sourceDocumentId], references: [id], onDelete: SetNull)
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, fromNodeId, toNodeId, label, sourceDocumentId])
   @@index([projectId])
@@ -4022,6 +4140,10 @@ model MeetingDocument {
   occurrence MeetingOccurrence? @relation(fields: [occurrenceId], references: [id], onDelete: SetNull)
   // 本体が消えた FILE は開けないので、行ごと消す（添付の削除 API は、使われていれば断る）
   attachment Attachment? @relation(fields: [attachmentId], references: [id], onDelete: Cascade)
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@index([projectId])
   @@index([meetingId])
@@ -4064,6 +4186,10 @@ model GlossaryTerm {
   project    Project               @relation(fields: [projectId], references: [id], onDelete: Cascade)
   subProject SubProject?           @relation(fields: [subProjectId], references: [id], onDelete: SetNull)
   mappings   GlossaryTermMapping[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, termCode])
   @@index([projectId])
@@ -4138,6 +4264,10 @@ model Screen {
 
   project Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
   images  ScreenImage[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, code])
   @@unique([projectId, externalRef])
@@ -4235,6 +4365,10 @@ model Inquiry {
   stakeholder       Stakeholder?       @relation(fields: [stakeholderId], references: [id], onDelete: SetNull)
   meetingOccurrence MeetingOccurrence? @relation(fields: [meetingOccurrenceId], references: [id], onDelete: SetNull)
   decisions         Decision[]
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, externalRef])
   @@index([projectId, kind])
@@ -4283,6 +4417,10 @@ model Decision {
   inquiry           Inquiry?           @relation(fields: [inquiryId], references: [id], onDelete: SetNull)
   supersedes        Decision?          @relation("DecisionSupersedes", fields: [supersedesId], references: [id], onDelete: SetNull)
   supersededBy      Decision[]         @relation("DecisionSupersedes")
+  /// 人が削除した行。消さずに残し、普段の読み込みには出さない（infrastructure/persistence/prisma/soft-delete.ts）
+  isDeleted   Boolean   @default(false) @map("is_deleted")
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById String?   @map("deleted_by_id")
 
   @@unique([projectId, externalRef])
   @@index([projectId, status])

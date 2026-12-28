@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
+import { softDeleteMiddleware } from './soft-delete';
 
 /**
  * Prismaサービス
@@ -13,6 +14,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         ? ['query', 'info', 'warn', 'error'] 
         : ['error'],
     });
+    this.$use(softDeleteMiddleware);
   }
 
   async onModuleInit() {

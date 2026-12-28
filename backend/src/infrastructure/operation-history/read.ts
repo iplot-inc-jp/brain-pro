@@ -1,6 +1,7 @@
 import type { Row, Snapshot } from './changes';
 import { DIAGRAMS, type DiagramTarget } from './diagrams';
 import type { DiagramKind } from './routes';
+import { withDeleted } from '../persistence/prisma/soft-delete';
 import { columnsOf, inProject, modelFields, referrersOf, selectAll, table, type Db } from './schema';
 
 /** 本文や画像を抱えていて、全部は読みたくない表。直す行と、新しくできた行だけを読む */
@@ -120,7 +121,8 @@ export async function readDependents(db: Db, roots: Record<string, string[]>): P
       jobs.map(async ({ model, key, cascades, ids }) => {
         const rows = plain(
           await table(db, model).findMany({
-            where: { [key]: { in: ids } },
+            // 前に消して控えにした行も、親と一緒に消える
+            where: cascades ? withDeleted(model, { [key]: { in: ids } }) : { [key]: { in: ids } },
             select: cascades ? selectAll(model) : { id: true, [key]: true },
           }),
         );
@@ -148,8 +150,8 @@ export async function readDependents(db: Db, roots: Record<string, string[]>): P
   return snapshot;
 }
 
-/** 前に読んだのと同じ行を、同じ列でもう一度読む */
-export async function readSame(db: Db, before: Snapshot): Promise<Snapshot> {
+/** 前に読んだのと同じ行を、同じ列でもう一度読む。deleted は、消して控えにした行も読むとき */
+export async function readSame(db: Db, before: Snapshot, deleted = false): Promise<Snapshot> {
   const after: Snapshot = {};
   await Promise.all(
     Object.entries(before).map(async ([model, rows]) => {
@@ -161,7 +163,7 @@ export async function readSame(db: Db, before: Snapshot): Promise<Snapshot> {
       const lists = await Promise.all(
         Array.from(groups, ([columns, ids]) =>
           table(db, model).findMany({
-            where: { id: { in: ids } },
+            where: deleted ? withDeleted(model, { id: { in: ids } }) : { id: { in: ids } },
             select: Object.fromEntries(columns.split(',').map((key) => [key, true])),
           }),
         ),

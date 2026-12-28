@@ -14,6 +14,8 @@ export interface HistoryRoute {
   models?: string[];
   /** その行を消すリクエスト。道連れで消える行と、つながりが外れる行も読む */
   removes: boolean;
+  /** ほかの行へまとめるリクエスト。無くなった行は、人が不要と判断したものではない */
+  merges?: boolean;
   /** 機能ごとの取り込み。表は取り込みの側で決まる */
   section?: string;
 }
@@ -202,12 +204,13 @@ const compile = (methods: string, path: string, make: (id: string, method: strin
   path: new RegExp(`^/api/${path}$`),
   make,
 });
+const merging = (path: string) => (path.endsWith('/merge') ? { merges: true } : {});
 const COMPILED = [
   ...DIAGRAM_RULES.map(([methods, path, kind, find, models]) =>
-    compile(methods, path, (id) => ({ kind, find, id, removes: false, ...(models ? { models } : {}) })),
+    compile(methods, path, (id) => ({ kind, find, id, removes: false, ...(models ? { models } : {}), ...merging(path) })),
   ),
   ...AREA_RULES.map(([methods, path, kind, models, find = models[0]]) =>
-    compile(methods, path, (id, method) => ({ kind, find, id, models, removes: method === 'DELETE' })),
+    compile(methods, path, (id, method) => ({ kind, find, id, models, removes: method === 'DELETE', ...merging(path) })),
   ),
 ];
 const SECTION = new RegExp(`^/api/projects/${ID}/feature-sections/([a-zA-Z]+)/import$`);

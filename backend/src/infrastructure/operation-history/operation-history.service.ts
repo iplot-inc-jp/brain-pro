@@ -1,16 +1,18 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../persistence/prisma/prisma.service';
+import { DELETED_MARKS } from '../persistence/prisma/soft-delete';
 import { SECTIONS } from '../services/project-bundle.service';
 import { TaskWebhookService, type TaskWebhookSnapshot } from '../services/task-webhook.service';
 import { diffSnapshots, isTyping, mergeChanges, planRestore, type Direction, type RestorePlan, type Row, type RowChange } from './changes';
 import { chooseGoTo, chooseRedo, chooseUndo, scopeOf, visibleOn, type HistoryTarget } from './choose';
+import { forgetDeleted, keepDeleted } from './deleted';
 import { describeChanges } from './describe';
 import { isDiagram, isPartial } from './diagrams';
 import { followNames } from './names';
 import { combine, readArea, readCurrent, readDependents, readDiagram, readSame, type Reading } from './read';
 import type { HistoryRoute } from './routes';
-import { modelFields, referencesOf, table, type Db } from './schema';
+import { columnsOf, modelFields, referencesOf, table, type Db } from './schema';
 import { touchesOf } from './touches';
 import { dropMissingReferences, keepFiles, returnFiles, writePlan } from './write';
 
@@ -37,6 +39,8 @@ export interface Recording {
   before: Reading;
   startedAt: Date;
   after: () => Promise<Reading>;
+  /** 無くなった行を、削除した行として残さない */
+  merges?: boolean;
 }
 export interface HistoryView {
   projectId: string;
@@ -49,6 +53,9 @@ export interface RestoreResult {
   /** そのあとほかの人が変えていたため、触らずに残した項目の数 */
   kept: number;
 }
+
+/** 本人が選んだ行ではなく、後始末で一緒に消える行。残すと、AI が「人が不要と判断した」と読んでしまう */
+const SWEPT: Record<string, string[]> = { KNOWLEDGE_DOCUMENT: ['knowledgeNode', 'knowledgeRelation'] };
 
 /** 図の部品 → どの図のものか */
 const OWNER: Record<string, string> = {
@@ -77,6 +84,11 @@ export class OperationHistoryService {
 
   /** 変更の前に呼ぶ。どのプロジェクトのものか分からなければ null */
   async begin(route: HistoryRoute, body: Record<string, unknown>): Promise<Recording | null> {
+    const recording = await this.read(route, body);
+    return recording && route.merges ? { ...recording, merges: true } : recording;
+  }
+
+  private async read(route: HistoryRoute, body: Record<string, unknown>): Promise<Recording | null> {
     const startedAt = new Date();
     // 描画ボードの中身は大きく、描いている間ずっと保存される。中の操作は、ボードの側が戻す
     if (route.kind === 'IMAGE_BOARD' && body.scene !== undefined) return null;
@@ -116,17 +128,37 @@ export class OperationHistoryService {
       before,
       startedAt,
       after: async () => {
-        const [now, linked] = await Promise.all([readArea(db, models, projectId, focus, area), readSame(db, dependents)]);
+        const [now, linked] = await Promise.all([readArea(db, models, projectId, focus, area), readSame(db, dependents, true)]);
         return { ...now, snapshot: combine(now.snapshot, linked) };
       },
     };
   }
 
   /** 変更が済んだあとに呼ぶ。何も変わっていなければ残さず false を返す */
-  async finish({ place, before, startedAt, after: readAfter }: Recording, actor: Actor): Promise<boolean> {
+  async finish(recording: Recording, actor: Actor): Promise<boolean> {
+    const { place, before, merges, after: readAfter } = recording;
     const after = await readAfter();
     const changes = diffSnapshots(before.snapshot, after.snapshot).filter((change) => isOperation(place.kind, change));
     if (changes.length === 0) return false;
+    const kept = await this.record(recording, after, changes, actor);
+    if (!merges) await this.keepRows(place.kind, changes, actor);
+    return kept;
+  }
+
+  /** 消えた行を、削除した行として残す。残せなくても、削除そのものと操作履歴は済んでいる */
+  private async keepRows(kind: string, changes: RowChange[], actor: Actor): Promise<void> {
+    const swept = new Set(SWEPT[kind]);
+    const lost = changes.flatMap(({ model, id, before, after }) => (before && !after && !swept.has(model) ? [{ model, id, data: before }] : []));
+    if (lost.length === 0) return;
+    const made = changes.flatMap(({ model, before, after }) => (after && !before ? [{ model, data: after }] : []));
+    try {
+      await this.prisma.$transaction((db) => keepDeleted(db, lost, made, actor.viaApi ? null : actor.id));
+    } catch (error) {
+      console.error('[OperationHistory] failed to keep deleted rows:', error);
+    }
+  }
+
+  private record({ place, before, startedAt }: Recording, after: Reading, changes: RowChange[], actor: Actor): Promise<boolean> {
     const names = new Map([...Array.from(after.names), ...Array.from(before.names)]);
     const touches = touchesOf(changes, [before.snapshot, after.snapshot]);
 
@@ -155,7 +187,7 @@ export class OperationHistoryService {
       }
       const data = {
         scope: scopeOf(place.kind, all.filter((change) => !change.followed)),
-        label: describeChanges(all, names),
+        label: describeChanges(all.filter(isShown), names),
         changes: all as unknown as Prisma.InputJsonValue,
         touches: continues ? Array.from(new Set([...last.touches, ...touches])) : touches,
         endedAt: new Date(),
@@ -310,15 +342,17 @@ export class OperationHistoryService {
           const parts = operations.map((op) => op.changes as unknown as RowChange[]);
           const changes = parts.reduce<RowChange[]>((all, part) => mergeChanges(all, part), []);
           const plan = await dropMissingReferences(db, planRestore(changes, await readCurrent(db, changes), direction));
-          const lost = await this.keepLost(db, plan, parts, direction);
+          const { rewritten, gone } = await this.keepLost(db, plan, parts, direction);
+          await forgetDeleted(db, plan.create);
           await writePlan(db, plan);
           await returnFiles(db, plan.create);
+          await keepDeleted(db, gone, plan.create, userId);
           for (const [index, op] of operations.entries()) {
             await db.operationRecord.update({
               where: { id: op.id },
               data: {
                 ...(direction === 'undo' ? { undoneAt: new Date(), undoneById: userId } : { undoneAt: null, undoneById: null }),
-                ...(lost ? { changes: parts[index] as unknown as Prisma.InputJsonValue } : {}),
+                ...(rewritten ? { changes: parts[index] as unknown as Prisma.InputJsonValue } : {}),
               },
             });
           }
@@ -340,10 +374,16 @@ export class OperationHistoryService {
 
   /**
    * 「追加」を戻すと、あとから中に足したものも一緒に消える。逆の向きで元どおりにできるよう、
-   * 消える行のいまの内容を、その操作の記録に書き足しておく。parts を書き換えたら true。
+   * 消える行のいまの内容を、その操作の記録に書き足しておく。parts を書き換えたら rewritten。
+   * gone は、消える行（控えとして残す）。
    */
-  private async keepLost(db: Db, plan: RestorePlan, parts: RowChange[][], direction: Direction): Promise<boolean> {
-    if (plan.remove.length === 0) return false;
+  private async keepLost(
+    db: Db,
+    plan: RestorePlan,
+    parts: RowChange[][],
+    direction: Direction,
+  ): Promise<{ rewritten: boolean; gone: RestorePlan['create'] }> {
+    if (plan.remove.length === 0) return { rewritten: false, gone: [] };
     const roots: Record<string, string[]> = {};
     for (const { model, id } of plan.remove) (roots[model] ??= []).push(id);
     const [mine, dependents] = await Promise.all([
@@ -359,12 +399,14 @@ export class OperationHistoryService {
       if (!known.has(key) || appears(change)) known.set(key, change);
     }
     const extra: RowChange[] = [];
+    const gone: RestorePlan['create'] = [];
     for (const [model, rows] of Object.entries(combine(mine, dependents))) {
-      const size = modelFields(model).filter((field) => field.kind !== 'object' && field.type !== 'Bytes').length;
+      const size = columnsOf(model).filter((key) => !(DELETED_MARKS as readonly string[]).includes(key)).length;
       for (const row of rows) {
         const whole = Object.keys(row).length >= size;
         const change = known.get(`${model}:${row.id}`);
         if (whole) {
+          gone.push({ model, id: row.id, data: row });
           if (change && direction === 'undo' && change.before === null) change.after = row;
           else if (change && direction === 'redo' && change.after === null) change.before = row;
           else if (!change) extra.push({ model, id: row.id, before: null, after: row });
@@ -376,7 +418,7 @@ export class OperationHistoryService {
     }
     const flipped = direction === 'undo' ? extra : extra.map(({ before, after, ...at }) => ({ ...at, before: after, after: before }));
     parts[direction === 'undo' ? 0 : parts.length - 1].push(...flipped);
-    return true;
+    return { rewritten: true, gone };
   }
 
   /** タスクを戻したことも、タスクの変更を受け取っている外部の宛先に伝える */
@@ -401,6 +443,9 @@ export class OperationHistoryService {
 async function lock(db: Db, projectId: string): Promise<void> {
   await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`operation-history:${projectId}`}))`;
 }
+
+/** 前に消して控えにしていた行が、親と一緒に消えたことは、操作の文に書かない */
+const isShown = (change: RowChange) => !change.before?.isDeleted && !change.after?.isDeleted;
 
 function isOperation(kind: string, change: RowChange): boolean {
   if (change.before === null || change.after === null) return !isPartial(kind, change.model);
