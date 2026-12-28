@@ -33,7 +33,7 @@ describe('KnowledgeSearchResults', () => {
     expect(screen.getAllByText('RAG')).toHaveLength(2)
     expect(screen.getAllByText('チャット')).toHaveLength(2)
     expect(screen.getAllByRole('link', { name: '元ページ' })[0]).toHaveAttribute('href', '/flows/f1')
-    expect(screen.getByRole('link', { name: '要件.pdf' })).toHaveAttribute('href', '/api/attachments/a1/file')
+    expect(screen.getByRole('link', { name: '要件.pdf' })).toHaveAttribute('href', 'http://localhost:5021/api/attachments/a1/file')
     expect(screen.getByText('要件')).toBeInTheDocument()
   })
 

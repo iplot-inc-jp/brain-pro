@@ -580,7 +580,7 @@ APIキーで使うときは `COMPANY_ADMIN` ロールのキーが必要（`GENER
 |---|---|
 | `file_upload` | `target` で送り先を選ぶ。PROJECT / PHASE / TASK / FLOW / INFORMATION_TYPE=添付、SCREEN_IMAGE=画面一覧の画像、PAGE_SCREENSHOT=画面のスクリーンショット、INGESTION=ナレッジの取り込み用 |
 | `file_text_get` | GET /attachments/:id/text（PowerPoint・Word・Excel・CSV・テキストの中身を文字で読む。長い資料は `offset` で続きを読む） |
-| `file_download` | GET /attachments/:id/file、/screen-images/:id/file、/projects/:projectId/external-materials/:id/download-url（`kind` で選ぶ） |
+| `file_download` | GET /attachments/:id/file、/screen-images/:id/file、/page-screenshots/:id/file、/knowledge-documents/:id/file、/ingestion-files/:id/file、/projects/:projectId/external-materials/:id/download-url（`kind` で選ぶ） |
 | `task_import_excel_ai` | POST /projects/:projectId/tasks/import-excel-ai（Excel を AI が読んでタスクを作る。AI の料金がかかる） |
 | `external_material_import` | POST /projects/:projectId/external-materials/prepare → 保管場所へ送信 → POST …/:importId/finalize（LINE・Slack で受け取った PDF / PPTX） |
 

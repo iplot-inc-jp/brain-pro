@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { FileDropZone } from '@/components/ui/file-drop-zone';
 import { projectAttachmentApi, type ProjectAttachment } from '@/lib/project-attachments';
 import { uploadProjectFile } from '@/lib/upload';
+import { FileImage, FileLink } from '@/components/ui/protected-file';
 
 /** ファイルサイズの簡易表示（B / KB / MB） */
 function formatBytes(size: number): string {
@@ -140,7 +141,7 @@ export function RelatedFiles({ projectId }: { projectId: string }) {
               const isImage = a.kind === 'IMAGE' || a.mimeType.startsWith('image/');
               return (
                 <li key={a.id} className="rounded border border-gray-200 bg-white p-1.5">
-                  <a
+                  <FileLink
                     href={projectAttachmentApi.fileUrl(a.id)}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -149,8 +150,7 @@ export function RelatedFiles({ projectId }: { projectId: string }) {
                   >
                     {isImage ? (
                       // 画像はサムネイル表示（クリックで原寸を別タブ表示）
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <FileImage
                         src={projectAttachmentApi.fileUrl(a.id)}
                         alt={a.filename}
                         className="h-24 w-full rounded bg-gray-100 object-cover"
@@ -164,7 +164,7 @@ export function RelatedFiles({ projectId }: { projectId: string }) {
                         </span>
                       </span>
                     )}
-                  </a>
+                  </FileLink>
                   <div className="mt-1 flex items-center justify-between gap-1">
                     <span
                       className="min-w-0 flex-1 truncate text-[11px] text-gray-500"

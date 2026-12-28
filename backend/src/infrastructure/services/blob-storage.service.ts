@@ -1,13 +1,34 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { Readable } from 'node:stream';
+import type { ReadableStream as WebStream } from 'node:stream/web';
+import { fitRange } from './file-range';
 import { assertSafeOutboundUrl } from './url-safety';
+
+/**
+ * 非公開の保管庫にある、ふつうのファイル（添付・画面の画像・取り込みの原本）の目印。
+ * 権限を確かめる受け渡し口（file.controller.ts）から渡せる。
+ * `private-blob:`（LINE・Slack の原本）は、受け渡し口からも渡さない別の決まりなので混ぜない。
+ */
+const PRIVATE_FILE = 'private-file:';
+
+/** 開いたファイル。range を渡したときは status 206 で一部だけが入る */
+export interface OpenedFile {
+  status: 200 | 206;
+  stream: Readable;
+  size: number | null;
+  contentRange: string | null;
+  contentType: string | null;
+}
 
 /**
  * 原本ファイル・生成画像の保管を抽象化するサービス。
  *
- * - `BLOB_READ_WRITE_TOKEN` が設定されていれば Vercel Blob（@vercel/blob）に保存し、
+ * - `PRIVATE_BLOB_READ_WRITE_TOKEN` があれば非公開の保管庫に保存し、`private-file:<パス>` を返す。
+ * - 無くて `BLOB_READ_WRITE_TOKEN` が設定されていれば Vercel Blob（@vercel/blob）の公開の保管庫に保存し、
  *   公開 URL を返す。読み出しはその URL を fetch する。
+ *   どちらの値も API の返事には出さない（application/file-paths.ts）。
  * - 未設定の場合は `UPLOAD_DIR`（既定 process.cwd()/uploads）配下のディスクへ
  *   フォールバック保存し、`file://<絶対パス>` 形式の擬似 URL（read() に再投入可能）を返す。
  *   既存 Attachment のディスク保存と同じ場所・方針。
@@ -294,6 +315,18 @@ export class BlobStorageService {
   ): Promise<{ url: string }> {
     const data = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
 
+    if (this.privateToken) {
+      const { put } = await import('@vercel/blob');
+      const stored = await put(key.replace(/^\/+/, ''), data, {
+        access: 'private',
+        token: this.privateToken,
+        contentType,
+        addRandomSuffix: options.stable !== true,
+        allowOverwrite: options.stable === true,
+      });
+      return { url: PRIVATE_FILE + stored.pathname };
+    }
+
     if (this.token) {
       // @vercel/blob は ESM。token 未設定環境では読み込まないよう遅延 import。
       const { put } = await import('@vercel/blob');
@@ -415,6 +448,16 @@ export class BlobStorageService {
       );
     }
 
+    if (urlOrKey.startsWith(PRIVATE_FILE)) {
+      const opened = await this.openPrivateFile(urlOrKey.slice(PRIVATE_FILE.length));
+      if (!opened || opened === 'bad-range') {
+        throw new Error('BlobStorageService.read: private file not found');
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of opened.stream) chunks.push(Buffer.from(chunk));
+      return Buffer.concat(chunks);
+    }
+
     // ディスク（file:// または絶対/相対パス）。UPLOAD_DIR 配下の ingestion/ のみ許可。
     if (urlOrKey.startsWith('file://')) {
       const p = urlOrKey.slice('file://'.length);
@@ -451,5 +494,123 @@ export class BlobStorageService {
     }
     const ab = await res.arrayBuffer();
     return Buffer.from(ab);
+  }
+
+  // ---- ブラウザからの直接アップロード ----
+
+  /** 直接アップロードの送り先。どちらの保管庫も設定されていなければ null（サーバー経由で送る） */
+  directUpload(): { access: 'private' | 'public'; token: string } | null {
+    if (this.privateToken) return { access: 'private', token: this.privateToken };
+    return this.token ? { access: 'public', token: this.token } : null;
+  }
+
+  /** 直接アップロードで置いてよい場所。プロジェクトごとに分け、登録のときに持ち主を確かめられるようにする */
+  isUploadPath(projectId: string, pathname: string): boolean {
+    const prefix = `attachments/${projectId}/`;
+    return (
+      pathname.startsWith(prefix) &&
+      pathname.length > prefix.length &&
+      !pathname.split('/').some((part) => part === '' || part === '.' || part === '..')
+    );
+  }
+
+  /**
+   * 直接アップロードしたファイルの URL を、保存用の目印に直す。
+   * このサービスの保管庫の、そのプロジェクトの場所に、実際にあるものだけを認める。
+   */
+  async findUpload(projectId: string, url: string): Promise<{ url: string; size: number } | null> {
+    let target: URL;
+    let pathname: string;
+    try {
+      target = new URL(url);
+      pathname = decodeURIComponent(target.pathname.slice(1));
+    } catch {
+      return null;
+    }
+    const access = /\.(private|public)\.blob\.vercel-storage\.com$/.exec(target.hostname)?.[1];
+    const token = access === 'private' ? this.privateToken : access === 'public' ? this.token : undefined;
+    if (target.protocol !== 'https:' || !token || !this.isUploadPath(projectId, pathname)) return null;
+
+    const { head, BlobNotFoundError } = await import('@vercel/blob');
+    try {
+      const found = await head(pathname, { token });
+      // 同じパスでも、別の保管庫の URL は認めない
+      if (found.pathname !== pathname || new URL(found.url).hostname !== target.hostname) return null;
+      return { url: access === 'private' ? PRIVATE_FILE + pathname : found.url, size: found.size };
+    } catch (error) {
+      if (error instanceof BlobNotFoundError) return null;
+      throw error;
+    }
+  }
+
+  // ---- 受け渡し ----
+
+  /**
+   * 保存用の目印から、中身を流せる形で開く。権限の確認は呼び出し側（file.controller.ts）で済ませておくこと。
+   * 無ければ null。LINE・Slack の原本（private-blob:）と、保管庫の外の URL は開かない。
+   */
+  async open(ref: string, range?: string): Promise<OpenedFile | 'bad-range' | null> {
+    if (ref.startsWith(PRIVATE_FILE)) return this.openPrivateFile(ref.slice(PRIVATE_FILE.length), range);
+    if (/^https:\/\//i.test(ref)) {
+      if (!this.isVercelBlobHost(new URL(ref).hostname)) return null;
+      const res = await fetch(ref, {
+        // 圧縮して返されると、大きさと中身が合わなくなる
+        headers: { 'accept-encoding': 'identity', ...(range ? { range } : {}) },
+        redirect: 'manual',
+      });
+      if (res.ok && res.body) return this.opened(res.body as WebStream, res.headers);
+      await res.body?.cancel();
+      if (res.status === 416) return 'bad-range';
+      if (res.status === 404) return null;
+      throw new Error(`blob could not be opened (${res.status})`);
+    }
+    if (/^(file:\/\/|\/)/.test(ref)) return this.openDisk(ref.replace(/^file:\/\//, ''), range);
+    return null;
+  }
+
+  private async openPrivateFile(pathname: string, range?: string): Promise<OpenedFile | 'bad-range' | null> {
+    const { get } = await import('@vercel/blob');
+    try {
+      const found = await get(pathname.split('/').map(encodeURIComponent).join('/'), {
+        access: 'private',
+        token: this.requirePrivateToken(),
+        headers: { 'accept-encoding': 'identity', ...(range ? { range } : {}) },
+      });
+      if (!found?.stream) return null;
+      return this.opened(found.stream as WebStream, found.headers);
+    } catch (error) {
+      if (range && error instanceof Error && /\b416\b/.test(error.message)) return 'bad-range';
+      throw error;
+    }
+  }
+
+  private opened(body: WebStream, headers: { get(name: string): string | null }): OpenedFile {
+    const contentRange = headers.get('content-range');
+    const length = headers.get('content-encoding') ? null : headers.get('content-length');
+    return {
+      status: contentRange ? 206 : 200,
+      stream: Readable.fromWeb(body),
+      size: length === null ? null : Number(length),
+      contentRange,
+      contentType: headers.get('content-type'),
+    };
+  }
+
+  /** ディスクに置いたファイル（手元の環境と、以前の添付）。UPLOAD_DIR の外は開かない */
+  private async openDisk(diskPath: string, range?: string): Promise<OpenedFile | 'bad-range' | null> {
+    const resolved = path.resolve(diskPath);
+    const rel = path.relative(path.resolve(this.uploadDir), resolved);
+    if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+    const stat = await fs.promises.stat(resolved).catch(() => null);
+    if (!stat?.isFile()) return null;
+    const part = fitRange(range, stat.size);
+    if (part === 'bad-range') return part;
+    return {
+      status: part ? 206 : 200,
+      stream: fs.createReadStream(resolved, part ?? undefined),
+      size: part ? part.end - part.start + 1 : stat.size,
+      contentRange: part ? `bytes ${part.start}-${part.end}/${stat.size}` : null,
+      contentType: null,
+    };
   }
 }

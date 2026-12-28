@@ -1,6 +1,7 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { WORK } from '../../lib/common.mjs'
 import { button, c, dialog, dialogButton, go, l, pause, points, ring, t } from '../dsl.mjs'
 
 const uses = points('背景・目的を使う場面', ['始まりに、関係者の認識を合わせる', '新しい要望を、やるかどうか決める', '途中から入った人に、いきさつを伝える'])
@@ -31,11 +32,11 @@ export default {
   // 関連資料の見本と、まだ決まっていない役割。画像は、撮影の道具が用意する架空の画面（orders-new.png）を使う
   prepare: async (ctx) => {
     const files = [
-      ['発注業務改善_企画書.pdf', 'application/pdf', 842_000, 'plan.pdf'],
-      ['いまの発注画面.png', 'image/png', 126_000, 'orders-new.png'],
+      ['発注業務改善_企画書.pdf', 'application/pdf', Buffer.alloc(842_000)],
+      ['いまの発注画面.png', 'image/png', readFileSync(join(WORK, 'demo/orders-new.png'))],
     ]
-    for (const [filename, mimeType, size, name] of files) {
-      await ctx.post(`/projects/${ctx.id}/attachments/register-blob`, { blobUrl: `https://images.example.com/${name}`, filename, mimeType, size })
+    for (const [filename, mimeType, data] of files) {
+      await ctx.attach(`/projects/${ctx.id}/attachments`, { filename, mimeType, data })
     }
     // スポンサーと承認者は、動画の中で選ぶ
     await ctx.put(`/projects/${ctx.id}/charter`, { sponsorStakeholderId: null, approverStakeholderId: null })

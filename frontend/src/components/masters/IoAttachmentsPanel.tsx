@@ -37,6 +37,7 @@ import {
   type InformationTypeAttachment,
 } from '@/lib/dfd';
 import { uploadProjectFile } from '@/lib/upload';
+import { FileImage, FileLink } from '@/components/ui/protected-file';
 
 /** 未分類（folder=null）グループの内部キー。 */
 const UNFILED_KEY = '';
@@ -133,7 +134,7 @@ function EditableName({
   return (
     <>
       {link ? (
-        <a
+        <FileLink
           href={link}
           target="_blank"
           rel="noreferrer"
@@ -141,7 +142,7 @@ function EditableName({
           title={`${label}（新タブで開く）`}
         >
           {label}
-        </a>
+        </FileLink>
       ) : (
         <span className={`min-w-0 flex-1 truncate text-gray-600 ${sizeClass}`} title={label}>
           {label}
@@ -181,19 +182,18 @@ function ImageAttachmentCard({
   return (
     <div className="w-24 space-y-0.5">
       <div className="group relative">
-        <a
+        <FileLink
           href={informationTypeApi.fileUrl(att.id)}
           target="_blank"
           rel="noreferrer"
           title={`${label}（クリックで原寸表示）`}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <FileImage
             src={informationTypeApi.fileUrl(att.id)}
             alt={label}
             className="h-20 w-24 rounded border border-gray-200 bg-white object-cover"
           />
-        </a>
+        </FileLink>
         <button
           type="button"
           onClick={onDelete}

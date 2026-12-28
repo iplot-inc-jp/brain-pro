@@ -62,11 +62,15 @@ function isArchiveFile(spec: CreateIngestionFileSpec): boolean {
 
 /**
  * client から渡された blobUrl が、このプロジェクトの取り込み領域を指すか。
+ *   - 非公開の保管庫 … `private-file:ingestion/<projectId>/` で始まる
  *   - Vercel Blob … https で、パスが `/ingestion/<projectId>/` で始まる
  *   - ディスク fallback（BlobStorage が区切りを `_` に潰す）… ファイル名が `ingestion_<projectId>_` で始まる
  * 途中に含まれるだけでは認めない（他プロジェクトの URL に自分の ID を書き足せてしまうため）。
  */
 export function isOwnIngestionBlobUrl(projectId: string, blobUrl: string): boolean {
+  if (blobUrl.startsWith('private-file:')) {
+    return blobUrl.startsWith(`private-file:ingestion/${projectId}/`) && !blobUrl.split('/').includes('..');
+  }
   if (/^https?:/i.test(blobUrl)) {
     try {
       const url = new URL(blobUrl); // `..` はここで解決される

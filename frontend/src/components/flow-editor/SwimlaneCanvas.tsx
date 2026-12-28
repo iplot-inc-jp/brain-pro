@@ -59,6 +59,7 @@ import '@xyflow/react/dist/style.css';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { toPng } from 'html-to-image';
+import { refreshImages } from '@/lib/file-url';
 import { toast } from '@/components/ui/use-toast';
 import {
   ChevronLeft,
@@ -206,6 +207,7 @@ import { ScreenImageView } from '@/components/screens/screen-image-view';
 import { ImageElementNode } from '@/components/diagram/ImageElementNode';
 import { NodeInspectorPanel } from '@/components/diagram/NodeInspectorPanel';
 import { firstImageFile } from '@/components/diagram/diagram-drop';
+import { FileImage } from '@/components/ui/protected-file';
 
 const LANE_LABEL_W = 132;
 
@@ -762,8 +764,7 @@ export function ContentNode({ id, data, selected }: { id: string; data: ContentN
           {/* ホバーポップアップ（先頭画像を拡大表示。複数枚は枚数を併記） */}
           <div className="pointer-events-none invisible absolute right-0 top-6 z-50 opacity-0 transition-opacity duration-100 group-hover/att:visible group-hover/att:opacity-100">
             <div className="rounded-lg border border-gray-200 bg-white p-1.5 shadow-xl">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
+              <FileImage
                 src={data.attachmentImages[0].url}
                 alt={data.attachmentImages[0].filename}
                 className="max-h-56 max-w-[260px] rounded object-contain"
@@ -3677,7 +3678,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
       scale = Math.sqrt(MAX_PIXELS / (contentW * contentH));
     }
 
-    toPng(target, {
+    void refreshImages(target).then(() => toPng(target, {
       backgroundColor: '#ffffff',
       cacheBust: true,
       // よそのサイトの画像は読めないことがある。その1枚のために全体が出なくなるのを防ぐ
@@ -3699,7 +3700,7 @@ function SwimlaneCanvasInner(props: SwimlaneCanvasProps) {
           el.classList?.contains('react-flow__panel')
         );
       },
-    })
+    }))
       .then((dataUrl) => {
         const a = document.createElement('a');
         a.download = (flowData.name || 'flow') + '.png';

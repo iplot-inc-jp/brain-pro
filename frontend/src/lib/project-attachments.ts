@@ -1,6 +1,8 @@
 // プロジェクト直下の汎用資料ファイル（Attachment, phaseId/taskId/informationTypeId/flowId 全て null）。
 // fetch 作法・認証ヘッダーは flow-attachments.ts を踏襲する。
 
+import { attachmentFileUrl } from '@/lib/file-url';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
 /** プロジェクト直下に紐づく添付ファイル（背景・目的ページの関連資料など） */
@@ -60,8 +62,5 @@ export const projectAttachmentApi = {
     if (!res.ok) throw new Error('関連資料の削除に失敗しました');
   },
 
-  /** 添付ファイル実体の配信 URL（認証不要） */
-  fileUrl(attachmentId: string): string {
-    return `${API_URL}/api/attachments/${attachmentId}/file`;
-  },
+  fileUrl: attachmentFileUrl,
 };

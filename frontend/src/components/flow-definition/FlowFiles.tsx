@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { FileText, Trash2 } from 'lucide-react';
 import { FileDropZone } from '@/components/ui/file-drop-zone';
 import { flowAttachmentApi, type FlowAttachment } from '@/lib/flow-attachments';
+import { FileImage, FileLink } from '@/components/ui/protected-file';
 
 /** この業務フローに付けた、写真・スクショ・PDF */
 export function FlowFiles({ flowId, version, canEdit }: { flowId: string; version: number; canEdit: boolean }) {
@@ -47,16 +48,15 @@ export function FlowFiles({ flowId, version, canEdit }: { flowId: string; versio
             const name = file.displayName || file.filename;
             return (
               <li key={file.id} className="min-w-0">
-                <a href={flowAttachmentApi.fileUrl(file.id)} target="_blank" rel="noopener noreferrer" title={name} className="block">
+                <FileLink href={flowAttachmentApi.fileUrl(file.id)} target="_blank" rel="noopener noreferrer" title={name} className="block">
                   {file.mimeType.startsWith('image/') ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={flowAttachmentApi.fileUrl(file.id)} alt={name} className="h-28 w-full rounded border border-gray-200 bg-gray-50 object-contain" />
+                    <FileImage src={flowAttachmentApi.fileUrl(file.id)} alt={name} className="h-28 w-full rounded border border-gray-200 bg-gray-50 object-contain" />
                   ) : (
                     <span className="flex h-28 w-full items-center justify-center rounded border border-gray-200 bg-gray-50">
                       <FileText className="h-7 w-7 text-gray-400" />
                     </span>
                   )}
-                </a>
+                </FileLink>
                 <div className="mt-1 flex items-start gap-1 text-xs text-gray-600">
                   <span className="min-w-0 flex-1 break-words">{name}</span>
                   {canEdit && (

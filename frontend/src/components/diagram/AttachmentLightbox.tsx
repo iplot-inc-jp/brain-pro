@@ -7,6 +7,7 @@ import { inferMediaKind } from '@/lib/diagram-media';
 import { OfficeViewer } from '@/components/office/office-viewer';
 import { loadOffice } from '@/lib/office/load-office';
 import { officeKind } from '@/lib/office/office-kind';
+import { FileFrame, FileImage, FileLink, FileVideo } from '@/components/ui/protected-file';
 
 export interface LightboxItem {
   attachmentId: string;
@@ -73,7 +74,7 @@ export function AttachmentLightbox({
           )}
         </span>
         <div className="flex items-center gap-1">
-          <a
+          <FileLink
             href={url}
             target="_blank"
             rel="noopener noreferrer"
@@ -82,7 +83,7 @@ export function AttachmentLightbox({
             title="新しいタブで開く"
           >
             <ExternalLink className="h-5 w-5" />
-          </a>
+          </FileLink>
           <button
             type="button"
             onClick={onClose}
@@ -108,25 +109,24 @@ export function AttachmentLightbox({
           </button>
         )}
         {kind === 'image' ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={item.filename} className="max-h-full max-w-full object-contain" />
+          <FileImage src={url} alt={item.filename} className="max-h-full max-w-full object-contain" />
         ) : kind === 'video' ? (
-          <video src={url} controls autoPlay className="max-h-full max-w-full" />
+          <FileVideo src={url} controls autoPlay className="max-h-full max-w-full" />
         ) : kind === 'pdf' ? (
-          <iframe src={url} title={item.filename} className="h-full w-full rounded bg-white" />
+          <FileFrame src={url} title={item.filename} className="h-full w-full rounded bg-white" />
         ) : office ? (
           <div className="h-full w-full overflow-hidden rounded bg-white">
             <OfficeViewer key={url} title={item.filename} load={load} />
           </div>
         ) : (
-          <a
+          <FileLink
             href={url}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-2 rounded bg-white/10 px-4 py-3 text-white"
           >
             <FileText className="h-5 w-5" /> {item.filename}
-          </a>
+          </FileLink>
         )}
         {count > 1 && (
           <button

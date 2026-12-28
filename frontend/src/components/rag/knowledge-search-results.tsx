@@ -7,6 +7,7 @@ import type {
   KnowledgeLibraryResultItem,
   KnowledgeLibrarySearchResult,
 } from '@/lib/knowledge-library'
+import { FileLink } from '@/components/ui/protected-file'
 
 export type KnowledgeSourceFilter = 'ALL' | 'RAG' | 'KNOWLEDGE' | 'CHAT' | 'RESOURCE'
 
@@ -125,7 +126,7 @@ export function KnowledgeSearchResults({
                   元ページ <ArrowUpRight className="h-3.5 w-3.5" />
                 </a>
                 {item.sourceFiles.map((file) => (
-                  <a
+                  <FileLink
                     key={file.url}
                     href={file.url}
                     target={/^https?:\/\//.test(file.url) ? '_blank' : undefined}
@@ -134,7 +135,7 @@ export function KnowledgeSearchResults({
                     className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-950"
                   >
                     <FileDown className="h-3.5 w-3.5" /> {file.label}
-                  </a>
+                  </FileLink>
                 ))}
               </div>
 

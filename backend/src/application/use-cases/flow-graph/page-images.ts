@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../../infrastructure/persistence/prisma/prisma.service';
+import { pageScreenshotFilePath, screenImageFilePath } from '../../file-paths';
 import { screenSlugs } from './screen-slug';
 
 /**
@@ -8,7 +9,7 @@ import { screenSlugs } from './screen-slug';
  */
 export interface PageImage {
   id: string;
-  /** そのまま表示できる URL。null の画面一覧の画像は /screen-images/:id/file で読む */
+  /** 受け渡し口の場所（/api/…/file）か、登録した外部の画像の URL */
   url: string | null;
   title: string;
   source: 'SHOT' | 'SCREEN';
@@ -43,8 +44,7 @@ export const screenPageImage = (
   image: { id: string; blobUrl: string; caption: string | null },
 ) => ({
   id: image.id,
-  // サーバーのディスクに置いた画像は URL を持たない
-  url: /^https?:\/\//i.test(image.blobUrl) ? image.blobUrl : null,
+  url: screenImageFilePath(image.id, image.blobUrl),
   title: `${screen.code} ${screen.name}${image.caption ? `（${image.caption}）` : ''}`,
 });
 
@@ -86,7 +86,7 @@ export async function loadPageImages(
     imagesOf: (slug, label) => {
       const text = label?.trim() ?? '';
       const fromShots = shots.flatMap((shot): PageImage[] => {
-        const url = shot.blobUrl ?? (shot.source === 'IMAGE_URL' ? shot.linkUrl : null);
+        const url = pageScreenshotFilePath(shot.id, shot.blobUrl) ?? (shot.source === 'IMAGE_URL' ? shot.linkUrl : null);
         return shot.slug === slug && url
           ? [{ id: shot.id, url, title: shot.caption || slug, source: 'SHOT' }]
           : [];

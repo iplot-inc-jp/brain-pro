@@ -11,6 +11,7 @@ import {
   normalizeTextList,
   toText,
 } from '../../domain';
+import { screenImageFilePath } from '../../application/file-paths';
 import { PrismaService } from '../persistence/prisma/prisma.service';
 import { BlobStorageService } from './blob-storage.service';
 
@@ -47,14 +48,11 @@ const WITH_IMAGES = { images: { orderBy: IMAGE_ORDER } };
 type ImageRow = Prisma.ScreenImageGetPayload<object>;
 type ScreenRow = Prisma.ScreenGetPayload<{ include: { images: true } }>;
 
-const isWebUrl = (url: string) => /^https?:\/\//i.test(url);
-
 export function toScreenImageResponse(image: ImageRow) {
   const { blobUrl, createdAt, ...rest } = image;
   return {
     ...rest,
-    // サーバーのディスクに置いた画像は URL を持たない（/screen-images/:id/file で読む）
-    url: isWebUrl(blobUrl) ? blobUrl : null,
+    url: screenImageFilePath(image.id, blobUrl),
     createdAt: createdAt.toISOString(),
   };
 }
@@ -228,16 +226,6 @@ export class ScreenService {
 
   async removeImage(id: string): Promise<void> {
     await this.prisma.screenImage.delete({ where: { id } });
-  }
-
-  /** 画像の本体。別の場所にある画像は URL を返す。 */
-  async imageContent(image: ImageRow): Promise<{ redirect: string } | { bytes: Buffer }> {
-    if (isWebUrl(image.blobUrl)) return { redirect: image.blobUrl };
-    try {
-      return { bytes: await this.blob.readUploadFile(image.blobUrl.replace(/^file:\/\//, '')) };
-    } catch {
-      throw new EntityNotFoundError('ScreenImage', image.id);
-    }
   }
 
   // ---- 内部 ----

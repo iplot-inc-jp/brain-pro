@@ -20,6 +20,7 @@ import {
   type PageScreenshot,
 } from '@/lib/page-screenshots';
 import { nodeAttachmentApi } from '@/lib/node-attachments';
+import { FileImage } from '@/components/ui/protected-file';
 
 type Source = 'upload' | 'existing' | 'screenshot';
 
@@ -255,8 +256,7 @@ function PickTile({
     >
       <div className="flex aspect-square items-center justify-center bg-gray-50">
         {isImage ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={url} alt={label} className="h-full w-full object-cover" />
+          <FileImage src={url} alt={label} className="h-full w-full object-cover" />
         ) : (
           <FileText className="h-7 w-7 text-gray-400" />
         )}

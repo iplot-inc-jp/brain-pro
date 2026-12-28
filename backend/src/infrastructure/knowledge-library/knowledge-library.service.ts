@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { KnowledgeLibraryItemType, Prisma } from '@prisma/client';
 import { findSectionMatches, searchTerms } from '../../domain';
+import { isVercelBlobUrl, knowledgeDocumentFilePath } from '../../application/file-paths';
 import { PrismaService } from '../persistence/prisma/prisma.service';
 import {
   KnowledgeLibraryResultItem,
@@ -127,9 +128,9 @@ export class KnowledgeLibraryService {
             excerpt: row.summary || row.contentText?.slice(0, 300) || '',
             occurredAt: row.updatedAt,
             sourcePageUrl: `/dashboard/projects/${projectId}/knowledge/documents/${row.id}`,
-            sourceFiles: row.blobUrl
-              ? [{ label: row.title, url: row.blobUrl, filename: row.title, mimeType: row.mimeType }]
-              : [],
+            sourceFiles: [knowledgeDocumentFilePath(row.id, row.blobUrl)].flatMap((url) =>
+              url ? [{ label: row.title, url, filename: row.title, mimeType: row.mimeType }] : [],
+            ),
             searchableText: `${row.title}\n${row.summary ?? ''}\n${row.contentText ?? ''}`,
             ...(q ? { matches: findSectionMatches(row.contentText ?? '', q) } : {}),
           }));
@@ -262,7 +263,7 @@ export class KnowledgeLibraryService {
     if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
     for (const key of ['url', 'sourceUrl', 'downloadUrl', 'blobUrl']) {
       const value = (metadata as Prisma.JsonObject)[key];
-      if (typeof value === 'string' && /^https?:\/\//.test(value)) return value;
+      if (typeof value === 'string' && /^https?:\/\//.test(value) && !isVercelBlobUrl(value)) return value;
     }
     return null;
   }

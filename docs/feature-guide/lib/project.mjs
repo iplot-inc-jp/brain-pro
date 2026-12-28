@@ -12,7 +12,15 @@ function client(token) {
     if (!response.ok) throw new Error(`${method} ${path} → ${response.status} ${text.slice(0, 200)}`)
     return text ? JSON.parse(text) : null
   }
-  return { get: call('GET'), post: call('POST'), put: call('PUT'), patch: call('PATCH') }
+  /** ファイルを添える。data は Buffer（大きさだけ見せたいときは Buffer.alloc(大きさ)）。 */
+  const attach = async (path, { filename, mimeType, data }) => {
+    const body = new FormData()
+    body.append('file', new File([data], filename, { type: mimeType }))
+    const response = await fetch(`${API}/api${path}`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body })
+    if (!response.ok) throw new Error(`POST ${path} → ${response.status} ${(await response.text()).slice(0, 200)}`)
+    return response.json()
+  }
+  return { get: call('GET'), post: call('POST'), put: call('PUT'), patch: call('PATCH'), attach }
 }
 
 /** 撮影に使う案件のID。 */
@@ -25,7 +33,7 @@ export async function project({ token }) {
   throw new Error(`案件「${NAME}」がありません`)
 }
 
-/** 台本から使う案件のURLとID（base・ASIS/TOBEフロー・課題ツリー）と、API（get・post・put・patch）。 */
+/** 台本から使う案件のURLとID（base・ASIS/TOBEフロー・課題ツリー）と、API（get・post・put・patch・attach）。 */
 export async function context(stage) {
   const api = client(stage.token)
   const { get } = api

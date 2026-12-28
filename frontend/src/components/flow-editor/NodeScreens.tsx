@@ -7,6 +7,7 @@ import { ScreenImageView } from '@/components/screens/screen-image-view';
 import { ImageViewer, type ViewerImage } from '@/components/ui/image-viewer';
 import { pageScreenshotApi, screenCandidates, type ScreenCandidate } from '@/lib/page-screenshots';
 import type { NodeScreen } from './flow-types';
+import { FileImage } from '@/components/ui/protected-file';
 
 /** 保存時に送る形。画面の並び順は配列の順。 */
 export type NodeScreenInput = { slug: string; label?: string | null };
@@ -23,8 +24,7 @@ export function NodeScreenBadge({ screens }: { screens: NodeScreen[] }) {
       </span>
       <span className="pointer-events-none invisible absolute left-1/2 top-4 z-50 w-64 -translate-x-1/2 rounded-lg border border-gray-200 bg-white p-2 text-left opacity-0 shadow-xl transition-opacity duration-100 group-hover/screen:visible group-hover/screen:opacity-100">
         {preview && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <FileImage
             src={preview.imageUrl!}
             alt={preview.label || preview.slug}
             className="mb-1.5 max-h-44 w-full rounded border border-gray-100 object-contain"

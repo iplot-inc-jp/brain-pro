@@ -30,10 +30,10 @@ describe('loadPageImages（URL ごとの画面の画像）', () => {
       ['/orders/[id]'],
     );
     expect(pages.imagesOf('/orders/[id]')).toEqual([
-      { id: 'a', url: 'https://blob/a.png', title: 'a', source: 'SHOT' },
-      { id: 'b', url: 'https://blob/b.png', title: '/orders/[id]', source: 'SHOT' },
-      { id: 'i1', url: 'https://blob/i1.png', title: 'S-11 注文の詳細', source: 'SCREEN' },
-      { id: 'i2', url: 'https://blob/i2.png', title: 'S-12 注文の履歴（空のとき）', source: 'SCREEN' },
+      { id: 'a', url: '/api/page-screenshots/a/file', title: 'a', source: 'SHOT' },
+      { id: 'b', url: '/api/page-screenshots/b/file', title: '/orders/[id]', source: 'SHOT' },
+      { id: 'i1', url: '/api/screen-images/i1/file', title: 'S-11 注文の詳細', source: 'SCREEN' },
+      { id: 'i2', url: '/api/screen-images/i2/file', title: 'S-12 注文の履歴（空のとき）', source: 'SCREEN' },
     ]);
     expect(pages.imagesOf('/none')).toEqual([]);
   });
@@ -71,13 +71,13 @@ describe('loadPageImages（URL ごとの画面の画像）', () => {
     expect(pages.shotOf('/x')).toMatchObject({ id: 'f', source: 'FIGMA' });
   });
 
-  it('サーバーのディスクに置いた画面一覧の画像は URL を出さない（別の読み方をする）', async () => {
+  it('サーバーのディスクに置いた画面一覧の画像も、同じ受け渡し口で読む', async () => {
     const pages = await loadPageImages(
       prismaWith([], [{ code: 'S-1', name: '一覧', path: '/x', images: [image('i1', { blobUrl: '/uploads/i1.png' })] }]),
       'p1',
       ['/x'],
     );
-    expect(pages.imagesOf('/x')).toEqual([{ id: 'i1', url: null, title: 'S-1 一覧', source: 'SCREEN' }]);
+    expect(pages.imagesOf('/x')).toEqual([{ id: 'i1', url: '/api/screen-images/i1/file', title: 'S-1 一覧', source: 'SCREEN' }]);
   });
 
   it('1つの画面に URL を2つ書いてあれば、どちらの URL でも画像が出る', async () => {

@@ -77,6 +77,8 @@ import {
   nodeColor,
   presentEntityKinds,
 } from '@/components/knowledge/knowledge-graph-colors'
+import { FileLink } from '@/components/ui/protected-file'
+import { openableFileUrl } from '@/lib/file-url'
 
 // ---------------------------------------------------------------------------
 // 表示用ユーティリティ
@@ -101,12 +103,6 @@ function TypeBadge({ type }: { type: KnowledgeNodeType }) {
 function entityKindLabel(kind: string | null): string {
   if (!kind) return '-'
   return ENTITY_KIND_LABEL[kind] ?? kind
-}
-
-/** http(s) のリンクだけ「原本」として開けるようにする（それ以外は null）。 */
-function httpLink(url: string | null): string | null {
-  if (!url) return null
-  return /^https?:\/\//i.test(url) ? url : null
 }
 
 // entityKind の選択肢（未設定 + spec の kind 候補）。
@@ -840,7 +836,7 @@ function DocumentsTab({
               </tr>
             ) : (
               sorted.map((d) => {
-                const link = httpLink(d.blobUrl)
+                const link = openableFileUrl(d.blobUrl)
                 return (
                   <tr
                     key={d.id}
@@ -863,7 +859,7 @@ function DocumentsTab({
                     </td>
                     <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                       {link ? (
-                        <a
+                        <FileLink
                           href={link}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -871,7 +867,7 @@ function DocumentsTab({
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           開く
-                        </a>
+                        </FileLink>
                       ) : (
                         <span className="text-muted-foreground">-</span>
                       )}

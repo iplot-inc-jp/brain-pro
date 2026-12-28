@@ -56,6 +56,7 @@ import {
 } from '@/lib/project-attachments';
 import { uploadProjectFile } from '@/lib/upload';
 import { DeletedSection } from '@/components/known/deleted-filter';
+import { FileImage, FileLink } from '@/components/ui/protected-file';
 
 // このページの関連資料を識別するフォルダタグ（共有プールを「要求定義」だけに絞り込む）。
 const MATERIAL_FOLDER = '要求定義';
@@ -716,7 +717,7 @@ export default function RequirementsPage() {
                 const isImage = a.kind === 'IMAGE' || a.mimeType.startsWith('image/');
                 return (
                   <li key={a.id} className="rounded border border-gray-200 bg-white p-1.5">
-                    <a
+                    <FileLink
                       href={projectAttachmentApi.fileUrl(a.id)}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -725,8 +726,7 @@ export default function RequirementsPage() {
                     >
                       {isImage ? (
                         // 画像はサムネイル表示（クリックで原寸を別タブ表示）
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <FileImage
                           src={projectAttachmentApi.fileUrl(a.id)}
                           alt={a.filename}
                           className="h-24 w-full rounded bg-gray-100 object-cover"
@@ -740,7 +740,7 @@ export default function RequirementsPage() {
                           </span>
                         </span>
                       )}
-                    </a>
+                    </FileLink>
                     <div className="mt-1 flex items-center justify-between gap-1">
                       <span
                         className="min-w-0 flex-1 truncate text-[11px] text-gray-500"

@@ -550,6 +550,8 @@ import { GithubService } from './infrastructure/services/github.service';
 import { CodeExtractionService } from './infrastructure/services/code-extraction.service';
 import { LlmUsageRecorder } from './infrastructure/services/llm-usage-recorder.service';
 import { AttachmentRegisterService } from './infrastructure/services/attachment-register.service';
+import { FileDeliveryService } from './infrastructure/services/file-delivery.service';
+import { FileTicketService } from './infrastructure/services/file-ticket.service';
 import { SyncService } from './infrastructure/services/sync.service';
 import { ScreenshotImportService } from './infrastructure/services/screenshot-import.service';
 import { ScreenService } from './infrastructure/services/screen.service';
@@ -580,6 +582,7 @@ import { IproBotConnectionController } from './presentation/controllers/ipro-bot
 import { TrackerWebhookController } from './presentation/controllers/tracker-webhook.controller';
 import { LlmUsageController } from './presentation/controllers/llm-usage.controller';
 import { BlobUploadController } from './presentation/controllers/blob-upload.controller';
+import { FileController } from './presentation/controllers/file.controller';
 import {
   JobWorkerController,
   ProjectJobController,
@@ -800,6 +803,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     TrackerWebhookController,
     LlmUsageController,
     BlobUploadController,
+    FileController,
     // ナレッジグラフ バッチ取り込み（取り込み/ナレッジ/設定）
     IngestionBatchProjectController,
     IngestionBatchByIdController,
@@ -1309,6 +1313,8 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     CodeExtractionService,
     LlmUsageRecorder,
     AttachmentRegisterService,
+    FileTicketService,
+    FileDeliveryService,
     SyncService,
     ScreenshotImportService,
     ScreenService,

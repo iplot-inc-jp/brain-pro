@@ -9,6 +9,7 @@ import {
   parseJstDay,
   toText,
 } from '../../domain';
+import { isVercelBlobUrl } from '../../application/file-paths';
 import type { BundleRow, ModelSpec } from './project-bundle-import';
 
 /**
@@ -47,6 +48,15 @@ function oneOf(field: string, values: readonly string[], warn: Warn) {
 
 const requiredText = (value: unknown) => toText(value) ?? undefined;
 
+/**
+ * 文書の元のファイルのうち、外のサイトへのリンクだけ。
+ * 保管庫の場所は書き出さず、ファイルに書いてあっても取り込まない（ほかのプロジェクトのファイルを開けてしまう）。
+ */
+const outsideLink = (value: unknown) =>
+  value === null || (typeof value === 'string' && /^https?:\/\//i.test(value) && !isVercelBlobUrl(value))
+    ? value
+    : undefined;
+
 const PROVENANCE_SCHEMA = {
   ref: {
     type: 'string',
@@ -77,6 +87,7 @@ export const KNOWLEDGE_DOCUMENT_RECORD: Partial<ModelSpec> = {
   normalizeRow: (row, warn) =>
     normalizeFields(row, {
       title: requiredText,
+      blobUrl: outsideLink,
       version: toText,
       source: normalizeSource,
       confidence: oneOf('confidence', CONFIDENCES, warn),
@@ -95,7 +106,7 @@ export const KNOWLEDGE_DOCUMENT_RECORD: Partial<ModelSpec> = {
     return null;
   },
   exportRow: (row) => ({
-    ...row,
+    ...normalizeFields(row, { blobUrl: outsideLink }),
     docDate: row.docDate ? new Date(row.docDate as string | Date).toISOString().slice(0, 10) : null,
   }),
   rowSchema: {

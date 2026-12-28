@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import { ImageOff } from 'lucide-react'
-import { screenApi, type ScreenImage } from '@/lib/screens'
+import { useFileSrc } from '@/components/ui/protected-file'
+import { screenImageFileUrl } from '@/lib/file-url'
+import type { ScreenImage } from '@/lib/screens'
 import { cn } from '@/lib/utils'
 
-/** 画面の画像。URL のない画像（サーバーに保存したもの）は、ログインの情報を付けて読む。 */
+/** 画面の画像。ログインした人だけが開ける場所（/api/…/file）か、よその画像の URL。 */
 export function ScreenImageView({
   image,
   className,
@@ -13,28 +14,7 @@ export function ScreenImageView({
   image: Pick<ScreenImage, 'id' | 'url' | 'caption'> & { filename?: string }
   className?: string
 }) {
-  const [src, setSrc] = useState(image.url)
-  const [failed, setFailed] = useState(false)
-
-  useEffect(() => {
-    setFailed(false)
-    setSrc(image.url)
-    if (image.url) return
-    let cancelled = false
-    let objectUrl: string | null = null
-    screenApi
-      .imageBlob(image.id)
-      .then((blob) => {
-        if (cancelled) return
-        objectUrl = URL.createObjectURL(blob)
-        setSrc(objectUrl)
-      })
-      .catch(() => !cancelled && setFailed(true))
-    return () => {
-      cancelled = true
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
-    }
-  }, [image.id, image.url])
+  const { src, failed, onError } = useFileSrc(image.url ?? screenImageFileUrl(image.id))
 
   if (failed) {
     return (
@@ -50,7 +30,7 @@ export function ScreenImageView({
       src={src}
       alt={image.caption || image.filename || ''}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={onError}
       className={className}
     />
   )

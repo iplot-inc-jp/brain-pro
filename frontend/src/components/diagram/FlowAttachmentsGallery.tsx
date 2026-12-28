@@ -5,6 +5,7 @@ import { X, Loader2, Image as ImageIcon, FileText } from 'lucide-react';
 import { nodeAttachmentApi } from '@/lib/node-attachments';
 import { inferMediaKind } from '@/lib/diagram-media';
 import { AttachmentLightbox, type LightboxItem } from './AttachmentLightbox';
+import { FileImage } from '@/components/ui/protected-file';
 
 type SourceKind = 'FLOW_NODE' | 'FLOW_EDGE';
 
@@ -134,8 +135,7 @@ export function FlowAttachmentsGallery({
                   >
                     <div className="flex aspect-video items-center justify-center bg-gray-50">
                       {isImage ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
+                        <FileImage
                           src={nodeAttachmentApi.fileUrl(e.attachmentId)}
                           alt={e.filename}
                           className="h-full w-full object-cover"

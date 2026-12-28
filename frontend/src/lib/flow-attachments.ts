@@ -1,3 +1,5 @@
+import { attachmentFileUrl } from '@/lib/file-url';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
 /** 業務フローに紐づく添付ファイル（Attachment.flowId） */
@@ -59,8 +61,5 @@ export const flowAttachmentApi = {
     if (!res.ok) throw new Error('添付ファイルの削除に失敗しました');
   },
 
-  /** 添付ファイル実体の配信 URL（認証不要） */
-  fileUrl(attachmentId: string): string {
-    return `${API_URL}/api/attachments/${attachmentId}/file`;
-  },
+  fileUrl: attachmentFileUrl,
 };

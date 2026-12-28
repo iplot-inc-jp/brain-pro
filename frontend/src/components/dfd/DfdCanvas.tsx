@@ -60,6 +60,7 @@ import { HeaderMenuAction } from '@/components/ui/header-menu';
 import { useParams } from 'next/navigation';
 import { createPortal } from 'react-dom';
 import { toPng } from 'html-to-image';
+import { refreshImages } from '@/lib/file-url';
 import {
   Plus,
   Trash2,
@@ -102,6 +103,7 @@ import { firstImageFile } from '@/components/diagram/diagram-drop';
 import { toast } from '@/components/ui/use-toast';
 import { useRestored } from '@/components/history/page-history';
 import { NODE_H, NODE_W, edgeSides } from './dfd-edge-sides';
+import { FileLink } from '@/components/ui/protected-file';
 
 // 色（navy / blue / emerald / slate）
 const NAVY = '#050f3e';
@@ -1311,7 +1313,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
       scale = Math.sqrt(MAX_PIXELS / (contentW * contentH));
     }
 
-    toPng(target, {
+    void refreshImages(target).then(() => toPng(target, {
       backgroundColor: '#ffffff',
       cacheBust: true,
       pixelRatio: scale,
@@ -1330,7 +1332,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
           el.classList?.contains('react-flow__panel')
         );
       },
-    })
+    }))
       .then((dataUrl) => {
         const a = document.createElement('a');
         a.download = (diagram.title || 'dfd') + '.png';
@@ -1783,7 +1785,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
                     <li key={a.id} className="flex items-center gap-1.5 text-[11px]">
                       <FileText className="w-3 h-3 shrink-0 text-emerald-600" />
                       <span className="flex-1 truncate text-gray-700" title={a.filename}>{a.filename}</span>
-                      <a
+                      <FileLink
                         href={informationTypeApi.fileUrl(a.id)}
                         target="_blank"
                         rel="noreferrer"
@@ -1791,7 +1793,7 @@ function DfdCanvasInner(props: DfdCanvasProps) {
                         title="ダウンロード / 表示"
                       >
                         <Download className="w-3 h-3" />
-                      </a>
+                      </FileLink>
                     </li>
                   ))}
                 </ul>

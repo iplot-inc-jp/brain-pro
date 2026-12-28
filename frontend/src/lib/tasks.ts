@@ -4,6 +4,7 @@
 // エクスポートしています。fetch ヘルパー群は API_URL と localStorage の accessToken を
 // 用いた raw fetch で実装しています。
 
+import { attachmentFileUrl } from '@/lib/file-url';
 import type { KnownItem } from './known-items';
 
 export const API_URL =
@@ -613,8 +614,7 @@ export const attachmentsApi = {
       headers: authHeaders(),
     }).then((r) => handle<void>(r)),
 
-  /** 実体配信 URL（認証不要・公開） */
-  fileUrl: (id: string) => `${API_URL}/api/attachments/${id}/file`,
+  fileUrl: attachmentFileUrl,
 };
 
 // ---------------------------------------------------------------------------

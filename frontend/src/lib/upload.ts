@@ -1,7 +1,7 @@
 // 全添付の共有アップロード経路。
 // Blob token があればブラウザ→Vercel Blob 直アップロード→register（関数を通らず大ファイル可）、
 // token 未設定（ローカル等）や失敗時は従来のサーバ経由 multipart 添付（4MB）にフォールバック。
-import { upload } from '@vercel/blob/client';
+import { put } from '@vercel/blob/client';
 import {
   projectAttachmentApi,
   type ProjectAttachment,
@@ -19,9 +19,8 @@ export interface UploadScope {
   displayName?: string;
 }
 
-function authHeaders(json = true): Record<string, string> {
-  const h: Record<string, string> = {};
-  if (json) h['Content-Type'] = 'application/json';
+function authHeaders(): Record<string, string> {
+  const h: Record<string, string> = { 'Content-Type': 'application/json' };
   const t =
     typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
   if (t) h['Authorization'] = `Bearer ${t}`;
@@ -69,13 +68,20 @@ export async function uploadProjectFile(
   serverFallback?: (projectId: string, file: File) => Promise<unknown>,
 ): Promise<ProjectAttachment> {
   try {
-    // 1) ブラウザ→Blob 直アップロード（token は handleUploadUrl 経由で発行）。
-    //    Authorization は handleUpload ルートへ転送される（JwtAuthGuard 配下）。
-    const blob = await upload(file.name, file, {
-      access: 'public',
-      handleUploadUrl: `${API_URL}/api/projects/${projectId}/blob/upload-token`,
-      headers: authHeaders(false),
+    // 1) ブラウザ→Blob 直アップロード。置き場所はプロジェクトごと（登録のとき、このプロジェクトのファイルかを確かめる）。
+    //    どちらの保管庫（公開・非公開）へ送るかは、サーバーが access で知らせる。
+    const pathname = `attachments/${projectId}/${file.name}`;
+    const permit = await fetch(`${API_URL}/api/projects/${projectId}/blob/upload-token`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({
+        type: 'blob.generate-client-token',
+        payload: { pathname, clientPayload: null, multipart: false },
+      }),
     });
+    const { clientToken, access } = (await permit.json()) as { clientToken?: string; access: 'public' | 'private' };
+    if (!permit.ok || !clientToken) throw new Error('直接アップロードを使えません');
+    const blob = await put(pathname, file, { access, token: clientToken, contentType: file.type || undefined });
     // 2) register（冪等）で Attachment 作成
     const res = await fetch(
       `${API_URL}/api/projects/${projectId}/attachments/register-blob`,
@@ -95,7 +101,7 @@ export async function uploadProjectFile(
     return (await res.json()) as ProjectAttachment;
   } catch {
     // 3) フォールバック: サーバ経由 multipart（4MB）。
-    //    token 未設定（{enabled:false}）でも upload() が失敗するためここに来る。
+    //    token 未設定（{enabled:false}）のときもここに来る。
     //    スコープ付き画面は serverFallback で既存スコープ付き API を使い、挙動を不変に保つ。
     const fb = serverFallback ?? projectAttachmentApi.upload;
     return (await fb(projectId, file)) as ProjectAttachment;

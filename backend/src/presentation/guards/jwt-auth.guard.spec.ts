@@ -20,7 +20,7 @@ describe('JwtAuthGuard user-api branch', () => {
       resolve: jest.fn().mockResolvedValue({ userId: 'member-1', scopeOrgId: 'org-9' }),
     } as any;
     const tokenService = { verifyToken: jest.fn() } as any;
-    const guard = new JwtAuthGuard(tokenService, reflector, prisma, apiKeyService, userApiTokenService);
+    const guard = new JwtAuthGuard(tokenService, reflector, prisma, apiKeyService, userApiTokenService, {} as any);
 
     // peekKind が 'user-api' を返すよう、payload に kind:"user-api" を持つ本物構造のトークンを作る。
     const payload = Buffer.from(JSON.stringify({ kind: 'user-api', sub: 'member-1', jti: 'tok-1' })).toString('base64url');

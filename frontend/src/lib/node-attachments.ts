@@ -1,3 +1,5 @@
+import { attachmentFileUrl } from '@/lib/file-url';
+
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
 
 function headers(): Record<string, string> {
@@ -32,9 +34,7 @@ export interface NodeAttachmentDto {
 }
 
 export const nodeAttachmentApi = {
-  fileUrl(attachmentId: string): string {
-    return `${API_URL}/api/attachments/${attachmentId}/file`;
-  },
+  fileUrl: attachmentFileUrl,
 
   async list(projectId: string, nodeKind: DiagramNodeKind, nodeId: string): Promise<NodeAttachmentDto[]> {
     const q = new URLSearchParams({ nodeKind, nodeId });

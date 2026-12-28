@@ -7,6 +7,7 @@ describe('isOwnIngestionBlobUrl', () => {
   it('このプロジェクトの取り込み領域だけを認める', () => {
     expect(isOwnIngestionBlobUrl('p1', `${BLOB}/ingestion/p1/f/a.pdf`)).toBe(true);
     expect(isOwnIngestionBlobUrl('p1', 'file:///srv/uploads/ingestion_p1_f_a.pdf')).toBe(true);
+    expect(isOwnIngestionBlobUrl('p1', 'private-file:ingestion/p1/f/a.pdf')).toBe(true);
   });
 
   it.each([
@@ -17,6 +18,9 @@ describe('isOwnIngestionBlobUrl', () => {
     'file:///srv/uploads/ingestion_p2_f_ingestion_p1_a.pdf',
     'file:///srv/uploads/ingestion_p1_x/../ingestion_p2_f_a.pdf',
     'private-blob:ingestion/p1/a.pdf',
+    'private-file:ingestion/p2/f/a.pdf',
+    'private-file:ingestion/p1/../p2/a.pdf',
+    'private-file:attachments/p1/a.pdf',
     'file:///etc/passwd',
     '',
   ])('%s は認めない', (url) => {

@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IsInt, IsNotEmpty, IsOptional, IsString, Min } from 'class-validator';
 import type { Request } from 'express';
@@ -7,6 +7,7 @@ import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorat
 import { ProjectAccessGuard } from '../guards/project-access.guard';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
 import { AttachmentRegisterService } from '../../infrastructure/services/attachment-register.service';
+import { BlobStorageService } from '../../infrastructure/services/blob-storage.service';
 
 class RegisterBlobDto {
   @IsString() @IsNotEmpty() blobUrl!: string;
@@ -24,7 +25,8 @@ class RegisterBlobDto {
 /**
  * client 直アップロード（@vercel/blob/client）用のエンドポイント群。
  * - token 発行: handleUpload で client アップロード token を発行（onBeforeGenerateToken で edit 認可）。
- *   BLOB_READ_WRITE_TOKEN 未設定（ローカル）なら { enabled:false } を返し、フロントはサーバ経由にフォールバック。
+ *   返事の access（private / public）で、どちらの保管庫へ送るかを伝える。
+ *   保管庫が未設定（ローカル）なら { enabled:false } を返し、フロントはサーバ経由にフォールバック。
  * - register-blob: client が Blob 直アップロード完了後に呼ぶ。Attachment(blobUrl) を冪等作成。
  */
 @ApiTags('アップロード(Blob)')
@@ -36,6 +38,7 @@ export class BlobUploadController {
   constructor(
     private readonly access: ProjectAccessService,
     private readonly register: AttachmentRegisterService,
+    private readonly blob: BlobStorageService,
   ) {}
 
   @Post('projects/:projectId/blob/upload-token')
@@ -46,18 +49,21 @@ export class BlobUploadController {
     @Req() req: Request,
     @Body() body: unknown,
   ): Promise<unknown> {
-    const token = process.env.BLOB_READ_WRITE_TOKEN;
-    if (!token) {
+    const store = this.blob.directUpload();
+    if (!store) {
       // フロントはこれを検知してサーバ経由 multipart にフォールバックする
       return { enabled: false };
     }
     const { handleUpload } = await import('@vercel/blob/client');
-    return handleUpload({
-      token,
+    const result = await handleUpload({
+      token: store.token,
       request: req,
       body: body as Parameters<typeof handleUpload>[0]['body'],
-      onBeforeGenerateToken: async () => {
+      onBeforeGenerateToken: async (pathname) => {
         await this.access.assertPrincipalAccess(user, projectId, 'edit');
+        if (!this.blob.isUploadPath(projectId, pathname)) {
+          throw new BadRequestException(`アップロード先は attachments/${projectId}/ の下にしてください`);
+        }
         // allowedContentTypes は省略＝全許可。サイズは大きめに（client直なので関数ボディ上限の影響なし）。
         return {
           addRandomSuffix: true,
@@ -69,6 +75,7 @@ export class BlobUploadController {
         /* no-op: Attachment 登録は client の register-blob で行う */
       },
     });
+    return { ...result, access: store.access };
   }
 
   @Post('projects/:projectId/attachments/register-blob')

@@ -84,6 +84,7 @@ import { diagramElementApi } from '@/lib/diagram-elements';
 import { nodeAttachmentApi } from '@/lib/node-attachments';
 import { uploadProjectFile } from '@/lib/upload';
 import { firstImageFile } from '@/components/diagram/diagram-drop';
+import { FileSvgImage } from '@/components/ui/protected-file';
 
 interface ViewTransform {
   x: number;
@@ -1625,7 +1626,7 @@ export function ObjectMapCanvas({
                 }}
               >
                 {el.attachmentId && (
-                  <image
+                  <FileSvgImage
                     href={nodeAttachmentApi.fileUrl(el.attachmentId)}
                     width={w}
                     height={h}

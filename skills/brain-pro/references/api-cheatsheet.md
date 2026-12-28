@@ -19,8 +19,9 @@
 ### Health (1)
 - GET /api/health  — ヘルスチェック
 
-### 認証 (6)
+### 認証 (7)
 - POST /api/auth/change-password  — 自分のパスワードを変更【画面ログイン専用。APIキー/トークンは 403】 body:{currentPassword, *newPassword}
+- POST /api/auth/file-ticket  — 画像・リンクでファイルを開くための短命の券（URL に ?t= で付ける）【画面ログイン専用】
 - POST /api/auth/google  — Googleログイン/サインアップ body:{*idToken, inviteToken}
 - POST /api/auth/login  — ログイン（返り値 accessToken） body:{*email, *password}
 - GET /api/auth/me  — 現在のユーザー情報取得
@@ -243,9 +244,10 @@
 - GET /api/business-flows/{flowId}/cruoa  — CRUOA情報の地図（列/行/セル）取得
 - PUT /api/business-flows/{flowId}/cruoa  — CRUOA 情報の地図をまるごと置換。行と列の id は呼び出し側で決め、cells から参照する body:{*cols:[{*id, label|null, roleId|null, order:number}], *rows:[{*id, info|null, order:number}], *cells:[{*rowId, *colId, value|null}]}
 
-### ページ別スクリーンショット (6)
+### ページ別スクリーンショット (7)
 - PATCH /api/page-screenshots/{id}  — スクリーンショットを更新（slug/caption/linkUrl/order） body:{slug, caption, linkUrl, order:number}
 - DELETE /api/page-screenshots/{id}  — スクリーンショットを削除
+- GET /api/page-screenshots/{id}/file  — 画像の中身（一覧の blobUrl はこの場所）
 - GET /api/projects/{projectId}/page-screenshots  — ページ別スクリーンショット一覧（GitHub連携の有無も返す）
 - POST /api/projects/{projectId}/page-screenshots/import  — GitHub連携の docs/screenshots/ から取り込み
 - POST /api/projects/{projectId}/page-screenshots/link  — 画像URL / Figma リンクをページに追加 body:{*source=IMAGE_URL|FIGMA, *slug, *linkUrl, caption}
@@ -598,7 +600,7 @@
 - POST /api/projects/{projectId}/rag/settings/reset  — RAG設定を既定値の新しい版として復元（非推奨: projects/:projectId/prompts/rag へ移行）
 - GET /api/projects/{projectId}/rag/status  — RAG索引の生成状態・鮮度を取得 ?*featureType=BUSINESS_FLOW|REQUIREMENT|ISSUE_TREE|TASK|STAKEHOLDER|RISK|KPI|SYSTEM|DATA_CATALOG|MEETING&targetId
 
-### ナレッジグラフ (16)
+### ナレッジグラフ (17)
 - POST /api/knowledge-document-pages/{id}/retry  — 失敗したページ／スライドだけを再実行
 - GET /api/projects/{projectId}/knowledge/documents  — ナレッジ文書の一覧（全文は含まない。hasContent で有無が分かる）
 - GET /api/knowledge-documents/{id}  — ナレッジ文書1件（全文 contentText と contentHash を含む）
@@ -606,6 +608,7 @@
 - DELETE /api/knowledge-documents/{id}  — ナレッジ文書削除（mentions も削除・mentionCount 再計算）
 - POST /api/knowledge-documents/{id}/extract  — オンデマンドで添付文書を Claude 抽出し、実体をナレッジグラフへマージ
 - GET /api/knowledge-documents/{id}/pages  — 文書のページ／スライド抽出結果をページ順で取得
+- GET /api/knowledge-documents/{id}/file  — 元のファイルの中身（一覧の blobUrl はこの場所）
 - PATCH /api/knowledge-documents/{id}/position  — 文書ノードの位置更新（キャンバスのドラッグ位置永続化） body:{positionX:number|null, positionY:number|null}
 - GET /api/knowledge-nodes/{id}  — ナレッジノード詳細取得（mentions 込み）
 - PATCH /api/knowledge-nodes/{id}  — ナレッジノード更新（label/description/color/position/entityKind/type） body:{label, description|null, color|null, positionX:number|null, positionY:number|null, entityKind|null, type=TAG|ENTITY}
@@ -644,9 +647,10 @@
 - GET /api/projects/{projectId}/ingestion-batches  — 取り込みバッチ一覧取得（プロジェクト内）
 - POST /api/projects/{projectId}/ingestion-batches  — 取り込みバッチ作成（ソース指定 → ジョブ投入） body:{name, *files:[{*sourceType=UPLOAD|ATTACHMENT|DRIVE, sourceRef|null, *filename, displayName|null, mimeType|null, size:number|null, blobUrl|null}], options:object|null}
 
-### 取り込みファイル (2)
+### 取り込みファイル (3)
 - POST /api/ingestion-files/{id}/retry  — 個別ファイルの手動リトライ（ジョブ再投入）
 - POST /api/ingestion-files/{id}/skip  — 個別ファイルの手動スキップ（SKIPPED） body:{reason|null}
+- GET /api/ingestion-files/{id}/file  — 取り込んだ原本の中身
 
 ### 取り込みアップロード (1)
 - POST /api/projects/{projectId}/ingestion-uploads  — バッチ取り込み用ファイルの複数アップロード（→ Blob 保存）
@@ -667,7 +671,7 @@
 （ファイルのアップロードは multipart/form-data。MCP からは行えない）
 - PUT /api/attachments/{id}  — メタ更新 body:{caption, pageRange, order:number, displayName|null, folder|null}
 - DELETE /api/attachments/{id}  — 添付削除
-- GET /api/attachments/{id}/file  — 添付実体を配信（認証不要）
+- GET /api/attachments/{id}/file  — 添付の中身（プロジェクトの閲覧権限が要る。API キーで読める） ?download=1
 - GET /api/business-flows/{flowId}/attachments  — 業務フローの添付ファイル一覧を取得
 - POST /api/business-flows/{flowId}/attachments  — 業務フローに添付ファイルをアップロード
 - GET /api/information-types/{informationTypeId}/attachments  — 情報種別の具体帳票ファイル一覧を取得
@@ -681,8 +685,8 @@
 - POST /api/tasks/{taskId}/attachments  — タスクに添付ファイルをアップロード
 
 ### アップロード(Blob) (2)
-- POST /api/projects/{projectId}/attachments/register-blob  — Blob直アップロード済みファイルを Attachment として登録（冪等） body:{*blobUrl, *filename, *mimeType, *size:number, displayName|null, folder|null, phaseId|null, taskId|null, flowId|null, informationTypeId|null}
-- POST /api/projects/{projectId}/blob/upload-token  — client直アップロードのトークン発行（Blob）
+- POST /api/projects/{projectId}/attachments/register-blob  — Blob直アップロード済みファイルを Attachment として登録（冪等。このプロジェクトのファイルだけ。スクリーンショットは一覧の blobUrl をそのまま渡す） body:{*blobUrl, *filename, *mimeType, *size:number, displayName|null, folder|null, phaseId|null, taskId|null, flowId|null, informationTypeId|null}
+- POST /api/projects/{projectId}/blob/upload-token  — client直アップロードのトークン発行（Blob。置き場所は attachments/{projectId}/ の下。返事の access に合わせて送る）
 
 ### Google Drive 連携 (5)
 - GET /api/drive/callback  — Google の認可画面からの戻り先【内部】 ?error:any&state:any&code:any

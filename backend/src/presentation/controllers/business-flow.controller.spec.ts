@@ -279,10 +279,10 @@ describe('BusinessFlowController: 工程で使う画面', () => {
     const controller = makeController(prisma);
     controller.assertNodeInFlow = jest.fn(async () => undefined);
     const [screen] = await controller.replaceNodeScreens(user, 'f1', 'n1', { screens: [{ slug: 'orders', label: 'S-02 注文' }] });
-    expect(screen).toMatchObject({ slug: '/orders', imageUrl: 'https://blob/a.png', figmaUrl: null, hasScreenshot: true });
+    expect(screen).toMatchObject({ slug: '/orders', imageUrl: '/api/screen-images/i/file', figmaUrl: null, hasScreenshot: true });
     expect(screen.images.map((i: { id: string; url: string | null }) => [i.id, i.url])).toEqual([
-      ['i', null],
-      ['a', 'https://blob/a.png'],
+      ['i', '/api/screen-images/i/file'],
+      ['a', '/api/page-screenshots/a/file'],
     ]);
   });
 });

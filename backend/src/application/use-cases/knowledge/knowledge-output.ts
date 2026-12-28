@@ -7,6 +7,7 @@ import {
   KnowledgeMentionData,
   KnowledgeSearchResult,
 } from '../../../domain';
+import { knowledgeDocumentFilePath } from '../../file-paths';
 
 export interface KnowledgeNodeOutput {
   id: string;
@@ -43,6 +44,7 @@ export interface KnowledgeDocumentOutput {
   summary: string | null;
   sourceType: string;
   sourceRef: string | null;
+  /** 元のファイルの受け渡し口（/api/knowledge-documents/:id/file）。渡せるファイルが無ければ null */
   blobUrl: string | null;
   mimeType: string | null;
   positionX: number | null;
@@ -125,7 +127,7 @@ export function toKnowledgeDocumentOutput(
     summary: doc.summary,
     sourceType: doc.sourceType,
     sourceRef: doc.sourceRef,
-    blobUrl: doc.blobUrl,
+    blobUrl: knowledgeDocumentFilePath(doc.id, doc.blobUrl),
     mimeType: doc.mimeType,
     positionX: doc.positionX,
     positionY: doc.positionY,
@@ -144,7 +146,7 @@ export function toKnowledgeMentionOutput(
     relevance: mention.relevance,
     snippet: mention.snippet,
     documentTitle: mention.documentTitle,
-    documentBlobUrl: mention.documentBlobUrl,
+    documentBlobUrl: knowledgeDocumentFilePath(mention.documentId, mention.documentBlobUrl),
   };
 }
 

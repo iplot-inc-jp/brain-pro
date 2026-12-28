@@ -34,6 +34,7 @@ import {
   type InformationTypeAttachment,
 } from '@/lib/dfd';
 import { uploadProjectFile } from '@/lib/upload';
+import { FileLink } from '@/components/ui/protected-file';
 
 export interface InformationTypeRegistryProps {
   projectId: string;
@@ -419,7 +420,7 @@ function InformationTypeRow({
                 >
                   <FileText className="h-3.5 w-3.5 shrink-0 text-gray-400" />
                   <span className="flex-1 truncate text-gray-700">{a.filename}</span>
-                  <a
+                  <FileLink
                     href={informationTypeApi.fileUrl(a.id)}
                     target="_blank"
                     rel="noreferrer"
@@ -427,7 +428,7 @@ function InformationTypeRow({
                     title="ダウンロード / 表示"
                   >
                     <Download className="h-3.5 w-3.5" />
-                  </a>
+                  </FileLink>
                   <button
                     type="button"
                     onClick={() => void handleDeleteAttachment(a.id, a.filename)}

@@ -9,7 +9,6 @@ import {
   Param,
   Patch,
   Post,
-  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -23,7 +22,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, ValidateIf } from 'class-validator';
-import type { Response } from 'express';
 import { CONFIDENCES, SCREEN_STATUSES, ScreenStatusValue, toText } from '../../domain';
 import {
   ProjectAccessService,
@@ -272,25 +270,6 @@ export class ScreenImageByIdController {
     private readonly screens: ScreenService,
     private readonly projectAccess: ProjectAccessService,
   ) {}
-
-  @Get(':id/file')
-  @ApiOperation({ summary: '画像の本体' })
-  async file(
-    @CurrentUser() user: CurrentUserPayload,
-    @Param('id') id: string,
-    @Res() res: Response,
-  ) {
-    const image = await this.load(user, id, 'view');
-    const content = await this.screens.imageContent(image);
-    if ('redirect' in content) {
-      res.redirect(content.redirect);
-      return;
-    }
-    res.setHeader('Content-Type', image.mimeType);
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'private, max-age=3600');
-    res.end(content.bytes);
-  }
 
   @Patch(':id')
   @ApiOperation({ summary: '画像の説明・並び順・付ける画面を直す' })

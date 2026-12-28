@@ -72,6 +72,7 @@ import {
   type Risk,
 } from '@/lib/risks';
 import { listGapItems, type GapItemLite } from '@/lib/gap-items';
+import { FileImage, FileLink } from '@/components/ui/protected-file';
 
 type EditState = {
   title: string;
@@ -1191,8 +1192,7 @@ export default function TaskDetailPage() {
                     className="flex items-center gap-3 rounded-lg border border-gray-100 p-2"
                   >
                     {isImage ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
+                      <FileImage
                         src={fileHref}
                         alt={a.filename}
                         className="h-12 w-12 shrink-0 rounded border border-gray-200 object-cover"
@@ -1219,12 +1219,12 @@ export default function TaskDetailPage() {
                           : ''}
                       </div>
                     </div>
-                    <a href={fileHref} target="_blank" rel="noopener noreferrer">
+                    <FileLink href={fileHref} target="_blank" rel="noopener noreferrer">
                       <Button variant="ghost" size="sm" className="gap-1">
                         <Download className="h-4 w-4" />
                         ダウンロード
                       </Button>
-                    </a>
+                    </FileLink>
                     <Button
                       variant="ghost"
                       size="sm"

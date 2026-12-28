@@ -21,6 +21,8 @@ import { ConfidencePill } from '@/components/provenance/provenance'
 import { knowledgeDocumentApi, type KnowledgeDocumentContent } from '@/lib/knowledge-documents'
 import { hashOf, linesOf, parseMarkdown, replaceLines, sectionLines, type LineRange } from '@/lib/markdown-document'
 import { sourceText } from '@/lib/provenance'
+import { FileLink } from '@/components/ui/protected-file'
+import { openableFileUrl } from '@/lib/file-url'
 
 interface Editing {
   title: string
@@ -112,7 +114,7 @@ export default function KnowledgeDocumentPage() {
     sourceText(doc.source) && ['出典', sourceText(doc.source)],
     doc.externalRef && ['番号', doc.externalRef],
   ].filter(Boolean) as Array<[string, string]>
-  const original = doc.blobUrl && /^https?:\/\//i.test(doc.blobUrl) ? doc.blobUrl : null
+  const original = openableFileUrl(doc.blobUrl)
 
   return (
     <div className="space-y-5">
@@ -125,10 +127,10 @@ export default function KnowledgeDocumentPage() {
           <>
             {original && (
               <Button variant="outline" size="sm" asChild>
-                <a href={original} target="_blank" rel="noopener noreferrer">
+                <FileLink href={original} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="mr-1.5 h-4 w-4" />
                   原本
-                </a>
+                </FileLink>
               </Button>
             )}
             {canEdit && !editing && (

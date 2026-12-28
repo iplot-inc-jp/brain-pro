@@ -39,6 +39,8 @@ import {
   TAG_COLOR,
   nodeColor,
 } from './knowledge-graph-colors'
+import { FileLink } from '@/components/ui/protected-file'
+import { openableFileUrl } from '@/lib/file-url'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021'
 
@@ -88,24 +90,6 @@ async function fetchNodeDetail(id: string): Promise<KnowledgeNodeDetail> {
   })
   if (!res.ok) throw new Error('ノード詳細の取得に失敗しました')
   return res.json() as Promise<KnowledgeNodeDetail>
-}
-
-/**
- * 絶対 http(s) URL のときだけ開く。
- *   - base 無しで parse するので相対パスは無効（API_URL に解決しない）。
- *     → blobUrl が Drive ref（'drive:...' 等）や相対値でも誤って踏ませない。
- *   - スキームは http/https のみ許可（javascript:/data: 等を弾く）。
- */
-function safeHttpUrl(url: string | null | undefined): string | null {
-  if (!url) return null
-  try {
-    // base を渡さない＝相対 URL はここで例外になり null を返す。
-    const u = new URL(url)
-    if (u.protocol === 'http:' || u.protocol === 'https:') return u.href
-  } catch {
-    /* 不正 URL・相対 URL は無効扱い */
-  }
-  return null
 }
 
 // ---------------------------------------------------------------------------
@@ -288,7 +272,7 @@ export function NodeDetailPanel({
 
   // ---- 文書詳細 ----
   if (selectedDocument) {
-    const link = safeHttpUrl(selectedDocument.blobUrl)
+    const link = openableFileUrl(selectedDocument.blobUrl)
     return (
       <PanelShell onClose={onClose}>
         <div className="space-y-2">
@@ -320,7 +304,7 @@ export function NodeDetailPanel({
 
         <Section title="原本">
           {link ? (
-            <a
+            <FileLink
               href={link}
               target="_blank"
               rel="noopener noreferrer"
@@ -328,7 +312,7 @@ export function NodeDetailPanel({
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0" />
               原本を開く
-            </a>
+            </FileLink>
           ) : (
             <p className="text-sm text-muted-foreground">
               原本リンクがありません。

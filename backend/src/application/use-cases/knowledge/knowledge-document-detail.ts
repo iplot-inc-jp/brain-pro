@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
+import { knowledgeDocumentFilePath } from '../../file-paths';
 import { KnowledgeDocumentOutput } from './knowledge-output';
 
 /** 文書の情報に、資料としての情報（日付・版・出どころ・確かさ）を足した形。本文は含まない。 */
@@ -52,7 +53,11 @@ export const DOCUMENT_DETAIL_SELECT = {
 type DetailRow = Prisma.KnowledgeDocumentGetPayload<{ select: typeof DOCUMENT_DETAIL_SELECT }>;
 
 export function toDocumentDetail(row: DetailRow): KnowledgeDocumentDetailOutput {
-  return { ...row, docDate: row.docDate ? row.docDate.toISOString().slice(0, 10) : null };
+  return {
+    ...row,
+    blobUrl: knowledgeDocumentFilePath(row.id, row.blobUrl),
+    docDate: row.docDate ? row.docDate.toISOString().slice(0, 10) : null,
+  };
 }
 
 export function contentHashOf(text: string | null): string {

@@ -166,9 +166,6 @@ export const screenApi = {
   async removeImage(id: string): Promise<void> {
     await send(`screen-images/${id}`, '画像を削除できませんでした', { method: 'DELETE' })
   },
-  async imageBlob(id: string): Promise<Blob> {
-    return (await send(`screen-images/${id}/file`, '画像を読み込めませんでした')).blob()
-  },
 }
 
 /** 全画面のビューアに渡す形。画面の URL でまとめる。 */

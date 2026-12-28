@@ -126,6 +126,7 @@ export const EXCLUDED_ROUTES = [
     reason: '画面だけが使う一時的なトークン',
     routes: [
       'POST /liveblocks/token',
+      'POST /auth/file-ticket',
     ],
   },
   {

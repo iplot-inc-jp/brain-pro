@@ -25,7 +25,7 @@ describe('PageScreenshotController.list', () => {
 
     expect(list).toMatchObject({ connected: true, repoFullName: 'o/r', items: [{ id: 'a', slug: '/orders' }] });
     expect(list.screens).toEqual([
-      { id: 'sc1', code: 'S-01', name: '注文一覧', slug: '/orders', images: [{ id: 'i1', url: null, title: 'S-01 注文一覧' }] },
+      { id: 'sc1', code: 'S-01', name: '注文一覧', slug: '/orders', images: [{ id: 'i1', url: '/api/screen-images/i1/file', title: 'S-01 注文一覧' }] },
       { id: 'sc2', code: 'S-02', name: '注文の登録', slug: '/orders/new', images: [] },
       { id: 'sc2', code: 'S-02', name: '注文の登録', slug: '/orders/copy', images: [] },
     ]);

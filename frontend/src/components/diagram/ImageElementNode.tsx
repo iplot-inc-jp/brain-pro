@@ -1,5 +1,6 @@
 import { NodeResizer } from '@xyflow/react';
 import { X } from 'lucide-react';
+import { FileImage } from '@/components/ui/protected-file';
 
 export type ImageElementNodeData = {
   url: string;
@@ -39,8 +40,7 @@ export function ImageElementNode({ id, data, selected }: { id: string; data: Ima
           <X className="h-3.5 w-3.5" />
         </button>
       )}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={data.url} alt="" className="h-full w-full object-contain" draggable={false} />
+      <FileImage src={data.url} alt="" className="h-full w-full object-contain" draggable={false} />
     </div>
   );
 }

@@ -11,6 +11,8 @@ import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.se
 import { ApiKeyService } from '../../infrastructure/services/api-key.service';
 import { UserApiTokenService } from '../../infrastructure/services/user-api-token.service';
 import { peekKind } from '../../infrastructure/services/user-api-jwt';
+import { FileTicketService } from '../../infrastructure/services/file-ticket.service';
+import { FILE_TICKET_KEY } from '../decorators/file-ticket-access.decorator';
 
 export const IS_PUBLIC_KEY = 'isPublic';
 
@@ -19,6 +21,7 @@ export const IS_PUBLIC_KEY = 'isPublic';
  *   1. JWT (Authorization: Bearer <jwt>) — Webアプリ用
  *   2. APIキー (x-api-key: sk_... または Authorization: Bearer sk_...) — 公開API / MCP用
  * APIキーは作成ユーザーの権限で動作する（request.user に key.userId を設定）。
+ * @FileTicketAccess() の口だけは、ヘッダーを付けられない画像・リンクのために、短命の券（?t=）も受け付ける。
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -29,6 +32,7 @@ export class JwtAuthGuard implements CanActivate {
     private readonly prisma: PrismaService,
     private readonly apiKeyService: ApiKeyService,
     private readonly userApiTokenService: UserApiTokenService,
+    private readonly fileTickets: FileTicketService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -99,6 +103,14 @@ export class JwtAuthGuard implements CanActivate {
 
     // 2. JWT認証
     const authHeader = request.headers.authorization;
+    if (!authHeader && this.takesFileTicket(context, request)) {
+      const userId = this.fileTickets.verify(request.query.t);
+      if (!userId) {
+        throw new UnauthorizedException('ファイルを開ける時間が過ぎました。画面を開き直してください');
+      }
+      request.user = { id: userId, email: '' };
+      return true;
+    }
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new UnauthorizedException('ログインまたはAPIキーが必要です');
     }
@@ -116,5 +128,19 @@ export class JwtAuthGuard implements CanActivate {
     };
 
     return true;
+  }
+
+  private takesFileTicket(
+    context: ExecutionContext,
+    request: { method?: string; query?: { t?: unknown } },
+  ): boolean {
+    return (
+      ['GET', 'HEAD'].includes(request.method ?? '') &&
+      typeof request.query?.t === 'string' &&
+      this.reflector.getAllAndOverride<boolean>(FILE_TICKET_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true
+    );
   }
 }

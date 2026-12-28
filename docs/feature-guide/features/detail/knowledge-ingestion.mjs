@@ -18,7 +18,7 @@ export default {
       ['取引基本契約書_解除済み.pdf', 'application/pdf', 612_000],
     ]
     for (const [filename, mimeType, size] of files) {
-      await ctx.post(`/projects/${ctx.id}/attachments/register-blob`, { blobUrl: `https://images.example.com/${encodeURIComponent(filename)}`, filename, mimeType, size })
+      await ctx.attach(`/projects/${ctx.id}/attachments`, { filename, mimeType, data: Buffer.alloc(size) })
     }
   },
   chapters: [

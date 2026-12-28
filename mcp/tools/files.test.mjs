@@ -90,11 +90,11 @@ const MB = 1024 * 1024;
 
 test('4MB を超える添付は、保管場所へ直接送ってから登録する', async (t) => {
   const storage = await startServer(t, (req, res) =>
-    res.json({ url: 'https://x.public.blob.vercel-storage.com/a.pptx', pathname: 'a.pptx' }),
+    res.json({ url: 'https://x.private.blob.vercel-storage.com/a.pptx', pathname: 'a.pptx' }),
   );
   process.env.VERCEL_BLOB_API_URL = storage.url;
   t.after(() => delete process.env.VERCEL_BLOB_API_URL);
-  let token = { clientToken: 'vercel_blob_client_store_x' };
+  let token = { clientToken: 'vercel_blob_client_store_x', access: 'private' };
   const { api, sparse, run } = await setup(t, (req, res) =>
     res.json(req.url.endsWith('/upload-token') ? token : { id: 'a1' }),
   );
@@ -107,9 +107,11 @@ test('4MB を超える添付は、保管場所へ直接送ってから登録す�
     '/api/projects/p1/attachments/register-blob',
   ]);
   assert.equal(storage.requests[0].body.length, 5 * MB);
+  assert.equal(JSON.parse(api.requests[0].body).payload.pathname, 'attachments/p1/定例資料.pptx', 'プロジェクトの場所に置く');
+  assert.equal(storage.requests[0].headers['x-vercel-blob-access'], 'private', 'サーバーが決めた保管庫へ送る');
   assert.equal(storage.requests[0].headers['x-api-key'], undefined, '保管場所には API キーを送らない');
   assert.deepEqual(JSON.parse(api.requests[1].body), {
-    blobUrl: 'https://x.public.blob.vercel-storage.com/a.pptx',
+    blobUrl: 'https://x.private.blob.vercel-storage.com/a.pptx',
     filename: '定例資料.pptx',
     mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     size: 5 * MB,
@@ -179,7 +181,10 @@ test('ファイルを手元に保存し、すでにあるファイルは上書�
   const again = await run('file_download', { kind: 'ATTACHMENT', id: 'a1', savePath: dir });
   assert.match(again.text, /すでに/);
   await run('file_download', { kind: 'SCREEN_IMAGE', id: 'i1', savePath: join(dir, 'x.png') });
-  assert.deepEqual(api.requests.map((req) => req.url), ['/api/attachments/a1/file', '/api/attachments/a1/file', '/api/screen-images/i1/file']);
+  await run('file_download', { kind: 'KNOWLEDGE_DOCUMENT', id: 'd1', savePath: join(dir, 'y.pdf') });
+  assert.deepEqual(api.requests.map((req) => req.url), [
+    '/api/attachments/a1/file', '/api/attachments/a1/file', '/api/screen-images/i1/file', '/api/knowledge-documents/d1/file',
+  ]);
 });
 
 test('外部資料は、期限つきの URL から鍵を渡さずに取ってくる', async (t) => {

@@ -1,3 +1,4 @@
+import { attachmentFileUrl } from '@/lib/file-url';
 import { responseMessage } from '@/lib/response-message';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021';
@@ -362,10 +363,7 @@ export const informationTypeApi = {
     const res = await fetch(`${API_URL}/api/attachments/${attachmentId}`, { method: 'DELETE', headers: headers() });
     if (!res.ok) throw new Error('具体帳票の削除に失敗しました');
   },
-  /** 添付ファイルの配信URL（@Public, 認証不要） */
-  fileUrl(attachmentId: string): string {
-    return `${API_URL}/api/attachments/${attachmentId}/file`;
-  },
+  fileUrl: attachmentFileUrl,
 };
 
 /** 外部リンク添付（Drive等）かどうか。mimeType マーカー、または url が http(s) 直リンク。 */

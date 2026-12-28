@@ -10,6 +10,9 @@ import {
   ScreenByIdController,
   ScreenImageByIdController,
 } from './screen.controller';
+import { FileDeliveryService } from '../../infrastructure/services/file-delivery.service';
+import { FileTicketService } from '../../infrastructure/services/file-ticket.service';
+import { FileController } from './file.controller';
 import { EDITOR, OTHER_PJ, OUTSIDER, PJ, TestApi, VIEWER, seedPeople, startApi, uid } from './http-app.for-spec';
 
 const S1 = uid(101);
@@ -35,8 +38,8 @@ describe('画面一覧の API', () => {
     );
     api = await startApi(
       db,
-      [ProjectScreenController, ProjectScreenImageController, ScreenByIdController, ScreenImageByIdController],
-      [ScreenService, BlobStorageService],
+      [ProjectScreenController, ProjectScreenImageController, ScreenByIdController, ScreenImageByIdController, FileController],
+      [ScreenService, BlobStorageService, FileDeliveryService, { provide: FileTicketService, useValue: {} }],
     );
   });
   afterEach(() => api.app.close());
@@ -135,18 +138,19 @@ describe('画面一覧の API', () => {
       ['GET', `screens/${S1}`],
       ['PATCH', `screens/${S1}`, { name: 'x' }],
       ['DELETE', `screens/${S1}`],
-      ['GET', `screen-images/${uid(201)}/file`],
       ['DELETE', `screen-images/${uid(201)}`],
     ];
     for (const [method, url, body] of calls) {
       expect([url, (await api.call(OUTSIDER, method, url, body)).status]).toEqual([url, 403]);
     }
+    // ファイルの中身は、あるかどうかも知らせない
+    expect((await api.call(OUTSIDER, 'GET', `screen-images/${uid(201)}/file`)).status).toBe(404);
   });
 
   it('画像を登録し、並びの後ろに付き、本体を読める', async () => {
     const first = await api.call(EDITOR, 'POST', `projects/${PJ}/screen-images`, image(S1));
     expect(first.status).toBe(201);
-    expect(first.body).toMatchObject({ screenId: S1, filename: 'S-02_登録.png', order: 0, url: null });
+    expect(first.body).toMatchObject({ screenId: S1, filename: 'S-02_登録.png', order: 0, url: `/api/screen-images/${first.body.id}/file` });
     expect(first.body).not.toHaveProperty('blobUrl'); // サーバーのファイルの場所を外へ出さない
     const second = await api.call(EDITOR, 'POST', `projects/${PJ}/screen-images`, image(S1, 'b.png'));
     expect(second.body.order).toBe(1);

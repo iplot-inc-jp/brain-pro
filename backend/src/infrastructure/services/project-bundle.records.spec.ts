@@ -135,6 +135,25 @@ describe('同じ ref の再取り込み（merge）', () => {
     expect(res.warnings).toEqual([]);
   });
 
+  it('ナレッジ文書の保管場所は、書き出さず、ファイルに書いてあっても取り込まない', async () => {
+    const { db, svc } = setup();
+    const stored = 'private-file:ingestion/p/a.pdf';
+    db.seed('knowledgeDocument', { id: uid(60), projectId: PJ, title: '手順書', sourceType: 'UPLOAD', blobUrl: stored });
+    const bundle = viaJson(await svc.export(PJ));
+    expect(JSON.stringify(bundle)).not.toContain('private-file');
+
+    // 書き出したものを戻しても、元のファイルとのつながりは切れない
+    await svc.import(PJ, bundle as any, 'replace', 'u');
+    expect(db.row('knowledgeDocument', uid(60))?.blobUrl).toBe(stored);
+
+    // ほかのプロジェクトのファイルを指す場所を書いても、開けるようにはならない。外のサイトへのリンクは残す
+    const link = 'https://docs.example.com/a.pdf';
+    const other = 'https://s.public.blob.vercel-storage.com/ingestion/p/a.pdf';
+    await run(svc, { knowledge: [stored, other, link].map((blobUrl, i) => ({ ...DOC, ref: `X-${i}`, title: `d${i}`, blobUrl })) }, 'merge', OTHER);
+    const made = db.rows('knowledgeDocument').filter((d) => d.projectId === OTHER);
+    expect(made.map((d) => d.blobUrl ?? null)).toEqual([null, null, link]);
+  });
+
   it('ナレッジ文書も更新し、書き出したファイル（id が違う）からでも増えない', async () => {
     const { db, svc } = setup();
     await run(svc, { knowledge: [DOC] });

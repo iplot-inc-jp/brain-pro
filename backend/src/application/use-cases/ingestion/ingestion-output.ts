@@ -1,4 +1,5 @@
 import { IngestionBatch, IngestionFile } from '../../../domain';
+import { ingestionFilePath } from '../../file-paths';
 
 export interface IngestionBatchOutput {
   id: string;
@@ -27,6 +28,7 @@ export interface IngestionFileOutput {
   displayName: string | null;
   mimeType: string | null;
   size: number | null;
+  /** 原本の受け渡し口（/api/ingestion-files/:id/file）。渡せる原本が無ければ null */
   blobUrl: string | null;
   isArchive: boolean;
   parentFileId: string | null;
@@ -104,7 +106,7 @@ export function toIngestionFileOutput(
     displayName: file.displayName,
     mimeType: file.mimeType,
     size: file.size,
-    blobUrl: file.blobUrl,
+    blobUrl: ingestionFilePath(file.id, file.blobUrl),
     isArchive: file.isArchive,
     parentFileId: file.parentFileId,
     status: file.status,

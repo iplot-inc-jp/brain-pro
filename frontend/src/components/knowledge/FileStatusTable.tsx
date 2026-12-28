@@ -27,6 +27,8 @@ import {
   type IngestionFile,
   type IngestionFileStatus,
 } from '@/lib/knowledge'
+import { FileLink } from '@/components/ui/protected-file'
+import { openableFileUrl } from '@/lib/file-url'
 
 /** status ごとの色（pill）。 */
 const STATUS_STYLE: Record<IngestionFileStatus, string> = {
@@ -212,8 +214,8 @@ function FileRow({
                 <SkipForward className="h-3.5 w-3.5" />
               </Button>
             )}
-            {file.blobUrl && /^https?:\/\//.test(file.blobUrl) && (
-              <a
+            {file.blobUrl && openableFileUrl(file.blobUrl) && (
+              <FileLink
                 href={file.blobUrl}
                 target="_blank"
                 rel="noreferrer"
@@ -221,7 +223,7 @@ function FileRow({
                 title="原本を開く"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              </FileLink>
             )}
           </div>
         </td>

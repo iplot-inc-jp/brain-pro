@@ -15,7 +15,9 @@ export class JwtTokenService implements TokenService {
 
   verifyToken(token: string): TokenPayload | null {
     try {
-      return this.jwtService.verify<TokenPayload>(token);
+      const payload = this.jwtService.verify<TokenPayload & { kind?: unknown }>(token);
+      // kind のある JWT は用途の決まった券（ファイル用など）。ログインとしては受け付けない
+      return payload.kind === undefined ? payload : null;
     } catch {
       return null;
     }

@@ -14,7 +14,7 @@ describe('JwtAuthGuard (user-api token 経路)', () => {
 
   it('有効な user-api トークンなら request.user={id, scopeOrgId} を載せ、apiKeyRole は付けない', async () => {
     const userApi = { resolve: jest.fn().mockResolvedValue({ userId: 'user-1', scopeOrgId: null }) } as any;
-    const guard = new JwtAuthGuard(tokenService, reflector, prisma, apiKeyService, userApi);
+    const guard = new JwtAuthGuard(tokenService, reflector, prisma, apiKeyService, userApi, {} as any);
     // kind:"user-api" の本物の署名トークンを作る
     const { signUserApiJwt } = require('../../infrastructure/services/user-api-jwt');
     const token = signUserApiJwt({ userId: 'user-1', jti: 'tok-1' }, Math.floor(Date.now() / 1000));
@@ -26,7 +26,7 @@ describe('JwtAuthGuard (user-api token 経路)', () => {
 
   it('resolve が null（失効/改竄）なら 401', async () => {
     const userApi = { resolve: jest.fn().mockResolvedValue(null) } as any;
-    const guard = new JwtAuthGuard(tokenService, reflector, prisma, apiKeyService, userApi);
+    const guard = new JwtAuthGuard(tokenService, reflector, prisma, apiKeyService, userApi, {} as any);
     const { signUserApiJwt } = require('../../infrastructure/services/user-api-jwt');
     const token = signUserApiJwt({ userId: 'user-1', jti: 'tok-1' }, Math.floor(Date.now() / 1000));
     await expect(guard.canActivate(ctxWith(`Bearer ${token}`))).rejects.toBeInstanceOf(UnauthorizedException);
@@ -35,7 +35,7 @@ describe('JwtAuthGuard (user-api token 経路)', () => {
   it('kind が無い（ログイン）JWT は user-api 経路に入らず TokenService に渡る', async () => {
     const userApi = { resolve: jest.fn() } as any;
     tokenService.verifyToken.mockReturnValue({ sub: 'u9', email: 'a@b.c' });
-    const guard = new JwtAuthGuard(tokenService, reflector, prisma, apiKeyService, userApi);
+    const guard = new JwtAuthGuard(tokenService, reflector, prisma, apiKeyService, userApi, {} as any);
     const req: any = {};
     await expect(guard.canActivate(ctxWith('Bearer login.jwt.here', req))).resolves.toBe(true);
     expect(userApi.resolve).not.toHaveBeenCalled();

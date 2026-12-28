@@ -19,6 +19,7 @@ import { Prisma } from '@prisma/client';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { IsString, IsOptional, IsIn, IsNumber } from 'class-validator';
 import { normalizeScreenSlug, screenPageImage, screenSlugs } from '../../application';
+import { pageScreenshotFilePath } from '../../application/file-paths';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
 import { ScreenshotImportService } from '../../infrastructure/services/screenshot-import.service';
@@ -88,7 +89,7 @@ function toResponse(r: Row) {
     source: r.source,
     slug: r.slug,
     caption: r.caption,
-    blobUrl: r.blobUrl,
+    blobUrl: pageScreenshotFilePath(r.id, r.blobUrl),
     linkUrl: r.linkUrl,
     mimeType: r.mimeType,
     filePath: r.filePath,

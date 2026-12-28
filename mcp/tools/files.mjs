@@ -53,6 +53,9 @@ export const UPLOAD_TARGETS = {
 export const DOWNLOAD_ROUTES = {
   ATTACHMENT: 'GET /attachments/:id/file',
   SCREEN_IMAGE: 'GET /screen-images/:id/file',
+  PAGE_SCREENSHOT: 'GET /page-screenshots/:id/file',
+  KNOWLEDGE_DOCUMENT: 'GET /knowledge-documents/:id/file',
+  INGESTION_FILE: 'GET /ingestion-files/:id/file',
   EXTERNAL_MATERIAL: 'GET /projects/:projectId/external-materials/:id/download-url',
 };
 
@@ -78,15 +81,17 @@ async function storage(url, init) {
 
 /** 4MB を超えるファイルを、保管場所（Vercel Blob）へ直接送ってから登録する。 */
 async function uploadLarge(call, { projectId, targetId }, { field }, file) {
-  const { clientToken } = await call('POST', `/projects/${projectId}/blob/upload-token`, {
+  // 置き場所はプロジェクトごと。登録のときに、このプロジェクトのファイルかを確かめられる
+  const pathname = `attachments/${projectId}/${file.filename}`;
+  const { clientToken, access } = await call('POST', `/projects/${projectId}/blob/upload-token`, {
     body: {
       type: 'blob.generate-client-token',
-      payload: { pathname: file.filename, clientPayload: null, multipart: false },
+      payload: { pathname, clientPayload: null, multipart: false },
     },
   });
   if (!clientToken) throw new Error(`この Brain Pro では ${DIRECT_MB}MB までしか受け取れません`);
-  const blob = await put(file.filename, file.bytes, {
-    access: 'public',
+  const blob = await put(pathname, file.bytes, {
+    access,
     token: clientToken,
     contentType: file.mimeType,
   });
@@ -175,7 +180,10 @@ export function registerTools(server, call) {
     {
       kind: z
         .enum(Object.keys(DOWNLOAD_ROUTES))
-        .describe('ATTACHMENT=資料ファイル・添付 / SCREEN_IMAGE=画面一覧の画像 / EXTERNAL_MATERIAL=LINE・Slack から登録した資料'),
+        .describe(
+          'ATTACHMENT=資料ファイル・添付 / SCREEN_IMAGE=画面一覧の画像 / PAGE_SCREENSHOT=ページ別スクリーンショット / ' +
+            'KNOWLEDGE_DOCUMENT=ナレッジ文書の元のファイル / INGESTION_FILE=取り込んだ原本 / EXTERNAL_MATERIAL=LINE・Slack から登録した資料',
+        ),
       id: z.string().describe('ファイルのID'),
       projectId: z.string().optional().describe('EXTERNAL_MATERIAL のとき必須: プロジェクトID'),
       savePath: localPath('保存先。ファイル名まで書くか、フォルダだけ書いて元の名前で保存する'),

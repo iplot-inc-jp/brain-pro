@@ -7,7 +7,6 @@ import {
   Body,
   Param,
   Query,
-  Res,
   NotFoundException,
   BadRequestException,
   ConflictException,
@@ -18,11 +17,8 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { IsString, IsOptional, IsInt, Min, ValidateIf } from 'class-validator';
-import { Response } from 'express';
 import { v4 as uuid } from 'uuid';
-import * as fs from 'fs';
 import { PrismaService } from '../../infrastructure/persistence/prisma/prisma.service';
-import { Public } from '../decorators/public.decorator';
 import {
   CurrentUser,
   CurrentUserPayload,
@@ -31,7 +27,7 @@ import { EntityNotFoundError, ForbiddenError } from '../../domain';
 import { ProjectScopedAccess } from '../decorators/project-scoped-access.decorator';
 import { ProjectAccessGuard } from '../guards/project-access.guard';
 import { ProjectAccessService } from '../../infrastructure/services/project-access.service';
-import { attachmentDiskPath, removeAttachmentFromDisk } from '../../infrastructure/services/attachment-cleanup';
+import { removeAttachmentFromDisk } from '../../infrastructure/services/attachment-cleanup';
 import { decodeUploadFilename } from './upload-filename.util';
 
 // Vercel Functions のリクエストボディ上限（約4.5MB）対策。
@@ -656,53 +652,6 @@ export class AttachmentController {
       orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
       select: ATTACHMENT_SELECT,
     });
-  }
-
-  @Public()
-  @Get('attachments/:id/file')
-  @ApiOperation({ summary: '添付ファイルの実体を配信（認証不要）' })
-  async serveFile(@Param('id') id: string, @Res() res: Response, @Query('download') download?: string) {
-    const row = await this.prisma.attachment.findUnique({ where: { id } });
-    if (!row) {
-      throw new EntityNotFoundError('Attachment', id);
-    }
-    // Chat-imported originals live in a dedicated private Blob store. Never expose
-    // their opaque reference or redirect URL through this legacy public endpoint.
-    if (
-      row.folder === 'LINE・Slack' ||
-      row.blobUrl?.startsWith('private-blob:') ||
-      row.url?.startsWith('private-blob:')
-    ) {
-      throw new NotFoundException('添付ファイルが見つかりません');
-    }
-
-    res.setHeader('Content-Type', row.mimeType || 'application/octet-stream');
-    res.setHeader(
-      'Content-Disposition',
-      download
-        ? `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(row.filename)}`
-        : `inline; filename="${encodeURIComponent(row.filename)}"`,
-    );
-
-    // 新方式: ファイル本体が DB（data: Bytes）にあればそのまま送出
-    if (row.data != null) {
-      res.send(Buffer.from(row.data));
-      return;
-    }
-
-    // client直アップロード: Blob 公開URLへ 302 リダイレクト（関数を通さず最速）
-    if (row.blobUrl) {
-      // Blob は ?download=1 を付けると、開かずに保存になる
-      res.redirect(302, download ? `${row.blobUrl}?download=1` : row.blobUrl);
-      return;
-    }
-
-    // 旧方式フォールバック: 既存ローカルデータ（ディスク保存）互換
-    const diskPath = attachmentDiskPath(row);
-    if (!fs.existsSync(diskPath)) {
-      throw new NotFoundException('添付ファイルの実体が見つかりません');
-    }
-    fs.createReadStream(diskPath).pipe(res);
   }
 
   @Put('attachments/:id')
