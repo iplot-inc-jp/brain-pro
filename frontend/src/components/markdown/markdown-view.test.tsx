@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { parseMarkdown } from '@/lib/markdown-document'
 import { MarkdownView } from './markdown-view'
@@ -48,6 +48,18 @@ describe('MarkdownView', () => {
     )
     expect(container.querySelectorAll('a, img')).toHaveLength(0)
     expect(container).toHaveTextContent('社内の図')
+  })
+
+  it('本文に貼った添付は、券を付けて開けるようにする', async () => {
+    const file = 'http://localhost:5021/api/attachments/a1/file'
+    localStorage.setItem('accessToken', 'login')
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ ticket: 't1', expiresIn: 900 })))
+    show(`![図](${file}) [資料](${file}) ![外](https://example.com/x.png)`)
+    await waitFor(() => expect(screen.getByAltText('図')).toHaveAttribute('src', `${file}?t=t1`))
+    expect(screen.getByRole('link', { name: '資料' })).toHaveAttribute('href', `${file}?t=t1`)
+    expect(screen.getByAltText('外')).toHaveAttribute('src', 'https://example.com/x.png')
+    vi.unstubAllGlobals()
+    localStorage.clear()
   })
 
   it('文書の中の章へのリンクは、ページを移らずに知らせる', () => {

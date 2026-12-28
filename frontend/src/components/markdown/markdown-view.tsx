@@ -2,6 +2,7 @@
 
 import { Fragment, createElement, memo, type ReactNode } from 'react'
 import { ImageIcon, Pencil } from 'lucide-react'
+import { FileImage, FileLink } from '@/components/ui/protected-file'
 import type { MdNode, MdSection } from '@/lib/markdown-document'
 import { cn } from '@/lib/utils'
 
@@ -95,7 +96,7 @@ function renderNode({ token, children }: MdNode, onNavigate: Navigate): ReactNod
       if (!kind) return inner()
       const hash = kind === 'hash'
       return (
-        <a
+        <FileLink
           href={href}
           className="break-words text-blue-700 underline underline-offset-2 hover:text-blue-900"
           {...(hash ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
@@ -109,14 +110,13 @@ function renderNode({ token, children }: MdNode, onNavigate: Navigate): ReactNod
           }
         >
           {inner()}
-        </a>
+        </FileLink>
       )
     }
     case 'image': {
       const src = token.attrGet('src') ?? ''
       if (/^https?:\/\//i.test(src)) {
-        // eslint-disable-next-line @next/next/no-img-element
-        return <img src={src} alt={token.content} loading="lazy" referrerPolicy="no-referrer" className="my-2 max-w-full rounded border border-gray-200" />
+        return <FileImage src={src} alt={token.content} loading="lazy" referrerPolicy="no-referrer" className="my-2 max-w-full rounded border border-gray-200" />
       }
       return (
         <span className="inline-flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">

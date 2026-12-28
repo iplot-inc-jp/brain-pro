@@ -108,6 +108,15 @@ describe('ファイルの受け渡し口', () => {
     }
   });
 
+  it('同じ会社の人でも、プロジェクトに登録されていなければ開けない', async () => {
+    attach();
+    const colleague = uid(14);
+    db.seed('user', { id: colleague, email: 'c@example.com', password: 'x' });
+    db.seed('organizationMember', { organizationId: uid(91), userId: colleague, role: 'MEMBER' });
+    expect((await open(`attachments/${A}/file`, login(colleague))).status).toBe(404);
+    expect((await open(`attachments/${A}/file?t=${await ticketOf(colleague)}`)).status).toBe(404);
+  });
+
   it('券が生きていても、メンバーから外れたら開けない', async () => {
     attach();
     const ticket = await ticketOf(VIEWER);
