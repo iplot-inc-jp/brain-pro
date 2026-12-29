@@ -18,6 +18,8 @@ import {
   ExternalLink,
   ArrowRight,
   ArrowLeft,
+  Focus,
+  PinOff,
   RotateCw,
   AlertCircle,
 } from 'lucide-react'
@@ -96,12 +98,22 @@ async function fetchNodeDetail(id: string): Promise<KnowledgeNodeDetail> {
 // 共通: パネルの外枠
 // ---------------------------------------------------------------------------
 
+/** 図の中での操作 */
+interface PanelActions {
+  /** 選んでいるものの周辺だけを図に出す */
+  onLocal: () => void
+  /** 位置の固定を解除する。固定していないとき・見るだけの人には渡さない */
+  onRelease?: () => void
+}
+
 function PanelShell({
   children,
   onClose,
+  actions,
 }: {
   children: React.ReactNode
   onClose: () => void
+  actions?: PanelActions
 }) {
   return (
     // 広い画面では図の右、狭い画面では図の下に並べる（図のズームなどに重ねない）
@@ -109,6 +121,20 @@ function PanelShell({
       <PanelResizer />
       <div className="flex items-center justify-between border-b px-3 py-2.5">
         <span className="text-sm font-semibold text-foreground">詳細</span>
+        {actions && (
+          <div className="ml-auto mr-1 flex items-center gap-1">
+            <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={actions.onLocal}>
+              <Focus className="h-3.5 w-3.5" aria-hidden="true" />
+              周辺を表示
+            </Button>
+            {actions.onRelease && (
+              <Button variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={actions.onRelease}>
+                <PinOff className="h-3.5 w-3.5" aria-hidden="true" />
+                固定を解除
+              </Button>
+            )}
+          </div>
+        )}
         <button
           onClick={onClose}
           className="rounded p-1 text-muted-foreground hover:bg-secondary"
@@ -140,6 +166,7 @@ interface NodeDetailPanelProps {
   /** 文書へジャンプ（出典文書クリック）。 */
   onSelectDocument: (id: string) => void
   onClose: () => void
+  actions?: PanelActions
 }
 
 export function NodeDetailPanel({
@@ -149,6 +176,7 @@ export function NodeDetailPanel({
   onSelectNode,
   onSelectDocument,
   onClose,
+  actions,
 }: NodeDetailPanelProps) {
   const [detail, setDetail] = useState<KnowledgeNodeDetail | null>(null)
   const [loading, setLoading] = useState(false)
@@ -274,7 +302,7 @@ export function NodeDetailPanel({
   if (selectedDocument) {
     const link = openableFileUrl(selectedDocument.blobUrl)
     return (
-      <PanelShell onClose={onClose}>
+      <PanelShell onClose={onClose} actions={actions}>
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <FileText className="h-4 w-4 text-slate-500 shrink-0" />
@@ -472,7 +500,7 @@ export function NodeDetailPanel({
     : []
 
   return (
-    <PanelShell onClose={onClose}>
+    <PanelShell onClose={onClose} actions={actions}>
       <div className="space-y-2">
         <div className="flex items-center gap-2">
           {isTag ? (

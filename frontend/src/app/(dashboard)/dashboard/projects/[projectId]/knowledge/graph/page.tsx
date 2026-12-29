@@ -1,9 +1,9 @@
 'use client'
 
 // ナレッジグラフ（可視化）ページ。
-//   GET /api/projects/:id/knowledge/graph → 決定的レイアウト → 自作 SVG キャンバスで描画。
-//   フィルタ（タグ/種別/文書表示）＋ラベル検索（GET /knowledge/search）。
-//   ノード/文書ドラッグ → PATCH 位置で永続化（楽観更新）。
+//   GET /api/projects/:id/knowledge/graph → buildScene で点と線にして、図（KnowledgeGraphCanvas）に出す。
+//   フィルタ（タグ/種別/文書表示）と見え方の設定は、このブラウザに保存する。ラベル検索は GET /knowledge/search。
+//   ノード/文書ドラッグ → PATCH 位置で永続化（楽観更新）。固定の解除は、位置を null にする。
 //   ノード/文書クリック → 右パネル（NodeDetailPanel）。
 //
 // graph API の実体は `{ nodes, edges, documents }`（backend KnowledgeGraphOutput）。
@@ -24,51 +24,18 @@ import {
   RefreshCw,
   Search,
   FileStack,
-  Tag as TagIcon,
-  Box,
-  FileText,
   X,
 } from 'lucide-react'
 import { FULL_SCREEN_CLASS, useFullScreen } from '@/components/ui/full-screen'
-import { cn } from '@/lib/utils'
-import type {
-  KnowledgeNode,
-  KnowledgeRelation,
-  KnowledgeDocument,
-} from '@/lib/knowledge'
-import {
-  KnowledgeGraphCanvas,
-  type CanvasMention,
-} from '@/components/knowledge/KnowledgeGraphCanvas'
+import type { KnowledgeGraph } from '@/lib/knowledge'
+import { KnowledgeGraphCanvas } from '@/components/knowledge/KnowledgeGraphCanvas'
 import { GraphUpdate } from '@/components/knowledge/GraphUpdate'
 import { NodeDetailPanel } from '@/components/knowledge/NodeDetailPanel'
-import { computeKnowledgeGraphLayout } from '@/components/knowledge/knowledge-graph-layout'
-import {
-  ENTITY_KIND_COLOR,
-  ENTITY_KIND_LABEL,
-  TAG_COLOR,
-  presentEntityKinds,
-} from '@/components/knowledge/knowledge-graph-colors'
+import { presentEntityKinds } from '@/components/knowledge/knowledge-graph-colors'
+import { buildScene, toSaved, type LocalView, type Point } from '@/components/knowledge/knowledge-graph-scene'
+import { loadSettings, saveSettings, type GraphSettings } from '@/components/knowledge/knowledge-graph-settings'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5021'
-
-// graph API の実体（edges）に合わせたレスポンス型。
-interface GraphEdge {
-  id: string
-  projectId: string
-  fromNodeId: string
-  toNodeId: string
-  label: string | null
-  type: string | null
-  confidence: number | null
-  sourceDocumentId: string | null
-}
-interface GraphResponse {
-  nodes: KnowledgeNode[]
-  edges: GraphEdge[]
-  documents: KnowledgeDocument[]
-  mentions: CanvasMention[]
-}
 
 function authHeaders(): Record<string, string> {
   const h: Record<string, string> = { 'Content-Type': 'application/json' }
@@ -78,18 +45,18 @@ function authHeaders(): Record<string, string> {
   return h
 }
 
-async function fetchGraph(projectId: string): Promise<GraphResponse> {
+async function fetchGraph(projectId: string): Promise<KnowledgeGraph> {
   const res = await fetch(`${API_URL}/api/projects/${projectId}/knowledge/graph`, {
     headers: authHeaders(),
   })
   if (!res.ok) throw new Error('ナレッジグラフの取得に失敗しました')
-  return res.json() as Promise<GraphResponse>
+  return res.json() as Promise<KnowledgeGraph>
 }
 
 async function searchKnowledge(
   projectId: string,
   q: string,
-): Promise<{ nodes: KnowledgeNode[]; documents: KnowledgeDocument[] }> {
+): Promise<Pick<KnowledgeGraph, 'nodes' | 'documents'>> {
   const params = new URLSearchParams({ q })
   const res = await fetch(
     `${API_URL}/api/projects/${projectId}/knowledge/search?${params.toString()}`,
@@ -99,59 +66,38 @@ async function searchKnowledge(
   return res.json()
 }
 
-async function patchNodePosition(
-  id: string,
-  positionX: number,
-  positionY: number,
-): Promise<void> {
-  const res = await fetch(`${API_URL}/api/knowledge-nodes/${id}`, {
+/** 位置を保存する。at が null なら、固定を解除する */
+async function patchPosition(kind: 'nodes' | 'documents', id: string, at: Point | null): Promise<void> {
+  const url = kind === 'nodes' ? `knowledge-nodes/${id}` : `knowledge-documents/${id}/position`
+  const res = await fetch(`${API_URL}/api/${url}`, {
     method: 'PATCH',
     headers: authHeaders(),
-    body: JSON.stringify({ positionX, positionY }),
+    body: JSON.stringify({ positionX: at?.x ?? null, positionY: at?.y ?? null }),
   })
-  if (!res.ok) throw new Error('ノード位置の保存に失敗しました')
+  if (!res.ok) throw new Error(kind === 'nodes' ? 'ノード位置の保存に失敗しました' : '文書位置の保存に失敗しました')
 }
 
-async function patchDocumentPosition(
-  id: string,
-  positionX: number,
-  positionY: number,
-): Promise<void> {
-  const res = await fetch(`${API_URL}/api/knowledge-documents/${id}/position`, {
-    method: 'PATCH',
-    headers: authHeaders(),
-    body: JSON.stringify({ positionX, positionY }),
-  })
-  if (!res.ok) throw new Error('文書位置の保存に失敗しました')
-}
-
-/** GraphEdge → canvas が受ける KnowledgeRelation 形（createdAt を補完）。 */
-function toRelation(e: GraphEdge): KnowledgeRelation {
-  return { ...e, createdAt: '' }
-}
+const EMPTY: KnowledgeGraph = { nodes: [], edges: [], documents: [], mentions: [] }
 
 export default function KnowledgeGraphPage() {
   const params = useParams()
   const projectId = params.projectId as string
   const { canEdit } = useReadOnly()
 
-  const [nodes, setNodes] = useState<KnowledgeNode[]>([])
-  const [relations, setRelations] = useState<KnowledgeRelation[]>([])
-  const [documents, setDocuments] = useState<KnowledgeDocument[]>([])
-  const [mentions, setMentions] = useState<CanvasMention[]>([])
+  const [graph, setGraph] = useState(EMPTY)
+  const { nodes, documents } = graph
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   // 選択（ノード or 文書のどちらか）。
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
-  const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(null)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [local, setLocal] = useState<LocalView | null>(null)
 
-  // 表示トグル・フィルタ。
-  const [showTags, setShowTags] = useState(true)
-  const [showEntities, setShowEntities] = useState(true)
-  const [showDocuments, setShowDocuments] = useState(false)
-  // 除外する entityKind（クリックで OFF）。
-  const [excludedKinds, setExcludedKinds] = useState<Set<string>>(new Set())
+  // 表示の絞り込みと見え方。
+  const [settings, setSettings] = useState(loadSettings)
+  const changeSettings = useCallback((patch: Partial<GraphSettings>) => setSettings((prev) => ({ ...prev, ...patch })), [])
+  useEffect(() => saveSettings(settings), [settings])
+  const { showDocuments } = settings
 
   // 検索。
   const [searchInput, setSearchInput] = useState('')
@@ -168,11 +114,8 @@ export default function KnowledgeGraphPage() {
     setError(null)
     try {
       const g = await fetchGraph(projectId)
-      setNodes(g.nodes)
-      setRelations(g.edges.map(toRelation))
-      setDocuments(g.documents)
-      setMentions(g.mentions ?? [])
-      // 再取得のたびに全体表示し直す（初回 fit は canvas 内、以降はこのシグナルで）。
+      setGraph({ ...g, mentions: g.mentions ?? [] })
+      // 再取得のたびに全体表示し直す。
       if (fit) setFitSignal((s) => s + 1)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'ナレッジグラフの取得に失敗しました')
@@ -193,54 +136,13 @@ export default function KnowledgeGraphPage() {
 
   const kinds = useMemo(() => presentEntityKinds(nodes), [nodes])
 
-  // ノードの可視判定（タグ/実体トグル＋ kind 除外）。
-  const isNodeVisible = useCallback(
-    (n: KnowledgeNode): boolean => {
-      if (n.type === 'TAG') return showTags
-      if (!showEntities) return false
-      const kind = n.entityKind ?? 'OTHER'
-      return !excludedKinds.has(kind)
-    },
-    [showTags, showEntities, excludedKinds],
+  const scene = useMemo(
+    () => buildScene({ ...graph, relations: graph.edges }, settings, local),
+    // 図に出すものに関わる設定だけを見る（線の太さなどを変えても、作り直さない）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [graph, local, settings.showTags, settings.showEntities, settings.showDocuments, settings.showOrphans, settings.excludedKinds],
   )
-
-  // レイアウト（決定的。positionX/Y があるものは尊重）。
-  const layout = useMemo(
-    () =>
-      computeKnowledgeGraphLayout(
-        {
-          nodes: nodes.map((n) => ({
-            id: n.id,
-            type: n.type,
-            label: n.label,
-            positionX: n.positionX,
-            positionY: n.positionY,
-            mentionCount: n.mentionCount,
-          })),
-          edges: relations.map((r) => ({
-            id: r.id,
-            fromNodeId: r.fromNodeId,
-            toNodeId: r.toNodeId,
-          })),
-          documents: documents.map((d) => ({
-            id: d.id,
-            positionX: d.positionX,
-            positionY: d.positionY,
-          })),
-        },
-        { mentions },
-      ),
-    [nodes, relations, documents, mentions],
-  )
-
-  const toggleKind = (kind: string) => {
-    setExcludedKinds((prev) => {
-      const next = new Set(prev)
-      if (next.has(kind)) next.delete(kind)
-      else next.add(kind)
-      return next
-    })
-  }
+  const hits = useMemo(() => new Set([...Array.from(highlightIds), ...Array.from(highlightDocIds)]), [highlightIds, highlightDocIds])
 
   // 検索（デバウンス）。
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -271,109 +173,36 @@ export default function KnowledgeGraphPage() {
     }
   }, [searchInput, projectId])
 
-  // ===== ドラッグ確定 → 楽観更新＋PATCH（失敗時はロールバック＋エラー表示） =====
-  const handleNodeMoved = useCallback(
-    (id: string, x: number, y: number) => {
-      // ロールバック用に直前位置を控える。
-      let prevPos: { x: number | null; y: number | null } | null = null
-      setNodes((prev) =>
-        prev.map((n) => {
-          if (n.id !== id) return n
-          prevPos = { x: n.positionX, y: n.positionY }
-          return { ...n, positionX: x, positionY: y }
-        }),
-      )
-      void patchNodePosition(id, x, y).catch((e) => {
-        // 楽観更新を巻き戻し、ユーザーにエラーを表示（黙殺しない）。
-        setNodes((prev) =>
-          prev.map((n) =>
-            n.id === id && prevPos
-              ? { ...n, positionX: prevPos.x, positionY: prevPos.y }
-              : n,
-          ),
-        )
-        setError(e instanceof Error ? e.message : 'ノード位置の保存に失敗しました')
-      })
+  // ===== 位置の保存と解除。先に図へ反映し、失敗したら戻してエラーを出す =====
+  const place = useCallback(
+    async (id: string, at: Point | null): Promise<boolean> => {
+      const kind = nodeById.has(id) ? 'nodes' : 'documents'
+      const before = graph[kind].find((item) => item.id === id)
+      if (!before) return false
+      const put = (positionX: number | null, positionY: number | null) =>
+        setGraph((g) => ({ ...g, [kind]: g[kind].map((item) => (item.id === id ? { ...item, positionX, positionY } : item)) }))
+      put(at?.x ?? null, at?.y ?? null)
+      try {
+        await patchPosition(kind, id, at)
+        return true
+      } catch (e) {
+        put(before.positionX, before.positionY)
+        setError(e instanceof Error ? e.message : '位置の保存に失敗しました')
+        return false
+      }
     },
-    [],
+    [graph, nodeById],
   )
+  const releaseAll = async () => {
+    // 続けて保存すると、操作履歴では1つの操作にまとまる
+    for (const dot of scene.dots) if (dot.fixed && !(await place(dot.id, null))) break
+  }
 
-  const handleDocumentMoved = useCallback(
-    (id: string, x: number, y: number) => {
-      let prevPos: { x: number | null; y: number | null } | null = null
-      setDocuments((prev) =>
-        prev.map((d) => {
-          if (d.id !== id) return d
-          prevPos = { x: d.positionX, y: d.positionY }
-          return { ...d, positionX: x, positionY: y }
-        }),
-      )
-      void patchDocumentPosition(id, x, y).catch((e) => {
-        setDocuments((prev) =>
-          prev.map((d) =>
-            d.id === id && prevPos
-              ? { ...d, positionX: prevPos.x, positionY: prevPos.y }
-              : d,
-          ),
-        )
-        setError(e instanceof Error ? e.message : '文書位置の保存に失敗しました')
-      })
-    },
-    [],
-  )
-
-  const selectedNode = selectedNodeId ? nodeById.get(selectedNodeId) ?? null : null
-  const selectedDocument = selectedDocumentId
-    ? documents.find((d) => d.id === selectedDocumentId) ?? null
-    : null
+  const selectedNode = selectedId ? nodeById.get(selectedId) ?? null : null
+  const selectedDocument = selectedId ? documents.find((d) => d.id === selectedId) ?? null : null
+  const selectedItem = selectedNode ?? selectedDocument
 
   const isEmpty = !loading && nodes.length === 0 && documents.length === 0
-
-  // 凡例を兼ねた絞り込み。押すと、その種類を隠す・出す
-  const legend = (
-    <div
-      role="group"
-      aria-label="表示する種類"
-      className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-gray-200 bg-white/95 p-1 shadow-sm"
-    >
-      <FilterChip
-        active={showTags}
-        onClick={() => setShowTags((v) => !v)}
-        color={TAG_COLOR}
-        icon={<TagIcon className="h-3.5 w-3.5" />}
-        label="タグ"
-      />
-      <FilterChip
-        active={showDocuments}
-        onClick={() => setShowDocuments((v) => !v)}
-        color="#64748b"
-        icon={<FileText className="h-3.5 w-3.5" />}
-        label="文書"
-      />
-      <FilterChip
-        active={showEntities}
-        onClick={() => setShowEntities((v) => !v)}
-        color="#334155"
-        icon={<Box className="h-3.5 w-3.5" />}
-        label="実体"
-      />
-      {/* 実体の種類（実体を出しているときだけ） */}
-      {showEntities && kinds.length > 0 && (
-        <>
-          <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-gray-200" />
-          {kinds.map((kind) => (
-            <FilterChip
-              key={kind}
-              active={!excludedKinds.has(kind)}
-              onClick={() => toggleKind(kind)}
-              color={ENTITY_KIND_COLOR[kind] ?? '#64748b'}
-              label={ENTITY_KIND_LABEL[kind] ?? kind}
-            />
-          ))}
-        </>
-      )}
-    </div>
-  )
 
   return (
     <CanvasPage
@@ -385,10 +214,12 @@ export default function KnowledgeGraphPage() {
         <HowToPanel
           title="ナレッジグラフの使い方"
           steps={[
-            'タグや実体を押すと、説明・出典の文書・関係する相手が横に表示されます。',
+            '点がタグ・実体・文書、線がその関係です。つながりが多いほど、点が大きくなります。',
+            '点にマウスを載せると、つながる相手だけが明るくなります。押すと、説明・出典の文書・関係する相手が表示されます。',
+            '点をダブルクリックするか、詳細の「周辺を表示」を押すと、その周辺だけを表示します。範囲は1〜3段階です。',
+            '点をドラッグすると、置いた位置に固定され、自動保存されます。固定した点は中心が抜けています。解除は、詳細の「固定を解除」です。',
             '名前で検索するには、上の検索欄に入力します。該当しないものは淡色で表示されます。',
-            '左下の「タグ」「文書」「実体」と種類の名前で、その種類の表示・非表示を切り替えられます。',
-            'ドラッグで位置を変更できます（位置は自動保存）。',
+            '右上の「表示設定」で、種類の表示・非表示、名前を出す倍率、線の長さなどを変更できます。',
             '移動は2本指のスクロールか背景のドラッグ、拡大・縮小は右下のバーか、⌘（Ctrl）を押しながらのスクロールです。',
             '後から追加した文書があると、右上に「グラフを更新」が表示されます。押すと、AIが文書を読み取り、図に反映します。',
           ]}
@@ -440,7 +271,7 @@ export default function KnowledgeGraphPage() {
                   {' / '}
                   文書 {highlightDocIds.size} 件
                   {!showDocuments && (
-                    <button onClick={() => setShowDocuments(true)} className="ml-1 text-blue-700 hover:underline">
+                    <button onClick={() => changeSettings({ showDocuments: true })} className="ml-1 text-blue-700 hover:underline">
                       （文書を表示）
                     </button>
                   )}
@@ -452,7 +283,7 @@ export default function KnowledgeGraphPage() {
           <ToolButton icon={RefreshCw} label="再読み込み" onClick={() => void load()} title="最新の内容を再読み込み" />
         </CanvasToolbar>
 
-        {loading ? (
+        {loading && nodes.length + documents.length === 0 ? (
           <div className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-gray-600">
             <Loader2 className="h-5 w-5 animate-spin" />
             読込中…
@@ -473,45 +304,37 @@ export default function KnowledgeGraphPage() {
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
             <div className="min-h-0 min-w-0 flex-1">
               <KnowledgeGraphCanvas
-                nodes={nodes}
-                relations={relations}
-                documents={documents}
-                layout={layout}
-                mentions={mentions}
-                showDocuments={showDocuments}
-                highlightNodeIds={highlightIds}
-                highlightDocumentIds={highlightDocIds}
-                isNodeVisible={isNodeVisible}
-                selectedNodeId={selectedNodeId}
-                selectedDocumentId={selectedDocumentId}
-                onSelectNode={setSelectedNodeId}
-                onSelectDocument={setSelectedDocumentId}
-                onNodeMoved={handleNodeMoved}
-                onDocumentMoved={handleDocumentMoved}
+                scene={scene}
+                settings={settings}
+                onSettings={changeSettings}
+                kinds={kinds}
+                hits={hits}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                local={local}
+                onLocal={setLocal}
+                onMoved={(id, at) => void place(id, toSaved(at))}
+                onReleaseAll={() => void releaseAll()}
                 readOnly={!canEdit}
-                fullScreen={fullScreen}
-                legend={legend}
                 fitSignal={fitSignal}
+                fullScreen={fullScreen}
               />
             </div>
 
-            {(selectedNode || selectedDocument) && (
+            {selectedItem && (
               <NodeDetailPanel
                 selectedNode={selectedNode}
                 selectedDocument={selectedDocument}
                 nodeById={nodeById}
-                onSelectNode={(id) => {
-                  setSelectedDocumentId(null)
-                  setSelectedNodeId(id)
-                }}
+                onSelectNode={setSelectedId}
                 onSelectDocument={(id) => {
-                  setSelectedNodeId(null)
-                  setShowDocuments(true)
-                  setSelectedDocumentId(id)
+                  changeSettings({ showDocuments: true })
+                  setSelectedId(id)
                 }}
-                onClose={() => {
-                  setSelectedNodeId(null)
-                  setSelectedDocumentId(null)
+                onClose={() => setSelectedId(null)}
+                actions={{
+                  onLocal: () => setLocal({ id: selectedItem.id, steps: local?.steps ?? 1 }),
+                  onRelease: canEdit && selectedItem.positionX !== null ? () => void place(selectedItem.id, null) : undefined,
                 }}
               />
             )}
@@ -519,43 +342,5 @@ export default function KnowledgeGraphPage() {
         )}
       </div>
     </CanvasPage>
-  )
-}
-
-function FilterChip({
-  active,
-  onClick,
-  color,
-  icon,
-  label,
-}: {
-  active: boolean
-  onClick: () => void
-  color: string
-  icon?: React.ReactNode
-  label: string
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors',
-        active
-          ? 'border-transparent text-white'
-          : 'border-border bg-white text-muted-foreground hover:bg-secondary',
-      )}
-      style={active ? { background: color } : undefined}
-    >
-      {icon}
-      {!icon && (
-        <span
-          className="h-2.5 w-2.5 rounded-full"
-          style={{ background: active ? '#ffffff' : color }}
-        />
-      )}
-      {label}
-    </button>
   )
 }

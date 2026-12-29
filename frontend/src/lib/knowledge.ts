@@ -246,12 +246,6 @@ export interface KnowledgeEdge {
   sourceDocumentId: string | null;
 }
 
-/**
- * @deprecated `KnowledgeEdge` を使う。graph API のエッジは `edges` 名・`createdAt` なし。
- * canvas 等の旧コードが `createdAt` を補完して渡す経路があるため任意フィールドとして残す。
- */
-export type KnowledgeRelation = KnowledgeEdge & { createdAt?: string };
-
 /** グラフの文書ノード。 */
 export interface KnowledgeDocument {
   id: string;
