@@ -30,6 +30,11 @@ function setup(options: { replies?: unknown[]; meeting?: unknown; apiKey?: strin
     stakeholder: { findMany: jest.fn().mockResolvedValue([{ name: '田中', affiliation: '情報システム部', role: '部長' }]) },
     constraint: { findMany: jest.fn().mockResolvedValue([{ kind: 'CONSTRAINT', title: '3月に試験を始める', description: null }]) },
     projectCharter: { findUnique: jest.fn().mockResolvedValue(null) },
+    gapItem: {
+      findMany: jest.fn().mockResolvedValue([
+        { id: 'g1', businessArea: '体制', asisDescription: '2人で対応', tobeDescription: '5人で対応', gapDescription: '3人不足している' },
+      ]),
+    },
     task: {
       findMany: jest.fn().mockResolvedValue([
         { id: 'z~deleted', title: '紙の帳票を作り直す', status: 'OPEN', isDeleted: true, deletedAt: new Date('2026-12-20T01:00:00Z'), deletedById: 'u9' },
@@ -163,5 +168,37 @@ describe('SuggestMeetingTasksUseCase', () => {
     const limit = setup({ replies: [new LlmRequestError('上限です')] });
     await expect(limit.run()).rejects.toThrow('上限です');
     expect(limit.claude.suggestMeetingTasks).toHaveBeenCalledTimes(1);
+  });
+
+  describe('GAP（課題）から作るとき', () => {
+    const GAPS = [
+      { gapItemId: 'g1' },
+      { businessArea: '受注の画面', asisDescription: '紙で受ける', tobeDescription: '', gapDescription: '画面が無い' },
+    ];
+
+    it('会議の代わりに、GAP の内容を渡す。登録済みの GAP は中身を読み、もうあるタスクも添える', async () => {
+      const { run, claude, prisma, getTasks } = setup();
+      getTasks.execute.mockResolvedValue({ tasks: [...TASKS, row({ id: 'e', title: '応援の人を決める', gapItemId: 'g1' })], dependencies: [] });
+      await run({ meetingOccurrenceId: null, gaps: GAPS });
+      expect(prisma.gapItem.findMany.mock.calls[0][0].where).toEqual({ id: { in: ['g1'] }, projectId: 'p1' });
+      const [context] = claude.suggestMeetingTasks.mock.calls[0];
+      expect(context.fromGaps).toBe(true);
+      expect(context.records).toEqual([
+        'E1 [体制] 現状: 2人で対応 / 目指す姿: 5人で対応 / 差: 3人不足している / 登録済みのタスク: T4',
+        'E2 [受注の画面] 現状: 紙で受ける / 差: 画面が無い',
+      ]);
+      expect(prisma.meetingOccurrence.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('案ごとに、どの GAP の打ち手かを返す', async () => {
+      const { run } = setup({ replies: [[{ ...RAW, evidence: ['E2'] }, { ...RAW, title: '応援の人を決める', evidence: ['E1'] }]] });
+      const { tasks } = await run({ meetingOccurrenceId: null, gaps: GAPS });
+      expect(tasks.map((t) => [t.title, t.gapIndex])).toEqual([[RAW.title, 1], ['応援の人を決める', 0]]);
+    });
+
+    it('ほかのプロジェクトの GAP と、内容の無い GAP は断る', async () => {
+      await expect(setup().run({ meetingOccurrenceId: null, gaps: [{ gapItemId: 'x' }] })).rejects.toThrow('GapItem');
+      await expect(setup().run({ meetingOccurrenceId: null, gaps: [{ businessArea: '体制' }] })).rejects.toThrow('GAP');
+    });
   });
 });

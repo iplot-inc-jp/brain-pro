@@ -32,6 +32,7 @@ let stored: Record<string, unknown>[] = [];
 
 function answer(method: string, url: string, body: Record<string, unknown>) {
   const id = url.match(/gap-items\/([^/?]+)/)?.[1];
+  if (url.endsWith('/check-dates')) return { warnings: [], milestones: [] };
   if (method === 'POST' && url.endsWith('/projects/p1/gap-items')) {
     stored = [...stored, { ...gap, subProjectId: null, asisFlowId: null, ...body, id: `new${stored.length}`, order: stored.length }];
     return stored.at(-1);
@@ -62,8 +63,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(String(init.body)) : undefined;
     if (init?.method) sent.push({ method: init.method, url: url.split('/api')[1], body });
-    const data = init?.method ? answer(init.method, url, body ?? {}) : url.includes('/business-flows/project/') ? [{ id: 'f1', name: '出荷の流れ', kind: 'ASIS', subProjectId: 'd2' }] : url.includes('/gap-items') ? stored : {};
-    return { ok: true, status: 200, json: async () => data };
+    const data = init?.method ? answer(init.method, url, body ?? {}) : url.includes('/business-flows/project/') ? [{ id: 'f1', name: '出荷の流れ', kind: 'ASIS', subProjectId: 'd2' }] : url.includes('/gap-items') ? stored : url.endsWith('/tasks') ? { tasks: [], dependencies: [] } : {};
+    return Response.json(data);
   }));
 });
 
@@ -192,4 +193,11 @@ it('1行にまとめて書いた内容を、行に分ける。続きは、元の
   ]);
   await waitFor(() => expect(cell(2, 'ASIS')).toHaveTextContent('手で写す'));
   expect(areas()).toEqual(['転記', '転記', '照合']);
+});
+
+it('行のボタンから、その GAP のタスクを作る画面を開ける', async () => {
+  stored = [{ ...gap, gapDescription: '1件14分のロス', ownerName: '佐藤' }, other];
+  const user = await open();
+  await user.click(within(within(screen.getByRole('grid')).getAllByRole('row')[1]).getByRole('button', { name: 'タスクを作成' }));
+  expect(await screen.findByDisplayValue('転記：1件14分のロス')).toBeInTheDocument();
 });

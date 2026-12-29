@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReadOnlyProvider } from '@/components/read-only-context';
 import { pick, pickField } from '@/components/ui/pick-field.fixture';
+import { BACKGROUND_SECTIONS } from '@/components/background/sections';
 import { applyCharterPatch, normalizeDetails } from '@/lib/charter-details';
+import { CHARTER_LISTS } from '@/lib/charter-lists';
 import type { ProjectCharter } from '@/lib/pmbok';
 import BackgroundPage from './page';
 
@@ -85,29 +87,72 @@ async function open(canEdit = true) {
       <BackgroundPage />
     </ReadOnlyProvider>,
   );
-  await screen.findByLabelText('背景のまとめ');
+  await screen.findByRole('navigation', { name: '記入状況' });
 }
+
+const cellOf = (name: string, row: number, col: number) =>
+  within(within(screen.getByRole('grid', { name })).getAllByRole('row')[row]).getAllByRole('gridcell')[col];
 
 describe('背景・目的ページ', () => {
   it('昔の文章（details が null）をそのまま見せ、開いただけでは何も保存しない', async () => {
     saved = { ...applyCharterPatch(null, { background: LONG, scopeIn: '調達' }), details: null };
     await open();
-    const box = screen.getByLabelText('背景のまとめ');
+    const box = screen.getByLabelText('背景のまとめの文章');
     expect(box).toHaveValue(LONG);
     await userEvent.click(box);
     await userEvent.tab();
     expect(puts).toEqual([]);
-    expect(screen.getByLabelText('きっかけ・経緯')).toHaveValue('');
+    expect(screen.queryByLabelText('きっかけ・経緯の文章')).toBeNull();
     expect(screen.getByRole('region', { name: '記入済みの文章' })).toHaveTextContent('範囲調達');
   });
 
-  it('小項目を書くと、その項目だけを保存し、昔の文章には触れない', async () => {
+  it('まとめと小項目は、どれも1件1行のリスト。書いた行だけを保存し、昔の文章には触れない', async () => {
     saved = applyCharterPatch(null, { background: LONG });
     await open();
-    await userEvent.type(screen.getByLabelText('今取り組む理由'), '3月に退職');
-    await userEvent.tab();
-    await waitFor(() => expect(puts).toEqual([{ details: { background: { whyNow: '3月に退職' } } }]));
+    for (const { label } of CHARTER_LISTS) expect(screen.getByRole('grid', { name: label })).toBeInTheDocument();
+    await userEvent.click(cellOf('今取り組む理由', 1, 0));
+    await userEvent.keyboard('3月に退職{Tab}続けられない{Enter}');
+    await waitFor(() => expect(normalizeDetails(saved?.details).lists.whyNow).toMatchObject([{ item: '3月に退職', note: '続けられない' }]));
+    expect(puts.every((put) => Object.keys((put as { details: object }).details).join() === 'lists')).toBe(true);
     expect(saved?.background).toBe(LONG);
+  });
+
+  it('経緯の時期は、パネルで選べる。リストの行も、削除して元に戻せる', async () => {
+    saved = applyCharterPatch(null, { details: { lists: { trigger: [{ id: 't1', item: '調査' }] } } });
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await open();
+    await userEvent.dblClick(cellOf('きっかけ・経緯', 1, 0));
+    await userEvent.click(await within(screen.getByRole('dialog', { name: '1行目の時期' })).findByRole('button', { name: /1年以内/ }));
+    await waitFor(() => expect(puts).toEqual([{ details: { lists: { trigger: [{ id: 't1', timing: '2026/04〜2027/03' }] } } }]));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(screen.getByRole('grid', { name: 'きっかけ・経緯' })).getByRole('button', { name: '1行目を削除' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: '削除済みを除く' }));
+    await userEvent.click(screen.getByRole('button', { name: '「調査」を復元' }));
+    await waitFor(() => expect(normalizeDetails(saved?.details).lists.trigger).toHaveLength(1));
+  });
+
+  it('前からの文章は、1つずつでも、まとめてでもリストに変換できる', async () => {
+    saved = applyCharterPatch(null, { background: LONG, purpose: '業務: 写さない', details: { background: { trigger: '2026年4月 調査' } } });
+    await open();
+    await userEvent.click(within(screen.getByRole('region', { name: '記入済みのきっかけ・経緯' })).getByRole('button', { name: 'リストに変換' }));
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(cellOf('きっかけ・経緯', 1, 0)).toHaveTextContent('2026/04');
+    expect(saved?.background).toBe(LONG);
+    await userEvent.click(screen.getByRole('button', { name: 'すべてリストに変換' }));
+    await waitFor(() => expect(puts).toHaveLength(2));
+    expect(saved).toMatchObject({ background: null, purpose: null });
+    expect(normalizeDetails(saved?.details).lists).toMatchObject({
+      backgroundSummary: [{ item: '昔から入っている長い文章です。' }, { item: '1つ目' }, { item: '2つ目' }],
+      purposeSummary: [{ topic: '業務', item: '写さない' }],
+    });
+    expect(screen.queryByRole('button', { name: /リストに変換/ })).toBeNull();
+  });
+
+  it('左のメニューに出す場所が、すべてページにある', async () => {
+    await open();
+    const ids = BACKGROUND_SECTIONS.flatMap(({ id, children = [] }) => [id, ...children.map((child) => child.id)]);
+    await waitFor(() => expect(ids.filter((id) => !document.getElementById(id))).toEqual([]));
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
   it('予算の補足・スポンサー・承認者を編集できる。空にすると null を送る', async () => {
@@ -119,9 +164,6 @@ describe('背景・目的ページ', () => {
     await pick('承認者', /田中/);
     await waitFor(() => expect(puts).toEqual([{ budgetNote: null }, { sponsorStakeholderId: 's1' }, { approverStakeholderId: 's1' }]));
   });
-
-  const cellOf = (name: string, row: number, col: number) =>
-    within(within(screen.getByRole('grid', { name })).getAllByRole('row')[row]).getAllByRole('gridcell')[col];
 
   it('スコープは、実施することと対象外を行で書く表', async () => {
     await open();
@@ -245,6 +287,40 @@ describe('背景・目的ページ', () => {
     expect(screen.queryByRole('button', { name: 'GAP一覧に追加して紐付け' })).not.toBeInTheDocument();
   });
 
+  it('GAP一覧に無い行を、種類ごとにまとめて足せる。つないである行と、差を書いていない行はそのまま', async () => {
+    gaps = [{ id: 'gap-2', businessArea: '教育', gapDescription: '時間' }];
+    saved = applyCharterPatch(null, { details: { resources: { people: { rows: [
+      { id: 'r1', topic: '体制', gap: '2人' }, { id: 'r2', topic: '技能', gap: '研修' }, { id: 'r3', topic: '採用', asis: '年1人' }, { id: 'r4', topic: '教育', gap: '時間', gapItemIds: ['gap-2'] },
+    ] } } } });
+    await open();
+    await userEvent.click(await screen.findByRole('button', { name: 'GAP一覧に一括追加' }));
+    await waitFor(() => expect(normalizeDetails(saved?.details).resources.people.map(({ gapItemIds }) => gapItemIds.length)).toEqual([1, 1, 0, 1]));
+    expect(madeGaps.map((gap) => (gap as { businessArea: string }).businessArea)).toEqual(['体制', '技能']);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'GAP一覧に一括追加' })).toBeNull());
+  });
+
+  it('GAP から、1行でも、種類ごとでも、タスクを作る画面を開ける', async () => {
+    saved = applyCharterPatch(null, { details: { resources: { people: { rows: [{ id: 'r1', topic: '体制', gap: '2人不足' }, { id: 'r2', topic: '技能', gap: '研修' }] } } } });
+    await open();
+    await userEvent.click((await screen.findAllByRole('button', { name: 'タスクを作成' }))[1]);
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(await dialog.findByDisplayValue('技能：研修')).toBeInTheDocument();
+    expect(dialog.queryByDisplayValue('体制：2人不足')).toBeNull();
+    await userEvent.click(dialog.getByRole('button', { name: 'キャンセル' }));
+    await userEvent.click(screen.getByRole('button', { name: 'タスクを一括作成' }));
+    expect(await screen.findByDisplayValue('体制：2人不足')).toBeInTheDocument();
+  });
+
+  it('候補は、実現すること・数値目標・成功基準・人もの金の見出しから開き、選んだ記入例が表に入る', async () => {
+    await open();
+    expect(screen.getAllByRole('button', { name: '候補' })).toHaveLength(4);
+    await userEvent.click(within(document.getElementById('goals')!).getByRole('button', { name: '候補' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /入力にかかる時間を減らす/ }));
+    await userEvent.click(screen.getByRole('button', { name: '1件を追加' }));
+    await waitFor(() => expect(normalizeDetails(saved?.details).purpose.goals).toMatchObject([{ goal: '入力にかかる時間を減らす' }]));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('「GAP一覧に足してつなぐ」は、行の中身で項目を作り、その行につなぐ', async () => {
     saved = applyCharterPatch(null, { details: { resources: { people: { rows: [{ id: 'r1', topic: '体制', asis: '3人', tobe: '5人', gap: '2人' }] } } } });
     await open();
@@ -340,24 +416,25 @@ describe('背景・目的ページ', () => {
   });
 
   it('保存に失敗したら赤い帯で知らせ、書いた文章を残し、もう一度保存できる', async () => {
+    saved = applyCharterPatch(null, { purpose: '前の文。' });
     await open();
     failNext = true;
-    const box = screen.getByLabelText('目的のまとめ');
+    const box = screen.getByLabelText('目的のまとめの文章');
     await userEvent.type(box, '消えては困る');
     await userEvent.tab();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('背景・目的の保存に失敗しました');
-    expect(box).toHaveValue('消えては困る');
+    expect(box).toHaveValue('前の文。消えては困る');
     await userEvent.click(within(alert).getByRole('button', { name: '再保存' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(saved?.purpose).toBe('消えては困る');
+    expect(saved?.purpose).toBe('前の文。消えては困る');
   });
 
   it('読み込めなかったときは、空の入力欄を出さない', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({}, 500)));
     render(<BackgroundPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent('背景・目的の読込に失敗しました');
-    expect(screen.queryByLabelText('背景のまとめ')).toBeNull();
+    expect(screen.queryByRole('grid')).toBeNull();
   });
 
   it('他の画面で管理している項目は、件数とリンクだけを出す', async () => {
@@ -370,8 +447,9 @@ describe('背景・目的ページ', () => {
   it('閲覧だけの権限では、読めるが書けない', async () => {
     saved = applyCharterPatch(null, { background: LONG });
     await open(false);
-    expect(screen.getByLabelText('背景のまとめ')).toBeDisabled();
-    expect(screen.getByLabelText('背景のまとめ')).toHaveValue(LONG);
+    expect(screen.getByLabelText('背景のまとめの文章')).toBeDisabled();
+    expect(screen.getByLabelText('背景のまとめの文章')).toHaveValue(LONG);
+    expect(screen.queryByRole('button', { name: /リストに変換/ })).toBeNull();
     expect(pickField('スポンサー')).toBeDisabled();
     expect(screen.queryByRole('grid', { name: 'スコープ' })).toBeNull();
     // 予算は、フェーズの表を読めるだけ

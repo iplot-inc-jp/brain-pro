@@ -3,6 +3,7 @@
 import { usePageHistory } from '@/components/history/page-history';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { applyCharterPatch, RESOURCE_FIELDS, type CharterTable } from '@/lib/charter-details';
+import { CHARTER_LISTS } from '@/lib/charter-lists';
 import { charterApi, type ProjectCharter, type ProjectCharterInput } from '@/lib/pmbok';
 import { listStakeholders, type Stakeholder } from '@/lib/stakeholders';
 
@@ -34,12 +35,17 @@ function tablePatch(cells: NonNullable<Entry['cell']>[]): ProjectCharterInput {
     const rows = rowsOf(key);
     return rows.length ? [[key, { rows }]] : [];
   });
+  const lists = CHARTER_LISTS.flatMap(({ key }) => {
+    const rows = rowsOf(key);
+    return rows.length ? [[key, rows]] : [];
+  });
   return {
     details: {
       ...(goals.length ? { purpose: { goals } } : {}),
       ...(criteria.length ? { success: { criteria } } : {}),
       ...(scope.length ? { scope: { items: scope } } : {}),
       ...(resources.length ? { resources: Object.fromEntries(resources) } : {}),
+      ...(lists.length ? { lists: Object.fromEntries(lists) } : {}),
     },
   };
 }

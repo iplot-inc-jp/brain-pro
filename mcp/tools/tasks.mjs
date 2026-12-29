@@ -204,6 +204,32 @@ export function registerTools(server, call) {
   );
 
   server.tool(
+    'task_suggest_from_gaps',
+    'GAP（現状と目指す姿の差）を、埋めるためのタスクに分け、開始日・期限つきの案にする。全体の日程・マイルストーン・期限・休みを AI が見て日付を決める。登録はしない。' +
+      'GAP一覧の項目なら gapItemId だけを、まだ登録していない GAP（背景・目的の人・もの・金など）なら内容を渡す。' +
+      '戻り値の gapIndex は、渡した gaps の何番目か（0 から）。採用するものは task_create に gapItemId を付けて登録すると、GAP に紐付く。ほかの見方は task_suggest_from_meeting と同じ。' +
+      'Brain Pro に設定された AI の鍵を使い、1〜2分かかることがある。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+      gaps: z
+        .array(
+          z.object({
+            gapItemId: z.string().optional().describe('GAP一覧の項目の id（gap_list で取得）。渡すと、登録してある内容を読む'),
+            businessArea: z.string().optional().describe('業務領域・項目の名前'),
+            asisDescription: z.string().optional().describe('現状（ASIS）'),
+            tobeDescription: z.string().optional().describe('目指す姿（TOBE）'),
+            gapDescription: z.string().optional().describe('差（GAP）'),
+          }),
+        )
+        .min(1)
+        .max(50)
+        .describe('タスクに分ける GAP'),
+      focus: z.string().optional().describe('日程で考えてほしいこと（例: 年内は動けない）'),
+    },
+    wrap(({ projectId, ...body }) => call('POST', `/projects/${projectId}/tasks/suggest-from-gaps`, { body })),
+  );
+
+  server.tool(
     'meeting_task_draft_list',
     'CRM から届いた会議について、AI が自動で作ってあるタスク候補の一覧。会議ごとに { occurrenceId, title, heldAt, status, count, error }。' +
       'status は PENDING=作成中 / READY=確認待ち / FAILED=作成できなかった（理由は error） / DONE=確認済み。count は、まだ登録していない候補の件数。',

@@ -13,8 +13,11 @@ import {
 } from 'lucide-react'
 import { BACKGROUND_SECTIONS } from '@/components/background/sections'
 
-/** tab: ページ内のタブ（?tab=） / hash: 長いページの中の場所（#id） */
-export type ProjectNavigationChild = { name: string; tab: string; hash?: undefined } | { name: string; hash: string; tab?: undefined }
+/** tab: ページ内のタブ（?tab=） / hash: 長いページの中の場所（#id）。場所は、その中の項目を children に持てる */
+export type ProjectNavigationPlace = { name: string; hash: string }
+export type ProjectNavigationChild =
+  | { name: string; tab: string; hash?: undefined; children?: undefined }
+  | (ProjectNavigationPlace & { tab?: undefined; children?: ProjectNavigationPlace[] })
 
 export type ProjectNavigationItem = {
   name: string
@@ -41,7 +44,11 @@ export function buildKnowledgeNavigation(projectId: string): {
           name: '背景・目的',
           href: `${base}/background`,
           icon: Landmark,
-          children: BACKGROUND_SECTIONS.map(({ id, label }) => ({ name: label, hash: id })),
+          children: BACKGROUND_SECTIONS.map(({ id, label, children }) => ({
+            name: label,
+            hash: id,
+            children: children?.map((child) => ({ name: child.label, hash: child.id })),
+          })),
         },
       ],
     },

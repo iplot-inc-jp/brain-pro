@@ -40,6 +40,7 @@ import {
   IsBoolean,
   ArrayMinSize,
   ArrayMaxSize,
+  ArrayNotEmpty,
   ValidateNested,
   MaxLength,
   Min,
@@ -674,6 +675,53 @@ class SuggestMeetingTasksDto {
   focus?: string | null;
 }
 
+class TaskGapDto {
+  @ApiProperty({ description: 'GAP一覧の項目の id。渡すと、登録してある内容を読む', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  gapItemId?: string | null;
+
+  @ApiProperty({ description: '業務領域・項目の名前（gapItemId を渡さないとき）', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  businessArea?: string | null;
+
+  @ApiProperty({ description: '現状（ASIS）', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  asisDescription?: string | null;
+
+  @ApiProperty({ description: '目指す姿（TOBE）', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  tobeDescription?: string | null;
+
+  @ApiProperty({ description: '差（GAP）', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(5000)
+  gapDescription?: string | null;
+}
+
+class SuggestGapTasksDto {
+  @ApiProperty({ description: 'タスクに分ける GAP（1〜50件）', type: () => [TaskGapDto] })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(50)
+  @ValidateNested({ each: true })
+  @Type(() => TaskGapDto)
+  gaps!: TaskGapDto[];
+
+  @ApiProperty({ description: '日程で考えてほしいこと', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  focus?: string | null;
+}
+
 @ApiTags('タスク')
 @ApiBearerAuth()
 @ProjectScopedAccess()
@@ -707,6 +755,23 @@ export class TaskController {
     @CurrentUser() user: CurrentUserPayload,
     @Param('projectId') projectId: string,
     @Body() dto: SuggestMeetingTasksDto,
+  ): Promise<SuggestMeetingTasksOutput> {
+    return this.suggestMeetingTasksUseCase.execute({ ...dto, userId: user.id, projectId });
+  }
+
+  @Post('suggest-from-gaps')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'GAP（課題）から、開始日・期限つきのタスクの案を AI で作る（登録はしない）',
+    description:
+      '現状と目指す姿の差を、埋めるためのタスクに分け、全体の日程・マイルストーン・期限・休みを見て日付を決める。案ごとの gapIndex は、渡した gaps の何番目か。登録するときは、タスク作成の gapItemId で GAP一覧の項目に紐付ける。',
+  })
+  @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
+  @ApiResponse({ status: 400, description: 'GAP に内容がない / AI鍵が未設定' })
+  async suggestFromGaps(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('projectId') projectId: string,
+    @Body() dto: SuggestGapTasksDto,
   ): Promise<SuggestMeetingTasksOutput> {
     return this.suggestMeetingTasksUseCase.execute({ ...dto, userId: user.id, projectId });
   }

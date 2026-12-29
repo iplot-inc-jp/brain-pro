@@ -23,6 +23,7 @@ export * from './glossary-term';
 export * from './stakeholder';
 export * from './meeting';
 export * from './risk';
+export * from './charter';
 export * from './risk-category';
 export * from './supplier';
 export * from './product';

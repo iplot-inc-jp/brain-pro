@@ -11,10 +11,12 @@
  *                その形（{ asis, tobe, gap }）は、種類と同じ名前の id の1行として読む
  *  - scope:      スコープの表。1行に、実施することか対象外か（kind）と、項目・内容と理由。
  *                つながる要求（requirementIds）と GAP 一覧の項目（gapItemIds）も持てる
+ *  - lists:      まとめと小項目を、1件1行で書くリスト。項目ごとに列が決まっている。
+ *                文章（background.trigger など）から移すときは、行を足して、文章を空にする
  *  - deleted:    人が表から削除した行。表には出さず、ここに残す（元に戻せる）
  *
- * 昔からある background / purpose / successCriteria（文章）はこの JSON に移さず、
- * 元の列のまま残す。ここではその文章を書き換えない。
+ * 昔からある background / purpose / successCriteria（文章）は元の列のまま残す。
+ * ここではその文章を書き換えない（リストに移すかどうかは、人が決める）。
  *
  * 画面側の同じ定義: frontend/src/lib/charter-details.ts
  */
@@ -47,6 +49,20 @@ export const CHARTER_RESOURCE_ROW_KEYS = ['topic', ...CHARTER_STATE_KEYS] as con
 /** IN=実施すること / OUT=対象外 */
 export const CHARTER_SCOPE_KINDS = ['IN', 'OUT'] as const;
 export const CHARTER_SCOPE_KEYS = ['kind', 'item', 'note'] as const;
+/** まとめと小項目のリスト。timing=時期、topic=区分、item=内容、note=影響や効果 */
+export const CHARTER_LISTS = {
+  backgroundSummary: ['topic', 'item'],
+  trigger: ['timing', 'item'],
+  environment: ['topic', 'item', 'note'],
+  problem: ['item', 'note'],
+  whyNow: ['item', 'note'],
+  purposeSummary: ['topic', 'item'],
+  strategy: ['item', 'note'],
+  outcome: ['item', 'note'],
+  successSummary: ['topic', 'item'],
+} as const;
+export type CharterList = keyof typeof CHARTER_LISTS;
+export const CHARTER_LIST_NAMES = Object.keys(CHARTER_LISTS) as CharterList[];
 
 type Texts<K extends string> = Partial<Record<K, string>>;
 type Row<K extends string> = { id: string } & Record<K, string>;
@@ -68,6 +84,11 @@ export type CharterScopeItem = Row<(typeof CHARTER_SCOPE_KEYS)[number]> & {
   requirementIds?: string[];
   gapItemIds?: string[];
 };
+
+/** リストの1行。項目ごとに決めた列だけを持つ。 */
+export type CharterListRow = { id: string; item: string } & Texts<
+  'topic' | 'timing' | 'note'
+>;
 
 /** 表の行の形。texts=文字の列、ids=ほかの一覧の id を並べて持つ列（of は、その一覧の名前）。 */
 interface RowShape {
@@ -98,6 +119,12 @@ const TABLES = {
   people: RESOURCE_ROW,
   assets: RESOURCE_ROW,
   money: RESOURCE_ROW,
+  ...(Object.fromEntries(
+    CHARTER_LIST_NAMES.map((name): [string, RowShape] => [
+      name,
+      { texts: CHARTER_LISTS[name] },
+    ]),
+  ) as Record<CharterList, RowShape>),
 } satisfies Record<string, RowShape>;
 export type CharterTable = keyof typeof TABLES;
 const TABLE_NAMES = Object.keys(TABLES) as CharterTable[];
@@ -124,6 +151,7 @@ export interface CharterDetails {
     >
   >;
   scope?: { items: CharterScopeItem[] };
+  lists?: Partial<Record<CharterList, CharterListRow[]>>;
   deleted?: CharterDeletedRow[];
 }
 
@@ -255,12 +283,17 @@ function build(parts: {
   tables: Record<CharterTable, Rec[]>;
   deleted: CharterDeletedRow[];
 }): CharterDetails | null {
-  const { goals, criteria, scope, ...kinds } = parts.tables;
+  const { goals, criteria, scope } = parts.tables;
   const purpose = { ...parts.purpose, ...(goals.length ? { goals } : {}) };
   const resources = Object.fromEntries(
-    Object.entries(kinds)
-      .filter(([, rows]) => rows.length > 0)
-      .map(([key, rows]) => [key, { rows }]),
+    CHARTER_RESOURCE_KEYS.filter((key) => parts.tables[key].length > 0).map(
+      (key) => [key, { rows: parts.tables[key] }],
+    ),
+  );
+  const lists = Object.fromEntries(
+    CHARTER_LIST_NAMES.filter((key) => parts.tables[key].length > 0).map(
+      (key) => [key, parts.tables[key]],
+    ),
   );
   const details = {
     ...(Object.keys(parts.background).length
@@ -270,6 +303,7 @@ function build(parts: {
     ...(criteria.length ? { success: { criteria } } : {}),
     ...(Object.keys(resources).length ? { resources } : {}),
     ...(scope.length ? { scope: { items: scope } } : {}),
+    ...(Object.keys(lists).length ? { lists } : {}),
     ...(parts.deleted.length ? { deleted: parts.deleted } : {}),
   };
   return Object.keys(details).length ? (details as CharterDetails) : null;
@@ -283,7 +317,9 @@ const rowsIn = (details: Rec, table: CharterTable): unknown =>
       ? asRecord(details.success).criteria
       : table === 'scope'
         ? asRecord(details.scope).items
-        : asRecord(details.resources)[table];
+        : isResource(table)
+          ? asRecord(details.resources)[table]
+          : asRecord(details.lists)[table];
 
 const isResource = (table: CharterTable): boolean =>
   CHARTER_RESOURCE_KEYS.some((key) => key === table);
@@ -349,6 +385,16 @@ export function normalizeCharterDetails(raw: unknown): CharterDetails | null {
     (now) => now,
   );
 }
+
+/** 1つの表の行。前の形で保存されていても、同じ形で返す。 */
+export const charterRows = (
+  details: unknown,
+  table: CharterTable,
+): Array<{ id: string } & Record<string, unknown>> => {
+  const known = asRecord(normalizeCharterDetails(details));
+  const rows = rowsIn(known, table);
+  return ((isResource(table) ? asRecord(rows).rows : rows) ?? []) as never;
+};
 
 /**
  * 保存: 渡した項目だけを変える。
@@ -536,17 +582,23 @@ export const charterRequirementIds = (details: unknown) =>
 export const replaceCharterRequirementIds = (details: unknown, ids: Ids) =>
   replaceIds(details, 'Requirement', ids);
 
-/** 背景・目的・成功基準のうち、文章か小項目のどちらかが書かれている数（0〜3）。 */
+/** 背景・目的・成功基準のうち、文章・小項目・リストのどれかが書かれている数（0〜3）。 */
 export function countCharterBlocks(charter: CharterTexts | null): number {
   if (!charter) return 0;
   const details = normalizeCharterDetails(charter.details);
   const { goals = [], ...purposeTexts } = details?.purpose ?? {};
+  const listed = (...names: CharterList[]) =>
+    names.some((name) => details?.lists?.[name]?.some((row) => hasContent(row)));
   return [
-    !isBlank(charter.background) || !!details?.background,
+    !isBlank(charter.background) ||
+      !!details?.background ||
+      listed('backgroundSummary', ...CHARTER_BACKGROUND_KEYS),
     !isBlank(charter.purpose) ||
       Object.keys(purposeTexts).length > 0 ||
+      listed('purposeSummary', ...CHARTER_PURPOSE_KEYS) ||
       goals.some((row) => hasContent(row)),
     !isBlank(charter.successCriteria) ||
+      listed('successSummary') ||
       (details?.success?.criteria ?? []).some((row) => hasContent(row)),
   ].filter(Boolean).length;
 }
@@ -570,49 +622,61 @@ const CONTEXT_TOTAL_MAX = 2000;
 
 const RESOURCE_LABELS = { people: '人', assets: 'もの', money: '金' } as const;
 
-/**
- * 背景・目的を AI の前提情報に入れるための行。未記入の項目は出さない。
- * 長い文章で前提情報が埋まらないよう、1項目と全体の長さを抑える。
- * peopleNames: 判定する人の id → 名前（charterPersonIds で集めて渡す）
- */
-export function charterContextLines(
-  charter: CharterTexts | null,
-  peopleNames: ReadonlyMap<string, string> = new Map(),
-): string[] {
-  if (!charter) return [];
-  const details = normalizeCharterDetails(charter.details);
-  const lines: string[] = [];
-  let total = 0;
+const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim();
 
-  const add = (label: string, value: unknown) => {
-    const text = asText(value).replace(/\s+/g, ' ').trim();
-    if (!text) return;
-    const line = `${label}: ${
-      text.length > CONTEXT_ITEM_MAX
-        ? `${text.slice(0, CONTEXT_ITEM_MAX)}…`
-        : text
-    }`;
-    // 改行の1文字も数える
-    if (total + line.length + 1 > CONTEXT_TOTAL_MAX) return;
-    total += line.length + 1;
-    lines.push(line);
+/** 1件分の記録。TEXT=文章、LIST=リストの1行（同じ項目の行はまとめてよい）、ROW=表の1行 */
+interface CharterEntry {
+  label: string;
+  text: string;
+  kind: 'TEXT' | 'LIST' | 'ROW';
+}
+
+/** 書いてある内容を、上から順に1件ずつ取り出す。未記入の項目は出さない。 */
+function charterEntries(
+  charter: CharterTexts,
+  peopleNames: ReadonlyMap<string, string>,
+): CharterEntry[] {
+  const details = normalizeCharterDetails(charter.details);
+  const entries: CharterEntry[] = [];
+  const add = (
+    label: string,
+    value: unknown,
+    kind: CharterEntry['kind'] = 'TEXT',
+  ) => {
+    const text = asText(value).trim();
+    if (text) entries.push({ label, text, kind });
   };
-  const addRow = (label: string, main: string, rest: Array<[string, string]>) => {
+  const rowText = (main: string, rest: Array<[string, string]>) => {
     const notes = rest
       .filter(([, value]) => !isBlank(value))
-      .map(([name, value]) => `${name}: ${value}`);
-    if (isBlank(main) && notes.length === 0) return;
-    add(label, `${main}${notes.length ? `（${notes.join('、')}）` : ''}`);
+      .map(([name, value]) => (name ? `${name}: ${value}` : value));
+    return `${main}${notes.length ? `（${notes.join('、')}）` : ''}`;
+  };
+  const addRow = (label: string, main: string, rest: Array<[string, string]>) =>
+    add(label, rowText(main, rest), 'ROW');
+  const addList = (label: string, list: CharterList) => {
+    for (const { topic, timing, item, note } of details?.lists?.[list] ?? []) {
+      const main = `${isBlank(topic) ? '' : `${topic}: `}${isBlank(timing) ? '' : `${timing} `}${item}`;
+      add(label, rowText(main, [['', note ?? '']]), 'LIST');
+    }
   };
 
   add('背景', charter.background);
+  addList('背景', 'backgroundSummary');
   add('きっかけ・経緯', details?.background?.trigger);
+  addList('きっかけ・経緯', 'trigger');
   add('外部環境の変化', details?.background?.environment);
+  addList('外部環境の変化', 'environment');
   add('いま困っていることと影響', details?.background?.problem);
+  addList('いま困っていることと影響', 'problem');
   add('なぜ今やるのか', details?.background?.whyNow);
+  addList('なぜ今やるのか', 'whyNow');
   add('目的', charter.purpose);
+  addList('目的', 'purposeSummary');
   add('会社の方針とのつながり', details?.purpose?.strategy);
+  addList('会社の方針とのつながり', 'strategy');
   add('このプロジェクトで実現すること', details?.purpose?.outcome);
+  addList('このプロジェクトで実現すること', 'outcome');
   for (const g of details?.purpose?.goals ?? []) {
     addRow('測れる目標', g.goal, [
       ['指標', g.metric],
@@ -622,6 +686,7 @@ export function charterContextLines(
     ]);
   }
   add('成功基準', charter.successCriteria);
+  addList('成功基準', 'successSummary');
   for (const c of details?.success?.criteria ?? []) {
     addRow('成功の判定', c.criterion, [
       ['確かめ方', c.method],
@@ -641,18 +706,71 @@ export function charterContextLines(
     add(
       s.kind === 'OUT' ? '対象外' : '範囲',
       isBlank(s.item) ? s.note : `${s.item}${isBlank(s.note) ? '' : `（${s.note}）`}`,
+      'ROW',
     );
   }
   for (const resource of CHARTER_RESOURCE_KEYS) {
     for (const row of details?.resources?.[resource]?.rows ?? []) {
       const topic = isBlank(row.topic) ? '' : `（${row.topic}）`;
       for (const state of CHARTER_STATE_KEYS) {
-        add(`${RESOURCE_LABELS[resource]}${topic}の${state.toUpperCase()}`, row[state]);
+        add(
+          `${RESOURCE_LABELS[resource]}${topic}の${state.toUpperCase()}`,
+          row[state],
+          'ROW',
+        );
       }
     }
   }
+  return entries;
+}
+
+/**
+ * 背景・目的を AI の前提情報に入れるための行。リストは、項目ごとに1つにまとめる。
+ * 長い文章で前提情報が埋まらないよう、1項目と全体の長さを抑える。
+ * peopleNames: 判定する人の id → 名前（charterPersonIds で集めて渡す）
+ */
+export function charterContextLines(
+  charter: CharterTexts | null,
+  peopleNames: ReadonlyMap<string, string> = new Map(),
+): string[] {
+  if (!charter) return [];
+  const merged: CharterEntry[] = [];
+  for (const { label, kind, ...entry } of charterEntries(charter, peopleNames)) {
+    const text = oneLine(entry.text);
+    const last = merged[merged.length - 1];
+    if (kind === 'LIST' && last?.kind === kind && last.label === label)
+      merged[merged.length - 1] = { ...last, text: `${last.text} / ${text}` };
+    else merged.push({ label, kind, text });
+  }
+  const lines: string[] = [];
+  let total = 0;
+  for (const { label, text } of merged) {
+    const line = `${label}: ${
+      text.length > CONTEXT_ITEM_MAX
+        ? `${text.slice(0, CONTEXT_ITEM_MAX)}…`
+        : text
+    }`;
+    // 改行の1文字も数える
+    if (total + line.length + 1 > CONTEXT_TOTAL_MAX) continue;
+    total += line.length + 1;
+    lines.push(line);
+  }
   return lines;
 }
+
+/** 背景・目的に書いてあることを、1件ずつの記録にする（AI の候補づくりの根拠に使う）。文章は、行と文ごとに分ける。 */
+export const charterRecords = (
+  charter: CharterTexts | null,
+  peopleNames: ReadonlyMap<string, string> = new Map(),
+): string[] =>
+  charter
+    ? charterEntries(charter, peopleNames).flatMap(({ label, text, kind }) =>
+        (kind === 'TEXT' ? text.split(/\n|(?<=。)/) : [text])
+          .map(oneLine)
+          .filter(Boolean)
+          .map((line) => `${label}: ${line}`),
+      )
+    : [];
 
 // ---- 機械可読の形（エクスポートの JSON Schema に載せる） ------------------------
 
@@ -711,6 +829,14 @@ export const CHARTER_DETAILS_JSON_SCHEMA: Record<string, unknown> = {
       type: 'object',
       description: 'Scope rows. kind: IN = in scope, OUT = out of scope',
       properties: { items: rowsSchema(TABLES.scope) },
+    },
+    lists: {
+      type: 'object',
+      description:
+        'One row per item for the summaries and the small items of background / purpose / success criteria',
+      properties: Object.fromEntries(
+        CHARTER_LIST_NAMES.map((name) => [name, rowsSchema(TABLES[name])]),
+      ),
     },
     deleted: {
       type: 'array',

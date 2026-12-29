@@ -76,6 +76,7 @@ const EXCLUDED_PATTERNS: RegExp[] = [
   /^\/api\/webhooks\/crm\//, // CRM の受け口。URL の鍵と届いた会話を履歴に残さない（届いた中身は受信箱にある）
   /^\/api\/attachments\/[^/]+\/file$/, // 添付ファイル本体のアップロード/ダウンロード
   /^\/api\/projects\/[^/]+\/google-check$/, // 読めるか確かめるだけで、何も変えない
+  /^\/api\/projects\/[^/]+\/(charter|risks|tasks)\/(suggest[a-z-]*|check-dates)$/, // 案を出す・日付を見比べるだけで、何も変えない
   /^\/api\/projects\/[^/]+\/change-logs(\/|$)/, // ChangeLog 自身（自己記録の無限増殖防止）
 ];
 

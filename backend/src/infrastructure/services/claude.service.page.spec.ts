@@ -292,6 +292,26 @@ describe('ClaudeService.suggestRisks', () => {
   });
 });
 
+describe('ClaudeService.suggestCharterRows', () => {
+  const context = {
+    target: '数値目標', columns: ['goal（目標）'], evidence: [{ ref: 'E1', label: '背景・目的', text: '転記ミスが月10件' }],
+    rows: ['R1 目標: ミスを減らす / 目標値: （空欄）'], people: ['P1 田中'], known: ['K1 [2026-12-20に人が削除] 売上を増やす'], focus: '事務を中心に', count: 8,
+  };
+  const reply = (text: string) => ({ text, model: 'm', usage: null }) as never;
+
+  it('対象の表・記録・登録済みの行・関係者を渡し、返事の候補をそのまま返す', async () => {
+    const { service } = makeService();
+    const runLlm = jest.spyOn(service as never, 'runLlm' as never).mockResolvedValueOnce(reply('{"items":[{"row":null}]}')).mockResolvedValueOnce(reply('{"rows":[]}'));
+    await expect(service.suggestCharterRows(context, 'sk')).resolves.toEqual([{ row: null }]);
+    const sent = runLlm.mock.calls[0][0] as unknown as { system: string; messages: { content: string }[] };
+    expect(sent.system).toContain('新しい行は最大8件');
+    for (const part of [
+      '# 対象の表\n数値目標\n列: goal（目標）', '# 記録\nE1 [背景・目的] 転記ミスが月10件', '# 登録済みの行\nR1 目標', '# 関係者\nP1 田中', '# 重視してほしいこと\n事務を中心に', 'K1 [2026-12-20に人が削除]',
+    ]) expect(sent.messages[0].content).toContain(part);
+    await expect(service.suggestCharterRows(context, 'sk')).rejects.toThrow('解析に失敗');
+  });
+});
+
 describe('ClaudeService.suggestMeetingTasks', () => {
   const context = {
     meeting: '連携の打合せ（2026-12-14）',
@@ -317,6 +337,16 @@ describe('ClaudeService.suggestMeetingTasks', () => {
       '# 会議\n連携の打合せ（2026-12-14）', '# 会議の記録\nE1 [議事録]', '# いまの全体の日程\nT1', '# マイルストーン\nM1 要件の確定 2027-01-29',
       '# これからの会議と、会議の頻度\n（なし）', '# 休み（このほかに土曜と日曜）\n2027-01-11 成人の日', '# 日程で考えてほしいこと\n年内は動けない', 'K1 [2026-12-20に人が削除] 紙の帳票',
     ]) expect(sent.messages[0].content).toContain(part);
+  });
+
+  it('GAP から作るときは、GAP 用のプロンプトを使い、会議のことは書かない', async () => {
+    const { service } = makeService();
+    const runLlm = jest.spyOn(service as never, 'runLlm' as never).mockResolvedValueOnce(reply('{"tasks":[]}'));
+    await service.suggestMeetingTasks({ ...context, fromGaps: true, records: ['E1 [体制] 差: 3人不足'] }, 'sk');
+    const sent = runLlm.mock.calls[0][0] as unknown as { system: string; messages: { content: string }[] };
+    expect(sent.system).toContain('GAP を埋めるために必要なことをタスクに分け');
+    expect(sent.messages[0].content).toContain('# GAP\nE1 [体制] 差: 3人不足');
+    expect(sent.messages[0].content).not.toContain('# 会議\n');
   });
 
   it('0件は成功、形の違う返事は失敗にする', async () => {

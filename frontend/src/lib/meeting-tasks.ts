@@ -32,6 +32,10 @@ export interface MeetingTaskPlan {
   reason: string | null;
   evidence: { label: string; text: string }[];
   warnings: string[];
+  /** GAP から作った案なら、どの GAP か（渡した順。0 から） */
+  gapIndex?: number;
+  /** 同じ GAP に、もう登録してあるタスクの名前 */
+  existing?: string[];
 }
 
 export interface MeetingTaskResult {
@@ -102,11 +106,11 @@ export const suggestMeetingTasks = (
   );
 
 /** 日付を、全体の日程・マイルストーン・休みと見比べる。渡した順に、1件ごとの問題が返る。 */
-export const checkTaskDates = async (projectId: string, tasks: PlannedDates[]) =>
-  (await post<{ warnings: string[][] }>(`${projectId}/tasks/check-dates`, { tasks }, '日程を確認できませんでした。')).warnings;
+export const checkTaskDates = (projectId: string, tasks: PlannedDates[]) =>
+  post<{ warnings: string[][]; milestones: TaskMilestone[] }>(`${projectId}/tasks/check-dates`, { tasks }, '日程を確認できませんでした。');
 
-/** 登録するときの中身。登録済みのタスクには、日程と、空いている項目だけを入れる。 */
-export function planToTask(plan: MeetingTaskPlan, meeting: { title: string; heldAt: string | null }): TaskInput {
+/** 登録するときの中身。登録済みのタスクには、日程と、空いている項目だけを入れる。source は、何から作ったか */
+export function planToTask(plan: MeetingTaskPlan, source: string): TaskInput {
   // 1日だけのタスクにマイルストーンの名前を入れると、ガントではマイルストーンそのもの（◆）になる
   const milestone = plan.milestone && !isMilestonePoint(plan) ? plan.milestone : undefined;
   const dates = {
@@ -116,11 +120,10 @@ export function planToTask(plan: MeetingTaskPlan, meeting: { title: string; held
     ...(plan.assigneeName?.trim() && { assigneeName: plan.assigneeName.trim() }),
   };
   if (plan.taskId) return dates as TaskInput;
-  const day = meeting.heldAt ? `（${localDateString(new Date(meeting.heldAt))}）` : '';
   const from = [
     plan.reason && `日程の理由: ${plan.reason}`,
     plan.milestone && `間に合わせるマイルストーン: ${plan.milestone}`,
-    `「${meeting.title}」${day}の議事録から`,
+    source,
   ].filter(Boolean);
   return {
     ...dates,

@@ -3,7 +3,7 @@
 brain-pro バックエンド（NestJS, `/api` 以下の全ルート）を **APIキー認証**で叩く MCP サーバ。
 Claude（Code / Desktop）から IPLoT 方法論パイプライン（Ph.0〜7・ASIS/TOBE業務フロー・イシューツリー・GAP・DFD・データカタログ・タスク・リスク・KPI・導入状況）を直接操作できる。
 
-ツールは全部で 251 個。画面でできることは、ほぼすべて次のどちらかでできる。
+ツールは全部で 253 個。画面でできることは、ほぼすべて次のどちらかでできる。
 
 - 専用ツール（モジュール別、下表）
 - 専用ツールの無い単純な一覧・作成・更新・削除と、やり直しなどの1回きりの操作は `record_*`
@@ -368,6 +368,7 @@ URLをチャットに貼るとOGPで図のプレビューが展開される（PU
 | `task_dependency_add` | POST /tasks/:id/dependencies（type: FS\|SS\|FF\|SF、lagDays） |
 | `task_dependency_remove` | DELETE /tasks/dependencies/:dependencyId |
 | `task_suggest_from_meeting` | POST /projects/:projectId/tasks/suggest-from-meeting（議事録から、開始日・期限つきのタスクの案を AI が作る。マイルストーンと全体の日程を見る。登録はしない） |
+| `task_suggest_from_gaps` | POST /projects/:projectId/tasks/suggest-from-gaps（GAP から、埋めるためのタスクの案を日程つきで AI が作る。登録はしない） |
 | `meeting_task_draft_list` | GET /projects/:projectId/meeting-task-drafts（CRM から届いた会議に、自動で作ってあるタスク候補の件数と状態） |
 | `meeting_task_draft_get` | GET /projects/:projectId/meeting-task-drafts/:occurrenceId（その候補の中身。AI は使わない） |
 | `meeting_task_draft_finish` | PATCH /projects/:projectId/meeting-task-drafts/:occurrenceId（確認済みにする・確認待ちに戻す） |
@@ -493,7 +494,8 @@ Chat/メール/Drive更新などの生ログを、その日の要約として1�
 | ツール | エンドポイント |
 |---|---|
 | `charter_get` | GET /projects/:projectId/charter |
-| `charter_upsert` | PUT /projects/:projectId/charter（文章・予算の補足・スポンサー・承認者に加え、`details` に背景と目的の小項目 / 測れる目標 / 成功基準の表 / スコープの表（実施・対象外の行と、つながる要求・GAP） / 人・もの・金の行（ASIS → TOBE → GAP と、つながる GAP 一覧の項目）。渡した項目だけ変わる） |
+| `charter_upsert` | PUT /projects/:projectId/charter（予算の補足・スポンサー・承認者に加え、`details` にまとめと小項目のリスト（`lists`） / 測れる目標 / 成功基準の表 / スコープの表（実施・対象外の行と、つながる要求・GAP） / 人・もの・金の行（ASIS → TOBE → GAP と、つながる GAP 一覧の項目）。渡した項目だけ変わる） |
+| `charter_suggest` | POST /projects/:projectId/charter/suggest（実現すること・数値目標・成功基準・人もの金の候補を、記録から根拠つきで AI が出す。保存はしない） |
 | `kpi_list` | GET /projects/:projectId/kpis（category/flowId/systemId フィルタ可） |
 | `kpi_create` | POST /projects/:projectId/kpis（category: BUSINESS\|AI_QUALITY） |
 | `kpi_update` | PATCH /kpis/:id |

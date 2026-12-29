@@ -225,7 +225,7 @@ export const SheetTableRow = memo(function SheetTableRow({
         {hasActions && (
           <td className={cn(line, 'p-0 text-center align-top')}>
             {saved && (
-              <div className="flex items-start justify-center gap-0.5 py-px">
+              <div className="flex flex-wrap items-start justify-center gap-0.5 py-px">
                 {actions?.(row)}
                 {canDelete && (
                   <button

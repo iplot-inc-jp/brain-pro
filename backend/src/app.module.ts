@@ -226,6 +226,7 @@ import {
   CreateRiskUseCase,
   GetRisksUseCase,
   SuggestRisksUseCase,
+  SuggestCharterRowsUseCase,
   GetRiskSignsUseCase,
   FillRisksUseCase,
   ReviewRiskUseCase,
@@ -1195,6 +1196,7 @@ import { PromptStandardService } from './infrastructure/prompts/prompt-standard.
     // Risk
     CreateRiskUseCase,
     GetRisksUseCase,
+    SuggestCharterRowsUseCase,
     SuggestRisksUseCase,
     GetRiskSignsUseCase,
     FillRisksUseCase,

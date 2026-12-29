@@ -20,6 +20,8 @@ export type RiskEvidenceSource =
   | 'STAKEHOLDER'
   | 'SCREEN'
   | 'KNOWLEDGE'
+  | 'KPI'
+  | 'ROADMAP'
   | 'MEETING'
   | 'SIGN';
 
@@ -42,6 +44,8 @@ const SOURCE_LABELS: Record<RiskEvidenceSource, string> = {
   STAKEHOLDER: 'ステークホルダー',
   SCREEN: '画面一覧',
   KNOWLEDGE: 'ナレッジ',
+  KPI: 'KPI',
+  ROADMAP: 'ロードマップ',
   MEETING: '議事録',
   SIGN: '自動の点検',
 };
@@ -90,10 +94,11 @@ export const sentencesOf = (text: string | null | undefined): string[] =>
 function clueLines(
   docs: ReadonlyArray<{ title: string; text: string | null | undefined }>,
   limit: number,
+  clue: RegExp,
 ): string[] {
   const perDoc = docs.map(({ title, text }) =>
     Array.from(
-      new Set(sentencesOf(text).filter((line) => line.length >= 6 && CLUE.test(line))),
+      new Set(sentencesOf(text).filter((line) => line.length >= 6 && clue.test(line))),
       (sentence) => `${title}: ${sentence}`,
     ),
   );
@@ -144,11 +149,12 @@ export function meetingEvidence(
   );
 }
 
-/** プロジェクトの記録から、リスクの手がかりになるものを集める。 */
+/** プロジェクトの記録から、手がかりになるものを集める。clue は、長い文書から拾う文に含まれる言葉（はじめはリスクの手がかり） */
 export async function collectRiskEvidence(
   prisma: PrismaService,
   projectId: string,
   now: Date = new Date(),
+  clue: RegExp = CLUE,
 ): Promise<RiskEvidence[]> {
   const today = parseJstDay(now.toISOString()) ?? now;
   const due = (date: Date | null) =>
@@ -283,6 +289,7 @@ export async function collectRiskEvidence(
     ...clueLines(
       documents.map((d) => ({ title: d.title, text: d.contentText?.trim() || d.summary })),
       KNOWLEDGE_LINES,
+      clue,
     ).map((text): [RiskEvidenceSource, string] => ['KNOWLEDGE', text]),
     ...clueLines(
       meetings.map((m) => ({
@@ -290,6 +297,7 @@ export async function collectRiskEvidence(
         text: [m.decisions, m.nextActions, m.minutes].filter(Boolean).join('\n'),
       })),
       RECENT_MEETING_LINES,
+      clue,
     ).map((text): [RiskEvidenceSource, string] => ['MEETING', text]),
   ];
   return toEvidence(found);

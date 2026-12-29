@@ -65,6 +65,16 @@ it('読み込みが終わって区画が出たら、そこから選ぶ', () => {
   late.remove();
 });
 
+it('基準の高さを渡せる。横に並んだ区画は、左のほうを選ぶ', () => {
+  tops.d = 1800;
+  const Low = () => <output>{useSectionInView(['b', 'c', 'd'], 100)[0]}</output>;
+  render(<><Low />{['b', 'c', 'd'].map((id) => <div key={id} id={id} />)}</>);
+  scrollTo(1650);
+  expect(screen.getByRole('status')).toHaveTextContent('b');
+  scrollTo(1710);
+  expect(screen.getByRole('status')).toHaveTextContent('c');
+});
+
 it('区画が無いページでは、何も選ばない', () => {
   render(<Menu ids={[]} />);
   expect(screen.getByRole('status')).toHaveTextContent('（なし）');

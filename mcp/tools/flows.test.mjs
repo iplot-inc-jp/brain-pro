@@ -91,6 +91,14 @@ test('会議から日程つきのタスクの案を出し、自分で決めた�
   ]);
 });
 
+test('GAP から、日程つきのタスクの案を出す', async () => {
+  const { calls, run } = setup(registerTasks);
+  const gaps = [{ gapItemId: 'g1' }, { businessArea: '体制', gapDescription: '3人足りない' }];
+  await run('task_suggest_from_gaps', { projectId: 'p1', gaps, focus: '年内は動けない' });
+  assert.deepEqual(calls, [['POST', '/projects/p1/tasks/suggest-from-gaps', { body: { gaps, focus: '年内は動けない' } }]]);
+  assert.throws(() => setup(registerTasks).run('task_suggest_from_gaps', { projectId: 'p1', gaps: [] }));
+});
+
 test('届いた会議から自動で作られたタスク候補を、読んで、確認済みにできる', async () => {
   const { calls, run } = setup(registerTasks);
   await run('meeting_task_draft_list', { projectId: 'p1' });

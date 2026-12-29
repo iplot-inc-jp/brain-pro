@@ -66,14 +66,13 @@ import { useState, useMemo, useEffect } from 'react'
 import { CompanySwitcher } from '@/components/company/CompanySwitcher'
 import { DfdTree } from '@/components/dfd/dfd-tree'
 import { MeetingDocsTree, useMeetingDocsTree } from '@/components/meetings/meeting-docs-tree'
+import { NavChildren } from '@/components/sidebar/nav-children'
 import { FavoriteStar } from '@/components/sidebar/favorite-star'
 import { backToLogin, watchSessionExpiry } from '@/lib/session'
 import {
   buildKnowledgeNavigation,
-  type ProjectNavigationChild,
   type ProjectNavigationItem,
 } from '@/lib/knowledge-navigation'
-import { useSectionInView } from '@/lib/use-section-in-view'
 import {
   SidebarFavoritesContext,
   useSidebarFavorites,
@@ -827,7 +826,6 @@ function ProjectNavItem({
   useEffect(() => {
     if (isActive) setOpen(true)
   }, [isActive])
-  const [inView, chooseSection] = useSectionInView(isActive ? (item.children ?? []).flatMap((child) => child.hash ?? []) : [])
 
   if (!hasChildren) {
     return (
@@ -846,11 +844,6 @@ function ProjectNavItem({
       </div>
     )
   }
-
-  // 既定（先頭）タブ。?tab= 未指定で親がアクティブなときは先頭タブを選択中とみなす。
-  const defaultTab = item.children![0].tab
-  const activeTab = isActive ? (currentTab ?? defaultTab) : null
-  const isChildActive = (child: ProjectNavigationChild) => (child.hash ? inView === child.hash : !!activeTab && activeTab === child.tab)
 
   return (
     <div>
@@ -877,32 +870,7 @@ function ProjectNavItem({
           {open ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
         </button>
       </div>
-      {open && (
-        <div className="ml-6 pl-2 mt-0.5 space-y-0.5 border-l border-border/60">
-          {item.children!.map((child) => {
-            const childActive = isChildActive(child)
-            return (
-              <Link
-                key={child.tab ?? child.hash}
-                href={child.hash ? `${item.href}#${child.hash}` : `${item.href}?tab=${child.tab}`}
-                aria-current={childActive ? 'true' : undefined}
-                onClick={() => {
-                  if (child.hash) chooseSection(child.hash)
-                  onNavigate()
-                }}
-                title={child.name}
-                className={cn(
-                  'flex items-center gap-2 px-3 py-1.5 rounded-md text-xs transition-colors',
-                  'text-muted-foreground hover:text-foreground hover:bg-secondary',
-                  childActive && 'text-primary font-medium bg-primary/10',
-                )}
-              >
-                <span className="truncate">{child.name}</span>
-              </Link>
-            )
-          })}
-        </div>
-      )}
+      {open && <NavChildren item={item} isActive={isActive} currentTab={currentTab} onNavigate={onNavigate} />}
     </div>
   )
 }

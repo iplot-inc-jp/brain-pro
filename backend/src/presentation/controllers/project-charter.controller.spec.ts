@@ -43,7 +43,8 @@ function setup(row: Record<string, unknown> | null = null) {
     }),
     $transaction: jest.fn(async (fn: any) => fn(prisma)),
   };
-  return { controller: new ProjectCharterController(prisma), prisma, calls };
+  const suggest = { execute: jest.fn(async () => ({ suggestions: [], known: [], sources: [] })) };
+  return { controller: new ProjectCharterController(prisma, suggest as any), prisma, calls, suggest };
 }
 
 describe('PUT charter', () => {
@@ -129,6 +130,7 @@ describe('details の形の検証', () => {
           money: { gap: null },
         },
         scope: { items: [{ kind: 'OUT', item: 'h', requirementIds: ['req-1'], gapItemIds: null }, { id: 's2', deleted: false }, { id: 's3', after: 's1' }] },
+        lists: { trigger: [{ timing: '2026/04', item: 'i' }], problem: [{ id: 'p1', note: null }, { id: 'p2', deleted: true }], outcome: [{ item: 'j', after: 'o1' }] },
         // 読んだ形のまま送り返しても通る（保存には使わない）
         deleted: [{ table: 'goals', at: 0, deletedAt: '', row: { id: 'x' } }],
       },
@@ -149,6 +151,7 @@ describe('details の形の検証', () => {
     ['表の行が知らない列を持つ', { purpose: { goals: [{ owner: 'x' }] } }],
     ['つなぐ GAP が文字の並びでない', { resources: { people: { rows: [{ gapItemIds: 'gap-1' }] } } }],
     ['スコープの区分が知らない値', { scope: { items: [{ kind: 'MAYBE' }] } }],
+    ['知らないリスト', { lists: { notes: [{ item: 'x' }] } }],
     ['人・もの・金 以外', { resources: { time: { asis: 'x' } } }],
   ])('%s は受け付けない', async (_name, details) => {
     await expect(validate({ details })).rejects.toThrow();
@@ -169,5 +172,17 @@ describe('GET charter/related', () => {
       risks: 6,
       kpis: 8,
     });
+  });
+});
+
+describe('POST charter/suggest', () => {
+  it('会社の参加者だけが、候補を出せる', async () => {
+    const { controller, prisma, suggest } = setup();
+    await controller.suggest(user, 'p1', { target: 'goals', focus: '事務' });
+    expect(suggest.execute).toHaveBeenCalledWith({ userId: 'u1', projectId: 'p1', target: 'goals', focus: '事務' });
+    prisma.user.findUnique.mockResolvedValue({ isSuperAdmin: false });
+    prisma.organizationMember = { findUnique: jest.fn(async () => null) };
+    await expect(controller.suggest(user, 'p1', { target: 'goals' })).rejects.toThrow();
+    expect(suggest.execute).toHaveBeenCalledTimes(1);
   });
 });

@@ -40,6 +40,27 @@ const states = (label) =>
     .optional()
     .describe(label);
 
+const listRows = (label, note) =>
+  rows(`${label}。1行に1件`, {
+    topic: text('区分（backgroundSummary・environment・purposeSummary・successSummary だけで使う）'),
+    timing: text('時期（trigger だけで使う）。2026/04 や 2026/04〜2026/06 の形か、文章'),
+    item: text('内容'),
+    note: text(note ?? '補足（backgroundSummary・trigger・purposeSummary・successSummary では使わない）'),
+  });
+const charterLists = z
+  .object({
+    backgroundSummary: listRows('背景のまとめ'),
+    trigger: listRows('きっかけ・経緯'),
+    environment: listRows('外部環境の変化（市場・法令・取引先）', '影響'),
+    problem: listRows('現在の課題と影響', '影響'),
+    whyNow: listRows('今取り組む理由', '取り組まない場合の影響'),
+    purposeSummary: listRows('目的のまとめ'),
+    strategy: listRows('会社の方針・経営目標', 'このプロジェクトとの関連'),
+    outcome: listRows('このプロジェクトで実現すること', '効果'),
+    successSummary: listRows('成功基準のまとめ'),
+  })
+  .strict();
+
 const charterDetails = z
   .object({
     background: z
@@ -114,6 +135,9 @@ const charterDetails = z
       .strict()
       .optional()
       .describe('スコープ（実施することと対象外）'),
+    lists: charterLists
+      .optional()
+      .describe('まとめと小項目のリスト。画面ではこちらが基本。前からの文章（background・purpose・successCriteria と、details の background・purpose の文章）を移すときは、リストに足し、元の文章を null にする'),
   })
   .strict();
 
@@ -165,7 +189,7 @@ export function registerTools(server, call) {
 
   server.tool(
     'charter_upsert',
-    'プロジェクト憲章（画面の「背景・目的」）を upsert する。文章（background / purpose / successCriteria）はページの「まとめ」の欄で、小項目・表・人もの金の行は details に入れる。渡した項目だけ変わり、null で空に戻す。',
+    'プロジェクト憲章（画面の「背景・目的」）を upsert する。まとめと小項目は details.lists に1件1行で書く（background / purpose / successCriteria は、前からの「まとめ」の文章）。数値目標・成功基準・スコープの表と、人もの金の行も details に入れる。渡した項目だけ変わり、null で空に戻す。',
     {
       projectId: z.string().describe('プロジェクトID'),
       background: z.string().nullable().optional().describe('背景のまとめ'),
@@ -182,6 +206,21 @@ export function registerTools(server, call) {
         .describe('小項目・表・人もの金の行。渡した項目だけ変わる。null を渡すと details 全部が空になる'),
     },
     wrap(({ projectId, ...body }) => call('PUT', `/projects/${projectId}/charter`, { body })),
+  );
+
+  server.tool(
+    'charter_suggest',
+    '「背景・目的」の表に入れる候補を AI で出す。背景・目的に書いてある内容と、制約・GAP・要求・KPI・ロードマップ・ナレッジ・議事録を読み、根拠つきで返す。保存はしない。' +
+      '候補の rowId が null なら新しい行、id があれば、その行の空欄を埋める案。採用するものは charter_upsert で、values を details の同じ表（outcome は lists.outcome、goals は purpose.goals、criteria は success.criteria、people / assets / money は resources の rows）に行として渡す。' +
+      '値の末尾の「（案）」は、記録に無く AI が考えた値なので、人に確認してから入れる。Brain Pro に設定された AI の鍵を使い、1〜2分かかることがある。',
+    {
+      projectId: z.string().describe('プロジェクトID'),
+      target: z
+        .enum(['outcome', 'goals', 'criteria', 'resources'])
+        .describe('outcome=実現すること / goals=数値目標 / criteria=成功基準の表 / resources=人・もの・金（GAP を含む）'),
+      focus: z.string().optional().describe('重視してほしいこと'),
+    },
+    wrap(({ projectId, ...body }) => call('POST', `/projects/${projectId}/charter/suggest`, { body })),
   );
 
   server.tool(

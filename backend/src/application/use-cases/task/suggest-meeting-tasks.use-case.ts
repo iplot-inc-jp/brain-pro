@@ -24,12 +24,23 @@ const PRIORITIES: readonly string[] = ['HIGH', 'MEDIUM', 'LOW'];
 /** 日付の手がかりになる文 */
 const DATED = /期限|まで|年度|\d+\s*[月/]|\d{4}/;
 
+/** タスクに分ける GAP。gapItemId を渡すと、GAP一覧に登録してある内容を読む */
+export interface TaskGap {
+  gapItemId?: string | null;
+  businessArea?: string | null;
+  asisDescription?: string | null;
+  tobeDescription?: string | null;
+  gapDescription?: string | null;
+}
+
 export interface SuggestMeetingTasksInput {
   userId: string;
   projectId: string;
   meetingOccurrenceId?: string | null;
   /** 貼り付けた議事録。登録していない会議のときに使う */
   meetingText?: string | null;
+  /** 会議の代わりに読む GAP（課題） */
+  gaps?: readonly TaskGap[] | null;
   /** 日程を決めるときに考えてほしいこと */
   focus?: string | null;
 }
@@ -52,6 +63,8 @@ export interface MeetingTaskPlan {
   /** その日程にした理由 */
   reason: string | null;
   evidence: Array<{ label: string; text: string }>;
+  /** GAP から作った案なら、どの GAP か（渡した順。0 から） */
+  gapIndex?: number;
   /** 日程の問題（マイルストーンに間に合わない、担当が重なる、など） */
   warnings: string[];
 }
@@ -69,6 +82,7 @@ interface Line {
   ref: string;
   label: string;
   text: string;
+  gapItemId?: string | null;
 }
 type Named<T> = T & { ref: string };
 
@@ -78,7 +92,7 @@ const same = (title: string) => title.replace(/\s+/g, '');
 const STATUS: Record<string, string> = { OPEN: '未着手', IN_PROGRESS: '進行中', RESOLVED: '完了', CLOSED: '完了' };
 
 /**
- * 会議の記録から、やることを開始日・期限つきの案にする。
+ * 会議の記録か GAP（課題）から、やることを開始日・期限つきの案にする。
  * 日付は、登録済みのタスク（全体の日程）・マイルストーン・これからの会議・休みを見て AI が決め、
  * 最後に決まった規則で点検する。登録はしない。
  */
@@ -97,7 +111,8 @@ export class SuggestMeetingTasksUseCase {
     const { userId, projectId } = input;
     // 会社の参加者かどうかも、ここで確かめる
     const { tasks: all, dependencies } = await this.getTasks.execute({ userId, projectId });
-    const meeting = await this.readMeeting(input);
+    const gaps = input.gaps?.length ? await this.readGaps(projectId, input.gaps) : null;
+    const meeting = gaps ? { name: 'GAP', lines: gaps, cut: false } : await this.readMeeting(input);
     const { lines, cut } = meeting;
 
     const now = new Date();
@@ -146,9 +161,16 @@ export class SuggestMeetingTasksUseCase {
     const waitsFor = (id: string) =>
       dependencies.flatMap((d) => (d.successorId === id && refOf.get(d.predecessorId)) || []);
 
+    /** その GAP にもうあるタスク */
+    const linked = (line: Line) => {
+      const refs = tasks.flatMap((t) => (line.gapItemId && t.gapItemId === line.gapItemId ? t.ref : []));
+      return refs.length > 0 ? ` / 登録済みのタスク: ${refs.join('・')}` : '';
+    };
+
     const context = {
+      ...(gaps && { fromGaps: true }),
       meeting: meeting.name,
-      records: lines.map((l) => `${l.ref} [${l.label}] ${l.text}`),
+      records: lines.map((l) => `${l.ref} [${l.label}] ${l.text}${linked(l)}`),
       schedule: tasks.map((t) => taskLine(t, waitsFor(t.id), t.parentId ? refOf.get(t.parentId) : undefined)),
       milestones: milestones.map((m) => `${m.ref} ${m.name} ${m.date}`),
       meetings: [
@@ -195,12 +217,34 @@ export class SuggestMeetingTasksUseCase {
       all,
       today,
     );
+    // 根拠の行と GAP は、同じ並び
+    const gapOf = ({ evidence: [first] }: Plan) => lines.findIndex((l) => l.label === first.label && l.text === first.text);
     return {
-      tasks: plans.map((plan, i) => ({ ...plan, warnings: warnings[i] })),
+      tasks: plans.map((plan, i) => ({ ...plan, ...(gaps && { gapIndex: gapOf(plan) }), warnings: warnings[i] })),
       known,
       milestones: milestones.map(({ name, date }) => ({ name, date })),
       cut,
     };
+  }
+
+  private async readGaps(projectId: string, gaps: readonly TaskGap[]): Promise<Line[]> {
+    const ids = gaps.flatMap(({ gapItemId }) => gapItemId ?? []);
+    const saved = ids.length
+      ? await this.prisma.gapItem.findMany({
+          where: { id: { in: ids }, projectId },
+          select: { id: true, businessArea: true, asisDescription: true, tobeDescription: true, gapDescription: true },
+        })
+      : [];
+    const lines = gaps.map((given) => {
+      const gap: TaskGap | undefined = given.gapItemId ? saved.find(({ id }) => id === given.gapItemId) : given;
+      if (!gap) throw new EntityNotFoundError('GapItem', given.gapItemId!);
+      const text = [['現状', gap.asisDescription], ['目指す姿', gap.tobeDescription], ['差', gap.gapDescription]]
+        .flatMap(([label, value]) => (value?.trim() ? `${label}: ${value.replace(/\s+/g, ' ').trim()}` : []))
+        .join(' / ');
+      if (!text) throw new ValidationError(`「${gap.businessArea?.trim() || 'GAP'}」のGAPに内容がありません。GAPを入力してから、お試しください。`);
+      return { label: gap.businessArea?.trim() || 'GAP', text, gapItemId: given.gapItemId };
+    });
+    return numbered(lines, 'E');
   }
 
   private async readMeeting({ projectId, meetingOccurrenceId: id, meetingText }: SuggestMeetingTasksInput) {

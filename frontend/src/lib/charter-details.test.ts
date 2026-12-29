@@ -5,6 +5,8 @@ import {
   parseJudges,
   charterProgress,
   describeCharterChange,
+  formerTexts,
+  moveToLists,
   normalizeDetails,
   scopeRowsFromText,
   splitResourceRow,
@@ -37,6 +39,7 @@ describe('normalizeDetails（読み込んだ JSON を、画面で使う形にそ
       expect(d.purpose).toEqual({ strategy: '', outcome: '', goals: [] });
       expect(d.success).toEqual({ criteria: [] });
       expect(d.resources.money).toEqual([]);
+      expect(d.lists.trigger).toEqual([]);
     },
   );
 
@@ -228,6 +231,39 @@ describe('charterProgress（記入のようす）', () => {
   });
 });
 
+describe('まとめと小項目のリスト', () => {
+  const text = charter({ background: '・手で写す\n・表が違う', details: { background: { trigger: '2026年4月 調査' }, lists: { problem: [{ id: 'p', item: 'ミスが月10件', note: '月20時間' }] } } });
+
+  it('列をそろえて読み、変更を重ね、削除した行を残す', () => {
+    const { lists } = normalizeDetails(text.details);
+    expect(lists.problem).toEqual([{ id: 'p', item: 'ミスが月10件', note: '月20時間' }]);
+    const after = normalizeDetails(applyCharterPatch(text, { details: { lists: { problem: [{ id: 'p', deleted: true }, { id: 'q', item: '新しい' }] } } }).details);
+    expect(after.lists.problem).toEqual([{ id: 'q', item: '新しい', note: '' }]);
+    expect(after.deleted).toMatchObject([{ table: 'problem', row: { id: 'p', item: 'ミスが月10件' } }]);
+  });
+
+  it('前からの文章を、選んだリストに移す。文章は空にし、移した行は末尾に入る', () => {
+    expect(formerTexts(text)).toEqual({ backgroundSummary: '・手で写す\n・表が違う', trigger: '2026年4月 調査' });
+    let n = 0;
+    const patch = moveToLists(text, ['backgroundSummary', 'trigger', 'problem'], () => `n${++n}`);
+    expect(patch).toEqual({
+      background: null,
+      details: {
+        background: { trigger: null },
+        lists: { backgroundSummary: [{ id: 'n1', item: '手で写す' }, { id: 'n2', item: '表が違う' }], trigger: [{ id: 'n3', timing: '2026/04', item: '調査' }] },
+      },
+    });
+    const moved = applyCharterPatch(text, patch);
+    expect(formerTexts(moved)).toEqual({});
+    expect(normalizeDetails(moved.details).lists).toMatchObject({ trigger: [{ timing: '2026/04', item: '調査' }], problem: [{ id: 'p' }] });
+  });
+
+  it('リストか文章のどちらかがあれば、記入済みと数える', () => {
+    expect(charterProgress(text).background).toEqual({ filled: 3, total: 5 });
+    expect(charterProgress(charter({ details: { lists: { outcome: [{ id: 'o', item: 'x' }], strategy: [{ id: 's' }], successSummary: [{ id: 't', topic: 'y' }] } } }))).toMatchObject({ purpose: { filled: 1 }, success: { filled: 1 } });
+  });
+});
+
 describe('describeCharterChange（変更履歴に出す、変えた項目の名前）', () => {
   it.each([
     [{ background: 'x' }, '背景のまとめ'],
@@ -236,6 +272,7 @@ describe('describeCharterChange（変更履歴に出す、変えた項目の名�
     [{ details: { background: { whyNow: 'x' } } }, '今取り組む理由'],
     [{ details: { purpose: { goals: [{ id: 'g', goal: 'x' }] } } }, '数値目標'],
     [{ details: { success: { criteria: [{ id: 'g', deleted: true }] } } }, '成功基準の表'],
+    [{ background: null, details: { lists: { backgroundSummary: [], outcome: [{ id: 'o' }] } } }, '背景のまとめ、このプロジェクトで実現すること'],
     [{ details: { scope: { items: [{ id: 's', item: 'x' }] } } }, 'スコープの表'],
     [{ details: { resources: { money: { gap: 'x' } } } }, '金のGAP'],
     [{ details: { resources: { people: { rows: [{ id: 'r', asis: 'x' }] }, money: { rows: [] } } } }, '人の表、金の表'],

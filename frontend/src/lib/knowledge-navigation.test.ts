@@ -9,11 +9,20 @@ describe('buildKnowledgeNavigation', () => {
     expect(navigation.background.label).toBe('背景・目的')
     expect(navigation.background.items.map((item) => item.name)).toEqual(['背景・目的'])
     // ページの中の場所も、メニューから選べる
-    expect(navigation.background.items[0].children?.slice(0, 3)).toEqual([
+    const sections = navigation.background.items[0].children ?? []
+    expect(sections.slice(0, 3)).toMatchObject([
       { name: '背景', hash: 'background' },
       { name: '目的', hash: 'purpose' },
       { name: '成功基準', hash: 'success' },
     ])
+    // 区画の中の項目まで選べる
+    expect(sections[1].children).toEqual([
+      { name: 'まとめ', hash: 'purposeSummary' },
+      { name: '会社の方針・経営目標との関連', hash: 'strategy' },
+      { name: '実現すること', hash: 'outcome' },
+      { name: '数値目標', hash: 'goals' },
+    ])
+    expect(sections.map((section) => section.children?.length ?? 0)).toEqual([5, 4, 2, 3, 2, 0, 2, 0, 0])
     expect(navigation.knowledge.label).toBe('ナレッジ')
     expect(navigation.knowledge.items.map((item) => item.name)).toEqual([
       'チャット履歴',

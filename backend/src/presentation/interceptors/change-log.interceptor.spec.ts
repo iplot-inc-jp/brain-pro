@@ -66,6 +66,13 @@ describe('ChangeLogInterceptor が残す内容', () => {
   it('Google の URL を読めるか確かめるだけの操作は残さない', async () => {
     expect(await logged('POST', `/api/projects/${id}/google-check`, { url: 'https://docs.google.com/' })).toBeNull();
   });
+
+  it('案を出すだけ・日付を見比べるだけの操作は残さない（何も変えない）', async () => {
+    for (const path of ['charter/suggest', 'risks/suggest', 'tasks/suggest-from-meeting', 'tasks/suggest-from-gaps', 'tasks/check-dates']) {
+      expect(await logged('POST', `/api/projects/${id}/${path}`, { focus: '年内' })).toBeNull();
+    }
+    expect(await logged('POST', `/api/projects/${id}/tasks`, { title: '調べる' })).not.toBeNull();
+  });
 });
 
 describe('CRM受信箱の変更履歴', () => {

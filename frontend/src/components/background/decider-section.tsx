@@ -8,9 +8,10 @@ import type { Stakeholder } from '@/lib/stakeholders';
 
 type DeciderKey = 'sponsorStakeholderId' | 'approverStakeholderId';
 
-const DECIDERS: { key: DeciderKey; label: string; hint: string }[] = [
-  { key: 'sponsorStakeholderId', label: 'スポンサー', hint: '予算と支援を提供する人' },
-  { key: 'approverStakeholderId', label: '承認者', hint: '実施を承認する人' },
+/** id: ページ内の場所（sections.ts） */
+const DECIDERS: { key: DeciderKey; id: string; label: string; hint: string }[] = [
+  { key: 'sponsorStakeholderId', id: 'sponsor', label: 'スポンサー', hint: '予算と支援を提供する人' },
+  { key: 'approverStakeholderId', id: 'approver', label: '承認者', hint: '実施を承認する人' },
 ];
 
 /** スポンサーと承認者を、ステークホルダー管理に登録した人から選ぶ。人の登録・編集はそちらの画面でする。 */
@@ -34,8 +35,8 @@ export function DeciderSection({
         <p className="text-sm text-red-600">{loadError}</p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          {DECIDERS.map(({ key, label, hint }) => (
-            <label key={key} className="block min-w-0 text-xs font-semibold text-gray-700">
+          {DECIDERS.map(({ key, id, label, hint }) => (
+            <label key={key} id={id} className="block lg:scroll-mt-6 min-w-0 text-xs font-semibold text-gray-700">
               {label}
               <span className="ml-1.5 font-normal text-gray-500" aria-hidden="true">
                 {hint}

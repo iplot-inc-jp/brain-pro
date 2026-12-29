@@ -217,8 +217,26 @@ export interface RiskSuggestContext {
   count: number;
 }
 
+/** 背景・目的の表に入れる候補の入力。 */
+export interface CharterSuggestContext {
+  /** 候補を出す表の名前 */
+  target: string;
+  /** 列（goal（目標）など） */
+  columns: string[];
+  evidence: Array<{ ref: string; label: string; text: string }>;
+  /** 登録済みの行。空欄も分かる形 */
+  rows: string[];
+  people: string[];
+  /** 削除済みの行と、その扱い（known-items の knownSection） */
+  known: string[];
+  focus: string | null;
+  count: number;
+}
+
 /** 会議のタスクと日程の入力。どれも、番号や名前を付けて 1 行ずつにした文。 */
 export interface MeetingTaskContext {
+  /** 会議ではなく、GAP（課題）から作る */
+  fromGaps?: boolean;
   meeting: string;
   records: string[];
   /** 登録済みのタスクと日程 */
@@ -1311,6 +1329,51 @@ ${description}`,
   }
 
   /**
+   * 背景・目的の表（実現すること・数値目標・成功基準・人もの金）に入れる候補を出す。返り値は点検前の配列で、
+   * 根拠の確認などは呼び出し側（SuggestCharterRowsUseCase）が行う。
+   */
+  async suggestCharterRows(
+    context: CharterSuggestContext,
+    apiKey: string,
+    usage?: LlmUsageContext,
+  ): Promise<unknown[]> {
+    const prompt = await this.resolvePrompt('charter-suggest', usage);
+    const usageCtx = this.withPromptVersion(usage, prompt);
+    const section = (title: string, lines: string[]) => ['', `# ${title}`, ...(lines.length ? lines : ['（なし）'])];
+
+    const run = await this.runLlm({
+      apiKey,
+      model: prompt.model,
+      maxTokens: 12000,
+      system: renderPromptTemplate(prompt.systemPrompt, { count: String(context.count) }),
+      messages: [
+        {
+          role: 'user',
+          content: [
+            ...todayLines(),
+            '# 対象の表',
+            context.target,
+            `列: ${context.columns.join('、')}`,
+            ...section('記録', context.evidence.map((e) => `${e.ref} [${e.label}] ${e.text}`)),
+            ...section('登録済みの行', context.rows),
+            ...section('関係者', context.people),
+            ...(context.focus ? section('重視してほしいこと', [context.focus]) : []),
+            ...context.known,
+          ].join('\n'),
+        },
+      ],
+      usage: usageCtx,
+    });
+    await this.settleRun(run, usageCtx);
+
+    const parsed = this.extractJsonObject(run.text ?? '');
+    if (!Array.isArray(parsed?.items)) {
+      throw new Error('背景・目的の候補の解析に失敗しました（items の配列がありません）');
+    }
+    return parsed.items;
+  }
+
+  /**
    * 会議の記録と全体の日程から、日程つきのタスクの案を出す。返り値は点検前の配列で、
    * 根拠や日付の確認は呼び出し側（SuggestMeetingTasksUseCase）が行う。
    */
@@ -1319,7 +1382,7 @@ ${description}`,
     apiKey: string,
     usage?: LlmUsageContext,
   ): Promise<unknown[]> {
-    const prompt = await this.resolvePrompt('meeting-task-suggest', usage);
+    const prompt = await this.resolvePrompt(context.fromGaps ? 'gap-task-suggest' : 'meeting-task-suggest', usage);
     const usageCtx = this.withPromptVersion(usage, prompt);
     const section = (title: string, lines: string[]) => [`# ${title}`, ...(lines.length ? lines : ['（なし）']), ''];
 
@@ -1333,8 +1396,8 @@ ${description}`,
           role: 'user',
           content: [
             ...todayLines(),
-            ...section('会議', [context.meeting]),
-            ...section('会議の記録', context.records),
+            ...(context.fromGaps ? [] : section('会議', [context.meeting])),
+            ...section(context.fromGaps ? 'GAP' : '会議の記録', context.records),
             ...section('いまの全体の日程', context.schedule),
             ...section('マイルストーン', context.milestones),
             ...section('これからの会議と、会議の頻度', context.meetings),

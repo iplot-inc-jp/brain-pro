@@ -1,6 +1,6 @@
 /** 1つの欄にまとめて書いた文章を、いくつかに分ける。 */
 
-const BULLET = /^\s*(?:[・･•●○◯■□▪◆◇▶*-]|[0-9０-９]+[.．)）、]|[①-⑳])\s*/;
+export const BULLET = /^\s*(?:[・･•●○◯■□▪◆◇▶*-]|[0-9０-９]+[.．)）、]|[①-⑳])\s*/;
 
 /** 箇条書きの1つずつ。印の無い行は、印のある行の続きとみなす。 */
 function linesOf(text: string): string[] {
@@ -13,7 +13,7 @@ function linesOf(text: string): string[] {
 }
 
 /** 文の1つずつ。かっこの中の「。」では切らない。 */
-const sentencesOf = (text: string): string[] =>
+export const sentencesOf = (text: string): string[] =>
   Array.from(text.matchAll(/(?:[（「『【][^）」』】]*[）」』】]|[^。])+。?/g), ([sentence]) => sentence.trim()).filter(Boolean);
 
 /** 1つの文章を分ける。箇条書きか改行があればそれで、無ければ文ごと。 */

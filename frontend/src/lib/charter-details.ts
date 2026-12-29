@@ -2,11 +2,12 @@
  * 「背景・目的」ページの項目の定義と、JSON（ProjectCharter.details）の扱い。
  * 保存側の同じ定義: backend/src/domain/services/charter-details.ts
  *
- * 昔からある background / purpose / successCriteria（文章）は details に移さず、
- * 「まとめ」の欄としてそのまま編集する。
+ * まとめと小項目は、リスト（charter-lists.ts）で書く。前からの文章（background / purpose / successCriteria の列と、
+ * details の background・purpose の文章）は、人が「リストに変換」を押すまで、そのまま残して編集できる。
  */
 
 import type { ProjectCharter, ProjectCharterInput } from './pmbok';
+import { CHARTER_LISTS, listRowsFromText, type CharterList, type CharterListRow, type CharterListSpec } from './charter-lists';
 import { splitItems, splitStates } from './split-states';
 
 // ---------------------------------------------------------------------------
@@ -21,61 +22,6 @@ export interface CharterField<K extends string> {
   /** 空欄に薄く出す例 */
   example: string;
 }
-
-type SummaryKey = 'background' | 'purpose' | 'successCriteria';
-
-export const SUMMARY_FIELDS: Record<SummaryKey, { label: string; example: string }> = {
-  background: {
-    label: '背景のまとめ',
-    example: '例：発注は手作業のつなぎ合わせで、ミスと手戻りが続いている。',
-  },
-  purpose: {
-    label: '目的のまとめ',
-    example: '例：転記と二重入力をなくし、発注ミスを減らす。',
-  },
-  successCriteria: {
-    label: '成功基準のまとめ',
-    example: '例：発注ミスが月2件以下になり、担当者が残業なしで回せている。',
-  },
-};
-
-export const BACKGROUND_FIELDS = [
-  {
-    key: 'trigger',
-    label: 'きっかけ・経緯',
-    example: '例：去年の秋に発注ミスが続き、取引先から改善を求められた。',
-  },
-  {
-    key: 'environment',
-    label: '外部環境の変化',
-    hint: '市場・法令・取引先',
-    example: '例：主な仕入先が、来年度で FAX 注文をやめる。',
-  },
-  {
-    key: 'problem',
-    label: '現在の課題と影響',
-    example: '例：転記ミスが月10件。直すのに毎月20時間かかっている。',
-  },
-  {
-    key: 'whyNow',
-    label: '今取り組む理由',
-    hint: '取り組まない場合の影響',
-    example: '例：担当者が3月に退職し、今の手順を続けられなくなる。',
-  },
-] as const satisfies readonly CharterField<string>[];
-
-export const PURPOSE_FIELDS = [
-  {
-    key: 'strategy',
-    label: '会社の方針・経営目標との関連',
-    example: '例：中期計画の「事務作業を3割減らす」に当たる。',
-  },
-  {
-    key: 'outcome',
-    label: 'このプロジェクトで実現すること',
-    example: '例：注文の受付から在庫の引き当てまで、打ち直しなしで終わる。',
-  },
-] as const satisfies readonly CharterField<string>[];
 
 export const GOAL_FIELDS = [
   { key: 'goal', label: '目標', example: '例：発注ミスを減らす' },
@@ -152,6 +98,9 @@ export const BUDGET_NOTE = { label: '予算の補足', example: '例：年間の
 // 形
 // ---------------------------------------------------------------------------
 
+const BACKGROUND_TEXTS = [{ key: 'trigger' }, { key: 'environment' }, { key: 'problem' }, { key: 'whyNow' }] as const;
+const PURPOSE_TEXTS = [{ key: 'strategy' }, { key: 'outcome' }] as const;
+
 type KeyOf<T extends readonly { key: string }[]> = T[number]['key'];
 type Texts<K extends string> = Record<K, string>;
 type Row<K extends string> = { id: string } & Texts<K>;
@@ -172,7 +121,7 @@ export type CharterScopeItem = Row<KeyOf<typeof SCOPE_FIELDS>> & {
 };
 
 /** 行で持つ表 */
-export type CharterTable = 'goals' | 'criteria' | 'scope' | ResourceKind;
+export type CharterTable = 'goals' | 'criteria' | 'scope' | ResourceKind | CharterList;
 
 /** 人が表から削除した行。at は、表の何番目にあったか */
 export interface CharterDeletedRow {
@@ -184,11 +133,13 @@ export interface CharterDeletedRow {
 
 /** 画面で使う形。書かれていない項目は '' でそろえてある。 */
 export interface CharterDetails {
-  background: Texts<KeyOf<typeof BACKGROUND_FIELDS>>;
-  purpose: Texts<KeyOf<typeof PURPOSE_FIELDS>> & { goals: CharterGoal[] };
+  /** 前からの文章。リストに移すと空になる */
+  background: Texts<(typeof BACKGROUND_TEXTS)[number]['key']>;
+  purpose: Texts<(typeof PURPOSE_TEXTS)[number]['key']> & { goals: CharterGoal[] };
   success: { criteria: CharterCriterion[] };
   resources: Record<ResourceKind, CharterResourceRow[]>;
   scope: CharterScopeItem[];
+  lists: Record<CharterList, CharterListRow[]>;
   deleted: CharterDeletedRow[];
 }
 
@@ -205,6 +156,7 @@ export interface CharterDetailsPatch {
   success?: { criteria?: RowPatch<CharterCriterion>[] };
   resources?: { [K in ResourceKind]?: { rows: RowPatch<CharterResourceRow>[] } };
   scope?: { items?: RowPatch<CharterScopeItem>[] };
+  lists?: { [K in CharterList]?: RowPatch<Required<CharterListRow>>[] };
 }
 
 type Rec = Record<string, unknown>;
@@ -251,9 +203,14 @@ const readTable = (table: CharterTable, rows: unknown): CharterDeletedRow['row']
   if (table === 'goals') return readRows(rows, GOAL_FIELDS);
   if (table === 'criteria') return readCriteria(rows);
   if (table === 'scope') return readScope(rows);
-  return readResources({ rows }, table);
+  const list = listSpec(table);
+  return list ? readRows(rows, list.fields) : readResources({ rows }, table as ResourceKind);
 };
-export const CHARTER_TABLES: readonly CharterTable[] = ['goals', 'criteria', 'scope', 'people', 'assets', 'money'];
+const listSpec = (table: string): CharterListSpec | undefined => CHARTER_LISTS.find(({ key }) => key === table);
+const CHARTER_TABLES: readonly CharterTable[] = ['goals', 'criteria', 'scope', 'people', 'assets', 'money', ...CHARTER_LISTS.map(({ key }) => key)];
+
+/** すべてのリストについて、値を1つずつ作る */
+const forLists = <T>(make: (list: CharterList) => T) => Object.fromEntries(CHARTER_LISTS.map(({ key }) => [key, make(key)])) as Record<CharterList, T>;
 
 const readDeleted = (source: unknown): CharterDeletedRow[] =>
   (Array.isArray(source) ? source : []).flatMap((raw) => {
@@ -274,9 +231,9 @@ export function normalizeDetails(raw: unknown): CharterDetails {
   const d = asRecord(raw);
   const resources = asRecord(d.resources);
   return {
-    background: readTexts(d.background, BACKGROUND_FIELDS),
+    background: readTexts(d.background, BACKGROUND_TEXTS),
     purpose: {
-      ...readTexts(d.purpose, PURPOSE_FIELDS),
+      ...readTexts(d.purpose, PURPOSE_TEXTS),
       goals: readRows(asRecord(d.purpose).goals, GOAL_FIELDS),
     },
     success: { criteria: readCriteria(asRecord(d.success).criteria) },
@@ -286,6 +243,7 @@ export function normalizeDetails(raw: unknown): CharterDetails {
       money: readResources(resources.money, 'money'),
     },
     scope: readScope(asRecord(d.scope).items),
+    lists: forLists((list) => readTable(list, asRecord(d.lists)[list]) as CharterListRow[]),
     deleted: readDeleted(d.deleted),
   };
 }
@@ -359,6 +317,7 @@ export function applyCharterPatch(
     success: { criteria: applyRows('criteria', now.success.criteria, patch.success?.criteria, gone) },
     resources: { people: resources('people'), assets: resources('assets'), money: resources('money') },
     scope: { items: applyRows('scope', now.scope, patch.scope?.items, gone) },
+    lists: forLists((list) => applyRows(list, now.lists[list], patch.lists?.[list], gone)),
     // 表を重ねるときに書き換わるので、最後に読む
     deleted: gone.deleted,
   };
@@ -423,6 +382,43 @@ export function scopeRowsFromText(
   return [...rows('IN', scopeIn), ...rows('OUT', scopeOut)];
 }
 
+/** まだリストに移していない、前からの文章 */
+export function formerTexts(charter: ProjectCharter | null): Partial<Record<CharterList, string>> {
+  const details = asRecord(charter?.details);
+  return Object.fromEntries(
+    CHARTER_LISTS.flatMap(({ key, former: { column, cell } }) => {
+      const text = asText(cell ? asRecord(details[column])[cell] : charter?.[column]);
+      return text.trim() ? [[key, text]] : [];
+    }),
+  );
+}
+
+/** 前からの文章を1つ書き換える（null で空にする）保存内容 */
+export const formerPatch = (list: CharterList, text: string | null): ProjectCharterInput => {
+  const { column, cell } = listSpec(list)!.former;
+  return cell ? { details: { [column]: { [cell]: text } } } : { [column]: text };
+};
+
+/** 前からの文章を、選んだリストの行に移す保存内容。移した文章は空にする。 */
+export function moveToLists(charter: ProjectCharter | null, lists: readonly CharterList[], newId: () => string): ProjectCharterInput {
+  const texts = formerTexts(charter);
+  return lists.reduce<ProjectCharterInput>((patch, list) => {
+    const text = texts[list];
+    if (!text) return patch;
+    const { details, ...columns } = formerPatch(list, null);
+    return {
+      ...patch,
+      ...columns,
+      details: {
+        ...patch.details,
+        ...(details?.background && { background: { ...patch.details?.background, ...details.background } }),
+        ...(details?.purpose && { purpose: { ...patch.details?.purpose, ...details.purpose } }),
+        lists: { ...patch.details?.lists, [list]: listRowsFromText(list, text, newId) },
+      },
+    };
+  }, {});
+}
+
 // ---------------------------------------------------------------------------
 // 記入のようす
 // ---------------------------------------------------------------------------
@@ -444,11 +440,13 @@ const hasRows = (rows: { id: string }[]): boolean => rows.some(isWritten);
 export function charterProgress(charter: ProjectCharter | null, phases: readonly { budget: number | null }[] = []) {
   const c = charter ?? EMPTY_CHARTER;
   const d = normalizeDetails(c.details);
-  const { goals, ...purposeTexts } = d.purpose;
+  const texts = formerTexts(c);
+  const listsOf = (section: CharterListSpec['section']) =>
+    CHARTER_LISTS.filter((list) => list.section === section).map(({ key }) => !!texts[key] || hasRows(d.lists[key]));
   return {
-    background: count([c.background, ...Object.values(d.background)]),
-    purpose: count([c.purpose, ...Object.values(purposeTexts), hasRows(goals)]),
-    success: count([c.successCriteria, hasRows(d.success.criteria)]),
+    background: count(listsOf('background')),
+    purpose: count([...listsOf('purpose'), hasRows(d.purpose.goals)]),
+    success: count([...listsOf('success'), hasRows(d.success.criteria)]),
     resources: count(
       Object.values(d.resources).flatMap((rows) => RESOURCE_STATES.map(({ key }) => rows.some((row) => isFilled(row[key])))),
     ),
@@ -463,7 +461,6 @@ export function charterProgress(charter: ProjectCharter | null, phases: readonly
 // ---------------------------------------------------------------------------
 
 const COLUMN_LABELS: Record<string, string> = {
-  ...Object.fromEntries(Object.entries(SUMMARY_FIELDS).map(([key, f]) => [key, f.label])),
   scopeIn: '範囲',
   scopeOut: '対象外',
   budgetNote: '予算',
@@ -485,12 +482,11 @@ export function describeCharterChange(body: string | null): string {
     raw = { [/^\{"(\w+)"/.exec(body)?.[1] ?? '']: '' };
   }
   const d = asRecord(raw.details);
-  const purpose = asRecord(d.purpose);
+  const lists = CHARTER_LISTS.filter(({ key, former: { column, cell } }) => key in asRecord(d.lists) || (cell ? cell in asRecord(d[column]) : column in raw));
   return [
+    ...lists.map(({ label }) => label),
     ...Object.keys(raw).flatMap((key) => COLUMN_LABELS[key] ?? []),
-    ...labelsIn(d.background, BACKGROUND_FIELDS),
-    ...labelsIn(purpose, PURPOSE_FIELDS),
-    ...('goals' in purpose ? ['数値目標'] : []),
+    ...('goals' in asRecord(d.purpose) ? ['数値目標'] : []),
     ...('criteria' in asRecord(d.success) ? ['成功基準の表'] : []),
     ...('items' in asRecord(d.scope) ? ['スコープの表'] : []),
     ...RESOURCE_FIELDS.flatMap(({ key, label }) => {

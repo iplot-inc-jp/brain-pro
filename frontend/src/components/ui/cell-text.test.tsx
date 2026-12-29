@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetCellText } from '@/lib/cell-text';
+import { PageTextChoice } from './cell-text';
 import { ResizableTable } from './resizable-table';
 
 const LONG = '見積の締めは夜の8時にする。在庫の数もそのときに合わせる';
@@ -92,5 +93,29 @@ describe('表の文字の見せ方', () => {
     rest(screen.getByText(LONG));
     fireEvent.scroll(window);
     expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+});
+
+describe('ページの上の切り替え', () => {
+  it('そのページの表すべてに効く', () => {
+    render(<><PageTextChoice />{show('t1')}{show('t2')}</>);
+    fireEvent.click(choice('1行'));
+    for (const id of ['t1', 't2']) expect(table(id)).toHaveAttribute('data-text', 'line');
+    fireEvent.click(choice('折り返し'));
+    for (const id of ['t1', 't2']) expect(table(id)).toHaveAttribute('data-text', 'wrap');
+  });
+
+  it('1つの表だけ「1行」が残っていて、切り替えの表示と食い違うときは、折り返しにそろえる', () => {
+    localStorage.setItem('tableText:t2', 'line');
+    render(<><PageTextChoice />{show('t1')}{show('t2')}</>);
+    expect(choice('折り返し')).toHaveAttribute('aria-pressed', 'true');
+    for (const id of ['t1', 't2']) expect(table(id)).toHaveAttribute('data-text', 'wrap');
+  });
+
+  it('どの表も「1行」なら、そのまま1行で出す', () => {
+    for (const id of ['t1', 't2']) localStorage.setItem(`tableText:${id}`, 'line');
+    render(<><PageTextChoice />{show('t1')}{show('t2')}</>);
+    expect(choice('1行')).toHaveAttribute('aria-pressed', 'true');
+    expect(table('t2')).toHaveAttribute('data-text', 'line');
   });
 });

@@ -112,11 +112,18 @@ function TextChoice({ tableId, mode, initial, options }: { tableId: string; mode
   );
 }
 
-/** ページの上の帯に置く切り替え。そのページの表すべてに効く。表が無ければ何も出さない。 */
+/**
+ * ページの上の帯に置く切り替え。そのページの表すべてに効く。表が無ければ何も出さない。
+ * 前に1つの表だけで選んだ「1行」が残っていると、切り替えの表示と食い違うので、文字の隠れない折り返しにそろえる。
+ */
 export function PageTextChoice() {
   useLayoutEffect(addPageBar, []);
   const tables = useSyncExternalStore(subscribeCellText, getPageTables, () => NO_TABLES);
   const saved = useSyncExternalStore(subscribeCellText, () => (tables[0] ? getCellText(tables[0].tableId) : null), () => null);
+  useEffect(() => {
+    const wrapped = tables.some(({ tableId, initial }) => (getCellText(tableId) ?? initial) === 'wrap');
+    if (wrapped) tables.forEach(({ tableId }) => getCellText(tableId) === 'line' && saveCellText(tableId, 'wrap'));
+  }, [tables]);
   if (tables.length === 0) return null;
   return (
     <div role="group" aria-label="長い文字列の表示方法" title="長い文字列の表示方法" className="hidden text-xs text-gray-600 md:block print:hidden">

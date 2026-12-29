@@ -10,10 +10,10 @@ import type { Db } from '../operation-history/schema';
 type Row = Record<string, unknown>;
 export type KnownState = 'ACTIVE' | 'DONE' | 'DELETED';
 
-export interface KnownItem {
+export interface KnownItem<M extends string = KnownModel> {
   /** AI に渡す番号（K1 など） */
   ref: string;
-  model: KnownModel;
+  model: M;
   id: string;
   name: string;
   state: KnownState;
@@ -21,7 +21,7 @@ export interface KnownItem {
   status: string;
 }
 /** 候補を探して見つかった、登録済み・削除済みの項目 */
-export type KnownMatch = Omit<KnownItem, 'ref'> & { reason: string | null };
+export type KnownMatch<M extends string = KnownModel> = Omit<KnownItem<M>, 'ref'> & { reason: string | null };
 
 /** API の説明に使う文 */
 export const KNOWN_DESCRIPTION =
@@ -142,7 +142,7 @@ export async function watchGone(prisma: Db, model: KnownModel, where: object, li
   };
 }
 
-export const toMatch = ({ model, id, name, state, status }: KnownItem, reason: string | null = null): KnownMatch => ({ model, id, name, state, status, reason });
+export const toMatch = <M extends string>({ model, id, name, state, status }: KnownItem<M>, reason: string | null = null): KnownMatch<M> => ({ model, id, name, state, status, reason });
 
 /** 削除した行の中身として見せる列と、その呼び方。並べた順に出す */
 const DETAILS: Record<string, string> = {
@@ -211,7 +211,7 @@ const deletedRows = (prisma: Db, model: KnownModel, where: object, take = MAX_DE
   });
 
 /** AI に渡す文。もとのプロンプトの「登録済みは出さない」より後に置き、番号で返させる */
-export function knownSection(noun: string, items: readonly KnownItem[]): string[] {
+export function knownSection(noun: string, items: readonly KnownItem<string>[]): string[] {
   if (items.length === 0) return [];
   return [
     '',
@@ -231,13 +231,13 @@ export function knownSection(noun: string, items: readonly KnownItem[]): string[
 export const nameKey = (value: unknown) => text(value).normalize('NFKC').toLowerCase().replace(/[\s、。，．,.・「」『』（）()]/g, '');
 
 /** AI の返事を、新しい候補と、登録済み・削除済みの項目に分ける */
-export function splitKnown<T>(raw: readonly T[], items: readonly KnownItem[], nameOf: (item: T) => unknown): { fresh: T[]; known: KnownMatch[] } {
+export function splitKnown<T, M extends string>(raw: readonly T[], items: readonly KnownItem<M>[], nameOf: (item: T) => unknown): { fresh: T[]; known: KnownMatch<M>[] } {
   const byRef = new Map(items.map((item) => [item.ref, item]));
-  const byName = new Map<string, KnownItem>();
+  const byName = new Map<string, KnownItem<M>>();
   // 同じ名前が、いまもあって前にも消されているときは、いまあるほうを優先する
   for (const item of [...items].sort((a, b) => Number(b.state === 'DELETED') - Number(a.state === 'DELETED'))) byName.set(nameKey(item.name), item);
 
-  const found = new Map<KnownItem, string | null>();
+  const found = new Map<KnownItem<M>, string | null>();
   const names = new Set<string>();
   const fresh: T[] = [];
   for (const item of raw) {

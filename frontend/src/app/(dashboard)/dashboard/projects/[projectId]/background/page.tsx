@@ -3,8 +3,8 @@
 /**
  * 背景・目的ページ（プロジェクト憲章）。
  *
- * - 背景 / 目的 / 成功基準の文章（前からある列）は「まとめ」の欄としてそのまま残し、
- *   その下に小項目と表を置く。小項目・表・人もの金の行は ProjectCharter.details（JSON）。
+ * - まとめと小項目は、1件1行のリスト（charter-lists.ts）。表・人もの金の行と同じく ProjectCharter.details（JSON）に持つ。
+ *   前からの文章（背景 / 目的 / 成功基準の列など）は、人が「リストに変換」を押すまでそのまま残す。
  * - 人はステークホルダー管理のマスタだけで持つ。ここでは、スポンサー・承認者・判定する人を
  *   その中から選ぶだけにし、登録と編集はしない。
  * - スコープは details の表。予算は、ロードマップのフェーズ（RoadmapPhase）に持つ。
@@ -12,10 +12,10 @@
  * - 保存は入力欄から離れたときに、変えた項目だけを送る（useBackgroundData）。
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Landmark, Loader2 } from 'lucide-react';
+import { Landmark, ListTree, Loader2, Sparkles } from 'lucide-react';
 import { PageHeader } from '@/components/ui/page-header';
 import { HowToPanel } from '@/components/ui/how-to-panel';
 import { HelpTooltip } from '@/components/ui/help-tooltip';
@@ -26,38 +26,41 @@ import { ProjectBundleIo } from '@/components/io/ProjectBundleIo';
 import { Card, CardContent } from '@/components/ui/card';
 import { SheetTable, type SheetColumn, type SheetRow } from '@/components/ui/sheet-table';
 import { AutosaveText } from '@/components/background/autosave-text';
+import { CharterSuggestDialog } from '@/components/background/charter-suggest-dialog';
 import { DeciderSection } from '@/components/background/decider-section';
 import { useCharterDeleted } from '@/components/background/charter-deleted';
 import { JudgePanel } from '@/components/background/judge-panel';
 import { useLinkItems } from '@/components/background/link-column';
+import { ListTable } from '@/components/background/list-table';
 import { RelatedFiles } from '@/components/background/related-files';
 import { RelatedLinks } from '@/components/background/related-links';
 import { ResourceTables } from '@/components/background/resource-tables';
 import { BACKGROUND_SECTIONS } from '@/components/background/sections';
 import { ScopeTable } from '@/components/background/scope-table';
+import { SMALL_BUTTON, SubHead } from '@/components/background/sub-head';
 import { useBackgroundData } from '@/components/background/use-background-data';
 import { DeletedList, DeletedRows, DeletedToggle } from '@/components/known/deleted-filter';
 import { PhasePlanTable, useRoadmapPhases } from '@/components/roadmap/phase-plan-table';
 import { periodColumn, type PeriodPreset } from '@/components/ui/period-panel';
 import {
-  BACKGROUND_FIELDS,
   BUDGET_NOTE,
   CRITERION_FIELDS,
   GOAL_FIELDS,
-  PURPOSE_FIELDS,
-  SUMMARY_FIELDS,
   charterProgress,
+  formerPatch,
+  formerTexts,
   judgeNames,
   judgeText,
+  moveToLists,
   normalizeDetails,
   parseJudges,
   scopeRowsFromText,
   type CharterCriterion,
-  type CharterDetailsPatch,
-  type CharterField,
   type CharterTable,
   type Progress,
 } from '@/lib/charter-details';
+import { CHARTER_LISTS, type CharterList, type CharterListSpec } from '@/lib/charter-lists';
+import type { CharterSuggestTarget } from '@/lib/charter-suggest';
 import type { Stakeholder } from '@/lib/stakeholders';
 
 const GOAL_WIDTHS = { goal: '30%', metric: '20%', current: '16%', target: '18%', due: '16%' };
@@ -127,19 +130,35 @@ function BackgroundContent({ projectId }: { projectId: string }) {
     const rows = deleted.of(table);
     return rows.items?.length ? <DeletedRows deleted={rows} colSpan={columns} /> : null;
   };
-  const saveDetails = (key: string, patch: CharterDetailsPatch) => saveCharter(key, { details: patch });
+  const [suggesting, setSuggesting] = useState<CharterSuggestTarget | null>(null);
+  const suggestButton = (target: CharterSuggestTarget) =>
+    canEdit && (
+      <button type="button" onClick={() => setSuggesting(target)} title={target === 'resources' ? '不足している点をAIが提案します' : 'AIの提案と記入例から選択します'} className={SMALL_BUTTON}>
+        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+        候補
+      </button>
+    );
 
-  const summary = (key: keyof typeof SUMMARY_FIELDS) => (
-    <Field label={SUMMARY_FIELDS[key].label}>
-      <AutosaveText
-        label={SUMMARY_FIELDS[key].label}
-        value={charter?.[key] ?? ''}
-        placeholder={SUMMARY_FIELDS[key].example}
-        rows={3}
-        onSave={(value) => saveCharter(key, { [key]: value || null })}
+  const texts = formerTexts(charter);
+  const written = CHARTER_LISTS.flatMap(({ key }) => (texts[key] ? [key] : []));
+  const convert = (lists: CharterList[]) => saveCharter(`convert:${lists.join()}`, moveToLists(charter, lists, () => crypto.randomUUID()));
+
+  const listsOf = (section: CharterListSpec['section']) =>
+    CHARTER_LISTS.filter((list) => list.section === section).map((list) => (
+      <ListTable
+        key={list.key}
+        list={list}
+        rows={details.lists[list.key]}
+        text={texts[list.key]}
+        phases={phases}
+        action={list.key === 'outcome' && suggestButton('outcome')}
+        footer={deletedRows(list.key)}
+        onChange={(changes) => data.saveRows(list.key, changes)}
+        onDelete={(ids) => data.deleteRows(list.key, ids)}
+        onText={(value) => saveCharter(`text:${list.key}`, formerPatch(list.key, value || null))}
+        onConvert={() => convert([list.key])}
       />
-    </Field>
-  );
+    ));
 
   // 左のメニューから場所を選んで開いたとき。上の表まで出そろってから動かす（途中だと、場所がずれる）
   const ready = !data.loading && !data.loadError && !!(links.settled && (roadmap.phases || roadmap.error));
@@ -176,11 +195,15 @@ function BackgroundContent({ projectId }: { projectId: string }) {
           <>
             <HowToPanel
               steps={[
-                '「背景」「目的」「成功基準」は、上の「まとめ」に全体の文章を、下の小さな欄に内容を分けて記入します。入力欄から離れると自動保存されます。',
-                '「数値目標」と「成功基準の表」は、Excel と同様に操作できます。セルを選択して入力すると上書きされ、Enter で下、Tab で右へ移動します。Excel から一括で貼り付けでき、Ctrl（Mac は ⌘）＋ Z で元に戻せます。',
+                '「背景」「目的」「成功基準」は、1件につき1行のリストで記入します。以前に文章で記入した項目は、「リストに変換」を押すと、見出し・箇条書き・文ごとに行へ分かれます。',
+                '表は、Excel と同様に操作できます。セルを選択して入力すると上書きされ、Enter で下、Tab で右へ移動します。セルの中の改行は、入力中に Alt（Mac は ⌘）＋ Enter です。Excel から一括で貼り付けでき、Ctrl（Mac は ⌘）＋ Z で元に戻せます。',
+                '長い文字列は、画面上部の「折り返し」を選択すると、複数行で全文が表示されます。',
+                '「実現すること」「数値目標」「成功基準の表」は、「候補」を押すと、AIの提案と記入例から選択できます。選択したものだけが表に追加されます。',
                 '「時期」と「判定者」は、セルの右の「▼」を押すと、右側のパネルで選択できます。時期は月・日のどちらでも、いつからいつまでかを指定できます。判定者は、ステークホルダー管理に登録した人から選択します。',
                 '「人・もの・金」は、会社の現状（ASIS）・目指す状態（TOBE）・差分（GAP）を、1項目につき1行で記入します。1行にまとめて書いた内容は、右端のボタンか「まとめて分割」で行に分割できます。',
-                '人・もの・金の行は、GAP一覧の項目に紐付けできます。該当する項目がない場合は、行の右端のボタンで追加できます。',
+                '人・もの・金も、「候補」を押すと、記入済みの背景・目的をもとに、AIが不足している差（GAP）を提案します。',
+                '人・もの・金の行は、GAP一覧の項目に紐付けできます。該当する項目がない場合は、行の右端のボタンか「GAP一覧に一括追加」で追加できます。',
+                '「タスクを一括作成」か行の右端のボタンで、差（GAP）からタスクを作成できます。担当と日程を確認してから登録します。AIで作業ごとに分割し、日程を付けることもできます。',
                 '「スポンサー・承認者」も、登録した人から選択します。人の追加と編集は、ステークホルダー管理の画面で行います。',
                 '「スコープ」に、実施することと対象外を1行ずつ記入します。要求とGAP一覧の項目に紐付けできます。',
                 '「予算」は、ロードマップのフェーズごとに、時期と金額を入力します。フェーズの追加・改名はロードマップの画面で行います。',
@@ -223,19 +246,19 @@ function BackgroundContent({ projectId }: { projectId: string }) {
           {links.error && <Alert message={links.error} />}
           {deleted.shown && deleted.count === 0 && <DeletedList deleted={deleted.of()} />}
 
+          {canEdit && written.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+              文章で記入した項目が{written.length}件あります。
+              <button type="button" onClick={() => convert(written)} title="見出し・箇条書き・文ごとに行を分けます。⌘Z（Ctrl+Z）で元に戻せます" className={SMALL_BUTTON}>
+                <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
+                すべてリストに変換
+              </button>
+            </div>
+          )}
+
           <EditGate dim={false} className="space-y-6">
             <Section id="background" title="背景" help="このプロジェクトを始める理由を記入します。">
-              {summary('background')}
-              <div className="grid gap-4 md:grid-cols-2">
-                {BACKGROUND_FIELDS.map((f) => (
-                  <DetailField
-                    key={f.key}
-                    field={f}
-                    value={details.background[f.key]}
-                    onSave={(value) => saveDetails(`background:${f.key}`, { background: { [f.key]: value } })}
-                  />
-                ))}
-              </div>
+              {listsOf('background')}
             </Section>
 
             <Section
@@ -243,25 +266,18 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               title="目的"
               help="このプロジェクトで達成したいことを記入します。数値で測れるものは「数値目標」の表に入力します。"
             >
-              {summary('purpose')}
-              <div className="grid gap-4 md:grid-cols-2">
-                {PURPOSE_FIELDS.map((f) => (
-                  <DetailField
-                    key={f.key}
-                    field={f}
-                    value={details.purpose[f.key]}
-                    onSave={(value) => saveDetails(`purpose:${f.key}`, { purpose: { [f.key]: value } })}
-                  />
-                ))}
-              </div>
-              <SheetTable
-                title="数値目標"
-                columns={goalColumns(phases)}
-                rows={details.purpose.goals}
-                onChange={(changes) => data.saveRows('goals', changes)}
-                onDelete={(ids) => data.deleteRows('goals', ids)}
-                footer={deletedRows('goals')}
-              />
+              {listsOf('purpose')}
+              <Item id="goals" title="数値目標" action={suggestButton('goals')}>
+                <SheetTable
+                  title="数値目標"
+                  hideTitle
+                  columns={goalColumns(phases)}
+                  rows={details.purpose.goals}
+                  onChange={(changes) => data.saveRows('goals', changes)}
+                  onDelete={(ids) => data.deleteRows('goals', ids)}
+                  footer={deletedRows('goals')}
+                />
+              </Item>
             </Section>
 
             <Section
@@ -269,21 +285,25 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               title="成功基準"
               help="何をもって成功とするかを記入します。誰が・いつ・どう確認するかまで決めておくと、後で意見が分かれません。"
             >
-              {summary('successCriteria')}
-              <SheetTable
-                title="成功基準の表"
-                columns={criterionColumns(data.stakeholderError ? null : data.stakeholders, stakeholderPage, phases)}
-                rows={details.success.criteria}
-                onChange={(changes) => data.saveRows('criteria', changes)}
-                onDelete={(ids) => data.deleteRows('criteria', ids)}
-                footer={deletedRows('criteria')}
-              />
+              {listsOf('success')}
+              <Item id="criteria" title="成功基準の表" action={suggestButton('criteria')}>
+                <SheetTable
+                  title="成功基準の表"
+                  hideTitle
+                  columns={criterionColumns(data.stakeholderError ? null : data.stakeholders, stakeholderPage, phases)}
+                  rows={details.success.criteria}
+                  onChange={(changes) => data.saveRows('criteria', changes)}
+                  onDelete={(ids) => data.deleteRows('criteria', ids)}
+                  footer={deletedRows('criteria')}
+                />
+              </Item>
             </Section>
 
             <Section
               id="resources"
               title="人・もの・金"
               hint="会社の現状と目指す状態"
+              action={suggestButton('resources')}
               help="会社の人・もの・金について、現状（ASIS）、目指す状態（TOBE）、差分（GAP）を、1項目につき1行で記入します。GAP一覧の項目にも紐付けできます。業務の流れの ASIS / TOBE は業務フローの画面で作成します。"
             >
               <ResourceTables projectId={projectId} value={details.resources} links={links} onChange={data.saveRows} onDelete={data.deleteRows} footer={deletedRows} />
@@ -332,8 +352,10 @@ function BackgroundContent({ projectId }: { projectId: string }) {
               help="ロードマップのフェーズごとに、時期と予算を入力します。ロードマップの画面にも同じ内容が表示されます。"
             >
               {roadmap.error && <Alert message={roadmap.error} />}
-              {roadmap.phases && <PhasePlanTable title="予算" phases={roadmap.phases} onSaved={roadmap.onSaved} />}
-              <Field label={BUDGET_NOTE.label}>
+              <div id="phase-budget" className="lg:scroll-mt-6">
+                {roadmap.phases && <PhasePlanTable title="予算" phases={roadmap.phases} onSaved={roadmap.onSaved} />}
+              </div>
+              <Item id="budget-note" title={BUDGET_NOTE.label}>
                 <AutosaveText
                   label={BUDGET_NOTE.label}
                   value={charter?.budgetNote ?? ''}
@@ -341,7 +363,7 @@ function BackgroundContent({ projectId }: { projectId: string }) {
                   rows={2}
                   onSave={(value) => saveCharter('budgetNote', { budgetNote: value || null })}
                 />
-              </Field>
+              </Item>
               <Link href={`/dashboard/projects/${projectId}/roadmap`} className="inline-block text-sm text-primary hover:underline">
                 ロードマップを開く
               </Link>
@@ -353,6 +375,17 @@ function BackgroundContent({ projectId }: { projectId: string }) {
 
             <RelatedFiles projectId={projectId} />
           </EditGate>
+          {suggesting && (
+            <CharterSuggestDialog
+              projectId={projectId}
+              target={suggesting}
+              details={details}
+              people={data.stakeholders}
+              onAdd={data.saveRows}
+              onRestore={(table, id) => data.saveRows(table, [{ id, deleted: false }])}
+              onClose={() => setSuggesting(null)}
+            />
+          )}
         </>
       )}
     </div>
@@ -432,21 +465,25 @@ function Section({
   title,
   hint,
   help,
+  action,
   children,
 }: {
   id: string;
   title: string;
   hint?: string;
   help: string;
+  /** 見出しの右に置くボタン */
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <Card id={id} className="border-gray-200 bg-white lg:scroll-mt-20">
+    <Card id={id} className="border-gray-200 bg-white lg:scroll-mt-6">
       <CardContent className="space-y-4 p-4">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h2 className="text-sm font-semibold text-[#050f3e]">{title}</h2>
           <HelpTooltip text={help} />
           {hint && <span className="text-xs text-gray-500">{hint}</span>}
+          {action && <span className="ml-auto">{action}</span>}
         </div>
         {children}
       </CardContent>
@@ -454,32 +491,12 @@ function Section({
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+/** 区画の中の1項目。id は、左のメニューから移る場所 */
+function Item({ id, title, action, children }: { id: string; title: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <p className="mb-1 text-xs font-semibold text-gray-700">
-        {label}
-        {hint && <span className="ml-1.5 font-normal text-gray-500">{hint}</span>}
-      </p>
+    <div id={id} className="min-w-0 space-y-1.5 lg:scroll-mt-6">
+      <SubHead title={title}>{action}</SubHead>
       {children}
     </div>
-  );
-}
-
-function DetailField({
-  field,
-  value,
-  rows = 2,
-  onSave,
-}: {
-  field: CharterField<string>;
-  value: string;
-  rows?: number;
-  onSave: (value: string) => void;
-}) {
-  return (
-    <Field label={field.label} hint={field.hint}>
-      <AutosaveText label={field.label} value={value} placeholder={field.example} rows={rows} onSave={onSave} />
-    </Field>
   );
 }

@@ -82,7 +82,7 @@ export function RelatedFiles({ projectId }: { projectId: string }) {
   }, []);
 
   return (
-    <Card id="files" className="bg-white border-gray-200 lg:scroll-mt-20">
+    <Card id="files" className="bg-white border-gray-200 lg:scroll-mt-6">
       <CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-[#050f3e]">

@@ -1,4 +1,4 @@
-import { Controller, Get, Put, Body, Param,
+import { Controller, Get, HttpCode, HttpStatus, Post, Put, Body, Param,
   UseGuards,
 } from '@nestjs/common';
 import {
@@ -16,6 +16,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -29,6 +30,12 @@ import {
   CHARTER_SCOPE_KINDS,
   mergeCharterDetails,
 } from '../../domain';
+import {
+  CHARTER_SUGGEST_TARGETS,
+  SuggestCharterRowsUseCase,
+  type CharterSuggestTarget,
+  type SuggestCharterRowsOutput,
+} from '../../application';
 import {
   CurrentUser,
   CurrentUserPayload,
@@ -149,24 +156,24 @@ class CharterCriterionDto extends CharterRowDto {
 }
 
 class CharterBackgroundDto {
-  @DetailText('きっかけ・経緯')
+  @DetailText('きっかけ・経緯。1件ずつ書くときは lists.trigger を使う')
   trigger?: string | null;
 
-  @DetailText('外部環境の変化（市場・法令・取引先）')
+  @DetailText('外部環境の変化（市場・法令・取引先）。1件ずつ書くときは lists.environment を使う')
   environment?: string | null;
 
-  @DetailText('いま困っていることと影響')
+  @DetailText('いま困っていることと影響。1件ずつ書くときは lists.problem を使う')
   problem?: string | null;
 
-  @DetailText('なぜ今やるのか（やらないとどうなるか）')
+  @DetailText('なぜ今やるのか（やらないとどうなるか）。1件ずつ書くときは lists.whyNow を使う')
   whyNow?: string | null;
 }
 
 class CharterPurposeDto {
-  @DetailText('会社の方針・経営目標とのつながり')
+  @DetailText('会社の方針・経営目標とのつながり。1件ずつ書くときは lists.strategy を使う')
   strategy?: string | null;
 
-  @DetailText('このプロジェクトで実現すること')
+  @DetailText('このプロジェクトで実現すること。1件ずつ書くときは lists.outcome を使う')
   outcome?: string | null;
 
   @DetailRows('測れる目標', () => CharterGoalDto)
@@ -273,6 +280,52 @@ class CharterScopeDto {
   items?: CharterScopeItemDto[];
 }
 
+class CharterListRowDto extends CharterRowDto {
+  @DetailText('区分（backgroundSummary・environment・purposeSummary・successSummary）')
+  topic?: string | null;
+
+  @DetailText('時期（trigger）。2026/04〜2026/06 の形か、文章')
+  timing?: string | null;
+
+  @DetailText('内容。1行に1件')
+  item?: string | null;
+
+  @DetailText('補足。environment・problem は影響、whyNow は取り組まない場合の影響、strategy は関連、outcome は効果')
+  note?: string | null;
+}
+
+const ListRows = (description: string) =>
+  DetailRows(description, () => CharterListRowDto);
+
+class CharterListsDto {
+  @ListRows('背景のまとめ')
+  backgroundSummary?: CharterListRowDto[];
+
+  @ListRows('きっかけ・経緯')
+  trigger?: CharterListRowDto[];
+
+  @ListRows('外部環境の変化')
+  environment?: CharterListRowDto[];
+
+  @ListRows('現在の課題と影響')
+  problem?: CharterListRowDto[];
+
+  @ListRows('今取り組む理由')
+  whyNow?: CharterListRowDto[];
+
+  @ListRows('目的のまとめ')
+  purposeSummary?: CharterListRowDto[];
+
+  @ListRows('会社の方針・経営目標との関連')
+  strategy?: CharterListRowDto[];
+
+  @ListRows('このプロジェクトで実現すること')
+  outcome?: CharterListRowDto[];
+
+  @ListRows('成功基準のまとめ')
+  successSummary?: CharterListRowDto[];
+}
+
 class CharterDetailsDto {
   @DetailBlock('背景の小項目', () => CharterBackgroundDto)
   background?: CharterBackgroundDto;
@@ -289,6 +342,9 @@ class CharterDetailsDto {
   @DetailBlock('スコープ（実施することと対象外）', () => CharterScopeDto)
   scope?: CharterScopeDto;
 
+  @DetailBlock('まとめと小項目のリスト。1件を1行で書く（同じ項目の文章があれば、並べて表示する）', () => CharterListsDto)
+  lists?: CharterListsDto;
+
   @ApiProperty({
     description:
       '人が表から削除した行。読み取り専用で、送っても変わらない。元に戻すときは、その行を deleted: false で送る',
@@ -302,17 +358,17 @@ class CharterDetailsDto {
 }
 
 export class UpsertProjectCharterDto {
-  @ApiProperty({ description: '背景', required: false, nullable: true })
+  @ApiProperty({ description: '背景の文章。1件ずつ書くときは details.lists.backgroundSummary を使う', required: false, nullable: true })
   @IsOptional()
   @IsString()
   background?: string | null;
 
-  @ApiProperty({ description: '目的', required: false, nullable: true })
+  @ApiProperty({ description: '目的の文章。1件ずつ書くときは details.lists.purposeSummary を使う', required: false, nullable: true })
   @IsOptional()
   @IsString()
   purpose?: string | null;
 
-  @ApiProperty({ description: '成功基準', required: false, nullable: true })
+  @ApiProperty({ description: '成功基準の文章。1件ずつ書くときは details.lists.successSummary を使う', required: false, nullable: true })
   @IsOptional()
   @IsString()
   successCriteria?: string | null;
@@ -364,6 +420,22 @@ export class UpsertProjectCharterDto {
   details?: CharterDetailsDto | null;
 }
 
+class SuggestCharterRowsDto {
+  @ApiProperty({
+    description:
+      '候補を出す表。outcome=このプロジェクトで実現すること / goals=数値目標 / criteria=成功基準の表 / resources=人・もの・金',
+    enum: CHARTER_SUGGEST_TARGETS,
+  })
+  @IsIn(CHARTER_SUGGEST_TARGETS)
+  target!: CharterSuggestTarget;
+
+  @ApiProperty({ description: '重視してほしいこと', required: false, nullable: true })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  focus?: string | null;
+}
+
 /** ほかの画面で管理している、憲章の関連項目の件数。 */
 export interface CharterRelatedCounts {
   requirements: number;
@@ -383,7 +455,10 @@ export interface CharterRelatedCounts {
 @UseGuards(ProjectAccessGuard)
 @Controller('projects/:projectId/charter')
 export class ProjectCharterController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly suggestRows: SuggestCharterRowsUseCase,
+  ) {}
 
   // project → org メンバー確認（スーパー管理者は常に許可）
   private async assertProjectMember(
@@ -435,6 +510,24 @@ export class ProjectCharterController {
         '指定したステークホルダーは、このプロジェクトのものではありません',
       );
     }
+  }
+
+  @Post('suggest')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: '背景・目的の表に入れる候補を AI で出す（保存はしない）',
+    description:
+      '背景・目的に書いてある内容と、制約・GAP・要求・KPI・ロードマップ・ナレッジ・議事録を読み、新しい行の候補（rowId が null）と、登録済みの行の空欄を埋める候補（rowId つき）を根拠つきで返す。使うものを PUT charter の details に行として渡すと保存される。',
+  })
+  @ApiParam({ name: 'projectId', description: 'プロジェクトID' })
+  @ApiResponse({ status: 400, description: '記録がない / AI鍵が未設定' })
+  async suggest(
+    @CurrentUser() user: CurrentUserPayload,
+    @Param('projectId') projectId: string,
+    @Body() dto: SuggestCharterRowsDto,
+  ): Promise<SuggestCharterRowsOutput> {
+    await this.assertProjectMember(projectId, user.id);
+    return this.suggestRows.execute({ ...dto, userId: user.id, projectId });
   }
 
   @Get()

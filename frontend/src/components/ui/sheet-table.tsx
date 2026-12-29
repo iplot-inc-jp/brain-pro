@@ -49,6 +49,8 @@ export interface SheetTableProps {
   tableId?: string;
   /** 表の上に題名を出さない（ページの見出しで分かるとき） */
   hideTitle?: boolean;
+  /** 書いていないときも出しておく行の数 */
+  minRows?: number;
   /** 1行も無いときの、使い方の1行を出さない（同じページに表がいくつも並ぶとき） */
   hideHint?: boolean;
   /** これより狭いときは、表の中で横に動かす（例: '80rem'） */
@@ -97,6 +99,7 @@ export function SheetTable({
   tableId = `sheet-${title}`,
   hideTitle,
   hideHint,
+  minRows = MIN_ROWS,
   minWidth,
   sort,
   orderKey,
@@ -112,7 +115,7 @@ export function SheetTable({
   const { canEdit } = useReadOnly();
   const canAdd = canEdit && !fixedRows;
   const cellId = useId();
-  const [blanks, setBlanks] = useState(() => newIds(Math.max(MIN_BLANK, MIN_ROWS - rows.length)));
+  const [blanks, setBlanks] = useState(() => newIds(Math.max(MIN_BLANK, minRows - rows.length)));
   const [selection, setSelection] = useState<Selection | null>(null);
   // null のときは「選んでいるだけ」。打ち始めると文字が入る。
   const [draft, setDraftState] = useState<string | null>(null);
@@ -602,8 +605,8 @@ export function SheetTable({
         </div>
       )}
       {emptyText && rows.length === 0 && <p className="text-sm text-gray-500">{emptyText}</p>}
-      {/* 見出しと左の列を残すため、長い表は箱の中で送る。高さは、画面の上に残る帯（3rem）の下に収まるまで */}
-      <div ref={boxRef} className="max-h-[calc(100dvh-5rem)] overflow-auto [container-type:inline-size]">
+      {/* 見出しと左の列を残すため、長い表は箱の中で送る。高さは、画面の上に残る帯（3rem）の下に収まるまで。残した見出しが帯の上に出ないよう、重なりは箱の中に閉じる（isolate） */}
+      <div ref={boxRef} className="isolate max-h-[calc(100dvh-5rem)] overflow-auto [container-type:inline-size]">
         <ResizableTable
           tableId={tableId}
           role="grid"
@@ -616,7 +619,7 @@ export function SheetTable({
             {columns.map((column) => (
               <col key={column.key} style={{ width: column.width }} />
             ))}
-            {hasActions && <col className={rowActions ? 'w-20' : 'w-9'} />}
+            {hasActions && <col className={rowActions ? 'w-[5.75rem]' : 'w-9'} />}
           </colgroup>
           <SheetHead
             columns={columns}

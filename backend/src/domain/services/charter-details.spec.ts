@@ -2,7 +2,9 @@ import {
   charterContextLines,
   charterGapItemIds,
   charterPersonIds,
+  charterRecords,
   charterRequirementIds,
+  charterRows,
   countCharterBlocks,
   countResourceCells,
   fillEmptyCharterDetails,
@@ -359,5 +361,85 @@ describe('charterContextLines', () => {
     expect(lines[0].length).toBeLessThan(500);
     expect(lines[0].endsWith('…')).toBe(true);
     expect(lines.join('\n').length).toBeLessThanOrEqual(2000);
+  });
+});
+
+describe('まとめと小項目のリスト', () => {
+  const saved = { background: { trigger: '昔の文章' }, lists: { trigger: [{ id: 't1', timing: '2026/04', item: '発注ミスが続いた' }] } };
+
+  it('項目ごとに決めた列だけを持つ行で読む。前からある文章は、そのまま残す', () => {
+    expect(
+      normalizeCharterDetails({
+        ...saved,
+        lists: { ...saved.lists, problem: [{ id: 'p1', item: '転記ミス', note: '月10件', timing: 'x' }], environment: [], pets: [{ id: 'x', item: '犬' }] },
+      }),
+    ).toEqual({ ...saved, lists: { ...saved.lists, problem: [{ id: 'p1', item: '転記ミス', note: '月10件' }] } });
+  });
+
+  it('行ごとに足す・直す・消す・戻す。文章を空にして行に移すのも、1回で送れる', () => {
+    const moved = mergeCharterDetails(saved, { background: { trigger: null }, lists: { trigger: [{ item: '改善を求められた', after: 't1' }], outcome: [{ id: 'o1', item: '打ち直しなしで終わる' }] } }, newId);
+    expect(moved).toEqual({
+      lists: {
+        trigger: [...saved.lists.trigger, { id: 'new-1', timing: '', item: '改善を求められた' }],
+        outcome: [{ id: 'o1', item: '打ち直しなしで終わる', note: '' }],
+      },
+    });
+    const gone = mergeCharterDetails(moved, { lists: { outcome: [{ id: 'o1', deleted: true }] } }, newId, () => new Date('2026-12-29T00:00:00Z'));
+    expect(gone?.lists?.outcome).toBeUndefined();
+    expect(gone?.deleted).toMatchObject([{ table: 'outcome', row: { id: 'o1' } }]);
+    expect(mergeCharterDetails(gone, { lists: { outcome: [{ id: 'o1', deleted: false }] } }, newId)).toEqual(moved);
+  });
+
+  it('取り込みでは、無い行だけを足す', () => {
+    expect(fillEmptyCharterDetails(saved, { lists: { trigger: [{ id: 't1', item: '別の内容' }, { id: 't2', item: '新しい行' }] } })?.lists?.trigger).toEqual([
+      saved.lists.trigger[0], { id: 't2', timing: '', item: '新しい行' },
+    ]);
+  });
+
+  it('行だけを書いた場合も、背景・目的・成功基準は記入済みと数える', () => {
+    const lists = (value: object) => countCharterBlocks({ details: { lists: value } });
+    expect(lists({ problem: [{ id: 'p', item: '転記ミス' }] })).toBe(1);
+    expect(lists({ problem: [{ id: 'p', item: '転記ミス' }], outcome: [{ id: 'o', item: '早くする' }], successSummary: [{ id: 's', item: '残業なし' }] })).toBe(3);
+    expect(lists({ problem: [{ id: 'p', item: ' ' }] })).toBe(0);
+  });
+
+  it('AI の前提情報では、同じ項目の行を1つにまとめる', () => {
+    expect(
+      charterContextLines({
+        details: {
+          lists: {
+            backgroundSummary: [{ id: 'b', topic: '経緯', item: '4月に調査' }],
+            trigger: [...saved.lists.trigger, { id: 't2', item: '改善を求められた' }],
+            outcome: [{ id: 'o', item: '打ち直しなしで終わる', note: '転記がなくなる' }],
+          },
+        },
+      }),
+    ).toEqual([
+      '背景: 経緯: 4月に調査',
+      'きっかけ・経緯: 2026/04 発注ミスが続いた / 改善を求められた',
+      'このプロジェクトで実現すること: 打ち直しなしで終わる（転記がなくなる）',
+    ]);
+  });
+
+  it('候補づくりには、1行を1つの記録として、全体の長さを抑えずに渡す', () => {
+    const problem = Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, item: `${i}番目の課題${'あ'.repeat(100)}` }));
+    const records = charterRecords({ purpose: '目的の文', details: { lists: { problem } } });
+    expect(records).toHaveLength(31);
+    expect(records[0]).toMatch(/^いま困っていることと影響: 0番目の課題/);
+    expect(records[30]).toBe('目的: 目的の文');
+  });
+
+  it('文章は、行と文ごとに分けて渡す。表の1行は分けない', () => {
+    expect(charterRecords({ background: '【経緯】\n・4月に調査。5月に試算', details: { lists: { problem: [{ id: 'p', item: '転記が多い。月10件' }] } } })).toEqual([
+      '背景: 【経緯】', '背景: ・4月に調査。', '背景: 5月に試算', 'いま困っていることと影響: 転記が多い。月10件',
+    ]);
+  });
+
+  it('表の行を、保存の形によらずに読める', () => {
+    const details = { purpose: { goals: [{ id: 'g', goal: '減らす' }] }, resources: { people: { asis: '3人' } }, lists: { outcome: [{ id: 'o', item: '早くなる' }] } };
+    expect(charterRows(details, 'goals')).toMatchObject([{ id: 'g', goal: '減らす' }]);
+    expect(charterRows(details, 'people')).toMatchObject([{ id: 'people', asis: '3人' }]);
+    expect(charterRows(details, 'outcome')).toEqual([{ id: 'o', item: '早くなる', note: '' }]);
+    expect(charterRows(null, 'money')).toEqual([]);
   });
 });

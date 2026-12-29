@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Ban, Check, ExternalLink, GitBranch, Loader2, RotateCcw, Rows3 } from 'lucide-react';
+import { Ban, Check, ExternalLink, GitBranch, ListTodo, Loader2, RotateCcw, Rows3 } from 'lucide-react';
+import { GapTaskDialog } from '@/components/gaps/gap-task-dialog';
 import { SheetTable, type SheetChange, type SheetColumn, type SheetRow, type SheetTableProps } from '@/components/ui/sheet-table';
 import { DeletedRows, DeletedToggle, useDeletedItems } from '@/components/known/deleted-filter';
 import { subProjectOptions } from '@/components/ui/sub-project-picker';
@@ -115,6 +116,7 @@ export function GapSheet({
   const [error, setError] = useState<string | null>(null);
   const [creatingTreeId, setCreatingTreeId] = useState<string | null>(null);
   const [statusPressed, setStatusPressed] = useState(false);
+  const [planning, setPlanning] = useState<GapItem | null>(null);
   const root = `/dashboard/projects/${projectId}`;
 
   const { sheet, alert, itemOf } = useSheetSave<GapItem>({
@@ -266,7 +268,8 @@ export function GapSheet({
   ];
 
   const rowButtons = (row: SheetRow) => {
-    if (!itemOf(row)) return null;
+    const item = itemOf(row);
+    if (!item) return null;
     const resolved = row.status === 'RESOLVED';
     const label = resolved ? '再オープン（OPENに戻す）' : '解決済みにする';
     const parts = splitGap(row);
@@ -283,6 +286,9 @@ export function GapSheet({
             <Rows3 className="h-3.5 w-3.5" />
           </button>
         )}
+        <button type="button" title="タスクを作成" aria-label="タスクを作成" onClick={() => setPlanning(item)} className={cn(iconButton, 'text-gray-500 hover:bg-gray-100 hover:text-gray-900')}>
+          <ListTodo className="h-3.5 w-3.5" />
+        </button>
         <button
           type="button"
           title={label}
@@ -308,6 +314,23 @@ export function GapSheet({
         </div>
       )}
       <DeletedToggle deleted={deleted} />
+      {planning && (
+        <GapTaskDialog
+          projectId={projectId}
+          gaps={[
+            {
+              gapItemId: planning.id,
+              businessArea: planning.businessArea,
+              asisDescription: planning.asisDescription ?? '',
+              tobeDescription: planning.tobeDescription ?? '',
+              gapDescription: planning.gapDescription ?? '',
+              ownerName: planning.ownerName,
+              priority: planning.priority,
+            },
+          ]}
+          onClose={() => setPlanning(null)}
+        />
+      )}
       <SheetTable
         {...sheet}
         title="GAP一覧"

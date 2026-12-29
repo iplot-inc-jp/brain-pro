@@ -11,12 +11,15 @@ export function KnownItems({
   projectId,
   items,
   onRestored,
+  restoreItem,
   className,
 }: {
   projectId: string;
   items: readonly KnownItem[] | undefined;
   /** 復元したあと、一覧を読み直す */
   onRestored?: () => unknown;
+  /** 復元のしかた。渡さなければ、削除済みの項目の共通の API を使う */
+  restoreItem?: (item: DeletedItem) => Promise<unknown>;
   className?: string;
 }) {
   const live = items?.filter((item) => item.state !== 'DELETED') ?? [];
@@ -25,12 +28,12 @@ export function KnownItems({
   return (
     <div className={cn('space-y-2', className)}>
       <Group title="登録済み" items={live} projectId={projectId} />
-      <Group title="削除済み" items={deleted} projectId={projectId} onRestored={onRestored} />
+      <Group title="削除済み" items={deleted} projectId={projectId} onRestored={onRestored} restoreItem={restoreItem} />
     </div>
   );
 }
 
-function Group({ title, items, projectId, onRestored }: { title: string; items: KnownItem[]; projectId: string; onRestored?: () => unknown }) {
+function Group({ title, items, projectId, onRestored, restoreItem }: { title: string; items: KnownItem[] } & Pick<Parameters<typeof KnownItems>[0], 'projectId' | 'onRestored' | 'restoreItem'>) {
   if (items.length === 0) return null;
   const heading = `${title} ${items.length}件`;
   return (
@@ -40,7 +43,7 @@ function Group({ title, items, projectId, onRestored }: { title: string; items: 
         {items.map((item) => (
           <li key={`${item.model}:${item.id}`} className="px-3 py-1.5">
             {item.state === 'DELETED' ? (
-              <DeletedRow projectId={projectId} item={item} reason={item.reason} onRestored={onRestored} />
+              <DeletedRow projectId={projectId} item={item} reason={item.reason} onRestored={onRestored} restoreItem={restoreItem} />
             ) : (
               <div className="flex items-start gap-2 text-sm">
                 <span className="min-w-0 flex-1 break-words text-gray-700">

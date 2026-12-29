@@ -1,5 +1,6 @@
 import { useKeptState } from '@/components/history/page-history';
 import type { DeletedItems } from '@/components/known/deleted-filter';
+import { CHARTER_LISTS, type CharterList } from '@/lib/charter-lists';
 import {
   CRITERION_FIELDS, GOAL_FIELDS, RESOURCE_STATES, SCOPE_FIELDS, SCOPE_KINDS,
   type CharterDeletedRow, type CharterTable,
@@ -14,6 +15,10 @@ const FIELDS: Record<CharterTable, readonly { key: string; label: string }[]> = 
   people: RESOURCE,
   assets: RESOURCE,
   money: RESOURCE,
+  // 名前にする列（内容）を、区分や時期より前に置く
+  ...(Object.fromEntries(
+    CHARTER_LISTS.map(({ key, fields }) => [key, [...fields].sort((a, b) => Number(b.key === 'item') - Number(a.key === 'item'))]),
+  ) as unknown as Record<CharterList, readonly { key: string; label: string }[]>),
 };
 const wordOf = (value: unknown) => SCOPE_KINDS.find((kind) => kind.value === value)?.label ?? (typeof value === 'string' ? value.trim() : '');
 const dayOf = (iso: string) => (iso ? `${new Date(iso).toLocaleDateString('ja-JP')}に削除` : '削除済み');
